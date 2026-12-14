@@ -811,7 +811,11 @@ its windows has scroll bars, shown while it needs them.
                     Duplicate Names Automatically on (a patch, on by
                     default), a baby named like someone at home is born
                     numbered (Soda III), and every number is kept beside
-                    the save, in Save N\Data\Number Names.
+                    the save, in Save N\Data\Number Names. Number
+                    family members who share a name automatically (on
+                    unless you untick it) is each save's own setting: off,
+                    no baby of that save is numbered and the duplicate
+                    names row is ticked only if you tick it.
                     The Family Tree Maker's Number duplicate names asks
                     (OK / Cancel) to do the same in the save and logs.
                     Under "Add what older records lack", Give last names

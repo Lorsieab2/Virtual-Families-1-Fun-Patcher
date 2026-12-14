@@ -408,7 +408,11 @@ Six settings change the base game on their own (plus the optional ones below):
   numbered name. A number is never given twice: every number given, and every number Repair Saves & Logs' Number
   duplicate names gives, is kept in `Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1
   Number Names - Save <N>.dat`. The namesake who already had the name becomes "I" at the next Repair Saves & Logs;
-  a name too long for the game, one already numbered, and a 7th to 28th child are left for Repair Saves & Logs. Its
+  a name too long for the game or one already numbered is left for Repair Saves & Logs; a 7th to 28th child (Up to 28
+  Children) is numbered too, through the game's ChangeName as its last name is. Each save's own setting is Repair Saves &
+  Logs' **Number family members who share a name automatically** tick (the file's `auto` line, as the Virtual
+  Villagers patcher's tick): off, that save's babies are not numbered and the Number duplicate names row is not held
+  ticked. Its
   own DLL, `vf1numbers.dll`, holds no game address: `vf1last.dll` loads it and asks it for each baby's number.
   **Not live tested yet** -- see `docs/NUMBER_NAMES.md`.
 

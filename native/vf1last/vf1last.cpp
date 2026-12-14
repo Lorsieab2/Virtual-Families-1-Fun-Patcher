@@ -64,8 +64,10 @@
 // number ("Chip Kenobi" is born "Chip Kenobi II"), written into the baby's name and its current Family Tree record
 // as a last name is (PutName), before the Family History log, Skin Tones or anything else sees the name. The Virtual
 // Villagers patcher's companion that names a baby calls its "VVFP Number Names.dll" at the same point, right after
-// the last-name rule. A child 7 to 28 of Up to 28 Children (no record of their own) is left for Repair Saves & Logs:
-// ChangeName's pass over the previous generation matches by name alone, and a namesake is exactly who it would find.
+// the last-name rule. A child 7 to 28 of Up to 28 Children (no record of their own) is numbered too, through
+// CFamilyTree::ChangeName as its last name is (PutName): ChangeName finds no current record for them
+// (FindPeepRecord 0x4817B0 gives 0) and returns before its pass over the previous generation (0x481C30), so only
+// vf1kids.dll's hook, which keeps that child's own entry, sees the new name.
 //
 // A person already in the Family Tree's current record (the babies of a conception) has their record's name changed
 // with their own (the record's name field, 0x19 bytes, as CFamilyTree::ChangeName 0x481C20 writes it, without its
@@ -861,7 +863,6 @@ static bool NumbersUtf8(const char *whole, char *out, unsigned cap) {
 static char NumbersLiving[Households][4 * WholeCap];
 static void NumberBorn(unsigned char *child, bool inTree) {
     if (!NumbersNext || !NumbersNumeral || !NumbersGiven || !child) return;
-    if (inTree && !CurrentPeep(child)) return;          // a child 7..28: left for Repair Saves & Logs (above)
     static char whole[WholeCap], u[4 * WholeCap], file[MAX_PATH + 128], numeral[24];
     Whole((const char *)(child + VName), NameField, whole);
     if (!whole[0] || !NumbersUtf8(whole, u, sizeof u)) return;

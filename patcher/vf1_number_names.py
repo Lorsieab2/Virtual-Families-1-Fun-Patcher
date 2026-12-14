@@ -170,7 +170,7 @@ def setting_path(folder: Path, slot: int) -> Path:
             / f"Virtual Families 1 Number Names - Save {slot}.dat")
 
 
-def _lines(folder: Path, slot: int) -> list[str] | None:
+def read_lines(folder: Path, slot: int) -> list[str] | None:
     try:
         text = setting_path(folder, slot).read_bytes().decode("utf-8-sig")
     except (OSError, UnicodeError):
@@ -181,7 +181,7 @@ def _lines(folder: Path, slot: int) -> list[str] | None:
 
 def read_auto(folder: Path, slot: int) -> bool:
     """The save's setting: True (on) unless its file says "auto<TAB>off"."""
-    for line in (_lines(folder, slot) or [])[1:]:
+    for line in (read_lines(folder, slot) or [])[1:]:
         parts = line.split("\t")
         if parts[0] == "auto" and len(parts) == 2 and parts[1] in (AUTO_ON, AUTO_OFF):
             return parts[1] == AUTO_ON
@@ -191,7 +191,7 @@ def read_auto(folder: Path, slot: int) -> bool:
 def read_used(folder: Path, slot: int) -> dict[str, set[int]]:
     """Every number the save's file keeps, by the name it numbers (without its number)."""
     out: dict[str, set[int]] = {}
-    for line in (_lines(folder, slot) or [])[1:]:
+    for line in (read_lines(folder, slot) or [])[1:]:
         parts = line.split("\t")
         if parts[0] == "used" and len(parts) == 3 and parts[1] and parts[2].isdigit() and 0 < int(parts[2]) < 4000:
             out.setdefault(parts[1], set()).add(int(parts[2]))
@@ -228,7 +228,7 @@ def file_after(folder: Path, slot: int, wanted: Numbering) -> tuple[Path, bytes 
         before = path.read_bytes()
     except OSError:
         before = None
-    if before is not None and _lines(folder, slot) is None:
+    if before is not None and read_lines(folder, slot) is None:
         return path, before, None
     after = render(read_auto(folder, slot), wanted.used)
     return path, before, (None if after == before else after)

@@ -20,6 +20,8 @@ for that name (including dead/gone holders in the logs)".
 | The family member who already had the name keeps it until Repair Saves & Logs makes them "I" (in the save and every log, backed up first) | the Repair row |
 | A name already ending in a numeral is left as it is; so is a numbered name that does not fit (18 bytes, or 1,200 with Render Unicode with In-Game Fonts or Use Unicode Font, the save then keeping the short form) | NnNext; NumberBorn |
 | The save's own setting: "auto<TAB>off" in its file keeps every baby's name (no file, or no such line: on) | NnAutoOn; `vf1_number_names.read_auto` |
+| Repair Saves & Logs' "Number family members who share a name automatically" tick is that setting: on, the Number duplicate names row is held ticked while there is something to number; off, a tick the setting made is taken back and the player's stays; kept when Repair is pressed (refused while the game runs; the numbers the file keeps are kept) | `vf1_patcher_gui.auto_number_tick`, `_show_repair_checklist`; `vf1_log_tools.save_number_auto` |
+| A 7th to 28th child of Up to 28 Children is numbered too, through CFamilyTree::ChangeName as their last name is | `vf1last.cpp` PutName |
 
 ## The file
 
@@ -40,17 +42,21 @@ count)`, `VF1Numbers_Numeral(number, out, cap)` and `VF1Numbers_Given(file, name
 
 ## Differences from the Virtual Villagers patcher, and why
 
-* **A patch setting of its own**, needing Family Members Have Last Names. The Virtual Villagers patcher ships its DLL
-  with the Births log feature (the companion that writes the Birth record calls it); here the DLL that names a baby is
-  vf1last.dll, so it asks vf1numbers.dll, and the setting says whether it is installed.
-* **No "Number villagers who share a name automatically" tick in Repair Saves & Logs yet.** The file's `auto` line is
-  read (and kept), but nothing in this patcher writes `auto<TAB>off`; Repair Saves & Logs' Number duplicate names row
-  is ticked whenever it finds duplicates, as the Virtual Villagers row is while its setting is on.
+* **A patch setting of its own**, needing Family Members Have Last Names (the main PC, 2026-12-13). The Virtual
+  Villagers patcher ships its DLL inside the Births log feature (the companion that writes the Birth record calls it);
+  Virtual Families has no such Births bundle, and its rule is one feature per DLL and per setting, so the numbering
+  is its own DLL behind its own setting, and the DLL that names a baby, vf1last.dll, asks it.
+* **The per-save tick is the Virtual Villagers patcher's** ("Number villagers who share a name automatically" in
+  Repair Saves & Logs, here "Number family members..."): the same file line, the same hold of the Number duplicate
+  names row (auto_number_tick, ported), kept after the repairs. The one difference: here pressing Repair with only the
+  tick changed keeps it (the Virtual Villagers window keeps it only along with a repair).
 * **Numbered at the conception**, where Virtual Families 1 names its babies (CVillager::Impregnate), not at the
   delivery.
-* **A 7th to 28th child (Up to 28 Children) is left for Repair Saves & Logs**: such a child has no Family Tree record,
-  and renaming them goes through CFamilyTree::ChangeName, whose pass over the previous generation matches by name
-  alone -- and a namesake is exactly who it would find.
+* **A 7th to 28th child (Up to 28 Children) is numbered too** (the main PC, 2026-12-13), with no new executable
+  site: such a child has no Family Tree record, so vf1last.dll renames them through CFamilyTree::ChangeName 0x481C20
+  (already used for their last name). ChangeName first looks for their record (FindPeepRecord 0x4817B0) and, finding
+  none, returns before its pass over the previous generation (0x481C30: that pass matches by name alone and would
+  rename a namesake), so only vf1kids.dll's hook on it, which keeps the child's own entry, sees the new name.
 * **The save not known yet** (no slot): only the living count and nothing is written; the Virtual Villagers DLL also
   checks that no save of the game has its setting off.
 * **Repair writes the file only when it numbers someone** (as one of the Repair's own changes, backed up and put back
@@ -64,4 +70,6 @@ count)`, `VF1Numbers_Numeral(number, out, cap)` and `VF1Numbers_Given(file, name
   native harness (`native/vf1numbers/numbers_harness.cpp`, built by `native\build_numbers.bat harness`); and the REAL
   vf1last.dll on the REAL vanilla executable in Unicorn with vf1numbers.dll stood in for
   (`tests/last_names_scenarios.py` NumbersStandIn).
-* `tests/test_number_and_cut_names.py`: the file, the numbers never given twice, and the Repair row writing it.
+  A 7th child (AddOffspring recording nothing) is numbered through ChangeName and the record is left alone.
+* `tests/test_number_and_cut_names.py`: the file, the numbers never given twice, the Repair row writing it, the
+  per-save tick (auto_number_tick, save_number_auto, the checklist holding the row and keeping the setting).

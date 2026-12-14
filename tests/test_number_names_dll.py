@@ -57,7 +57,7 @@ def test_vf1last_asks_it_only_while_the_setting_is_on_and_right_after_the_last_n
     born = born[:born.index("\n}\n")]
     assert born.index("GiveBornLast(") < born.index("NumberBorn(child, inTree);")
     number = cpp[cpp.index("static void NumberBorn("):cpp.index("static bool GiveBorn(")]
-    assert "if (inTree && !CurrentPeep(child)) return;" in number, "a child 7..28 is left for Repair"
+    assert "CurrentPeep" not in number, "a child 7..28 is numbered too (PutName: ChangeName, which vf1kids follows)"
     assert number.index("PutName(child, stored, inTree);") < number.index("NumbersGiven(")
 
 
@@ -196,3 +196,34 @@ def test_without_the_dll_nothing_is_numbered(built):
     w = family(built, stand_in(loads=False))
     w.add_child(2, "Cid Hunter", 0)
     assert born(w) == ["Cid Hunter"]
+
+
+def test_a_seventh_child_is_numbered_too_and_the_tree_is_left_alone(built):
+    """A child 7 to 28 (Up to 28 Children) has no record of their own (vf1kids.dll keeps them; here the game's
+    AddOffspring records nothing, as its stock code does past six): the number goes through the game's
+    CFamilyTree::ChangeName, as their last name does, which finds no record for them and returns before its pass over
+    the previous generation (matched by name alone), so no namesake's record is renamed (the main PC, 2026-12-13)."""
+    from last_names_scenarios import ADD_OFFSPRING, L
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ESP
+    numbers = stand_in()
+    w = family(built, numbers)
+    full = [False]                                      # True: AddOffspring records nothing (returns 1, ret 4)
+
+    def add_offspring(uc, address, size, user):
+        if full[0]:
+            w.e._return_from_seam(1, 4)
+    # added before the game's code first runs there (unicorn keeps the code it has translated)
+    w.e.uc.hook_add(UC_HOOK_CODE, add_offspring, begin=ADD_OFFSPRING, end=ADD_OFFSPRING)
+    renames = []                                        # every CFamilyTree::ChangeName (0x481C20): its new name
+    w.e.uc.hook_add(UC_HOOK_CODE, lambda uc, a, s, u: renames.append(w.e.cstr(w.e.r32(w.e.reg(UC_X86_REG_ESP) + 8))),
+                    begin=0x481C20, end=0x481C20)
+    w.add_child(2, "Cid Hunter", 0)
+    full[0] = True
+    rec = w.record()
+    before = bytes(w.e.read(rec, L.FAMILY_RECORD_SIZE))
+    assert born(w) == ["Cid Hunter II"]
+    assert bytes(w.e.read(rec, L.FAMILY_RECORD_SIZE)) == before, "the family tree's record is unchanged"
+    assert w.tree_names() == ["Ann Hopkins", "Bob Hunter", "Cid Hunter"]
+    assert w.status()["numbered"] == 1
+    assert renames == ["Cid Hunter", "Cid Hunter II"], "the last name, then the number, through ChangeName"

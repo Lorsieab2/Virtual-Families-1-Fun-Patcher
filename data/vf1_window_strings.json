@@ -8861,6 +8861,38 @@
    ]
   },
   {
+   "name": "gui.number_auto",
+   "english": "Number family members who share a name automatically (Soda I, Soda II...), in the game and the logs",
+   "room": 297,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_not_kept",
+   "english": "The numbering setting was not kept. {error}",
+   "room": 129,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_off",
+   "english": "Number family members who share a name automatically: off.",
+   "room": 174,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_on",
+   "english": "Number family members who share a name automatically: on.",
+   "room": 171,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.open_backup_folder",
    "english": "Open Backup Folder",
    "room": 80,
@@ -12056,6 +12088,14 @@
    "name": "log_tools.nul_inside",
    "english": "holds {count} NUL byte(s) inside it; the lines around them are read as they are.",
    "room": 240,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.number_auto_not_ours",
+   "english": "{file} is not this patcher's file, so it was not changed.",
+   "room": 171,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -28284,7 +28324,7 @@
   },
   {
    "name": "setting.NumberNamesAutomatically.description.3",
-   "english": "The family member who already had the name keeps it until Repair Saves & Logs' Number duplicate names makes them \"I\" (in the save and every log, with a backup first). A baby whose name already ends in a numeral is left as it is, and so is a numbered name too long for the game: the 18 letters it keeps of a name, or up to 1,200 bytes with Render Unicode with In-Game Fonts or Use Unicode Font on. A 7th to 28th child (Up to 28 Children) is numbered by Repair Saves & Logs instead. On by default, as in the Virtual Villagers Fun Patcher. Not yet tested in a running game.",
+   "english": "The family member who already had the name keeps it until Repair Saves & Logs' Number duplicate names makes them \"I\" (in the save and every log, with a backup first). A baby whose name already ends in a numeral is left as it is, and so is a numbered name too long for the game: the 18 letters it keeps of a name, or up to 1,200 bytes with Render Unicode with In-Game Fonts or Use Unicode Font on. A 7th to 28th child (Up to 28 Children) is numbered too. Each save can turn it off: Repair Saves & Logs' Number family members who share a name automatically.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -28292,8 +28332,8 @@
   },
   {
    "name": "setting.NumberNamesAutomatically.description.4",
-   "english": "Installs its own small DLL, vf1numbers.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Needs Family Members Have Last Names: its DLL names each baby and asks this one for the number.**",
-   "room": 675,
+   "english": "On by default, as in the Virtual Villagers Fun Patcher. Not yet tested in a running game. Installs its own small DLL, vf1numbers.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Needs Family Members Have Last Names: its DLL names each baby and asks this one for the number.**",
+   "room": 945,
    "where": [
     "patcher/manifest.json"
    ]

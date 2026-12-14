@@ -1780,6 +1780,24 @@ def _write(path: Path, data: bytes) -> None:
         raise LogToolError(T("log_tools.not_read_back", "{file} did not read back as written.", file=path.name))
 
 
+def save_number_auto(folder: Path, slot: int, on: bool,
+                     processes: save_backup.ProcessController | None = None) -> bool:
+    """Repair Saves & Logs' "Number family members who share a name automatically": the save's own setting, the
+    "auto" line of its Number Names file (vf1_number_names; the Virtual Villagers patcher's save_auto). Refused while
+    the game runs (vf1numbers.dll reads it at each baby); the numbers the file keeps are kept with it, and a file that
+    is not this patcher's is never replaced. True when it changed."""
+    controller = processes if processes is not None else save_backup.WindowsProcesses()
+    _refuse_if_running(Path(folder), controller)
+    if on == vf1_number_names.read_auto(folder, slot):
+        return False
+    path = vf1_number_names.setting_path(folder, slot)
+    if lp.long_path(path).exists() and vf1_number_names.read_lines(folder, slot) is None:
+        raise LogToolError(T("log_tools.number_auto_not_ours", "{file} is not this patcher's file, so it was not "
+                             "changed.", file=path.name))
+    _write(path, vf1_number_names.render(on, vf1_number_names.read_used(folder, slot)))
+    return True
+
+
 def _undo(done: list[Change]) -> list[str]:
     problems = []
     for change in reversed(done):
