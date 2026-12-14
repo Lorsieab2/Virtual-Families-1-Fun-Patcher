@@ -1,0 +1,313 @@
+"""The gender presentation effect and If: presentation available (owner's answers Q60 and Q63, 2026-12-14).
+
+The Virtual Villagers patcher's effect "presentation" (code 23; VVFP-ref origin/main docs/event-collection/
+cie-v6-binary.md section 34, src/vv_player_events.py OTHER PRESENTATION <who> / OWN PRESENTATION <who>): the person
+keeps the sex the game records and is drawn with the other sex's look, or their own again. "The Person They Have
+Always Been changes presentation only (look and clothes); the recorded sex stays", so there is no sex change effect.
+Players' Custom Events have it as well as More Events (Q63).
+
+* the parser reads Presentation: other / own and If: presentation available in a player's file and in More Events,
+  and refuses a choice whose every outcome has an If:;
+* the numbers are the DLL's (custom_events.inc CE_PRESENTATION 20, CE_IF_PRESENTATION 5, more_events.inc
+  ME_IF_PRESENTATION 5);
+* F27 "Lasting changes to a villager" drops a presentation outcome, in the patcher and for an event written in the
+  game;
+* vf1gender.dll is only looked up (GetModuleHandle, GetProcAddress), never loaded;
+* in a process built from vf1fun.cpp (MSVC only): without vf1gender.dll the If: leaves the outcome out and the effect
+  says it could not be made; with a stand-in vf1gender.dll the writer is called once with (person, 1) or (person, 0);
+  the DLL's loader reads the If: the patcher wrote;
+* the Custom Event Library offers it and writes it (and an If:) back as the patcher reads it.
+"""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from conftest import ROOT
+
+import vf1_custom_event_library as lib
+import vf1_custom_events as ce
+import vf1_more_events as me
+
+INC = (ROOT / "native" / "vf1fun" / "custom_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+MORE = (ROOT / "native" / "vf1fun" / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+VCVARS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat")
+
+EVENT = """\
+Event: A New Look
+Text: {name} tries clothes in another style.
+Choice: Try the New Look
+    Outcome: 1
+    If: presentation available
+    Result: It feels right.
+    Presentation: other
+    Happiness: +10 person
+    Outcome: 1
+    Result: Maybe another day.
+Choice: Change Back
+    Presentation: own person
+"""
+
+
+def one(text: str, more=None) -> ce.CustomEvent:
+    events = ce.parse(text, "t.txt", more=more)
+    assert len(events) == 1
+    return events[0]
+
+
+# ===================================================================== the format
+@pytest.mark.parametrize("more", [None, me.MoreSyntax], ids=["player file", "More Events"])
+def test_the_effect_and_the_condition_are_read_in_both_lists(more):
+    ev = one(EVENT, more)
+    assert ev.ok, ev.problems
+    first, plain = ev.pages[0].choices[0].outcomes
+    assert first.conditions == ["presentation available"] and plain.conditions == []
+    assert [(x.kind, x.a, x.b, x.target) for x in first.effects] == [("presentation", 1, 0, 0), ("happiness", 10, 0, 0)]
+    back = ev.pages[0].choices[1].outcomes[0]
+    assert [(x.kind, x.a) for x in back.effects] == [("presentation", 0)]
+    # on / off are the same words; "person" is the only one it can happen to
+    assert one("Event: X\nText: y\nPresentation: on\n", more).pages[0].choices[0].outcomes[0].effects[0].a == 1
+    assert one("Event: X\nText: y\nPresentation: off\n", more).pages[0].choices[0].outcomes[0].effects[0].a == 0
+
+
+@pytest.mark.parametrize("more", [None, me.MoreSyntax], ids=["player file", "More Events"])
+@pytest.mark.parametrize("line, why", [
+    ("Presentation: sideways", "Presentation: write other or own (the event's person)"),
+    ("Presentation: other everyone", "Presentation: write other or own (the event's person)"),
+    ("Presentation:", "Presentation: write other or own (the event's person)"),
+])
+def test_a_wrong_presentation_line_is_refused(more, line, why):
+    ev = one(f"Event: X\nText: y\n{line}\n", more)
+    assert ev.problems == [f"line 3: {why}"]
+
+
+def test_a_player_file_has_only_the_presentation_condition():
+    ev = one("Event: X\nText: y\nChoice: A\n    Outcome: 1\n    If: at most 5 weeds\n    Outcome: 1\n")
+    assert ev.problems == ["line 5: If: write presentation available"]
+    ev = one("Event: X\nText: y\nChoice: A\n    Outcome: 1\n    If: presentation available\n"
+             "    If: presentation available\n    Outcome: 1\n")
+    assert ev.problems == ["line 6: this outcome already has an If:"]
+
+
+@pytest.mark.parametrize("more", [None, me.MoreSyntax], ids=["player file", "More Events"])
+def test_a_choice_needs_an_outcome_for_when_the_condition_fails(more):
+    ev = one("Event: X\nText: y\nChoice: Try\n    If: presentation available\n    Presentation: other\n", more)
+    assert ev.problems == ["line 3: a choice with an If: outcome needs another outcome with no If: (it comes when "
+                           "the If: is not true)"]
+
+
+def test_the_compiled_line_carries_the_condition_only_when_there_is_one():
+    data, report = ce.compile_events([one(EVENT)])
+    lines = data.decode("utf-8").split("\r\n")
+    assert report == ["t.txt: A New Look: ready"]
+    assert "O\t1\t-1\t2\tIt feels right.\t5" in lines and "X\t20\t1\t0\t0" in lines
+    assert "O\t1\t-1\t0\tMaybe another day." in lines                        # no If: no field (the old lines)
+    assert "X\t20\t0\t0\t0" in lines
+
+
+# ===================================================================== the numbers are the DLL's
+def test_the_numbers_agree_with_the_dll():
+    assert ce.EFFECT_CODES["presentation"] == me.EFFECT_CODES["presentation"] == 20
+    assert "enum { CE_COLLECTIBLE = CE_CLEAN_YARD + 1, CE_TRAY_ITEM, CE_REMOVE_SOCK, CE_GROUP, CE_WEATHER };" in INC
+    assert me.MORE_CODES["weather"] == 19
+    assert "enum { CE_PRESENTATION = CE_WEATHER + 1 };" in INC
+    assert ce.CONDITIONS == {"presentation available": 5} and me.CONDITIONS["presentation available"] == 5
+    assert "enum { CE_IF_PRESENTATION = 5 };" in INC
+    assert "enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY, ME_IF_PRESENTATION };" in MORE
+    assert list(me.CONDITIONS.values()) == [1, 2, 3, 4, 5]
+    assert "case ME_IF_PRESENTATION: return CePresentationAvailable();" in MORE
+    # the native table writes the If: number (an event with one, as the packs' events will be)
+    ev = one(EVENT, me.MoreSyntax)
+    assert [me.CONDITIONS[o.conditions[0]] if o.conditions else 0 for c in ev.pages[0].choices for o in c.outcomes] \
+        == [5, 0, 0]
+
+
+def test_the_gender_dll_is_only_looked_up_never_loaded():
+    helpers = INC.split("// ---- the gender presentation (CE_PRESENTATION)", 1)[1].split("\n// One effect on one", 1)[0]
+    assert 'HMODULE m = GetModuleHandleW(L"vf1gender.dll");' in helpers
+    assert "GetProcAddress(m, name)" in helpers and "LoadLibrary" not in helpers
+    assert 'CeGenderProc("VF1Gender_SetPresentation")' in helpers
+    assert "return SetPresentationLogged(person, on ? 1 : 0) == 1;" in helpers       # the Looks area's own call
+    assert "LoadLibrary" not in INC
+    # the effect's line says what was made (CeLinesFor makes it first, once)
+    assert "if (x.code == CE_PRESENTATION && draw && !x.b) x.b = CePresentationMake(person, x.a) ? 1 : -1;" in INC
+    assert "if (!x.b) CePresentationMake(person, x.a);" in INC
+
+
+def test_the_effect_lines_words():
+    line = INC.split("static void CeEffectLine(", 1)[1].split("\n}\n", 1)[0]
+    case = line.split("case CE_PRESENTATION:", 1)[1]
+    for words in ("The change to {name}'s style could not be made.", "{name} now dresses in the other style.",
+                  "{name} is back to their own style."):
+        assert f'TR(L"{words}")' in case
+
+
+# ===================================================================== F27
+def test_f27_drops_a_presentation_outcome():
+    ev = one(EVENT)
+    assert ce.outcome_tags(ev.pages[0].choices[0].outcomes[0]) == {"F27"}
+    assert ce.filters_mask({"F27"}) == 1 << 26
+    assert "static const unsigned kCeLastingFilter = 1u << 26;" in INC
+    kept = ce.apply_filters(ev, {"F27"})
+    assert kept.event is None and kept.every_outcome     # Change Back has only its presentation outcome
+    ev = one(EVENT.split("Choice: Change Back")[0])
+    out = ce.apply_filters(ev, {"F27"}).event
+    assert [o.result for o in out.pages[0].choices[0].outcomes] == ["Maybe another day."]
+    data, report = ce.compile_events([ev], {"F27"})
+    assert "X\t20" not in data.decode() and report == ["t.txt: A New Look: ready"]
+    # More Events: the outcome's filters in the native table
+    ev = one(EVENT, me.MoreSyntax)
+    assert ce.filters_mask(ce.outcome_tags(ev.pages[0].choices[0].outcomes[0])) == 1 << 26
+    # an event written in the game: refused while F27 is ticked, and kept out when it is ticked after
+    valid = INC.split("static bool CeEffectValid(", 1)[1].split("\n}\n", 1)[0]
+    assert "case CE_PRESENTATION:\n        if (filters & kCeLastingFilter) {" in valid
+    kept_out = INC.split("static bool CeKeptOut(const CeEvent &ev) {", 1)[1].split("\n}\n", 1)[0]
+    assert "(gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_PRESENTATION)" in kept_out
+
+
+# ===================================================================== the Custom Event Library
+def test_the_library_offers_it_and_writes_it_back():
+    assert "presentation" in lib.EFFECT_ORDER and set(lib.EFFECT_ORDER) == set(ce.EFFECT_CODES)
+    assert lib.effect_line(lib.new_effect("presentation")) == "Presentation: other"
+    assert lib.effect_line(ce.Effect("presentation", 0)) == "Presentation: own"
+    assert lib.describe_effect(ce.Effect("presentation", 1)) == "The event's family member dresses in the other style"
+    ev = one(EVENT)
+    text = lib.write_event(ev).text
+    assert "    If: presentation available\n" in text and "    Presentation: own\n" in text
+    again = one(text)
+    assert again.ok and [(o.conditions, [(x.kind, x.a) for x in o.effects]) for o in again.pages[0].choices[0].outcomes] \
+        == [(["presentation available"], [("presentation", 1), ("happiness", 10)]), ([], [])]
+
+
+# ===================================================================== in a process built from vf1fun.cpp
+STAND_IN = r'''
+#include <windows.h>
+static int gCalls, gSlot = -1, gOn = -1, gNow;
+extern "C" __declspec(dllexport) int __cdecl VF1Gender_SetPresentation(int slot, int on) {
+    ++gCalls; gSlot = slot; gOn = on; gNow = on; return 1;
+}
+extern "C" __declspec(dllexport) int __cdecl VF1Gender_Presentation(int slot) { return slot == 0 ? gNow : -1; }
+extern "C" __declspec(dllexport) int __cdecl VF1Gender_Now(int, int *, int *, int *) { return 0; }
+extern "C" __declspec(dllexport) int __cdecl T_Calls(int *slot, int *on) { *slot = gSlot; *on = gOn; return gCalls; }
+'''
+
+HARNESS = r'''
+#include "@SOURCE@"
+#include <io.h>
+#include <fcntl.h>
+static void Put(const wchar_t *s) {
+    char b[8192]; int n = WideCharToMultiByte(CP_UTF8, 0, s, -1, b, sizeof b, 0, 0);
+    fwrite(b, 1, n > 0 ? n - 1 : 0, stdout);
+}
+typedef int (__cdecl *CallsFn)(int *, int *);
+static void Calls(HMODULE stand) {
+    int slot = -1, on = -1, n = stand ? ((CallsFn)GetProcAddress(stand, "T_Calls"))(&slot, &on) : 0;
+    printf("calls|%d|%d|%d\n", n, slot, on);
+}
+static void Show(int on, int person) {
+    CeEffect fx[1] = { { CE_PRESENTATION, on, 0, 0 } };
+    CeOutcome o = { 1, -1, 1, (wchar_t *)L"", fx, 0 };
+    wchar_t *text = CeResultText(o, person, true, true);
+    printf("text|"); Put(text ? text : L""); printf("\n");
+    free(text);
+}
+int wmain(int argc, wchar_t **argv) {
+    _setmode(_fileno(stdout), _O_BINARY);
+    HMODULE stand = argc > 2 ? LoadLibraryW(argv[2]) : 0;   // the test's stand-in vf1gender.dll, or none
+    printf("loaded|%d\n", stand ? 1 : 0);
+    printf("available|%d|%d|%d\n", CePresentationAvailable() ? 1 : 0, CeConditionHolds(CE_IF_PRESENTATION) ? 1 : 0,
+           MeCondition(ME_IF_PRESENTATION) ? 1 : 0);
+    // the DLL's loader reads what the patcher compiled
+    wcscpy_s(SettingsPath, MAX_PATH, argv[1]);
+    swprintf(gCeWrittenFile, MAX_PATH, L"%ls.no written events", argv[1]);
+    LoadCustomEvents();
+    printf("events|%d\n", gCustomEventCount);
+    const CeChoice &c = gCustomEvents[0].pages[0].choices[0];
+    for (int o = 0; o < c.outcomeCount; ++o) {
+        printf("outcome|%d|%d", c.outcomes[o].weight, c.outcomes[o].condition);
+        for (int k = 0; k < c.outcomes[o].effectCount; ++k)
+            printf("|%d:%d", c.outcomes[o].effects[k].code, c.outcomes[o].effects[k].a);
+        printf("\n");
+    }
+    int first = 0;
+    for (int k = 0; k < 400; ++k) if (CeRollOutcome(c) == 0) ++first;
+    printf("rolled first|%d of 400\n", first);
+    Show(1, 0);
+    Calls(stand);
+    Show(0, 0);
+    Calls(stand);
+    Show(1, -1);                    // nobody: never made
+    Calls(stand);
+    // F27 keeps a written event with a presentation out
+    gCustomEvents[0].written = true;
+    printf("kept out|%d", CeKeptOut(gCustomEvents[0]) ? 1 : 0);
+    gContentFilters |= 1u << 26;
+    printf("|%d\n", CeKeptOut(gCustomEvents[0]) ? 1 : 0);
+    return 0;
+}
+'''
+
+
+def _build(tmp_path: Path, name: str, source: str, dll: bool) -> Path:
+    src = tmp_path / f"{name}.cpp"
+    src.write_text(source, encoding="utf-8")
+    out = tmp_path / (name + (".dll" if dll else ".exe"))
+    script = tmp_path / f"build_{name}.bat"
+    script.write_text(
+        "@echo off\r\n"
+        f'call "{VCVARS}" >nul || exit /b 1\r\n'
+        f'cl /nologo /O2 /MT /EHsc /W3 /utf-8 {"/LD " if dll else ""}"{src}" /Fo"{tmp_path}\\\\" /Fe"{out}" '
+        "/link user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib || exit /b 1\r\n", encoding="ascii")
+    installer = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio" / "Installer"
+    build = subprocess.run(["cmd", "/c", str(script)], capture_output=True, text=True,
+                           env=dict(os.environ, PATH=f"{installer};{os.environ.get('PATH', '')}"))
+    assert build.returncode == 0, build.stdout + build.stderr
+    return out
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    if os.name != "nt" or not VCVARS.is_file():
+        pytest.skip("needs the MSVC toolchain (vcvars32.bat)")
+    tmp = tmp_path_factory.mktemp("presentation")
+    exe = _build(tmp, "presentation", HARNESS.replace("@SOURCE@", (ROOT / "native" / "vf1fun" / "vf1fun.cpp")
+                                                       .as_posix()), False)
+    stand = tmp / "stand-in"
+    stand.mkdir()
+    dll = _build(stand, "vf1gender", STAND_IN, True)
+    data, _ = ce.compile_events([one(EVENT.replace("Outcome: 1\n    If:", "Outcome: 1000\n    If:"))])
+    (tmp / ce.COMPILED_NAME).write_bytes(data)
+    return exe, dll, tmp / "settings.ini"
+
+
+def _run(built, *extra) -> list[str]:
+    exe, _dll, settings = built
+    run = subprocess.run([str(exe), str(settings), *map(str, extra)], capture_output=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    return run.stdout.decode("utf-8").splitlines()
+
+
+def test_without_the_gender_dll_the_outcome_is_left_out_and_the_change_is_not_made(built):
+    out = _run(built)
+    assert out[:2] == ["loaded|0", "available|0|0|0"]
+    assert out[2:5] == ["events|1", "outcome|1000|5|20:1|4:10", "outcome|1|0"]     # the loader read the If:
+    assert out[5] == "rolled first|0 of 400"                                       # never drawn: the other comes
+    assert out[6:] == ["text|The change to {name}'s style could not be made.", "calls|0|-1|-1",
+                       "text|The change to {name}'s style could not be made.", "calls|0|-1|-1",
+                       "text|The change to {name}'s style could not be made.", "calls|0|-1|-1",
+                       "kept out|0|1"]
+
+
+def test_with_the_gender_dll_its_writer_is_called_once_for_each_change(built):
+    out = _run(built, built[1])
+    assert out[:2] == ["loaded|1", "available|1|1|1"]
+    assert out[2:5] == ["events|1", "outcome|1000|5|20:1|4:10", "outcome|1|0"]
+    assert 390 <= int(re.match(r"rolled first\|(\d+) of 400", out[5]).group(1)) <= 400   # 1000 to 1
+    assert out[6:] == ["text|{name} now dresses in the other style.", "calls|1|0|1",
+                       "text|{name} is back to their own style.", "calls|2|0|0",
+                       "text|The change to {name}'s style could not be made.", "calls|2|0|0",
+                       "kept out|0|1"]

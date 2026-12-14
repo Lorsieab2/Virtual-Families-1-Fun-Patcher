@@ -1354,6 +1354,22 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.presentation_other",
+   "english": "The event's family member dresses in the other style",
+   "room": 156,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.presentation_own",
+   "english": "The event's family member is back to their own style",
+   "room": 156,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.promote",
    "english": "Promote {who} (only someone with a career)",
    "room": 126,
@@ -1469,6 +1485,14 @@
    "name": "custom_event_library.effect_name.money",
    "english": "Add or take money",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.presentation",
+   "english": "Change the gender presentation",
+   "room": 90,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1770,6 +1794,14 @@
    ]
   },
   {
+   "name": "custom_event_library.form.presentation",
+   "english": "Needs Change Sex and Gender Presentation; the recorded sex stays. Without it the change is not made, and the outcome says so. Content filter F27.",
+   "room": 435,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.form.range",
    "english": "From {low} to {high}.",
    "room": 80,
@@ -1789,6 +1821,14 @@
    "name": "custom_event_library.form.stat_range",
    "english": "From -100 to +100, not 0; kept within 0 to 100.",
    "room": 141,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.style",
+   "english": "Style:",
+   "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -2196,6 +2236,22 @@
   {
    "name": "custom_event_library.person",
    "english": "The event's family member",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.presentation.other",
+   "english": "The other style (the other sex's look)",
+   "room": 114,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.presentation.own",
+   "english": "Their own style again",
    "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"

@@ -43,6 +43,18 @@ keyword line; every other line continues the text of the Text: or Result: above 
     Weeds: 5                       weeds in the yard (1..15)
     Clean house: yes
     Clean yard: yes
+    Presentation: other | own      the person dresses in the other sex's style, or their own again (Change Sex
+                                   and Gender Presentation's choice; the recorded sex stays); F27
+    If: presentation available     (after Outcome:) the outcome can come only while Change Sex and Gender
+                                   Presentation is in the game; another outcome of its choice must have no If:
+
+PRESENTATION.  The Virtual Villagers patcher's "presentation" effect (code 23; its Custom Events' OTHER PRESENTATION
+<who> and OWN PRESENTATION <who>): the person keeps the sex the game records and is drawn with the other sex's look
+(other) or their own again (own), through vf1gender.dll's VF1Gender_SetPresentation, which vf1fun.dll finds with
+GetModuleHandle and GetProcAddress (never loading it).  Only that DLL's own Gender Presentation file is written,
+never the save.  When the DLL is not in the game (its row off) the change is not made and the outcome's line says
+so, as the Virtual Villagers patcher's "could not be made" line does; If: presentation available leaves such an
+outcome out instead, so another outcome of the choice comes.
 
 CONTENT FILTERS.  The Virtual Villagers Fun Patcher's 28 filters (src/vv_event_content.py FILTERS, same ids and
 words).  A ticked filter keeps its content out: a custom event that touches it is left out (not compiled); a random
@@ -137,11 +149,19 @@ STOCK_EVENT_TITLES = {17: "How've you been? (Sam)", 18: "Remember me?", 37: "The
 EFFECT_CODES = {
     "money": 1, "food": 2, "food_set": 3, "happiness": 4, "health": 5, "energy": 6, "fed": 7, "sick": 8,
     "cure": 9, "promote": 10, "house_mess": 11, "weeds": 12, "clean_house": 13, "clean_yard": 14,
+    # after More Events' own 15..19 (vf1_more_events.MORE_CODES): custom_events.inc CE_PRESENTATION
+    "presentation": 20,
 }
 TARGET_PERSON, TARGET_EVERYONE = 0, 1
 SYMPTOMS = {"upset stomach": 2, "allergies": 6}   # the Power Failure's and Allergy Season's SetSymptom numbers
-# The sickness effect carries F08 (as the Virtual Villagers patcher's EFFECT_FILTERS "sick").
-EFFECT_FILTERS = {"sick": ("F08",)}
+# Presentation: other (1, the other sex's style) or own (0, their own again); on / off are the same words.
+PRESENTATIONS = {"other": 1, "own": 0, "on": 1, "off": 0}
+# The sickness effect carries F08 (as the Virtual Villagers patcher's EFFECT_FILTERS "sick"); a gender presentation
+# F27, "Lasting changes to a villager" (the Virtual Villagers patcher tags its appearance outcomes so).
+EFFECT_FILTERS = {"sick": ("F08",), "presentation": ("F27",)}
+# An outcome's If: in a player's file (More Events have these and their own: vf1_more_events.CONDITIONS), with the
+# number custom_events.inc reads (CE_IF_PRESENTATION; more_events.inc ME_IF_PRESENTATION is the same).
+CONDITIONS = {"presentation available": 5}
 
 MAX_TITLE = 60
 MAX_CHOICE = 60
@@ -158,7 +178,7 @@ MAX_MESS = 15
 
 KEYWORDS = ("event", "enabled", "example", "content", "text", "page", "choice", "outcome", "result", "next", "money",
             "food", "happiness", "health", "energy", "fed", "sick", "cure", "promote", "house mess", "weeds",
-            "clean house", "clean yard")
+            "clean house", "clean yard", "presentation", "if")
 _KEY_LINE = re.compile(r"^([A-Za-z][A-Za-z ]*?)\s*:\s?(.*)$")
 
 
@@ -182,7 +202,7 @@ class Outcome:
     content: list[str] = field(default_factory=list)
     effects: list[Effect] = field(default_factory=list)
     line: int = 0
-    conditions: list[str] = field(default_factory=list)    # More Events' If: (vf1_more_events); never a custom one's
+    conditions: list[str] = field(default_factory=list)    # its If: (CONDITIONS; More Events' own too), at most one
 
 
 @dataclass
@@ -311,7 +331,20 @@ def _effect(key: str, value: str) -> tuple[Effect | None, str]:
         if low not in ("yes", ""):
             return None, f"{key.capitalize()}: write yes"
         return Effect(key.replace(" ", "_")), ""
+    if key == "presentation":
+        words = low.split()
+        if not words or words[0] not in PRESENTATIONS or _target(" ".join(words[1:])) != TARGET_PERSON:
+            return None, "Presentation: write other or own (the event's person)"
+        return Effect("presentation", PRESENTATIONS[words[0]]), ""
     return None, f"unknown effect {key}"
+
+
+def condition(value: str) -> tuple[str, str]:
+    """A player's If: (CONDITIONS), or ("", the reason)."""
+    low = " ".join(value.strip().lower().split())
+    if low not in CONDITIONS:
+        return "", "If: write " + ", ".join(CONDITIONS)
+    return low, ""
 
 
 def parse_filter_ids(value: str) -> tuple[list[str], list[str]]:
@@ -431,12 +464,14 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
                     if outcome.next:
                         ev.problems.append(f"{where}: this outcome already has a Next:")
                     outcome.next = value.strip()
-                elif more is not None and key == "if":
-                    condition, why = more.condition(value)
+                elif key == "if":
+                    cond, why = (more.condition if more is not None else condition)(value)
                     if why:
                         ev.problems.append(f"{where}: {why}")
+                    elif outcome.conditions:
+                        ev.problems.append(f"{where}: this outcome already has an If:")
                     else:
-                        outcome.conditions.append(condition)
+                        outcome.conditions.append(cond)
                 else:
                     effect, why = (more.effect if more is not None and key in more.OUTCOME_KEYS else _effect)(key, value)
                     if effect is None:
@@ -502,6 +537,10 @@ def _check(ev: CustomEvent) -> None:
                 c.outcomes.append(Outcome(line=c.line))      # a choice with nothing written: it just closes
             if len(c.outcomes) > MAX_OUTCOMES:
                 ev.problems.append(f"{where}: a choice has more than {MAX_OUTCOMES} outcomes")
+            if any(cond in CONDITIONS for o in c.outcomes for cond in o.conditions) and \
+                    all(o.conditions for o in c.outcomes):
+                ev.problems.append(f"line {c.line}: a choice with an If: outcome needs another outcome with no If: "
+                                   f"(it comes when the If: is not true)")
             for o in c.outcomes:
                 if len(o.effects) > MAX_EFFECTS:
                     ev.problems.append(f"line {o.line}: more than {MAX_EFFECTS} effects in one outcome")
@@ -647,7 +686,8 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
         E <title> <risky 0/1> <page count>                       an event
         P <text>                                                 its pages, in order (page 0 first)
         C <label> <outcome count>                                the page's choices ("" = one OK button)
-        O <weight> <next page or -1> <effect count> <result>     a choice's outcomes
+        O <weight> <next page or -1> <effect count> <result> [<if>]   a choice's outcomes (<if>: CONDITIONS, only
+                                                                     when it has one)
         X <code> <a> <b> <target>                                an outcome's effects
     """
     report: list[str] = []
@@ -689,7 +729,10 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
                 lines.append("\t".join(("C", _esc(c.label), str(len(c.outcomes)))))
                 for o in c.outcomes:
                     nxt = index[o.next.lower()] if o.next else -1
-                    lines.append("\t".join(("O", str(o.weight), str(nxt), str(len(o.effects)), _esc(o.result))))
+                    fields = ["O", str(o.weight), str(nxt), str(len(o.effects)), _esc(o.result)]
+                    if o.conditions:
+                        fields.append(str(CONDITIONS[o.conditions[0]]))
+                    lines.append("\t".join(fields))
                     for x in o.effects:
                         lines.append("\t".join(("X", str(EFFECT_CODES[x.kind]), str(x.a), str(x.b), str(x.target))))
         count += 1

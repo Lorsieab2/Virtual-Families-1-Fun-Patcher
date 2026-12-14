@@ -45,7 +45,8 @@ struct MeInfo {
 enum { ME_EMAIL = 1, ME_POPUP = 2 };
 enum { ME_NEED_TV = 1, ME_NEED_NIGHT = 2, ME_NEED_TWO = 3 };   // 4..6 are Virtual Families 2's weather: none here
 enum { ME_NEED_CHILD = 7, ME_NEED_JOB = 8, ME_NEED_SPOUSE = 9 };   // the person's own: MePersonFits
-enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY };
+enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY, ME_IF_PRESENTATION };
+static_assert(ME_IF_PRESENTATION == CE_IF_PRESENTATION);   // a player's If: and More Events' are one list
 enum { ME_PICK_BASE = 1000 };       // Pick an Event's list data for More Events' event k: ME_PICK_BASE + k
 
 struct MeWord { const wchar_t *token; const wchar_t *male; const wchar_t *female; };   // a pronoun: his / her
@@ -94,6 +95,7 @@ static bool MeCondition(int code) {
     case ME_IF_MANY_WEEDS: return MeWeeds() > 5;
     case ME_IF_TIDY: return MeWeeds() == 0 && MeTrash() == 0;
     case ME_IF_UNTIDY: return MeWeeds() > 0 || MeTrash() > 0;
+    case ME_IF_PRESENTATION: return CePresentationAvailable();   // custom_events.inc: vf1gender.dll is in the game
     }
     return true;
 }

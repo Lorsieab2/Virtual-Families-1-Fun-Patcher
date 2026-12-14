@@ -25,6 +25,12 @@
 # Sick: allergies person       or: upset stomach
 # Cure: everyone               Promote: person (only someone with a career)
 # House mess: 5                Weeds: 5 (1 to 15)       Clean house: yes       Clean yard: yes
+# Presentation: other          the person dresses in the other sex's style (the recorded sex stays);
+#                              Presentation: own brings their own style back. It needs the patch Change Sex
+#                              and Gender Presentation: without it the change is not made, and the outcome
+#                              says so. Content filter F27 drops such an outcome.
+# If: presentation available   (after Outcome:) this outcome comes only when that patch is on; give the
+#                              choice another outcome with no If:, for when it is off.
 
 Event: Example Event
 Example: yes

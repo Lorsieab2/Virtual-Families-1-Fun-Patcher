@@ -144,7 +144,7 @@ EVENT_FILES = W("custom_event_library.event_files", "Custom Events")            
 
 # Changes, in the order the Add menu offers them, with their plain names (vf1_custom_events' effects, every one).
 EFFECT_ORDER = ("money", "food", "food_set", "happiness", "health", "energy", "fed", "sick", "cure", "promote",
-                "house_mess", "weeds", "clean_house", "clean_yard")
+                "house_mess", "weeds", "clean_house", "clean_yard", "presentation")
 EFFECT_NAMES = {
     "money": W("custom_event_library.effect_name.money", "Add or take money"),
     "food": W("custom_event_library.effect_name.food", "Add or take food"),
@@ -160,11 +160,12 @@ EFFECT_NAMES = {
     "weeds": W("custom_event_library.effect_name.weeds", "Weeds in the yard"),
     "clean_house": W("custom_event_library.effect_name.clean_house", "Clean the house"),
     "clean_yard": W("custom_event_library.effect_name.clean_yard", "Clean the yard"),
+    "presentation": W("custom_event_library.effect_name.presentation", "Change the gender presentation"),
 }
 EFFECT_KEYWORD = {"money": "Money", "food": "Food", "food_set": "Food", "happiness": "Happiness", "health": "Health",
                   "energy": "Energy", "fed": "Fed", "sick": "Sick", "cure": "Cure", "promote": "Promote",
                   "house_mess": "House mess", "weeds": "Weeds", "clean_house": "Clean house",
-                  "clean_yard": "Clean yard"}
+                  "clean_yard": "Clean yard", "presentation": "Presentation"}
 STATS = ("happiness", "health", "energy", "fed")
 WHO_KINDS = STATS + ("sick", "cure", "promote")
 RISKY = {
@@ -185,6 +186,12 @@ STAT_NAMES = {
 SYMPTOM_NAMES: dict[int, str] = {}
 for _name, _number in ce.SYMPTOMS.items():
     SYMPTOM_NAMES.setdefault(_number, _name)
+# A gender presentation by its word in the file format (Presentation: other / own), and in plain words.
+PRESENTATION_WORDS = {1: "other", 0: "own"}
+PRESENTATION_NAMES = {
+    1: W("custom_event_library.presentation.other", "The other style (the other sex's look)"),
+    0: W("custom_event_library.presentation.own", "Their own style again"),
+}
 
 
 # ---- Plain words ---------------------------------------------------------------------------------------------------
@@ -245,6 +252,10 @@ def describe_effect(x: ce.Effect) -> str:
         return T(EFFECT_NAMES["clean_house"])
     if k == "clean_yard":
         return T(EFFECT_NAMES["clean_yard"])
+    if k == "presentation":
+        return T("custom_event_library.effect.presentation_other",
+                 "The event's family member dresses in the other style") if x.a else \
+            T("custom_event_library.effect.presentation_own", "The event's family member is back to their own style")
     return k
 
 
@@ -266,6 +277,8 @@ def new_effect(kind: str) -> ce.Effect:
         return ce.Effect("sick", next(iter(SYMPTOM_NAMES)))
     if kind in ("house_mess", "weeds"):
         return ce.Effect(kind, 5)
+    if kind == "presentation":
+        return ce.Effect("presentation", 1)
     return ce.Effect(kind)
 
 
@@ -491,6 +504,8 @@ def effect_line(x: ce.Effect) -> str:
         return f"{key}: {who}"
     if x.kind in ("house_mess", "weeds"):
         return f"{key}: {x.a}"
+    if x.kind == "presentation":
+        return f"{key}: {PRESENTATION_WORDS.get(x.a, 'other')}"
     return f"{key}: yes"
 
 
@@ -514,13 +529,15 @@ def write_event(ev: ce.CustomEvent, newline: str = "\n") -> Written:
                 out.add(f"Choice: {label}", (pi, ci))
             elif len(page.choices) > 1:
                 out.add("Choice:", (pi, ci))          # an empty label among buttons: the check says so
-            explicit = len(c.outcomes) > 1 or any(o.weight != 1 or o.content for o in c.outcomes)
+            explicit = len(c.outcomes) > 1 or any(o.weight != 1 or o.content or o.conditions for o in c.outcomes)
             for oi, o in enumerate(c.outcomes):
                 part = (pi, ci, oi)
                 if explicit:
                     out.add(f"    Outcome: {o.weight}", part)
                     if o.content:
                         out.add("    Content: " + ", ".join(o.content), part)
+                    for cond in o.conditions:
+                        out.add(f"    If: {cond}", part)
                 if canonical(o.result):
                     _text_lines(out, "Result", o.result, part, "    ")
                 if o.next.strip():
@@ -2130,6 +2147,14 @@ class Library:
             self._number_field(1, T("custom_event_library.form.how_many", "How many:"), x.a, set_attr("a"))
             ttk.Label(self.effect_form, text=T(FROM_TO, low=1, high=ce.MAX_MESS)).grid(
                 row=2, column=0, columnspan=2, sticky="w")
+        elif x.kind == "presentation":
+            self._choice_field(1, T("custom_event_library.form.style", "Style:"),
+                               {k: T(v) for k, v in PRESENTATION_NAMES.items()}, x.a, set_attr("a"))
+            ttk.Label(self.effect_form, justify="left", wraplength=460, text=T(
+                "custom_event_library.form.presentation",
+                "Needs Change Sex and Gender Presentation; the recorded sex stays. Without it the change is not "
+                "made, and the outcome says so. Content filter F27.")).grid(row=2, column=0, columnspan=2,
+                                                                          sticky="w")
         else:
             ttk.Label(self.effect_form, text=T("custom_event_library.form.nothing", "Nothing to set.")
                       if x.kind not in WHO_KINDS else "").grid(row=1, column=0, columnspan=2, sticky="w")
