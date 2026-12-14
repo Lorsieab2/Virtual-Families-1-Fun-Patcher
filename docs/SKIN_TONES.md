@@ -25,9 +25,8 @@ The owner's decisions (2026-11-28):
    person's 2nd and 98th percentiles set the reach, and the middle (the lightness that maps to the tone's colour) is
    found by a 24-step search (`middle`, `SkinAnchorSteps`) so that the person's frames, every frame counting alike,
    average the tone's lightness plus `MEAN_ABOVE[tone]` over their solid skin (shares of 128 or more; all when none;
-   on a body sheet only pixels the sprite draws at alpha 128 or more, `SOLID_ALPHA`, `SkinSolidAlpha`: the skin's
-   faint see-through outline, toned since 2026-12-13, never moves the rest of the skin's colour; a head sheet counts
-   every skin pixel, as its masks always had their soft face outline).
+   never the skin's see-through outline, mask value 254, `MASK_OUTLINE`, `SkinOutline`: toned since 2026-12-13, it
+   never moves the rest of the skin's colour).
    A frame with fewer than `FRAME_FULL` (10) counted skin pixels counts in proportion, so a hand at a frame's edge
    does not weigh as much as a whole face. `MEAN_ABOVE` is the same in both Virtual Families games (from -0.017 for
    Porcelain to +0.027 for Dark: the portrait body's own average under the old row median). Every group of heads,
@@ -59,8 +58,8 @@ The owner's decisions (2026-11-30), for the (PREVIEW) release:
    skin (a pixel's height above the row's middle, as a share of the reach above, to the power SHEEN_POWER 0.9) is
    lifted by up to SHEEN_MAX 0.15 lightness (`sheen_gain`, the same on every tone) and up to SHEEN_CHROMA 0.15 more
    chroma; highlights may reach L_CEIL 0.985.
-7. **Soft-edged masks:** the shipped masks stay the current ones (1-bit, built from the workbench's masks: every skin
-   pixel wholly toned, exactly as before). The DLL and `vf1_skin_art.py` also take an 8-bit greyscale mask (a future
+7. **Soft-edged masks:** the shipped masks' skin is 255 (built from the workbench's masks: every skin pixel wholly
+   toned, exactly as before; 8-bit since 2026-12-13, when 254 marks the skin's outline). The DLL and `vf1_skin_art.py` also take an 8-bit greyscale mask (a future
    hand cut with feathered edges), with the Virtual Villagers patcher's rules (its `recolour(..., weights)` and
    `write_tone_sheets`): a pixel's share is `min(255, ceil(mask * 255 / the sprite's own alpha))` (the mask carries
    the sprite's faint outline, which stays wholly toned); a share under 255 gives
@@ -257,14 +256,16 @@ people-drawing primitive to a hooked entry, the tree's helper, AlignVillager or 
 
 ## The masks
 
-`patcher/payload/SkinMasks/<sheet>.png`: 1-bit black and white pictures (white = skin), no game pixel, about 560 KB for
-the 14 sheets, made by `tools/vf1_skin_masks.py` from the workbench's `layers\<sheet>\Skin mask.png`
+`patcher/payload/SkinMasks/<sheet>.png`: 8-bit greyscale pictures (255 = skin, 254 = the skin's see-through outline,
+0 = not skin; 1-bit black and white before 2026-12-13, which the DLL and `vf1_skin_art.py` still read by the PNG's bit
+depth), no game pixel, about 670 KB for the 14 sheets, made by `tools/vf1_skin_masks.py` from the workbench's `layers\<sheet>\Skin mask.png`
 (the owner's workbench: `Documents\VVFP Skin Tones Workbench\VF1`, where its `import` puts the owner's paint:
 white, alpha = skin). After the owner paints: `python tools/vf1_skin_masks.py --workbench "<that folder>"
 --images "<vanilla game>\Images" --write` (add `--soft` to keep feathered edges), then the freshness test
 with `VF1_SKIN_WORKBENCH` set. On 2026-11-30 the workbench as it stood reproduced the shipped masks byte for
 byte (no part-painted pixels). Last of all the tool adds the skin's see-through outline (2026-12-13: the faint
-skin-coloured edge pixels the cut at alpha 128 left untoned; docs/skin-tones/fixing-masks-from-descriptions.md). carrying.png's
+skin-coloured edge pixels the cut at alpha 128 left untoned, as 254: toned, never counted;
+docs/skin-tones/fixing-masks-from-descriptions.md). carrying.png's
 mask is cell 3 only (the tool refuses anything else). An 8-bit greyscale mask (0 not skin .. 255 wholly skin) is read
 too: the soft-edged rule above (decision 7); `--soft` makes one, and its `masks.json` entry then counts its
 `part_skin_pixels`. The DLL decodes them itself (its own inflate, CRC and Adler

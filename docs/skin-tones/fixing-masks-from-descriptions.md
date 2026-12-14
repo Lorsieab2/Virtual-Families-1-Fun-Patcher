@@ -13,7 +13,7 @@ scripts are in the VF2 patcher (`runtime/tools/`).
 | the workbench's `VF1` folder | `layers\<sheet>\Skin mask.png` for each sheet: white, the skin is its ALPHA (the 11-26 colour masks the patcher shipped before this fix) | no (the owner's workbench) |
 | the vanilla game's `Images` folder | the game's own sheets (`male_bodies00.png`, ...), read only | no (game art is never committed) |
 | `tools/skin_masks_from_descriptions.py` | turns the descriptions into fixed masks | yes |
-| `tools/vf1_skin_masks.py`, `tools/skin_mask_rules.py` | the patcher's own tool that builds the shipped masks from a workbench (1-bit; eye whites and old heads; the skin's see-through outline, 2026-12-13) | yes |
+| `tools/vf1_skin_masks.py`, `tools/skin_mask_rules.py` | the patcher's own tool that builds the shipped masks from a workbench (8-bit; eye whites and old heads; the skin's see-through outline, 2026-12-13) | yes |
 | `tools/skin_mask_previews.py` | before/after pictures, difference maps and the containment check | yes |
 | `patcher/vf1_skin_art.py` | the patcher's recolour (`Band`, `share`), used by the previews | yes (unchanged) |
 
@@ -551,13 +551,22 @@ arm is toned; the portrait bodies keep their old average colour).
 
 The outline must not change the colour of the rest of the skin (the VF main PC, 2026-12-13). The recolour counted
 every mask pixel alike in each person's reach and middle, so the darker edge pixels made the rest of a body 3 to 7
-levels lighter. Now, on a body sheet, a pixel the sprite draws under alpha 128 is toned but not counted
-(`vf1_skin_art.Band.counted`, `SOLID_ALPHA`; vf1skin.cpp `Counted`, `SkinSolidAlpha`): every body pixel the masks
-had before was at least that opaque, so a body's counted skin is what it was but for the few outline pixels drawn at
-128 or more. A head sheet counts every skin pixel as before (its masks have had their soft face outline since FACE
-FINISH, and leaving those out moved heads 2 to 5 levels).
+levels lighter. So the masks are 8-bit greyscale pictures now, as Virtual Families 2's: 255 is skin (every pixel the
+1-bit masks had), and an outline pixel is 254 (`MASK_OUTLINE`): toned wholly (the art draws it part see-through, so
+its share is 255) but never counted in its person's percentiles and middle (`vf1_skin_art.Band.counted`; vf1skin.cpp
+`Counted`, `SkinOutline` in `skin_tables.h`). On a head sheet the lips are found, and their cheek taken, as on a mask
+without the outline (an outline pixel is not skin to them: `Band`'s lips, vf1skin.cpp `Lips`; counted as skin there,
+it moved up to 11 lip pixels of a head row). Each person's counted skin is exactly what it was, so every row of every
+sheet tones its old skin and lips exactly as before (checked on all 586 rows the outline touches, Porcelain, Copper
+and Ebony: no pixel moves). An earlier try, leaving out every body pixel the art draws under alpha 128, still moved 47
+rows 1.1 to 2.9 levels (the outline pixels drawn at 128 or more, and every head sheet's).
 
-OUTLINE_COUNTS
+On the workbench of 2026-12-13 it adds 31,450 outline pixels to the 1,891,219 skin pixels of the 14 masks (none
+removed): female bodies 7,892, female actions 5,773, female sitting 4,284, male bodies 3,834, the portrait bodies
+(highrez_bodies_final2) 2,760, male actions 2,286, male sitting 1,565, male heads 1,082 and 559, female heads 663 and
+610, big heads 105 and 36, carrying.png 1. The 14 masks went from 530,109 bytes (1-bit) to 671,265 (8-bit;
+female_bodies00.png, the largest, 140,417 to 169,472); vf1skin.dll keeps a mask a byte a pixel in memory, about 60 MB
+for all 14 (7.4 MB at 1 bit).
 
 ## Steps and commands, in order
 
@@ -575,7 +584,7 @@ folder, and `<WORK>` an empty scratch folder outside the repository.
 
        python tools/skin_masks_from_descriptions.py --game VF1 --workbench "<WB>" --images "<IMAGES>" --out "<WORK>/fixed"
 
-3. Build the shipped masks from the fixed copy with the patcher's own tool (1-bit masks, eye whites and old heads;
+3. Build the shipped masks from the fixed copy with the patcher's own tool (8-bit masks, eye whites and old heads;
    writes `patcher/payload/SkinMasks/*.png` and `masks.json`):
 
        python tools/vf1_skin_masks.py --workbench "<WORK>/fixed" --images "<IMAGES>" --write

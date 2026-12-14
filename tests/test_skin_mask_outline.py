@@ -1,12 +1,14 @@
 """Skin Tones: the skin's see-through outline is skin (the owner, 2026-12-13: every light skin pixel gets toned, except
 eyes, brows, lips and hair).
 
-The workbench's masks carry the art's own alpha, and the shipped 1-bit masks keep a pixel of alpha 128 or more, so the
-faint (alpha 1..254) skin-coloured edge pixels round the arms, legs, hands and faces were left untoned: light dots
-round the skin on a dark tone, with HD off too (the girl's green striped dress, highrez_bodies_final2 row 8, column 1:
-the arm's outer outline and its inner edge by the dress).  tools/vf1_skin_masks.py's outline_skin() adds them, last of
-all, on every sheet.  The unit tests need nothing; the shipped-mask tests need VF1_VANILLA_DIR (a copy of the vanilla
-game, only read) and skip without it."""
+The workbench's masks carry the art's own alpha, and the 1-bit masks shipped before kept a pixel of alpha 128 or more,
+so the faint (alpha 1..254) skin-coloured edge pixels round the arms, legs, hands and faces were left untoned: light
+dots round the skin on a dark tone, with HD off too (the girl's green striped dress, highrez_bodies_final2 row 8,
+column 1: the arm's outer outline and its inner edge by the dress).  tools/vf1_skin_masks.py's outline_skin() adds
+them, last of all, on every sheet, as MASK_OUTLINE (254) in the 8-bit masks: toned wholly, but never counted in a
+person's colour (the VF main PC, 2026-12-13: the outline must not change the colour of the rest of the skin), by
+patcher/vf1_skin_art.py's Band.counted and vf1skin.dll's Counted alike.  The unit tests need nothing; the
+shipped-mask tests need VF1_VANILLA_DIR (a copy of the vanilla game, only read) and skip without it."""
 from __future__ import annotations
 
 import sys
@@ -111,8 +113,13 @@ def test_the_outline_is_deterministic():
 def _load(vanilla_dir, name):
     Image.MAX_IMAGE_PIXELS = None
     art = np.array(Image.open(vanilla_dir / "Images" / name).convert("RGBA"))
+    return art, _values(name) > 0
+
+
+def _values(name):
+    """The shipped mask of sheet `name`, 0..255 a pixel (numpy, the sheet's shape)."""
     w, h, rows = M.read_mask_values((MASKS / name).read_bytes())
-    return art, np.frombuffer(b"".join(rows), np.uint8).reshape(h, w) > 0
+    return np.frombuffer(b"".join(rows), np.uint8).reshape(h, w)
 
 
 def untoned_outline(vanilla_dir, name):
@@ -129,7 +136,8 @@ def untoned_outline(vanilla_dir, name):
 def test_no_skin_coloured_outline_pixel_is_left_untoned(vanilla_dir, name):
     """No part see-through pixel that touches the toned skin and has the skin's colour (outline_candidates: the
     skin's hue, no darker than its darkest shading, nearer the skin's colours round it than any other's) is left out
-    of a shipped mask.  The masks before 2026-12-13 left 10,000s (highrez_bodies_final2 alone 2,760)."""
+    of a shipped mask.  The masks before 2026-12-13 left 31,450 in all after the outline's every pass
+    (highrez_bodies_final2 alone 2,760)."""
     left = untoned_outline(vanilla_dir, name)
     ys, xs = np.nonzero(left)
     assert not left.any(), f"{name}: {len(ys)} untoned, e.g. {list(zip(xs.tolist(), ys.tolist()))[:10]} (x, y)"
@@ -145,25 +153,35 @@ DRESS_INNER_EDGE = [(103, 65), (103, 66), (103, 67), (103, 70), (103, 71), (103,
                     (105, 77)]
 
 
+def test_the_dress_arms_faint_outline_is_in_the_mask_as_the_outline():
+    values = _values("highrez_bodies_final2.png")
+    x0, y0 = DRESS_CELL
+    assert [values[y0 + y, x0 + x] for x, y in DRESS_OUTLINE + DRESS_INNER_EDGE] == \
+        [M.MASK_OUTLINE] * len(DRESS_OUTLINE + DRESS_INNER_EDGE)
+    assert not values[y0 + 66, x0 + 100] and not values[y0 + 75, x0 + 101]     # the dress stays the game's own
+
+
 def test_the_dress_arms_faint_outline_is_toned(vanilla_dir):
+    import vf1_skin_art as A
     art, mask = _load(vanilla_dir, "highrez_bodies_final2.png")
     x0, y0 = DRESS_CELL
     for x, y in DRESS_OUTLINE + DRESS_INNER_EDGE:
         assert 0 < art[y0 + y, x0 + x, 3] < 255, (x, y)            # see-through on the art
         assert mask[y0 + y, x0 + x], (x, y)
+        assert A.share(M.MASK_OUTLINE, int(art[y0 + y, x0 + x, 3])) == 255, (x, y)   # wholly toned
     assert tuple(art[y0 + 66, x0 + 103, :3]) == (255, 229, 152)     # the two light ones the owner saw
     assert tuple(art[y0 + 75, x0 + 104, :3]) == (255, 235, 156)
     # the dress beside the arm and its straps stay the game's own
     assert not mask[y0 + 66, x0 + 100] and not mask[y0 + 75, x0 + 101]
 
 
-# ---- the recolour: a body's faint edge is toned but never counted ------------------------------------------------
+# ---- the recolour: the outline is toned but never counted -------------------------------------------------------
 # The VF main PC, 2026-12-13: adding the faint edge pixels must not change the colour of the rest of the skin.  The
-# person's percentiles and middle (patcher/vf1_skin_art.py Band.counted, vf1skin.cpp Counted) leave out a body
-# sheet's pixel the sprite draws under SOLID_ALPHA; a head sheet counts every skin pixel, as before.
+# person's percentiles and middle (patcher/vf1_skin_art.py Band.counted, vf1skin.cpp Counted) leave out a pixel the
+# mask marks MASK_OUTLINE, on every sheet.
 
 def _band(faint: bool):
-    """One 6 x 4 picture: 16 opaque skin pixels of four lightnesses, and with `faint` 8 dark see-through edge pixels."""
+    """One 6 x 4 picture: 16 opaque skin pixels of four lightnesses, and with `faint` 6 dark see-through edge pixels."""
     rows = [[(236, 190, 150, 255)] * 6, [(214, 168, 128, 255)] * 6, [(250, 214, 176, 255)] * 6,
             [(140, 100, 66, 40 if faint else 0)] * 6]
     rows[0][0] = rows[0][5] = rows[1][0] = rows[1][5] = (180, 132, 94, 255)
@@ -172,33 +190,95 @@ def _band(faint: bool):
     return data, members
 
 
+@pytest.mark.parametrize("lips", (False, True))
 @pytest.mark.parametrize("tone", (1, 5, 10))
-def test_a_bodys_faint_edge_is_toned_but_never_moves_the_rest_of_the_skin(tone):
+def test_the_outline_is_toned_but_never_moves_the_rest_of_the_skin(tone, lips):
     import vf1_skin_art as A
     data0, members0 = _band(False)
     data1, members1 = _band(True)
-    before = A.Band(data0, members0, None, 6, 6, 1, False).toned(tone)
-    after = A.Band(data1, members1, None, 6, 6, 1, False).toned(tone)
-    assert len(members1) == len(members0) + 6
+    edge = sorted(set(members1) - set(members0))
+    before = A.Band(data0, members0, None, 6, 6, 1, lips).toned(tone)
+    after = A.Band(data1, members1, None, 6, 6, 1, lips, edge).toned(tone)
+    assert len(edge) == 6
     assert all(after[i] == before[i] for i in members0)            # the rest of the skin: exactly as it was
-    assert all(i in after for i in members1)                        # and the faint edge is toned
-    head = A.Band(data1, members1, None, 6, 6, 1, True)             # a head sheet counts every skin pixel
-    assert len(head.cells[0][3]) > len(A.Band(data1, members1, None, 6, 6, 1, False).cells[0][3])
+    assert all(after[i] != tuple(data1[4 * i:4 * i + 3]) for i in edge)     # and the faint edge is toned
+    counted = A.Band(data1, members1, None, 6, 6, 1, lips).toned(tone)      # counted, it would move the rest
+    assert any(counted[i] != before[i] for i in members0)
+
+
+def test_an_old_1_bit_mask_counts_and_tones_exactly_as_before():
+    """A 1-bit mask (every mask shipped before 2026-12-13) reads as 0 and 255 and holds no outline; the same skin in an
+    8-bit mask with the outline added counts exactly the same pixels (the person's reach, middle weights and frames)
+    and tones them the same."""
+    import vf1_skin_art as A
+    data, members = _band(True)
+    old_values = np.array([0 if data[4 * i + 3] in (0, 40) else 255 for i in range(24)], np.uint8).reshape(4, 6)
+    new_values = old_values.copy()
+    new_values[3] = M.MASK_OUTLINE
+    old_png = M.mask_png([bytes(r) for r in np.packbits(old_values > 0, axis=1)], 6)
+    new_png = M.mask_png([bytes(r) for r in new_values], 6, 8)
+    assert old_png[24] == 1 and new_png[24] == 8
+    bands = []
+    for png in (old_png, new_png):
+        w, h, rows = A.read_mask(png)
+        sheet = A.pi.Image(w, h, bytearray(data))
+        bands.append(A.band_of(sheet, rows, 0, h, 1, 1)[1])
+    old, new = bands
+    assert set(b"".join(A.read_mask(old_png)[2])) == {0, 255} and not old.outline
+    assert new.outline == frozenset(range(18, 24))
+    assert [c[1:] for c in new.cells] == [c[1:] for c in old.cells]         # lo, hi, counted, frames: identical
+    for tone in range(1, 11):
+        toned = new.toned(tone)
+        assert {i: toned[i] for i in old.colours} == old.toned(tone)
 
 
 def test_the_dll_counts_as_the_recolour_does():
-    """vf1skin.cpp's Counted is Band.counted: the share and, on a body sheet, the sprite's alpha; the person's frames,
-    colours' counts and middle weights all use it, and skin_tables.h holds SOLID_ALPHA (tools/vf1_skin_tables.py)."""
+    """vf1skin.cpp's Counted is Band.counted: the share, and not MASK_OUTLINE; the person's frames, colours' counts and
+    middle weights all use it; a 1-bit mask's value is 0 or 255 (it holds no outline); skin_tables.h holds SkinOutline
+    (tools/vf1_skin_tables.py)."""
     import re
     import vf1_skin_art as A
     cpp = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
-    assert re.search(r"static bool Counted\(unsigned part, unsigned alpha, bool head\) \{\s*"
-                     r"return part >= SkinSolidShare && \(head \|\| alpha >= SkinSolidAlpha\);", cpp)
+    assert re.search(r"static bool Counted\(unsigned mask, unsigned part\) \{\s*"
+                     r"return part >= SkinSolidShare && mask != SkinOutline;", cpp)
     tone_cells = cpp[cpp.index("static bool ToneCells("):cpp.index("static SdlSurface *MakeRow(")]
-    assert "const bool head = SkinColumns[i].lips;" in tone_cells
-    assert tone_cells.count("Counted(part, alpha, head)") == 3 and "part >= SkinSolidShare" not in tone_cells
+    assert tone_cells.count("Counted(m, part)") == 3 and "part >= SkinSolidShare" not in tone_cells
+    assert tone_cells.count("const unsigned part = Share(m, ") == 2
+    assert "return (row[x >> 3] >> (7 - (x & 7))) & 1 ? 255u : 0u;" in cpp          # a 1-bit mask: 0 or 255
+    assert "if (s.depth == 8) return row[x];" in cpp                                 # the format: the bit depth
     tables = (ROOT / "native" / "vf1skin" / "skin_tables.h").read_text(encoding="utf-8")
-    assert f"SkinSolidAlpha = {A.SOLID_ALPHA};" in tables and A.SOLID_ALPHA == 128
+    assert f"SkinOutline = {A.MASK_OUTLINE};" in tables and A.MASK_OUTLINE == M.MASK_OUTLINE == 254
+    lips = cpp[cpp.index("static void Lips("):]
+    lips = lips[:lips.index("\n}\n")]
+    assert "const unsigned m = MaskValue(s, skin, x), part = m == SkinOutline ? 0 : Share(m, alpha);" in lips
+    assert lips.count("Share(") == 1                                  # the outline is not skin to the lips
+
+
+# ---- the lips: found, and their cheek taken, as on a mask without the outline ----------------------------------------
+
+# (sheet, row): head rows whose outline reaches their lips' search and cheek (female_heads00 row 21 moved 11 lip pixels
+# on Ebony, female_heads10 row 37 four on Porcelain and five on Ebony, before the lips left the outline out)
+LIP_ROWS = (("female_heads00.png", 21), ("female_heads10.png", 37))
+
+
+@pytest.mark.parametrize("tone", [1, 5, 10])
+@pytest.mark.parametrize("name,row", LIP_ROWS)
+def test_the_outline_never_moves_the_lips_or_the_skin_of_a_head(vanilla_dir, name, row, tone):
+    """Every pixel the recolour tones on the mask without its outline (the skin and the lips) is toned exactly the
+    same with it."""
+    import vf1_skin_art as A
+    art, _mask = _load(vanilla_dir, name)
+    w, h, rows = A.read_mask((MASKS / name).read_bytes())
+    nrows = next(n for sheet, _i, _p, n in M.SHEETS if sheet == name)
+    ch, columns, people = h // nrows, A.COLUMNS[name], A.PEOPLE_ACROSS[name]
+    assert name in A.LIP_SHEETS
+    sheet = A.pi.Image(art.shape[1], art.shape[0], bytearray(np.ascontiguousarray(art).tobytes()))
+    band, skin = A.band_of(sheet, rows, row * ch, ch, columns, people, lips=True)
+    assert skin.outline
+    keep = [i for i in skin.colours if i not in skin.outline]
+    old = A.Band(band.data, keep, skin.weights, band.width, sheet.width // columns, people, True).toned(tone)
+    new = skin.toned(tone)
+    assert {i: new.get(i) for i in old} == old
 
 
 # highrez_bodies_final2 rows 3, 8 and 20: each body's average toned colour (r, g, b) over its skin, as the masks and the
@@ -218,17 +298,17 @@ OLD_AVERAGE = {
 
 @pytest.mark.parametrize("row,tone", sorted(OLD_AVERAGE))
 def test_the_portrait_bodies_keep_their_old_average_colour(vanilla_dir, row, tone):
-    """With the outline toned, each body's skin (the pixels drawn at least SOLID_ALPHA opaque: every one the masks
-    toned before) averages its old colour within one level: the faint edge leaves the rest of the skin as it was."""
+    """With the outline toned, each body's skin but the outline (every pixel the masks toned before) averages its old
+    colour: the same to the pin's rounding (the main PC asked for within one level)."""
     import vf1_skin_art as A
     name = "highrez_bodies_final2.png"
-    art, mask = _load(vanilla_dir, name)
+    art, _mask = _load(vanilla_dir, name)
+    w, h, rows = A.read_mask((MASKS / name).read_bytes())
     cell = art.shape[1] // 2
-    band = art[row * cell:(row + 1) * cell]
-    data = np.ascontiguousarray(band).tobytes()
-    members = np.flatnonzero(mask[row * cell:(row + 1) * cell] & (band[..., 3] > 0)).tolist()
-    toned = A.Band(data, members, None, art.shape[1], cell, 2, False).toned(tone)
+    sheet = A.pi.Image(art.shape[1], art.shape[0], bytearray(np.ascontiguousarray(art).tobytes()))
+    band, skin = A.band_of(sheet, rows, row * cell, cell, 2, 2)
+    toned = skin.toned(tone)
     for person, old in enumerate(OLD_AVERAGE[(row, tone)]):
-        mine = [i for i in members if (i % art.shape[1]) // cell == person and data[4 * i + 3] >= A.SOLID_ALPHA]
+        mine = [i for i in skin.colours if (i % w) // cell == person and i not in skin.outline]
         now = np.mean([toned[i] for i in mine], 0)
-        assert np.abs(now - np.array(old)).max() <= 1.0, (person, tuple(np.round(now, 2)), old)
+        assert np.abs(now - np.array(old)).max() <= 0.006, (person, tuple(np.round(now, 2)), old)

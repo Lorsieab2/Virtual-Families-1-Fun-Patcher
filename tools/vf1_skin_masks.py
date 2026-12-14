@@ -4,15 +4,18 @@ one to the game sheet it was made from.
 
     vf1_skin_masks.py --workbench "<Skin Tones Workbench>\\VF1" --images "<vanilla game>\\Images" [--soft] [--write]
 
-A mask holds NO game pixel: it is a 1-bit black and white PNG, white where the sheet of people has bare skin and black
-everywhere else (the workbench's "layers\\<sheet>\\Skin mask.png", solid where it is skin). The held baby is the only
+A mask holds NO game pixel: it is an 8-bit greyscale PNG (since 2026-12-13; 1-bit black and white before), 255 where
+the sheet of people has bare skin (the workbench's "layers\\<sheet>\\Skin mask.png", solid where it is skin), MASK_OUTLINE
+(254) on the skin's see-through outline (below) and 0 everywhere else; vf1skin.dll and patcher/vf1_skin_art.py still
+read a 1-bit mask, by its bit depth. The held baby is the only
 part of carrying.png that is toned: its mask is cell 3 only, and this tool refuses a workbench mask with skin anywhere
 else on that sheet.
 
 --soft keeps a hand-cut mask's soft edges (feathered cuts, like the Virtual Villagers patcher's): the mask's alpha
-becomes an 8-bit greyscale picture (0 not skin .. 255 wholly skin) wherever it has a part-painted pixel, and
-vf1skin.dll gives such a pixel that share of the tone over the game's own colour (patcher/vf1_skin_art.py share()).
-Without it (the shipped masks, the owner, 2026-11-30) every pixel of alpha 128 or more is skin, the rest not.
+becomes the mask's value (0 not skin .. 255 wholly skin; 255 where it is the art's own alpha or more, which is the
+same share, and 253 for 254) wherever it has a part-painted pixel, and vf1skin.dll gives such a pixel that share of
+the tone over the game's own colour (patcher/vf1_skin_art.py share()). Without it (the shipped masks, the owner,
+2026-11-30) every pixel of alpha 128 or more is skin, the rest not.
 
 Last, the head sheets follow the automatic rules of tools/skin_mask_rules.py (the Virtual Villagers patcher's, the
 owner 2026-12-03): eye whites are never skin, and an old head's mask follows its young head's. They only remove skin,
@@ -22,8 +25,10 @@ Last of all, on every sheet, the skin's see-through outline is skin (outline_ski
 light skin pixel gets toned, except eyes, brows, lips and hair). The workbench's mask carries the art's own alpha, so
 the cut at 128 left out the faint (alpha 1..254) skin-coloured edge pixels round every arm, leg, hand and face: light
 dots on a dark tone. An edge pixel that touches the skin, is on the skin's hue, no darker than its darkest shading,
-and nearer to the skin's colours round it than to the cloth's, hair's, eyes' or lips' is added, as a whole pixel. It
-only adds skin, and is deterministic too.
+and nearer to the skin's colours round it than to the cloth's, hair's, eyes' or lips' is added as MASK_OUTLINE: toned
+wholly (the art draws it part see-through, so its share is 255) but never counted in a person's colour (vf1skin.dll's
+Counted, vf1_skin_art.Band.counted), so the rest of the skin keeps its colour exactly (the VF main PC, 2026-12-13).
+It only adds skin, and is deterministic too.
 
 The header (native/vf1skin/skin_masks.h) gives vf1skin.dll, for each sheet: the game's image id and which of its files
 (heads and big heads are grids of two files), the sheet's width and height, and the size and FNV-1a 64 of the vanilla
@@ -64,6 +69,7 @@ CARRYING_COLUMNS = 13
 BABY_CELL = 3                 # carried-items draw 0x48A100: cell 3 is the held baby (pushes 3 at 0x48A159)
 # THE SKIN'S SEE-THROUGH OUTLINE (outline_skin; the owner, 2026-12-13: every light skin pixel gets toned, except eyes,
 # brows, lips and hair)
+MASK_OUTLINE = 254            # the outline's mask value: toned, never counted (vf1_skin_art.MASK_OUTLINE)
 OUTLINE_REACH = 3             # the colours an outline pixel is weighed against: opaque pixels this near, in its cell
 OUTLINE_OPAQUE = 128          # ... an art alpha of this or more (an outline pixel's own colour is too faint to count)
 OUTLINE_HUE = 40.0            # it is on the skin's hue: this near (OKLab degrees) the cell's opaque skin's median hue
@@ -321,26 +327,35 @@ def build(workbench: Path, images: Path, soft: bool = False) -> dict[str, bytes]
             allowed = ~untoned[stem]
         art = arts[stem] if stem in arts else np.array(Image.open(images / name).convert("RGBA"))
         outline = outline_skin(art, skin, cell_w, cell_h, head, allowed) & ~skin
+        values = mask_values(values, art[..., 3], outline)
         del art
-        values = np.where(outline, 255, values).astype(np.uint8)
         skin |= outline
-        part_skin = int(((values > 0) & (values < 255)).sum())
-        if part_skin:                                   # a soft-edged mask: one byte a pixel
-            png = mask_png([bytes(r) for r in values], sw, 8)
-        else:
-            packed = np.packbits(skin, axis=1)          # MSB first, as PNG keeps 1-bit pixels
-            png = mask_png([bytes(r) for r in packed], sw)
+        part_skin = int(((values > 0) & (values < MASK_OUTLINE)).sum())
+        png = mask_png([bytes(r) for r in values], sw, 8)           # one byte a pixel
         files[name] = png
         entry = {"sheet": name, "image": image, "part": part, "width": sw, "height": sh, "rows": rows,
                  "sheet_size": len(sheet_bytes), "sheet_fnv1a64": f"{fnv1a64(sheet_bytes):016x}",
                  "sheet_sha256": hashlib.sha256(sheet_bytes).hexdigest(),
-                 "mask_sha256": hashlib.sha256(png).hexdigest(), "skin_pixels": int(skin.sum())}
+                 "mask_sha256": hashlib.sha256(png).hexdigest(), "skin_pixels": int(skin.sum()),
+                 "outline_pixels": int(outline.sum())}
         if part_skin:
             entry["part_skin_pixels"] = part_skin
         table.append(entry)
     files["masks.json"] = (json.dumps({"game": GAME_TITLE, "masks": table}, indent=1) + "\n").encode()
     files["skin_masks.h"] = render_header(table).encode()
     return files
+
+
+def mask_values(values, art_alpha, outline):
+    """A shipped mask's values (numpy uint8) from the workbench's (0..255), the art's own alpha and the outline (bool,
+    never painted): 255 where the value is at least the art's alpha (the same share of the tone), the value where it is
+    less (a part share; 254 becomes 253), MASK_OUTLINE on the outline, 0 elsewhere."""
+    import numpy as np
+    out = np.where(values >= art_alpha, 255, values).astype(np.uint8)
+    out[values == 0] = 0
+    out[out == MASK_OUTLINE] = MASK_OUTLINE - 1
+    out[outline & (values == 0)] = MASK_OUTLINE
+    return out
 
 
 def render_header(table) -> str:
