@@ -49,6 +49,7 @@ struct ReviveCallHook { unsigned site; unsigned target; };
 #define REV_VILLAGER_MANAGER 0x5B8898u
 #define REV_VILLAGER_NAME 0x2A44u
 #define REV_VILLAGER_NAME_LEN 0x19u
+#define REV_VILLAGER_PREGNANT 0x2AF8u
 #define REV_VILLAGER_PRESENT 0x13574u
 #define REV_VILLAGER_SKILLS 0x2B6Cu
 #define REV_VILLAGER_SKILLS_SIZE 0x10u

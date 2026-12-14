@@ -361,6 +361,20 @@ def test_transparency_log_is_current_and_names_every_setting():
         assert f"{setting_id} [{state}]" in text and label in text and description in text
 
 
+def test_transparency_log_describes_the_hd_art_install():
+    """HD Graphics' install: the HDScale line and its file, what "HD Art\\<k>x" holds (listing.json, index.txt, the
+    checked PNGs, the BC3 .dds, the stitched and tile files), where the art comes from, and what Disabled or unticking
+    removes."""
+    text = " ".join(vp.transparency_log_text(json.loads(MANIFEST.read_text(encoding="utf-8"))).split())
+    hd_art = vp.HD_ART_REL.replace("/", "\\")
+    for words in ("HDScale=2 or HDScale=4", "no HDScale line when HD Graphics is Disabled",
+                  f"{hd_art}\\2x or \\4x", f'"{vp.BUNDLE_FOLDER}\\hd_art\\<k>x"', "listing.json", "index.txt",
+                  ".dds", "made when the patcher was built", "<name>.tile<row>_<column>.png",
+                  vp.HD_ART_TEXT_REL.replace("/", "\\"), f"removes {hd_art}\\2x and \\4x",
+                  "HD Art is not in the run's backup"):
+        assert words in text, words
+
+
 def test_transparency_log_lists_setting_files(tmp_path):
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest["settings"].append({"id": "Extra", "label": "Extra Art", "requires": ["CheatUpgrades"],

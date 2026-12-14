@@ -2168,8 +2168,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallComputerFiftyFifty();
     gClampResources = SettingOn(L"ClampMoneyAndFood", true);
     gOlderPregnancies = SettingOn(L"AllowOlderPregnancies", true);
-    if (gOlderPregnancies || SettingOn(L"CheatUpgrades", true))
-        InstallChanceHook();
+    InstallChanceHook(gOlderPregnancies || SettingOn(L"CheatUpgrades", true));  // always: one pregnancy per house
     if (gOlderPregnancies || gPrivateRomantic)
         InstallCooldownRule();
     if (gOlderPregnancies)  // VF2: Next Generation at 60 is part of Allow Older Pregnancies

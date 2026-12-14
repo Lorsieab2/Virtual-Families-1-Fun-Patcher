@@ -40,7 +40,8 @@ repair)", listed by Restore Saves):
       form. Lines are only added; nothing in the file is changed.
     * Reset values the game cannot hold: a value outside the range the game's own setter keeps it in is set to the
       nearest end of that range (a negative to 0, as the game clamps). Only the save the game loads, slot N, is
-      written; its Children, Revive and Skin Tones files are re-matched to it (vf1_genealogy.children_rekeys).
+      written; its Children, Revive, Skin Tones, Event Mail and Time Skip files are re-matched to it
+      (vf1_genealogy.children_rekeys).
     * Restore names the Details screen cut short (the Virtual Villagers patcher's src/vv_cut_names.py; vf1_cut_names):
       a living family member's name the original game's Details screen cut ("Bartholomew Christopher" became
       "Bartholomew") gets back the whole name the Family History log keeps for the same head, body and sex, when the
