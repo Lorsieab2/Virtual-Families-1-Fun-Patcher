@@ -839,7 +839,8 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
     def revive(data: bytes, renames: dict, whole) -> bytes:
         return rename_revive_file(data, renames, whole_renames, whole)
     for sub, fix in ((gen.CHILDREN_FOLDER, children), (gen.REVIVE_FOLDER, revive),
-                     (gen.SKIN_FOLDER, rename_skin_file)):
+                     (gen.SKIN_FOLDER, rename_skin_file), (gen.TIME_SKIP_FOLDER, None),
+                     (gen.EVENT_MAIL_FOLDER, None)):
         for extra in GENERATIONS:
             path = folder / sub / f"{save_format.SAVE_PREFIX}{slot + extra}.ldw.dat"
             try:

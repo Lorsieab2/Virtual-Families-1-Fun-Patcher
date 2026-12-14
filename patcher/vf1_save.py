@@ -534,4 +534,12 @@ def file_owner(relative) -> tuple[int, str] | None:
                 kind = "unreadable event mail file" if ".unreadable-" in name.lower() else "event mail file"
                 return owner[0], f"{kind} ({owner[1]})"
         return None
+    if parts == [PATCHER_DATA.casefold(), "time skip"]:   # vf1fun time_skip.inc: the time skip under way at the save
+        m = _CHILDREN.match(name)
+        if m:
+            owner = slot_of_save_number(int(m.group(1)))
+            if owner and owner[0] >= 1:
+                kind = "unreadable time skip file" if ".unreadable-" in name.lower() else "time skip file"
+                return owner[0], f"{kind} ({owner[1]})"
+        return None
     return None

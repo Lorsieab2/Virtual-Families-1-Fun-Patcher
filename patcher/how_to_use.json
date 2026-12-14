@@ -799,7 +799,7 @@
       "guide": [
         "Copies a family into another slot under a new name; the family you copy is not changed. Quit the game first, from its own menu.",
         "Pick the family, a slot and a new name (1 to 300 characters), then Copy and answer Yes. Return and Escape answer No.",
-        "Its Family History log (with a record of the copy), Family Tree, extra children and outfit pictures go along; old log files keep their old name.",
+        "Its Family History log (with a record of the copy), Family Tree, extra children and outfit pictures go along; old log files keep their old name. A time skip under way stays behind.",
         "Saves are backed up first (\"before copy\" or \"before move\"), so Restore Saves can undo it.",
         "A slot with no save file is empty, even if the menu still showed a name. A family in the slot is replaced only after Yes; its files go to Backups, never deleted.",
         "Choose Move to move the family itself, keeping its name, with all its files; its old slot is left empty. You see every file before saying Yes.",
@@ -865,11 +865,11 @@
         "Quit the game first, then pick the save folder and the family; the logs are checked. Only what can be put right safely is offered; Check Saves & Logs lists everything else.",
         "Tick what to do, then Repair. Your saves are backed up first, as \"Backup <date> (before repair)\", so it can be undone with Restore Saves.",
         "Repairs: end cut-off records, set damaged data files aside (never deleted), restore long names the logs prove, and put values the game cannot hold back in its range.",
-        "Restore names the original Details screen cut short, and number duplicate names (Soda I, Soda II...): ticked when found, in the save and every log.",
-        "Give last names to everyone in the family tree (off until ticked): anyone with no last name, alive or dead, gets one by the Last Names rules, everywhere.",
+        "Restore names the Details screen cut short and number duplicate names (Soda I, Soda II...), ticked when found; Give last names (off until ticked) gives one to anyone in the family tree who has none.",
         "Add renamed records: someone a backup or an older copy of the save proves was renamed (same looks, voice and parents; nobody else it could be) gets a record, marked as recorded afterwards.",
         "Add death and revive records: someone the Family Tree shows dead with no Death record gets one, marked as recorded afterwards; those who died with no Revive record get one (this family only).",
-        "Every kind is listed; one with nothing to do is grayed out. A long list shows 8 lines; Show the list... shows it all. Backups... and Game speed... open those windows."
+        "Answer the questions... asks the read-only reconciliation's questions: any answer but \"Don't know\" is kept and not asked again. Answers change nothing in the save or the logs.",
+        "Every kind is listed; one with nothing to do is grayed out; Show the list... shows a long list. Answered questions... changes or clears an answer. Backups... and Game speed... open those windows."
       ]
     },
     "check_logs_automatically": {

@@ -593,3 +593,151 @@ def test_the_reconciliation_report_is_left_out_of_a_copy(save):
     assert report.relative_to(save) in result.left_out
     assert report.read_bytes() == b"Save 1: Smith\r\n"                  # the source's is only read
     assert (save / rf.LOGS_ROOT / "Save 4" / "Logs" / "Family History" / "Family History 1.txt").is_file()
+
+
+# ------------------------------------------------------------------ Choose Time Skip Amount's files
+
+TIME_SKIP = f"{DATA}/Time Skip"
+
+
+def time_skip_file(save: bytes, total: int = 0, done: int = 0, charged: bool = False) -> bytes:
+    """A Time Skip file as vf1fun's time_skip.inc writes it (TimeSkipEncode): 56 bytes, "VF1TSKIP", version 1, its
+    size, the save's FNV-1a 64 (+16) and size (+32), the years asked for (+24; 0: no skip under way), the years done
+    (+28), the years left (+36), charged (+40), and the FNV-1a 64 of every byte before it."""
+    import struct
+    out = bytearray(56)
+    out[:8] = b"VF1TSKIP"
+    struct.pack_into("<IIQII", out, 8, 1, 56, gen.fnv1a64(save), total, done)
+    struct.pack_into("<III", out, 32, len(save), total - done, 1 if charged else 0)
+    struct.pack_into("<Q", out, 48, gen.fnv1a64(bytes(out[:48])))
+    return bytes(out)
+
+
+def put_time_skips(folder: Path) -> dict[str, bytes]:
+    """Save 1's Time Skip files: its save's (a skip under way, 6 of 20 years lived, paid), one keyed to its older
+    save 21 (a skip saved before its first step) and one to 41 (no skip under way: an empty record), and one vf1fun
+    set aside; and one a deleted family left in Save 4."""
+    files = {
+        "Virtual Families1.ldw.dat": time_skip_file((folder / "Virtual Families1.ldw").read_bytes(), 20, 6, True),
+        "Virtual Families21.ldw.dat": time_skip_file((folder / "Virtual Families21.ldw").read_bytes(), 9),
+        "Virtual Families41.ldw.dat": time_skip_file((folder / "Virtual Families41.ldw").read_bytes()),
+        "Virtual Families1.ldw.unreadable-1.dat": b"set aside",
+        "Virtual Families4.ldw.dat": time_skip_file(b"a deleted family's save", 3),
+    }
+    (folder / TIME_SKIP).mkdir(parents=True, exist_ok=True)
+    for name, data in files.items():
+        (folder / TIME_SKIP / name).write_bytes(data)
+    return {f"{TIME_SKIP}/{name}": data for name, data in files.items()}
+
+
+def test_time_skip_files_are_the_slots():
+    for n, role in ((3, "save"), (23, "backup 1"), (43, "backup 2")):
+        assert vs.file_owner(f"{TIME_SKIP}/Virtual Families{n}.ldw.dat") == (3, f"time skip file ({role})")
+    assert vs.file_owner(f"{TIME_SKIP}/Virtual Families3.ldw.unreadable-2.dat") == (3, "unreadable time skip file (save)")
+    assert vs.file_owner(f"{TIME_SKIP}/Virtual Families0.ldw.dat") is None
+    assert vs.file_owner(f"{TIME_SKIP}/notes.txt") is None
+
+
+def test_a_time_skip_file_says_whether_a_skip_is_under_way():
+    save = b"a save"
+    assert cs.time_skip_under_way(time_skip_file(save, 20, 6, True)) == (20, 6, True)
+    assert cs.time_skip_under_way(time_skip_file(save, 9)) == (9, 0, False)       # saved before its first step
+    assert cs.time_skip_under_way(time_skip_file(save)) is None                    # an empty record: none
+    damaged = bytearray(time_skip_file(save, 20, 6, True))
+    damaged[30] ^= 1
+    assert cs.time_skip_under_way(bytes(damaged)) is None                          # the checksum fails
+    assert cs.time_skip_under_way(time_skip_file(save, 20, 6, False)) is None      # years done but never charged
+    assert cs.time_skip_under_way(time_skip_file(save, 73)) is None                # past the 72 years
+    assert cs.time_skip_under_way(time_skip_file(save, 20, 6, True)[:-1]) is None
+
+
+def test_the_time_skip_files_are_in_the_slot_file_set(save):
+    put_time_skips(save)
+    files = {p.as_posix() for p in cs.slot_files(save, 1)}
+    assert {f"{TIME_SKIP}/Virtual Families{n}.ldw.dat" for n in (1, 21, 41)} <= files
+    assert f"{TIME_SKIP}/Virtual Families1.ldw.unreadable-1.dat" in files
+    assert f"{TIME_SKIP}/Virtual Families4.ldw.dat" not in files
+    assert {p.as_posix() for p in cs.leftovers(save, 4)} >= {f"{TIME_SKIP}/Virtual Families4.ldw.dat"}
+
+
+def test_a_time_skip_under_way_is_left_out_of_a_copy_and_listed(save):
+    """A time skip under way was paid for once (time_skip.inc: charged with its first step) and goes on when its save
+    is loaded: a copy that carried it would be a second, unpaid time skip, so Copy leaves it out, as it leaves the
+    paid-for Event Mail out, and lists it for its report. A file with no skip under way, and one vf1fun set aside,
+    are copied as they are, as the other sidecars; a deleted family's file in the target is set aside."""
+    files = put_time_skips(save)
+    result = cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    left = {f"{TIME_SKIP}/Virtual Families1.ldw.dat", f"{TIME_SKIP}/Virtual Families21.ldw.dat"}
+    assert {(t.path.as_posix(), t.years, t.done, t.paid) for t in result.time_skips} == {
+        (f"{TIME_SKIP}/Virtual Families1.ldw.dat", 20, 6, True),
+        (f"{TIME_SKIP}/Virtual Families21.ldw.dat", 9, 0, False)}
+    assert left <= {p.as_posix() for p in result.left_out}
+    after = tree_of(save)
+    assert f"{TIME_SKIP}/Virtual Families4.ldw.dat" not in after and f"{TIME_SKIP}/Virtual Families24.ldw.dat" not in after
+    assert after[f"{TIME_SKIP}/Virtual Families44.ldw.dat"] == files[f"{TIME_SKIP}/Virtual Families41.ldw.dat"]
+    assert after[f"{TIME_SKIP}/Virtual Families4.ldw.unreadable-1.dat"] == b"set aside"
+    for key, data in files.items():                                         # the source's are only read
+        if "Families4." not in key:
+            assert after[key] == data, key
+    aside = result.aside_folder / TIME_SKIP / "Virtual Families4.ldw.dat"
+    assert aside.read_bytes() == files[f"{TIME_SKIP}/Virtual Families4.ldw.dat"]
+
+
+def test_a_copy_with_no_time_skip_under_way_lists_none(save):
+    result = cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    assert result.time_skips == []
+
+
+def _resummed(data: bytearray) -> bytes:
+    import struct
+    struct.pack_into("<Q", data, 48, gen.fnv1a64(bytes(data[:48])))
+    return bytes(data)
+
+
+def test_a_time_skip_file_names_its_save_and_follows_a_tool_that_rewrites_it():
+    """vf1fun loads a Time Skip file only for the save it names (time_skip.inc TimeSkipDecode: its FNV-1a 64 at +16 and
+    size at +32, as an Event Mail file), so a tool that rewrites the save (Rename, Game Speed, Repair, Last Names)
+    re-matches it to the new bytes (vf1_genealogy.sidecar_key / rekey_children_sidecar): the skip under way goes on."""
+    import struct
+    before, after = b"the save before" * 40, b"the save after it" * 41
+    for total, done, charged in ((20, 6, True), (9, 0, False), (72, 71, True), (0, 0, False)):
+        data = time_skip_file(before, total, done, charged)
+        assert gen.sidecar_key(data) == (gen.fnv1a64(before), len(before))
+        rekeyed = gen.rekey_children_sidecar(data, [(b"another save", b"x"), (before, after)])
+        assert rekeyed == time_skip_file(after, total, done, charged)
+        assert cs.time_skip_under_way(rekeyed) == cs.time_skip_under_way(data)
+    under_way = time_skip_file(before, 20, 6, True)
+    assert gen.rekey_children_sidecar(under_way, [(b"another save", after)]) is None      # not its save
+    assert gen.rekey_children_sidecar(under_way, [(before, before)]) is None              # its save did not change
+    damaged = bytearray(under_way)
+    damaged[30] ^= 1                                                                      # the checksum fails
+    odd = bytearray(under_way)
+    struct.pack_into("<i", odd, 28, 7)                                                    # done + left != asked for
+    charged_empty = bytearray(time_skip_file(before))
+    struct.pack_into("<I", charged_empty, 40, 1)                                          # an empty record, charged
+    unpaid = bytearray(time_skip_file(before, 20, 0, False))
+    struct.pack_into("<ii", unpaid, 28, 6, 14)                                            # a year done, not charged
+    too_long = bytearray(time_skip_file(before, 72, 0, True))
+    struct.pack_into("<ii", too_long, 24, 73, 0)
+    struct.pack_into("<i", too_long, 36, 73)                                              # 73 years: none asked so
+    for bad in (bytes(damaged), _resummed(odd), _resummed(charged_empty), _resummed(unpaid), _resummed(too_long),
+                under_way[:-1], b"VF1TSKIP" + under_way[8:12] + b"\x39" + under_way[13:]):
+        assert gen.sidecar_key(bad) is None and gen.rekey_children_sidecar(bad, [(before, after)]) is None
+
+
+def test_the_tools_find_the_slots_time_skip_files_to_re_match(tmp_path):
+    """vf1_genealogy.children_rekeys, which Rename, Game Speed, Repair and a backup's pause use: the slot's Time Skip
+    files (N, N+20, N+40) that named the rewritten save, and nothing of another slot or a file set aside."""
+    folder = tmp_path / "saves"
+    skips = folder / TIME_SKIP
+    skips.mkdir(parents=True)
+    before, after = b"slot one before" * 30, b"slot one after" * 31
+    (skips / "Virtual Families1.ldw.dat").write_bytes(time_skip_file(before, 20, 6, True))
+    (skips / "Virtual Families21.ldw.dat").write_bytes(time_skip_file(before))
+    (skips / "Virtual Families41.ldw.dat").write_bytes(time_skip_file(b"an older save", 5))
+    (skips / "Virtual Families2.ldw.dat").write_bytes(time_skip_file(before, 3))
+    (skips / "Virtual Families1.ldw.unreadable-1.dat").write_bytes(time_skip_file(before, 3))
+    found = {path.name: (old, new) for path, old, new in gen.children_rekeys(folder, 1, [(before, after)])}
+    assert set(found) == {"Virtual Families1.ldw.dat", "Virtual Families21.ldw.dat"}
+    assert found["Virtual Families1.ldw.dat"][1] == time_skip_file(after, 20, 6, True)
+    assert found["Virtual Families21.ldw.dat"][1] == time_skip_file(after)

@@ -74,6 +74,7 @@ VILLAGER_STATE_SIZE = 0x98
 VILLAGER_HEALTH = L.VILLAGER_HEALTH
 VILLAGER_CAUSE = L.VILLAGER_CAUSE
 VILLAGER_FERTILITY = 0x2B20        # st +0x4C
+VILLAGER_PREGNANT = L.VILLAGER_PREGNANT  # st +0x24: the age at conception, 0 = not expecting
 VILLAGER_WANTS_KIDS = 0x2B24       # st +0x50 ("Wants kids?")
 VILLAGER_SKILLS = 0x2B6C           # career, level, +8, salary (the save's record +0x140)
 VILLAGER_SKILLS_SIZE = 0x10
