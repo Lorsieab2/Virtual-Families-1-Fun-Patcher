@@ -27,7 +27,6 @@ import json
 import math
 import os
 import re
-import shutil
 import struct
 import time
 import uuid
@@ -35,6 +34,8 @@ import zlib
 from datetime import datetime, timezone
 from dataclasses import dataclass
 from pathlib import Path
+
+import vf1_long_paths as lp
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 MARGIN = 4
@@ -763,7 +764,7 @@ def build_copy(game_folder: Path, names, target: Path, required=(), kind: str = 
         root.mkdir(parents=True, exist_ok=True)
         for leftover in root.glob(f".{target.name}.*"):
             if leftover.is_dir():
-                shutil.rmtree(leftover, ignore_errors=True)
+                lp.remove_tree(leftover, ignore_errors=True)       # a link goes as the link, never what it names
         temp.mkdir()
         entries = {}
         for name, data in files.items():
@@ -782,11 +783,11 @@ def build_copy(game_folder: Path, names, target: Path, required=(), kind: str = 
             _replace(target, old)
         _replace(temp, target)
     except OSError as exc:
-        shutil.rmtree(temp, ignore_errors=True)
+        lp.remove_tree(temp, ignore_errors=True)
         if old.exists() and not target.exists():
             try:
                 os.replace(old, target)
             except OSError:
                 pass
         raise CopyFailed(root, error=exc) from None
-    shutil.rmtree(old, ignore_errors=True)
+    lp.remove_tree(old, ignore_errors=True)
