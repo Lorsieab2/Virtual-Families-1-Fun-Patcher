@@ -27,12 +27,14 @@ The pull request's number, head commit and author association come from the even
 
 shape and validate exit 1 on a refusal, fetch-pr when the files could not be read; 2 means unusable input.
 
-The file rules: a changed file must be a UTF-8 .tsv directly in translations/, at most 2 MB (scripts/virustotal_scan.py
-check_path and precheck). translations/README.md may be changed only by the owner and collaborators: the event's
-author_association exactly OWNER, MEMBER or COLLABORATOR; it is never downloaded. A removed file needs no check. A
-renamed file's old path must be a translation file too (it is pull request text: a bad one is never echoed). A pull
-request that also changes anything outside translations/ is refused: a translation pull request may change only
-translation files (and translation_pr_comment.py shows no result at all for one that does not).
+The file rules: a changed file must be a UTF-8 .tsv directly in translations/, at most 2 MB, and not named like a
+Windows device (scripts/virustotal_scan.py check_path and precheck). translations/README.md may be changed, and any
+file removed or renamed (a rename removes its old path), only by the owner and collaborators: the event's
+author_association exactly OWNER, MEMBER or COLLABORATOR, as the Virtual Families 2 check; the guide is never
+downloaded, and a removed file needs no other check. A renamed file's old path must be a translation file too (it is
+pull request text: a bad one is never echoed). A pull request that also changes anything outside translations/ is
+refused: a translation pull request may change only translation files (and translation_pr_comment.py shows no result
+at all for one that does not).
 
 Nothing about the pull request reaches a shell, and nothing fetched is ever run: files are read as bytes and parsed
 as text. The token (GH_TOKEN, the workflow's own read-only token) is only sent to api.github.com.
@@ -67,7 +69,8 @@ README = "translations/README.md"
 TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 SHA_RE = re.compile(r"[0-9a-f]{40}")
-NAME_RE = re.compile(r"^translations/(?P<code>[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)(?:-[a-z0-9-]+)?\.tsv$")
+# The whole path (fullmatch: "translations/fr.tsv\n" is not a name).
+NAME_RE = re.compile(r"translations/(?P<code>[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)(?:-[a-z0-9-]+)?\.tsv")
 OUTSIDE = "(outside translations/)"
 RESULT_NAME = "result.json"
 REPORT_LIMIT = 20000                       # characters of report kept; translation_pr_comment.py caps it again
@@ -229,8 +232,18 @@ def fetch_pr(pr: PullRequest, work: Path) -> list[dict]:
                 listed.append(entry)
                 continue
             entry["previous"] = previous
+            if not pr.trusted:
+                entry["error"] = (f"{show(name)}: renamed from another translation file; only the owner and "
+                                  "collaborators remove or rename files")
+                listed.append(entry)
+                continue
         if status == "removed":
-            pass                                                         # a removed file needs no check
+            # As the Virtual Families 2 check: only the owner, a member or a collaborator removes a file (another
+            # translator's, the guide or the record); it needs no other check.
+            if pr.trusted:
+                entry["skipped"] = "removed by the owner or a collaborator"
+            else:
+                entry["error"] = f"{show(name)}: only the owner and collaborators remove or rename files"
         elif name == README:
             if pr.trusted:
                 entry["skipped"] = "the folder's guide, changed by the owner or a collaborator"
@@ -310,11 +323,13 @@ def file_problems(path: str, data: bytes) -> list[str]:
         problems.append("the file has no translated line")
     if tfmt.contains_email(parsed.translator):
         problems.append("the @translator row looks like an email address. " + tfmt.EMAIL_MESSAGE)
-    match = NAME_RE.match(path)
+    match = NAME_RE.fullmatch(path)
     code = parsed.code.strip()
     if not match:
         problems.append("the file name must be translations/<language code>.tsv or "
                         "translations/<language code>-<credit>.tsv")
+    elif vt.reserved_name(path.rsplit("/", 1)[-1]):
+        problems.append(f"the file name cannot be used: {vt.DEVICE_NAME}")
     elif code.lower() != match.group("code").lower() and not path.lower().startswith(f"translations/{code.lower()}-"):
         problems.append(f"the file name must start with its @code row ({code or 'missing'})")
     return problems

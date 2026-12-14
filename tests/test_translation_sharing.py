@@ -203,6 +203,8 @@ def test_the_virustotal_key_is_only_a_secret_in_the_scanning_steps_environment()
     # Three scanning steps: the attachment, the file written from it (exactly the bytes kept), and the record's
     # rescan for the manifest kept with it.
     assert text.count("secrets.VT_API_KEY") == 3
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    assert not re.search(r"\bsecrets\b(?!\.[A-Za-z_])", body)        # no secrets['X'] form the count would miss
     scan = next(s for s in f["jobs"]["scan"]["steps"] if s.get("id") == "scan")
     final = next(s for s in f["jobs"]["accept"]["steps"] if s.get("id") == "final")
     record = next(s for s in f["jobs"]["accept"]["steps"] if s.get("name") == "Scan again and regenerate the manifest")

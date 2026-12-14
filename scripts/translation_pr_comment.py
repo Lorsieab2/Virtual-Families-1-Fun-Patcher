@@ -19,6 +19,9 @@ stranger, and this script trusts nothing in it:
   is empty for a fork), and its head commit, read from the API, must be the run's head commit (the lookup that
   also covers forks).  Otherwise nothing is commented: a pull request with a newer commit gets its comment from
   that commit's own run.
+* The pull request must be into the repository's default branch (base.ref equal to base.repo.default_branch, both
+  from the same API answer): only then did its check run the default branch's own workflow and scripts.  Any
+  other base is refused.
 * The pull request's changed files are read from the API: when any (or a renamed file's old path) is outside
   translations/, the run may have run the pull request's own workflow or scripts, so its result is not shown at
   all (the "outside" template).  Only a pull request that changes translations/ alone ran this repository's own
@@ -230,6 +233,10 @@ def run(env, api) -> str:
     if head != run_head:
         # A newer commit (its own run comments) or, for a fork, possibly another pull request: nothing either way.
         return f"skipped: pull request #{number}'s head is not the commit this run checked"
+    base = pull.get("base") if isinstance(pull.get("base"), dict) else {}
+    default = base.get("repo").get("default_branch") if isinstance(base.get("repo"), dict) else None
+    if not isinstance(default, str) or not default or base.get("ref") != default:
+        raise Refused(f"pull request #{number} is not into the repository's default branch")
 
     key = template_for(result)
     if not changes_only_translations(api, repo, number):

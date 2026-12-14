@@ -13,6 +13,7 @@ import base64
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -39,6 +40,10 @@ ACCEPT = WORKFLOWS / "accept-translation.yml"
 REPO = "Lorsieab2/Virtual-Families-1-Fun-Patcher"
 HEAD = "a" * 40
 NEWER = "b" * 40
+# Any use of the secrets context: secrets.X, secrets['X'], secrets["X"], toJSON(secrets)...
+ANY_SECRET = re.compile(r"\bsecrets\b")
+# A use that is not the plain secrets.NAME form the tests count.
+UNCOUNTED_SECRET = re.compile(r"\bsecrets\b(?!\.[A-Za-z_])")
 
 
 def load(path: Path) -> dict:
@@ -61,7 +66,16 @@ def test_the_check_runs_on_plain_pull_request_for_translations_only_and_only_rea
     for job in flow["jobs"].values():
         assert "permissions" not in job                         # never more than the read-only set
     body = _without_comments(CHECK)
-    assert "secrets." not in body and "VT_API_KEY" not in body  # a pull request's checks get no secrets
+    assert not ANY_SECRET.search(body) and "VT_API_KEY" not in body  # a pull request's checks get no secrets
+
+
+def test_the_secrets_checks_see_every_form():
+    for text in ("${{ secrets.VT_API_KEY }}", "${{ secrets['VT_API_KEY'] }}", '${{ secrets["VT_API_KEY"] }}',
+                 "${{ secrets [ 'X' ] }}", "${{ toJSON(secrets) }}"):
+        assert ANY_SECRET.search(text), text
+    for text in ("${{ secrets['VT_API_KEY'] }}", '${{ secrets["VT_API_KEY"] }}', "${{ toJSON(secrets) }}"):
+        assert UNCOUNTED_SECRET.search(text) and "secrets.VT_API_KEY" not in text, text
+    assert not UNCOUNTED_SECRET.search("${{ secrets.VT_API_KEY }}")
 
 
 def test_the_check_never_checks_out_or_runs_the_pull_request():
@@ -113,6 +127,7 @@ def test_the_virustotal_key_is_a_secret_only_in_the_scanning_steps_and_never_ech
     # the record's rescan for the manifest kept with it. The pull request check and its comment never scan.
     steps = {"accept-translation.yml": 3, "translations-rescan.yml": 1}.get(path.name, 0)
     assert text.count("secrets.VT_API_KEY") == steps
+    assert not UNCOUNTED_SECRET.search(_without_comments(path))      # no secrets['X'] form the count would miss
     holders = [s for job in flow["jobs"].values() for s in job["steps"] if "VT_API_KEY" in (s.get("env") or {})]
     assert len(holders) == steps and all(h["env"]["VT_API_KEY"] == "${{ secrets.VT_API_KEY }}" for h in holders)
     assert "$VT_API_KEY" not in text and not re.search(r"(echo|printf|cat|set -x)[^\n]*VT_API_KEY", text)
@@ -188,6 +203,34 @@ def test_the_scripts_never_run_a_submitted_file():
             assert call not in text, (script, call)
 
 
+def test_a_submitted_file_is_never_run_or_imported(tmp_path, monkeypatch):
+    """Files that would leave a marker if anything ran or imported them go through the pull request check (the
+    commands as the workflow runs them, shape and validate as `python -I` processes) and the record; no marker."""
+    marker = tmp_path / "ran.txt"
+    code = f"import pathlib; pathlib.Path({str(marker)!r}).write_text('ran')\n"
+    python = code.encode("utf-8")
+    inside = good_file(text=code.strip())                         # the same code as a translated line
+    gh = FakeGitHub({"translations/fr.tsv": inside, "translations/de.tsv": python})
+    work = tmp_path / "work"
+    pc.fetch_pr(gh.pr(), work)
+    for name in ("translation_format.py", "sitecustomize.py", "json.py"):
+        (work / name).write_bytes(python)                         # beside the files, under names Python imports
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    env.update(WORK=str(work))
+    for command in ("shape", "validate"):
+        done = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "translation_pr_check.py"), command],
+                              cwd=work, env=env, capture_output=True, text=True, timeout=300)
+        assert done.returncode in (0, 1) and (work / f"{command}.md").is_file(), done.stdout + done.stderr
+    folder = tmp_path / "repo" / "translations"
+    folder.mkdir(parents=True)
+    (folder / "fr.tsv").write_bytes(inside)
+    (folder / "de.tsv").write_bytes(python)
+    (folder / "fr.py").write_bytes(python)
+    monkeypatch.chdir(folder)
+    rec.record(tmp_path / "repo", scanner=RecordScanner(), last_change=lambda r, root: "")
+    assert not marker.exists()
+
+
 # ---------------------------------------------------------------------------------------------- the validator
 
 
@@ -215,6 +258,14 @@ def test_the_validator_refuses_a_bad_file_naming_the_line():
     assert any("file name" in p for p in pc.file_problems("translations/Francais.tsv", good_file()))
     assert any("no translated line" in p for p in pc.file_problems("translations/fr.tsv", good_file("")
                                                                    .replace("%d sur %d".encode(), b"")))
+
+
+@pytest.mark.parametrize("path, code", [("translations/fr.tsv\n", "fr"), ("translations/con.tsv", "con"),
+                                        ("translations/NUL.tsv", "nul"), ("translations/aux.tsv", "aux"),
+                                        ("translations/prn.ann.tsv", "prn")])
+def test_the_validator_refuses_a_trailing_newline_or_a_windows_device_name(path, code):
+    assert pc.file_problems(path, good_file(code=code)), path
+    assert pc.file_problems("translations/aux-ann.tsv", good_file(code="aux")) == []   # not a device name
 
 
 def test_the_validator_refuses_an_email_naming_its_line():
@@ -298,9 +349,32 @@ def test_only_tsv_files_in_the_folder_are_fetched(tmp_path):
     shape_ok, text, _ok, _text = check(gh, tmp_path)
     assert not shape_ok
     assert gh.fetched() == [blob_sha(good_file())]
-    for name in ("evil.exe", "sub/x.tsv", "README.md", "manifest.json"):
-        assert name in text, name
-    assert "old.tsv" not in text                                    # a removed file needs no check
+    for name in ("evil.exe", "sub/x.tsv", "README.md", "manifest.json", "old.tsv"):
+        assert name in text, name                                   # a contributor removes nothing
+
+
+@pytest.mark.parametrize("name", ["translations/fr.tsv\n", "translations/con.tsv", "translations/Aux.tsv",
+                                  "translations/com3.tsv"])
+def test_a_trailing_newline_or_a_windows_device_name_is_never_fetched(name, tmp_path):
+    gh = FakeGitHub({name: good_file()})
+    shape_ok, text, _ok, _text = check(gh, tmp_path)
+    assert not shape_ok and gh.fetched() == []
+
+
+@pytest.mark.parametrize("removed", ["translations/manifest.json", "translations/README.md", "translations/de.tsv"])
+def test_only_the_owner_and_collaborators_remove_files(removed, tmp_path):
+    """As the Virtual Families 2 check: a removal (and a rename, which removes its old path) is the owner's,
+    a member's or a collaborator's only (the event's author_association, exactly)."""
+    listing = [{"filename": removed, "status": "removed", "sha": "0" * 40}]
+    for association in ("CONTRIBUTOR", "NONE", "owner", None):
+        gh = FakeGitHub({}, listing, author=association)
+        shape_ok, text, _ok, _text = check(gh, tmp_path / str(association))
+        assert not shape_ok and removed in text and "only the owner" in text, association
+    for association in ("OWNER", "MEMBER", "COLLABORATOR"):
+        gh = FakeGitHub({}, listing, author=association)
+        shape_ok, text, ok, _text = check(gh, tmp_path / association)
+        assert shape_ok and ok, (association, text)
+        assert gh.fetched() == []
 
 
 def test_a_pull_request_that_changes_anything_else_is_refused_without_echoing_it(tmp_path):
@@ -375,14 +449,18 @@ def test_a_rename_from_a_file_that_is_not_a_translation_is_refused_without_echoi
                 "previous_filename": "translations/fr.tsv"},
                {"filename": "translations/de.tsv", "status": "renamed", "sha": blob_sha(de),
                 "previous_filename": "translations/vf1_patcher.py"}]
-    gh = FakeGitHub({"translations/fr-ana.tsv": fr, "translations/de.tsv": de}, listing)
+    gh = FakeGitHub({"translations/fr-ana.tsv": fr, "translations/de.tsv": de}, listing, author="OWNER")
     shape_ok, text, _ok, _text = check(gh, tmp_path)
     assert not shape_ok and gh.fetched() == [blob_sha(fr)]
     assert "translations/de.tsv" in text and "renamed from a file that is not" in text
     assert "vf1_patcher" not in text and "vf1_patcher" not in (tmp_path / "files.json").read_text(encoding="utf-8")
-    gh = FakeGitHub({"translations/fr-ana.tsv": fr}, listing[:1])
+    gh = FakeGitHub({"translations/fr-ana.tsv": fr}, listing[:1], author="OWNER")
     shape_ok, _text, ok, text = check(gh, tmp_path / "again")
     assert shape_ok and ok and "`translations/fr-ana.tsv`: OK" in text
+    # A rename removes its old path: only the owner and collaborators do that.
+    gh = FakeGitHub({"translations/fr-ana.tsv": fr}, listing[:1])
+    shape_ok, text, _ok, _text = check(gh, tmp_path / "contributor")
+    assert not shape_ok and "only the owner" in text and gh.fetched() == []
 
 
 def test_the_event_must_be_usable():
@@ -434,10 +512,11 @@ def test_the_commands_run_as_the_workflow_runs_them(monkeypatch, tmp_path):
 
 
 class RecordScanner:
-    """VirusTotal stand-in for the record: `flagged` hashes are flagged, every other file is clean."""
+    """VirusTotal stand-in for the record: `flagged` hashes are flagged, every other file is clean; a hash lookup
+    (`looked`) answers `lookups` (a hash: a status) or clean."""
 
-    def __init__(self, flagged=()):
-        self.flagged, self.names = set(flagged), []
+    def __init__(self, flagged=(), lookups=None):
+        self.flagged, self.names, self.looked, self.lookups = set(flagged), [], [], dict(lookups or {})
 
     def scan(self, name, data):
         self.names.append(name)
@@ -445,6 +524,13 @@ class RecordScanner:
         if sha in self.flagged:
             return vt.Verdict(name, sha, "flagged", ["Bad (malicious)"], engine_count=70)
         return vt.Verdict(name, sha, "clean", engine_count=70)
+
+    def lookup(self, name, sha):
+        self.looked.append(name)
+        status = self.lookups.get(sha, "clean")
+        return vt.Verdict(name, sha, status, ["Bad (malicious)"] if status == "flagged" else [],
+                          detail="" if status == "clean" else "VirusTotal does not know this file",
+                          engine_count=70 if status == "clean" else 0)
 
 
 def test_the_record_lists_only_clean_valid_files_and_rescans_only_new_hashes(tmp_path):
@@ -477,6 +563,7 @@ def test_the_record_lists_only_clean_valid_files_and_rescans_only_new_hashes(tmp
     again = RecordScanner({hashlib.sha256(bad).hexdigest()})
     manifest, _p = rec.record(tmp_path, scanner=again, now=now, last_change=lambda r, root: "2026-11-03T08:00:00Z")
     assert sorted(again.names) == ["translations/de.tsv", "translations/fr.tsv"]
+    assert sorted(again.looked) == ["translations/fr-zoe-lukasz.tsv", "translations/it.tsv"]   # kept: looked up
     assert manifest["files"]["fr.tsv"]["sha256"] == hashlib.sha256(good_file(text="Fini")).hexdigest()
     assert manifest["files"]["fr.tsv"]["changed"] == "2026-11-03T08:00:00Z"
 
@@ -496,7 +583,7 @@ def test_a_manifest_regenerated_before_the_merge_is_current_after_it(tmp_path):
     after = dt.datetime(2026, 12, 5, 9, 0, tzinfo=dt.timezone.utc)
     again = RecordScanner()
     rec.record(tmp_path, scanner=again, now=after, last_change=lambda r, root: "2026-12-04T10:00:00+00:00")
-    assert again.names == []
+    assert again.names == [] and again.looked == ["translations/fr.tsv"]       # looked up again, not uploaded
     assert (folder / "manifest.json").read_text(encoding="utf-8") == text
     # Changed bytes are a new entry, dated by their commit.
     (folder / "fr.tsv").write_bytes(good_file(translator="Zoé"))
@@ -529,3 +616,44 @@ def test_the_record_without_a_virustotal_key_records_nothing_new(tmp_path, monke
     (folder / "fr.tsv").write_bytes(good_file())
     manifest, problems = rec.record(tmp_path, scanner=vt.Scanner(None), last_change=lambda r, root: "")
     assert manifest["files"] == {} and "not scanned" in problems[0] and vt.MISSING_KEY in problems[0]
+
+
+@pytest.mark.parametrize("status", ["not scanned", "flagged"])
+def test_a_kept_entry_is_looked_up_again_and_a_forged_one_is_left_out(status, tmp_path):
+    """A manifest entry with the file's own SHA-256 and "clean" is kept, but every run looks its hash up on
+    VirusTotal again (GET /files/{sha256}, nothing uploaded): an entry VirusTotal does not know (a forged "clean")
+    or flags is left out, as a failed scan is."""
+    folder = tmp_path / "translations"
+    folder.mkdir()
+    (folder / "fr.tsv").write_bytes(good_file())
+    (folder / "de.tsv").write_bytes(good_file(code="de"))
+    forged = {"sha256": hashlib.sha256(good_file()).hexdigest(), "scanned": "2026-11-02T12:00:00Z",
+              "verdict": "clean", "engines": 70, "changed": "2026-11-02T12:00:00Z"}
+    kept = dict(forged, sha256=hashlib.sha256(good_file(code="de")).hexdigest())
+    (folder / "manifest.json").write_text(json.dumps({"files": {"fr.tsv": forged, "de.tsv": kept}}),
+                                          encoding="utf-8")
+    scanner = RecordScanner(lookups={forged["sha256"]: status})
+    manifest, problems = rec.record(tmp_path, scanner=scanner, last_change=lambda r, root: "")
+    assert sorted(manifest["files"]) == ["de.tsv"] and scanner.names == []
+    assert sorted(scanner.looked) == ["translations/de.tsv", "translations/fr.tsv"]
+    assert [p for p in problems if p.startswith("translations/fr.tsv:") and status in p], problems
+    assert manifest["files"]["de.tsv"]["scanned"] == kept["scanned"]          # a kept entry is the same entry
+
+
+def test_the_record_never_follows_a_link(tmp_path, monkeypatch):
+    """A translations/*.tsv that is a link (to anything) is never read: it is left out and named."""
+    outside = tmp_path / "outside.tsv"
+    outside.write_bytes(good_file())
+    folder = tmp_path / "translations"
+    folder.mkdir()
+    link = folder / "fr.tsv"
+    try:
+        os.symlink(outside, link)
+    except (OSError, NotImplementedError):                     # Windows without the privilege: a stand-in link
+        link.write_bytes(good_file())
+        real = Path.is_symlink
+        monkeypatch.setattr(Path, "is_symlink", lambda self: self == link or real(self))
+    scanner = RecordScanner()
+    manifest, problems = rec.record(tmp_path, scanner=scanner, last_change=lambda r, root: "")
+    assert manifest["files"] == {} and scanner.names == [] and scanner.looked == []
+    assert any(p.startswith("translations/fr.tsv:") and "link" in p for p in problems), problems

@@ -24,6 +24,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import translation_pr_comment as tpc  # noqa: E402
 
+# Any use of the secrets context: secrets.X, secrets['X'], secrets["X"], toJSON(secrets)...
+ANY_SECRET = r"\bsecrets\b"
+
 try:
     import yaml
 except ImportError:                                       # the text checks still run
@@ -115,7 +118,7 @@ class PullRequestWorkflowTests(unittest.TestCase):
         self.assertEqual(_top_permissions(body), {"contents": "read", "pull-requests": "read"})
         self.assertEqual(len(re.findall(r"^\s*permissions:", body, re.M)), 1)   # no job widens them
         self.assertNotRegex(body, r":\s*write\b")
-        self.assertNotIn("secrets.", body)
+        self.assertNotRegex(body, ANY_SECRET)
         self.assertNotIn("VT_API_KEY", body)
         for forbidden in ("gh pr", "gh api", "gh issue", "git push", "git commit", "accept-translation"):
             self.assertNotIn(forbidden, body)
@@ -160,7 +163,7 @@ class PullRequestWorkflowTests(unittest.TestCase):
             self.assertNotIn("permissions", job)
             for step in job["steps"]:
                 for value in list((step.get("env") or {}).values()) + list((step.get("with") or {}).values()):
-                    self.assertNotIn("secrets.", str(value))
+                    self.assertNotRegex(str(value), ANY_SECRET)
                 if step.get("uses", "").startswith("actions/checkout"):
                     self.assertEqual(step["with"], {"ref": "${{ github.event.repository.default_branch }}",
                                                     "persist-credentials": False})
@@ -180,7 +183,7 @@ class CommentWorkflowTests(unittest.TestCase):
         self.assertEqual({k for k, v in permissions.items() if v == "write"}, {"pull-requests"})
         self.assertEqual(permissions, {"actions": "read", "contents": "read", "pull-requests": "write"})
         self.assertEqual(len(re.findall(r"^\s*permissions:", body, re.M)), 1)
-        self.assertEqual(set(re.findall(r"secrets\.(\w+)", body)), set())
+        self.assertNotRegex(body, ANY_SECRET)
         self.assertIn("if: github.event.workflow_run.event == 'pull_request'", body)
 
     def test_never_checks_out_or_runs_the_pull_requests_code(self) -> None:
@@ -238,14 +241,19 @@ class CommentWorkflowTests(unittest.TestCase):
 # ---- the comment script (GitHub mocked) ----------------------------------------------------------------------------------
 
 class FakeGitHub:
-    def __init__(self, *, head=HEAD, files=("translations/fr.tsv",), comments=(), exists=True):
+    def __init__(self, *, head=HEAD, files=("translations/fr.tsv",), comments=(), exists=True,
+                 base={"ref": "main", "repo": {"default_branch": "main"}}):
         self.head, self.files, self.comments, self.exists = head, list(files), list(comments), exists
+        self.base = base
         self.calls = []
 
     def __call__(self, method, path, body=None):
         self.calls.append((method, path, body))
         if method == "GET" and path == f"/repos/{REPO}/pulls/7":
-            return {"head": {"sha": self.head}} if self.exists else None
+            pull = {"head": {"sha": self.head}}
+            if self.base is not None:
+                pull["base"] = self.base
+            return pull if self.exists else None
         if method == "GET" and path.startswith(f"/repos/{REPO}/pulls/7/files"):
             return [{"filename": name} for name in self.files] if "page=1" in path else []
         if method == "GET" and path.startswith(f"/repos/{REPO}/issues/7/comments"):
@@ -324,6 +332,21 @@ class CommentScriptTests(unittest.TestCase):
         self.assertEqual(github.written(), [])
         github = FakeGitHub()
         self.assertEqual(tpc.run(self.env(RUN_PRS=json.dumps([{"number": 7}])), github), "created")
+
+    def test_a_pull_request_into_another_branch_than_the_default_is_refused(self) -> None:
+        """Only a pull request into the repository's default branch (the API's base.repo.default_branch) is
+        commented: its check ran the default branch's own workflow and scripts."""
+        self.write()
+        for base in ({"ref": "release", "repo": {"default_branch": "main"}}, {"ref": "main", "repo": {}},
+                     {"ref": "main"}, {"ref": ["main"], "repo": {"default_branch": ["main"]}},
+                     {"ref": "", "repo": {"default_branch": ""}}, "main", None):
+            with self.subTest(base=base):
+                github = FakeGitHub(base=base)
+                with self.assertRaises(tpc.Refused):
+                    tpc.run(self.env(), github)
+                self.assertEqual(github.written(), [])
+        github = FakeGitHub(base={"ref": "trunk", "repo": {"default_branch": "trunk"}})
+        self.assertEqual(tpc.run(self.env(), github), "created")
 
     def test_malformed_results_are_refused(self) -> None:
         bad = [{"pr": "7"}, {"pr": 7.0}, {"pr": True}, {"pr": -1}, {"pr": 2 ** 40}, {"version": 2},

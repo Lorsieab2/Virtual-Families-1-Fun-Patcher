@@ -219,13 +219,15 @@ every line, the game's and the patches', for trying out.
 - **Checks on every pull request** (`.github/workflows/translations-check.yml`, the plain `pull_request` event: a
   read-only token, no secrets, never checking out or running the pull request; the Virtual Villagers Fun Patcher's
   #1034): the default branch is checked out, and the changed `translations/` files are read through the API by
-  blob SHA, as data (`scripts/translation_pr_check.py`: UTF-8 `.tsv` directly in the folder only, at most 2 MB;
-  `README.md` only from the owner and collaborators, exactly as the event's author association says; anything
-  outside `translations/` refused), then validated with the default branch's validator. The run cannot comment: it
-  keeps a small `result.json` as its download, and `translations-check-comment.yml` (`workflow_run`,
-  `scripts/translation_pr_comment.py`) checks every field of it, compares its commit with the pull request's head
-  and comments one of a few fixed texts, the report only inside a code block; a pull request that changes anything
-  outside `translations/` gets no result at all. The owner accepts a pull request by merging it; the
+  blob SHA, as data (`scripts/translation_pr_check.py`: UTF-8 `.tsv` directly in the folder only, at most 2 MB, the
+  whole name matched and never a name Windows keeps for a device such as `con.tsv`, `nul.tsv` or `com1.tsv`;
+  `README.md`, and any removal or rename, only from the owner and collaborators, exactly as the event's author
+  association says; anything outside `translations/` refused), then validated with the default branch's validator.
+  The run cannot comment: it keeps a small `result.json` as its download, and `translations-check-comment.yml`
+  (`workflow_run`, `scripts/translation_pr_comment.py`) checks every field of it, compares its commit with the pull
+  request's head, refuses a pull request into any branch but the default one, and comments one of a few fixed
+  texts, the report only inside a code block; a pull request that changes anything outside `translations/` gets no
+  result at all. The owner accepts a pull request by merging it; the
   `accept-translation` label acts on issues only. There is no VirusTotal scan in the pull request's check (its runs
   get no secrets, and GitHub refuses `pull_request_target` on public repositories by default since 2026-12-02):
   the record below scans every file after the merge, and Download from GitHub... offers only the files it recorded
@@ -235,10 +237,12 @@ every line, the game's and the patches', for trying out.
   seen by VirusTotal's partners.
 - **The record** (`translations-rescan.yml`, `scripts/translation_record.py`, the Virtual Villagers patcher's
   `translation-record.yml`): every push to main under `translations/` (and a manual run) scans each file again
-  where its SHA-256 is not recorded clean, validates it, and regenerates `translations/manifest.json` with each
-  clean, valid file's `sha256`, `scanned` date, `verdict`, `engines`, `game`, `language`, `code`, `translator`,
-  `test` and `changed`. A file left out (flagged, not scanned, refused) is named in the run's summary and fails
-  the run. Download from GitHub... trusts only this record.
+  where its SHA-256 is not recorded clean, looks every recorded one up on VirusTotal again (by its SHA-256 only,
+  nothing uploaded, so a "clean" entry nobody scanned is left out), validates it, and regenerates
+  `translations/manifest.json` with each clean, valid file's `sha256`, `scanned` date, `verdict`, `engines`, `game`,
+  `language`, `code`, `translator`, `test` and `changed`. A file left out (flagged, unknown to VirusTotal, not
+  scanned, refused, or a link) is named in the run's summary and fails the run. Download from GitHub... trusts only
+  this record.
 
   `translations-rescan.yml` pushes nothing (the branch ruleset refuses the workflow's own pushes): it fails when
   the regenerated manifest differs from the committed one, and keeps the regenerated file as the run's

@@ -11,9 +11,12 @@ request's check (.github/workflows/translations-check.yml, scripts/translation_p
 uses only check_path and precheck here: its files are scanned by the rescan after the merge.
 
 * Pre-check (precheck): only a UTF-8 text file (a byte-order mark is fine) of at most MAX_BYTES; a pull request's
-  file must be a .tsv directly under translations/ (check_path). Anything else is refused before it is sent.
+  file must be a .tsv directly under translations/, its whole path matched (a trailing newline is not), and not a
+  name Windows keeps for a device (check_path, reserved_name: CON, PRN, AUX, NUL, COM1-9, LPT1-9, with or without
+  an extension). Anything else is refused before it is sent.
 * Lookup: GET https://www.virustotal.com/api/v3/files/{sha256}. A file VirusTotal does not know yet is uploaded
   (POST /files) and its analysis polled (GET /analyses/{id}) until it completes, within an overall timeout.
+  Scanner.lookup is the lookup alone (nothing uploaded): the record checks a file it already lists clean with it.
 * Rate limit: VirusTotal's public API allows 4 requests a minute. Every request waits its turn (RateLimiter);
   a 429 reply waits a minute (then two) and tries again, within the same timeout.
 * FAIL CLOSED: any engine that calls the file malicious or suspicious fails it ("flagged", the engines named);
@@ -48,7 +51,13 @@ POLL = 30                         # seconds between two looks at an analysis
 PER_MINUTE = 4                    # VirusTotal's public API limit
 BAD = ("malicious", "suspicious")
 KEY_VARIABLE = "VT_API_KEY"
-PATH_RE = re.compile(r"^translations/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.tsv$")
+PATH_RE = re.compile(r"translations/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.tsv")      # the whole path: fullmatch
+SHA256_RE = re.compile(r"[0-9a-f]{64}")
+# The names Windows keeps for devices (ntpath.isreserved, Python 3.13+), whatever the extension or case.
+RESERVED_STEMS = frozenset({"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+                           | {f"{device}{n}" for device in ("COM", "LPT") for n in "123456789\u00b9\u00b2\u00b3"})
+RESERVED_CHARACTERS = frozenset('"*:<>?|/\\' + "".join(chr(n) for n in range(32)))
+DEVICE_NAME = "Windows keeps that name for a device (CON, PRN, AUX, NUL, COM1-9, LPT1-9), so it cannot be a file"
 
 MISSING_KEY = ("NOT SCANNED: the VirusTotal key (the repository secret VT_API_KEY) is missing, so this file could "
                "not be scanned and is not accepted. The owner must add the secret (Settings > Secrets and variables "
@@ -88,10 +97,25 @@ class VTError(Exception):
 # --------------------------------------------------------------------------- pre-check
 
 
+def reserved_name(name: str) -> bool:
+    """os.path.isreserved's rule for one file name on Windows (ntpath.isreserved, Python 3.13+), written out so a
+    Linux runner applies it too: a name ending in a dot or a space, holding a character Windows refuses, or whose
+    part before the first dot (trailing spaces dropped) is a device name, in any case ("con.tsv", "NUL", "com1.x.tsv";
+    not "aux-x.tsv" or "com0.tsv")."""
+    if name[-1:] in (".", " "):
+        return name not in (".", "..")
+    if RESERVED_CHARACTERS.intersection(name):
+        return True
+    return name.partition(".")[0].rstrip(" ").upper() in RESERVED_STEMS
+
+
 def check_path(path: str) -> str | None:
-    """Why a pull request's changed path is refused, or None: a .tsv directly under translations/."""
-    if not PATH_RE.match(path or "") or ".." in PurePosixPath(path).parts:
+    """Why a pull request's changed path is refused, or None: a .tsv directly under translations/, the whole path
+    (fullmatch: "translations/fr.tsv\\n" is refused), and no part of it a name Windows keeps for a device."""
+    if not PATH_RE.fullmatch(path or "") or ".." in PurePosixPath(path).parts:
         return "only .tsv files directly in the translations/ folder can be submitted (letters, digits, '.', '_', '-')"
+    if any(reserved_name(part) for part in path.split("/")):
+        return DEVICE_NAME
     return None
 
 
@@ -238,6 +262,30 @@ class Scanner:
             return Verdict(name, digest, "not scanned", detail=str(exc))
         except Exception as exc:  # noqa: BLE001 -- fail closed on anything unexpected
             return Verdict(name, digest, "not scanned", detail=f"the scan failed ({type(exc).__name__})")
+
+    def lookup(self, name: str, digest: str) -> Verdict:
+        """VirusTotal's verdict on a file it already knows, by its SHA-256 alone: GET /files/{sha256}, nothing
+        uploaded. A file VirusTotal does not know (404), no key, no answer or any error is "not scanned"."""
+        if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+            return Verdict(name, str(digest), "not scanned", detail="the recorded SHA-256 is not one")
+        if not self.key:
+            return Verdict(name, digest, "not scanned", detail=MISSING_KEY)
+        try:
+            status, reply = self._call("GET", f"/files/{digest}", self.clock() + self.timeout)
+        except VTError as exc:
+            return Verdict(name, digest, "not scanned", detail=str(exc))
+        except Exception as exc:  # noqa: BLE001 -- fail closed on anything unexpected
+            return Verdict(name, digest, "not scanned", detail=f"the lookup failed ({type(exc).__name__})")
+        if status == 200:
+            attributes = (reply.get("data") or {}).get("attributes") or {}
+            return self._verdict(name, digest, attributes.get("last_analysis_results"),
+                                 attributes.get("last_analysis_stats"))
+        if status == 404:
+            return Verdict(name, digest, "not scanned", detail="VirusTotal does not know this file (no scan of it)")
+        if status in (401, 403):
+            return Verdict(name, digest, "not scanned",
+                           detail="VirusTotal refused the key (check the VT_API_KEY secret)")
+        return Verdict(name, digest, "not scanned", detail=f"VirusTotal answered {status} to the lookup")
 
     @staticmethod
     def _engine_count(results, stats) -> int:

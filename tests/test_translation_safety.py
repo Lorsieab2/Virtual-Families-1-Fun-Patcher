@@ -243,6 +243,10 @@ def test_scan_written_scans_the_written_file_and_outputs_its_sha256(monkeypatch,
         out.unlink(missing_ok=True)
         assert at.scan_written(target, tmp_path / "w", Scanner(), root) == "refused"
         assert not out.exists()
+    for bad in ("translations/con.tsv", "translations/Nul.tsv", "translations/com1.tsv"):   # Windows device names
+        target.write_text(bad, encoding="utf-8")
+        assert at.scan_written(target, tmp_path / "w", Scanner(), root) == "refused"
+        assert "device" in (tmp_path / "w" / "comment.md").read_text(encoding="utf-8"), bad
 
 
 def test_a_flagged_written_file_gives_no_sha256(monkeypatch, tmp_path):

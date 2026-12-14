@@ -8,9 +8,12 @@ checkout (the manifest is kept with the file as the run's download). The Virtual
 (scripts/translation_submissions.py record, .github/workflows/translation-record.yml), with the same format:
 
 * Every translations/*.tsv is checked as data: the pull request check's shape (scripts/virustotal_scan.py
-  check_path and precheck) and the base branch's validator (scripts/translation_pr_check.py file_problems).
-* A file already recorded clean with the same SHA-256 keeps its entry; every other file is scanned with
-  VirusTotal (failing closed: flagged, not scanned or a missing VT_API_KEY leaves it out).
+  check_path and precheck) and the base branch's validator (scripts/translation_pr_check.py file_problems). One
+  that is a link is never read (it is left out).
+* A file already recorded clean with the same SHA-256 keeps its entry, but its hash is looked up on VirusTotal
+  again on every run (Scanner.lookup: GET /files/{sha256}, nothing uploaded), so an entry nobody scanned (written
+  into the manifest by hand) cannot pass for clean; every other file is scanned with VirusTotal. Failing closed:
+  flagged, unknown to VirusTotal, not scanned or a missing VT_API_KEY leaves it out.
 * translations/manifest.json is rewritten: {"about": ..., "files": {"<name>.tsv": {"sha256", "scanned",
   "verdict": "clean", "engines", "game", "language", "code", "translator", "test", "changed"}}}. Only clean,
   valid files are in it; a file left out is named in the run's log and summary, and the run then fails.
@@ -81,6 +84,9 @@ def record(root: Path = ROOT, scanner=None, now=None, last_change=_last_change) 
     files, problems = {}, []
     for file in sorted((root / FOLDER).glob("*.tsv")):
         relative = file.relative_to(root).as_posix()
+        if file.is_symlink() or not file.is_file():
+            problems.append(f"{relative}: refused: it is a link or not a regular file, so it is never read")
+            continue
         with open(file, "rb") as handle:
             data = handle.read(vt.MAX_BYTES + 1)
         sha = hashlib.sha256(data).hexdigest()
@@ -96,10 +102,17 @@ def record(root: Path = ROOT, scanner=None, now=None, last_change=_last_change) 
         previous = old.get(key, {})
         previous = previous if isinstance(previous, dict) else {}
         kept = previous.get("sha256") == sha and previous.get("verdict") == CLEAN
+        scanner = scanner or vt.Scanner(vt.key_from_env())
         if kept:
+            # The entry is kept, but only while VirusTotal itself still calls these bytes clean: a lookup by hash,
+            # nothing uploaded (a "clean" entry nobody scanned is unknown to VirusTotal, so it is left out).
+            verdict = scanner.lookup(relative, sha)
+            if not verdict.clean:
+                problems.append(f"{relative}: recorded clean, but VirusTotal's lookup of its SHA-256 says "
+                                f"{verdict.status}: {verdict.detail} {'; '.join(verdict.engines)}".strip())
+                continue
             entry = dict(previous)
         else:
-            scanner = scanner or vt.Scanner(vt.key_from_env())
             verdict = scanner.scan(relative, data)
             if not verdict.clean:
                 problems.append(f"{relative}: {verdict.status}: {verdict.detail} {'; '.join(verdict.engines)}".strip())
