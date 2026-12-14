@@ -27803,8 +27803,8 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.1",
-   "english": "Adds an Upgrades button beside Done on the Details screen (the game's own button), as the Virtual Villagers Fun Patcher has on its Villager Details screen. It opens Villager Upgrades for the family member shown, with the Virtual Villagers prices in money:",
-   "room": 765,
+   "english": "Adds an Upgrades button beside Done on the Details screen (the game's own button), as the Virtual Villagers Fun Patcher has on its Villager Details screen. It opens Villager Upgrades for the family member shown, each row with the Virtual Villagers picture beside it, with the Virtual Villagers prices in money:",
+   "room": 930,
    "where": [
     "patcher/manifest.json"
    ]
