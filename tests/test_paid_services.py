@@ -269,7 +269,14 @@ def emu(harness_dll):
         emu.write(emu.arg(1), path)
         return len(path) // 2 - 1, 12
     # the dialog's isolation-aware wrapper (ISOLATION_AWARE_ENABLED) asks for these first
-    e.dyn_procs["QueryActCtxW"] = lambda emu: (1, 28)
+    # The isolation-aware dialog wrapper (winbase.inl) asks QueryActCtxW for this DLL's activation context: it answers
+    # NULL in its buffer, so the same path (GetModuleHandleExW, GetModuleFileNameW, CreateActCtxW) is taken every
+    # run, not whichever one the stack's leftovers chose (tests/test_patch_text_sentinel.py).
+    def query_act_ctx(emu):                                   # (flags, actctx, subinstance, class, buffer, size, &n)
+        if emu.arg(4) and emu.arg(5) >= 8:
+            emu.write(emu.arg(4), b"\0" * 8)
+        return 1, 28
+    e.dyn_procs["QueryActCtxW"] = query_act_ctx
 
     def module_handle_ex(emu):
         emu.w32(emu.arg(2), 0x30000000)

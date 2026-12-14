@@ -73,6 +73,9 @@ extern "C" __declspec(dllexport) const WORD *__cdecl T_Page(int i, int *words) {
 }
 extern "C" __declspec(dllexport) void __cdecl T_Message(const wchar_t *text) { Message((HWND)0x77, text); }
 extern "C" __declspec(dllexport) int __cdecl T_Confirm(const wchar_t *text) { return Confirm((HWND)0x77, text); }
+extern "C" __declspec(dllexport) void __cdecl T_MessageTitled(const wchar_t *text, const wchar_t *title) {
+    MessageTitled((HWND)0x77, text, title);
+}
 extern "C" __declspec(dllexport) void __cdecl T_Labels() { InstallBehaviorLabelVariants(true, true); }
 extern "C" __declspec(dllexport) void __cdecl T_Private() { gPrivateRomantic = true; gVillage.sameSex = 1; }
 extern "C" __declspec(dllexport) void __cdecl T_Services() { FillServices((HWND)0x77); }
@@ -301,14 +304,29 @@ def emu(harness_dll, sentinels):
         s = sentinels.get(english)
         return (keep(s, False) if s and len(s) <= emu.arg(1) else emu.arg(0)), 0
 
+    # The dialogs' isolation-aware wrapper (ISOLATION_AWARE_ENABLED, winbase.inl) asks QueryActCtxW for this DLL's
+    # activation context, and with none (hActCtx NULL) makes one from its own module: GetModuleHandleExW,
+    # GetModuleFileNameW, CreateActCtxW. QueryActCtxW answers NULL in its buffer (ACTIVATION_CONTEXT_BASIC_INFORMATION),
+    # so that path is taken every time: left unwritten, the stack's leftovers chose it, and the first popup of a run
+    # could stop on a GetModuleFileNameW nobody answered.
+    def query_act_ctx(emu):                     # (flags, actctx, subinstance, class, buffer, size, &written)
+        if emu.arg(4) and emu.arg(5) >= 8:
+            emu.write(emu.arg(4), b"\0" * 8)
+        return 1, 28
+
     e.modules["vf1tr.dll"] = 0x6900
     e.dyn_procs.update({"VF1Tr_TextW": text_w, "VF1Tr_TextA": text_a, "VF1Tr_English": lambda emu: (0, 0),
-                        "QueryActCtxW": lambda emu: (1, 28), "FindActCtxSectionStringW": lambda emu: (0, 20)})
+                        "QueryActCtxW": query_act_ctx, "FindActCtxSectionStringW": lambda emu: (0, 20)})
 
     def module_handle_ex(emu):
         emu.w32(emu.arg(2), 0x30000000)
         return 1, 12
     e.dyn_procs["GetModuleHandleExW"] = module_handle_ex
+
+    def module_file(emu):
+        path = "C:\\Game\\Virtual Families 1 Patcher Files\\vf1fun.dll\0".encode("utf-16-le")
+        emu.write(emu.arg(1), path)
+        return len(path) // 2 - 1, 12
 
     def message(emu):
         e.sinks.append(("message", emu.wstr(emu.arg(1))))
@@ -343,7 +361,7 @@ def emu(harness_dll, sentinels):
         "EnableWindow": lambda emu: (0, 8), "GetLastError": lambda emu: (0, 0),
         "GetTickCount": lambda emu: (12345, 0), "IsDlgButtonChecked": lambda emu: (0, 8),
         "VirtualProtect": virtual_protect, "FlushInstructionCache": lambda emu: (1, 12),
-        "GetCurrentProcess": lambda emu: (0xFFFFFFFF, 0),
+        "GetCurrentProcess": lambda emu: (0xFFFFFFFF, 0), "GetModuleFileNameW": module_file,
     })
     name = e.alloc(64)
     e.write(name, GAME_ITEM_NAME.encode("utf-8") + b"\0")
@@ -602,6 +620,30 @@ def _words_in(shown):
 
 
 # ============================================================================ 3. every marked line is covered
+def _argument_count(lit) -> int:
+    """How many arguments the call that holds `lit` (lit.call, lit.argument before it) is given in its source."""
+    code = pt._tokens((ROOT / lit.path).read_text(encoding="utf-8"))[0]    # comments blanked, offsets kept
+    i = sum(len(line) + 1 for line in code.split("\n")[:lit.line - 1]) + len(lit.raw_context)
+    if lit.marker:
+        i = code.index(")", i) + 1                     # the marker's own parenthesis: TR_N(L"...")
+    depth, commas = 0, 0
+    while depth >= 0:
+        c = code[i]
+        if c in "\"'":                                  # a string or character literal: skip it whole
+            j = i + 1
+            while code[j] != c:
+                j += 2 if code[j] == "\\" else 1
+            i = j
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+        elif c == "," and depth == 0:
+            commas += 1
+        i += 1
+    return lit.argument + 1 + commas
+
+
 def test_every_marked_line_is_translated_where_it_is_shown(emu, sentinels):
     """TR / TR_A: the macro is the Tr / TrA call at the line itself. TR_N / TR_NA: asked for (and answered with its
     sentinel) by the runs of part 2, which make every page, list, caption and the button."""
@@ -627,13 +669,26 @@ def test_every_marked_line_is_translated_where_it_is_shown(emu, sentinels):
         e.w32(v + 0x2AE0, 80)
         e.w32(v + 0x2B6C, 3)
     e.call(e.dll_export("T_EffectLines"), (0,))
-    for lit in pt.literals("vf1fun"):                   # a line handed to Message / Confirm as it is
-        if lit.marker == "TR_N" and lit.call in ("Message", "Confirm") and lit.argument == 1:
-            at = e.alloc(len(lit.text) * 2 + 4)
-            e.write(at, lit.text.encode("utf-16-le") + b"\0\0")
-            e.sinks.clear()
-            e.call(e.dll_export("T_Message" if lit.call == "Message" else "T_Confirm"), (at,))
-            assert e.sinks[0] == ("message", tfmt.runtime_text(sentinels[lit.text], lit.text, None)), lit.text
+    empty = e.alloc(4)
+    e.write(empty, b"\0\0")
+    for lit in pt.literals("vf1fun"):                   # a line handed to Message / Confirm / MessageTitled as it is
+        if lit.marker != "TR_N":
+            continue
+        if lit.call in ("Message", "Confirm") and lit.argument == 1:
+            export, args, sink = "T_Message" if lit.call == "Message" else "T_Confirm", (None,), 0
+        elif lit.call == "MessageTitled" and lit.argument in (1, 2) and _argument_count(lit) == 3:
+            # the box with its own title: its text and its title go through Tr (the 4-argument MessageTitled shows
+            # them as they are, so a TR_N line handed to it is never asked for and is reported below)
+            export, args, sink = "T_MessageTitled", (None, empty) if lit.argument == 1 else (empty, None), \
+                lit.argument - 1
+        else:
+            continue
+        at = e.alloc(len(lit.text) * 2 + 4)
+        e.write(at, lit.text.encode("utf-16-le") + b"\0\0")
+        e.sinks.clear()
+        e.call(e.dll_export(export), tuple(at if a is None else a for a in args))
+        assert e.sinks[sink] == (("message", "title")[sink], tfmt.runtime_text(sentinels[lit.text], lit.text, None)), \
+            lit.text
     asked = set(e.asked)
     defs = (ROOT / "native" / "vf1fun" / "translate.inc").read_text(encoding="utf-8")
     assert "#define TR(s) Tr(s)" in defs and "#define TR_A(room, s) TrA(s, room)" in defs
