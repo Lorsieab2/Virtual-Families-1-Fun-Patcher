@@ -1,10 +1,15 @@
 """The public translations/ folder's pull request check (.github/workflows/translations-check.yml,
 scripts/translation_pr_check.py) and the rescan on main (.github/workflows/translations-rescan.yml,
-scripts/translation_record.py: the record of the files scanned clean, translations/manifest.json): the workflow
-never checks out or runs the pull request, VirusTotal runs first and fails closed, the base branch's validator then
-checks each file as data, and the result is commented. GitHub and VirusTotal are stand-ins: nothing is sent."""
+scripts/translation_record.py: the record of the files scanned clean, translations/manifest.json).
+
+The check runs on the plain pull_request event (read-only, no secrets; the Virtual Villagers Fun Patcher's #1034):
+it checks out the default branch, reads the pull request's files by blob SHA as data, checks each file's shape and
+then the default branch's validator, and keeps a flat result for translations-check-comment.yml
+(tests/test_translation_pr_comment.py). VirusTotal runs after the merge, in the rescan. GitHub and VirusTotal are
+stand-ins: nothing is sent."""
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import hashlib
 import json
@@ -22,12 +27,18 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import translation_format as tfmt  # noqa: E402
 import translation_pr_check as pc  # noqa: E402
+import translation_pr_comment as tpc  # noqa: E402
 import translation_record as rec  # noqa: E402
 import virustotal_scan as vt  # noqa: E402
 
-CHECK = ROOT / ".github" / "workflows" / "translations-check.yml"
-RESCAN = ROOT / ".github" / "workflows" / "translations-rescan.yml"
+WORKFLOWS = ROOT / ".github" / "workflows"
+CHECK = WORKFLOWS / "translations-check.yml"
+COMMENT = WORKFLOWS / "translations-check-comment.yml"
+RESCAN = WORKFLOWS / "translations-rescan.yml"
+ACCEPT = WORKFLOWS / "accept-translation.yml"
+REPO = "Lorsieab2/Virtual-Families-1-Fun-Patcher"
 HEAD = "a" * 40
+NEWER = "b" * 40
 
 
 def load(path: Path) -> dict:
@@ -42,51 +53,65 @@ def on(flow: dict) -> dict:
 # ---------------------------------------------------------------------------------------------- the workflows
 
 
-def test_the_check_runs_on_pull_request_target_for_translations_only():
+def test_the_check_runs_on_plain_pull_request_for_translations_only_and_only_reads():
     flow = load(CHECK)
-    assert on(flow) == {"pull_request_target": {"types": ["opened", "synchronize", "reopened"],
-                                                "paths": ["translations/**"]}}
-    assert flow["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write"}
+    assert on(flow) == {"pull_request": {"types": ["opened", "synchronize", "reopened"],
+                                         "paths": ["translations/**"]}}
+    assert flow["permissions"] == {"contents": "read", "pull-requests": "read"}
     for job in flow["jobs"].values():
-        assert "permissions" not in job                         # never more than the minimal set
+        assert "permissions" not in job                         # never more than the read-only set
+    body = _without_comments(CHECK)
+    assert "secrets." not in body and "VT_API_KEY" not in body  # a pull request's checks get no secrets
 
 
 def test_the_check_never_checks_out_or_runs_the_pull_request():
     flow = load(CHECK)
-    text = CHECK.read_text(encoding="utf-8")
+    text = _without_comments(CHECK)
     for name, job in flow["jobs"].items():
         checkouts = [s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/checkout")]
         assert len(checkouts) == 1, name
-        assert checkouts[0]["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
-        assert checkouts[0]["with"]["persist-credentials"] is False
+        assert checkouts[0]["with"] == {"ref": "${{ github.event.repository.default_branch }}",
+                                        "persist-credentials": False}
         for step in job["steps"]:
             run = step.get("run", "")
             assert "${{" not in run, step.get("name")           # no pull request text ever reaches a shell
             assert run == "" or run.startswith("python -I scripts/translation_pr_check.py ")
     for head in ("pull_request.head", "head.ref", "head.sha", "head_ref", "github.event.pull_request.title",
-                 "pull_request.body", "merge_commit_sha", "refs/pull"):
+                 "pull_request.body", "merge_commit_sha", "refs/pull", "base.sha"):
         assert head not in text, head
 
 
-def test_virustotal_runs_first_and_the_validator_needs_it():
+def test_the_shape_runs_first_and_the_result_is_always_kept():
     flow = load(CHECK)
-    assert list(flow["jobs"]) == ["scan", "validate"]
-    assert flow["jobs"]["validate"]["needs"] == "scan"
-    assert "needs" not in flow["jobs"]["scan"]
-    scan_step = next(s for s in flow["jobs"]["scan"]["steps"] if s.get("id") == "scan")
-    assert scan_step["run"] == 'python -I scripts/translation_pr_check.py scan "$RUNNER_TEMP/check"'
-    validate_step = flow["jobs"]["validate"]["steps"][-1]
-    assert validate_step["run"] == 'python -I scripts/translation_pr_check.py validate "$RUNNER_TEMP/check"'
-    assert validate_step["env"]["SCANNED"] == "${{ needs.scan.outputs.scanned }}"
+    assert list(flow["jobs"]) == ["check"]
+    steps = flow["jobs"]["check"]["steps"]
+    runs = [s["run"] for s in steps if "run" in s]
+    assert runs == [f"python -I scripts/translation_pr_check.py {c}" for c in ("fetch-pr", "shape", "validate",
+                                                                               "result")]
+    ids = [s.get("id") for s in steps]
+    assert ids.index("fetch") < ids.index("shape") < ids.index("validate")
+    for step_id in ("fetch", "shape", "validate"):
+        assert "if" not in steps[ids.index(step_id)]           # each runs only when the one before passed
+    result = next(s for s in steps if s.get("run", "").endswith(" result"))
+    assert result["if"] == "always()"
+    assert result["env"] == {"WORK": "${{ runner.temp }}/check", "FETCH": "${{ steps.fetch.outcome }}",
+                             "SHAPE": "${{ steps.shape.outcome }}", "VALIDATE": "${{ steps.validate.outcome }}"}
+    keep = steps[-1]
+    assert keep["uses"].startswith("actions/upload-artifact@") and keep["if"] == "always()"
+    assert keep["with"]["name"] == "translation-check-result"
+    assert keep["with"]["path"] == "${{ runner.temp }}/check/result/result.json"
+    assert keep["with"]["if-no-files-found"] == "error"
+    fetch = steps[ids.index("fetch")]
+    assert fetch["env"] == {"GH_TOKEN": "${{ github.token }}", "WORK": "${{ runner.temp }}/check"}
 
 
-@pytest.mark.parametrize("path", [CHECK, RESCAN, ROOT / ".github" / "workflows" / "accept-translation.yml"])
-def test_the_virustotal_key_is_a_secret_only_in_one_steps_environment_and_never_echoed(path):
+@pytest.mark.parametrize("path", [CHECK, COMMENT, RESCAN, ACCEPT])
+def test_the_virustotal_key_is_a_secret_only_in_the_scanning_steps_and_never_echoed(path):
     flow = load(path)
     text = path.read_text(encoding="utf-8")
     # accept-translation scans three times: the attachment, the file written from it (exactly what is kept), and
-    # the record's rescan for the manifest kept with it.
-    steps = 3 if path.name == "accept-translation.yml" else 1
+    # the record's rescan for the manifest kept with it. The pull request check and its comment never scan.
+    steps = {"accept-translation.yml": 3, "translations-rescan.yml": 1}.get(path.name, 0)
     assert text.count("secrets.VT_API_KEY") == steps
     holders = [s for job in flow["jobs"].values() for s in job["steps"] if "VT_API_KEY" in (s.get("env") or {})]
     assert len(holders) == steps and all(h["env"]["VT_API_KEY"] == "${{ secrets.VT_API_KEY }}" for h in holders)
@@ -94,6 +119,16 @@ def test_the_virustotal_key_is_a_secret_only_in_one_steps_environment_and_never_
     for job in flow["jobs"].values():
         assert "VT_API_KEY" not in (job.get("env") or {})
 
+
+def test_the_label_is_for_issues_only():
+    """A pull request is accepted by merging; the accept-translation label starts accept-translation.yml on an
+    issue only (the Virtual Villagers Fun Patcher's #1034)."""
+    body = _without_comments(CHECK)
+    assert "labeled" not in body and "accept-translation" not in body
+    flow = load(ACCEPT)
+    assert on(flow) == {"issues": {"types": ["labeled"]}}
+    assert "github.event.issue.pull_request == null" in flow["jobs"]["scan"]["if"]
+    assert flow["jobs"]["accept"]["needs"] == "scan"
 
 def test_the_record_workflow_pushes_nothing_and_fails_when_the_manifest_is_stale():
     # The Virtual Villagers Fun Patcher's translation-record.yml (its #1025): the branch ruleset refuses the
@@ -132,7 +167,7 @@ def _without_comments(path: Path) -> str:
     return "\n".join(line for line in path.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#"))
 
 
-@pytest.mark.parametrize("path", [CHECK, ROOT / ".github" / "workflows" / "accept-translation.yml"])
+@pytest.mark.parametrize("path", [CHECK, COMMENT, ACCEPT])
 def test_the_accepting_workflows_push_nothing(path):
     """The Virtual Villagers Fun Patcher's #1029: the branch ruleset covers every branch (creation, update,
     deletion, pull request) and github-actions is not in its bypass list, so the bots push nothing, merge nothing
@@ -146,7 +181,8 @@ def test_the_accepting_workflows_push_nothing(path):
 
 
 def test_the_scripts_never_run_a_submitted_file():
-    for script in ("translation_pr_check.py", "virustotal_scan.py", "accept_translation.py", "translation_record.py"):
+    for script in ("translation_pr_check.py", "translation_pr_comment.py", "virustotal_scan.py", "accept_translation.py",
+                   "translation_record.py"):
         text = (ROOT / "scripts" / script).read_text(encoding="utf-8")
         for call in ("exec(", "eval(", "os.system", "shell=True", "importlib", "pickle", "__import__"):
             assert call not in text, (script, call)
@@ -192,139 +228,206 @@ def test_the_validator_refuses_an_email_naming_its_line():
 # ---------------------------------------------------------------------------------------------- the pull request
 
 
+def blob_sha(data: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
 class FakeGitHub:
+    """GitHub's API for pull request 12: its head (asked again before and after reading), its changed files and
+    their blobs. Anything else fails the test."""
+
     def __init__(self, files: dict[str, bytes], listing: list[dict] | None = None, author="CONTRIBUTOR"):
-        self.files = files
-        self.listing = listing if listing is not None else [{"filename": n, "status": "added"} for n in files]
-        self.comments: list[str] = []
+        self.blobs = {blob_sha(data): data for data in files.values()}
+        self.listing = listing if listing is not None else [
+            {"filename": n, "status": "added", "sha": blob_sha(d)} for n, d in files.items()]
         self.requests: list[tuple[str, str]] = []
-        self.heads: list[str] = []                    # the head each time it is asked again (default: HEAD)
+        self.heads: list[str] = []                    # the head each time it is asked (default: HEAD)
         self.event = {"pull_request": {"number": 12, "author_association": author,
                                        "head": {"sha": HEAD, "repo": {"full_name": "someone/fork"}}}}
 
     def __call__(self, method, url, token, body=None, accept="", limit=0):
-        assert url.startswith("https://api.github.com/")
+        assert method == "GET" and url.startswith(f"https://api.github.com/repos/{REPO}/"), (method, url)
         self.requests.append((method, url))
-        if url.endswith("/pulls/12"):                 # the head, asked again before acting
+        if url.endswith("/pulls/12"):
             return 200, json.dumps({"head": {"sha": self.heads.pop(0) if self.heads else HEAD}}).encode()
         if "/pulls/12/files" in url:
-            return 200, json.dumps(self.listing).encode()
-        if method == "POST" and url.endswith("/issues/12/comments"):
-            self.comments.append(body["body"])
-            return 201, b"{}"
-        m = re.match(r"https://api\.github\.com/repos/someone/fork/contents/(.+)\?ref=" + HEAD + "$", url)
-        if m and accept == "application/vnd.github.raw":
-            name = m.group(1)
-            return (200, self.files[name]) if name in self.files else (404, b"")
+            return 200, json.dumps(self.listing if "page=1" in url else []).encode()
+        m = re.search(r"/git/blobs/([0-9a-f]{40})$", url)
+        if m and m.group(1) in self.blobs:
+            data = self.blobs[m.group(1)]
+            return 200, json.dumps({"sha": m.group(1), "size": len(data), "encoding": "base64",
+                                    "content": base64.encodebytes(data).decode()}).encode()
+        if m:
+            return 404, b""
         raise AssertionError(url)
 
     def pr(self):
-        return pc.PullRequest(self.event, "Lorsieab2/Virtual-Families-1-Fun-Patcher", "token", api=self)
+        return pc.PullRequest(self.event, REPO, "token", api=self)
+
+    def fetched(self) -> list[str]:
+        return [u.rsplit("/", 1)[1] for _m, u in self.requests if "/git/blobs/" in u]
 
 
-class FakeScanner:
-    def __init__(self, status="clean"):
-        self.status, self.names = status, []
+def check(gh: FakeGitHub, tmp_path: Path) -> tuple[bool, str, bool, str]:
+    """fetch-pr, shape and validate as the workflow runs them: (shape ok, its report, validate ok, its report)."""
+    listed = pc.fetch_pr(gh.pr(), tmp_path)
+    assert json.loads((tmp_path / "files.json").read_text(encoding="utf-8")) == listed
+    shape_ok, shape_text = pc.shape(listed)
+    validate_ok, validate_text = pc.validate(listed)
+    return shape_ok, shape_text, validate_ok, validate_text
 
-    def scan(self, name, data):
-        self.names.append(name)
-        return vt.Verdict(name, hashlib.sha256(data).hexdigest(), self.status,
-                          ["Bad (malicious)"] if self.status == "flagged" else [], "")
 
-
-def test_a_good_pull_request_is_scanned_then_validated_and_commented():
+def test_a_good_pull_request_passes_the_file_check_and_the_validator(tmp_path):
     gh = FakeGitHub({"translations/fr.tsv": good_file()})
-    ok, scanned, _text = pc.scan(gh.pr(), FakeScanner())
-    assert ok and scanned == {"translations/fr.tsv": hashlib.sha256(good_file()).hexdigest()}
-    ok, text = pc.validate(gh.pr(), scanned)
-    assert ok and "every file is valid" in text and "`translations/fr.tsv`: OK" in text
+    shape_ok, shape_text, ok, text = check(gh, tmp_path)
+    assert shape_ok and "### File check" in shape_text
+    assert ok and "Every file is valid" in text and "`translations/fr.tsv`: OK" in text
+    assert gh.fetched() == [blob_sha(good_file())]                  # by blob SHA, from this repository's API
+    local = Path(json.loads((tmp_path / "files.json").read_text(encoding="utf-8"))[0]["local"])
+    assert local.read_bytes() == good_file() and local.name == "0.bin"      # never under its own name
+    heads = [u for _m, u in gh.requests if u.endswith("/pulls/12")]
+    assert len(heads) == 2                                          # the head asked before and after reading
 
 
-@pytest.mark.parametrize("status", ["flagged", "not scanned"])
-def test_a_flagged_or_unscanned_file_fails_before_the_validator(status):
-    gh = FakeGitHub({"translations/fr.tsv": good_file()})
-    ok, scanned, text = pc.scan(gh.pr(), FakeScanner(status))
-    assert not ok and scanned == {} and "REFUSED" in text
-    assert pc.validate(gh.pr(), scanned)[0]                    # nothing reaches the validator
-
-
-def test_only_tsv_files_in_the_folder_are_fetched():
+def test_only_tsv_files_in_the_folder_are_fetched(tmp_path):
     files = {"translations/fr.tsv": good_file(), "translations/evil.exe": b"MZ", "translations/sub/x.tsv": b"x",
-             "translations/README.md": b"# hi", "src/other.py": b"print()"}
-    listing = [{"filename": n, "status": "added"} for n in files] + [{"filename": "translations/old.tsv",
-                                                                      "status": "removed"}]
+             "translations/README.md": b"# hi", "translations/manifest.json": b"{}"}
+    listing = [{"filename": n, "status": "added", "sha": blob_sha(d)} for n, d in files.items()]
+    listing.append({"filename": "translations/old.tsv", "status": "removed", "sha": "0" * 40})
     gh = FakeGitHub(files, listing)
-    scanner = FakeScanner()
-    ok, _scanned, text = pc.scan(gh.pr(), scanner)
-    assert not ok and scanner.names == ["translations/fr.tsv"]
-    fetched = [u for m, u in gh.requests if "/contents/" in u]
-    assert fetched == [f"https://api.github.com/repos/someone/fork/contents/translations/fr.tsv?ref={HEAD}"]
-    assert "evil.exe" in text and "README.md" in text and "old.tsv" not in text
-    owner = FakeGitHub({"translations/README.md": b"# hi"}, author="OWNER")      # the owner may edit the README
-    ok, scanned, _text = pc.scan(owner.pr(), FakeScanner())
-    assert ok and scanned == {}
+    shape_ok, text, _ok, _text = check(gh, tmp_path)
+    assert not shape_ok
+    assert gh.fetched() == [blob_sha(good_file())]
+    for name in ("evil.exe", "sub/x.tsv", "README.md", "manifest.json"):
+        assert name in text, name
+    assert "old.tsv" not in text                                    # a removed file needs no check
 
 
-def test_a_file_changed_after_its_scan_is_refused():
-    gh = FakeGitHub({"translations/fr.tsv": good_file()})
-    ok, text = pc.validate(gh.pr(), {"translations/fr.tsv": "0" * 64})
-    assert not ok and "changed after it was scanned" in text
+def test_a_pull_request_that_changes_anything_else_is_refused_without_echoing_it(tmp_path):
+    listing = [{"filename": "translations/fr.tsv", "status": "added", "sha": blob_sha(good_file())},
+               {"filename": "scripts/translation_pr_check.py", "status": "modified", "sha": "c" * 40}]
+    gh = FakeGitHub({"translations/fr.tsv": good_file()}, listing)
+    shape_ok, text, _ok, _text = check(gh, tmp_path)
+    assert not shape_ok and "outside translations/" in text
+    assert "scripts/" not in text and "scripts/" not in (tmp_path / "files.json").read_text(encoding="utf-8")
+    assert gh.fetched() == [blob_sha(good_file())]
 
 
-def test_an_email_in_a_pull_request_is_commented_with_its_line():
+@pytest.mark.parametrize("association", ["OWNER", "MEMBER", "COLLABORATOR"])
+def test_the_owner_and_collaborators_may_change_the_guide(association, tmp_path):
+    gh = FakeGitHub({"translations/README.md": b"# hi"}, author=association)
+    shape_ok, text, ok, _text = check(gh, tmp_path)
+    assert shape_ok and ok, text
+    assert gh.fetched() == []                                       # the guide is never downloaded
+
+
+@pytest.mark.parametrize("association", ["CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "MANNEQUIN", "NONE",
+                                         "owner", " OWNER", "OWNER ", "", None, ["OWNER"], "missing"])
+def test_anyone_elses_guide_change_is_refused(association, tmp_path):
+    # Only the event's own author_association, exactly OWNER, MEMBER or COLLABORATOR.
+    gh = FakeGitHub({"translations/README.md": b"# hi"}, author=association)
+    if association == "missing":
+        del gh.event["pull_request"]["author_association"]
+    shape_ok, text, _ok, _text = check(gh, tmp_path)
+    assert not shape_ok and "README.md" in text and "only the owner" in text
+    assert gh.fetched() == []
+
+
+def test_the_head_must_be_the_events_before_and_after_reading(tmp_path):
+    for heads in ([NEWER], [HEAD, NEWER]):
+        gh = FakeGitHub({"translations/fr.tsv": good_file()})
+        gh.heads = list(heads)
+        with pytest.raises(pc.HeadMoved):
+            pc.fetch_pr(gh.pr(), tmp_path)
+        assert not (tmp_path / "files.json").exists() and not (tmp_path / "files").exists()
+        assert gh.fetched() == ([] if heads == [NEWER] else [blob_sha(good_file())])   # a moved head reads nothing
+
+
+def test_a_file_larger_than_2_mb_is_never_written(tmp_path):
+    big = good_file() + b"#" * vt.MAX_BYTES
+    gh = FakeGitHub({"translations/fr.tsv": big})
+    shape_ok, text, _ok, _text = check(gh, tmp_path)
+    assert not shape_ok and "larger than 2 MB" in text
+    assert not list((tmp_path / "files").iterdir())
+
+
+def test_a_blob_github_cannot_give_is_refused(tmp_path):
+    listing = [{"filename": "translations/fr.tsv", "status": "added", "sha": "d" * 40},
+               {"filename": "translations/de.tsv", "status": "added", "sha": "not a sha"}]
+    gh = FakeGitHub({}, listing)
+    shape_ok, text, _ok, _text = check(gh, tmp_path)
+    assert not shape_ok and "GitHub answered 404" in text and "could not be identified" in text
+
+
+def test_an_email_in_a_pull_request_is_reported_with_its_line(tmp_path):
     data = good_file("Écrivez à someone@example.com")
     gh = FakeGitHub({"translations/fr.tsv": data})
-    ok, text = pc.validate(gh.pr(), {"translations/fr.tsv": hashlib.sha256(data).hexdigest()})
-    assert not ok and "REFUSED" in text and re.search(r"Line \d+:", text)
+    shape_ok, _shape, ok, text = check(gh, tmp_path)
+    assert shape_ok and not ok and "REFUSED" in text and re.search(r"Line \d+:", text)
     assert "someone@example.com" not in text
 
 
-def test_a_rename_from_a_file_that_is_not_a_translation_is_refused_without_echoing_it():
+def test_a_rename_from_a_file_that_is_not_a_translation_is_refused_without_echoing_it(tmp_path):
     """Codex (the Virtual Villagers Fun Patcher's #1029): a rename also takes the old path away, so the old path
     must be a translation file too; it is pull request text, so a bad one is never echoed."""
-    files = {"translations/fr-ana.tsv": good_file(), "translations/de.tsv": good_file(code="de")}
-    listing = [{"filename": "translations/fr-ana.tsv", "status": "renamed", "previous_filename": "translations/fr.tsv"},
-               {"filename": "translations/de.tsv", "status": "renamed", "previous_filename": "patcher/vf1_patcher.py"}]
-    gh = FakeGitHub(files, listing)
-    scanner = FakeScanner()
-    ok, scanned, text = pc.scan(gh.pr(), scanner)
-    assert not ok and scanned == {} and scanner.names == ["translations/fr-ana.tsv"]
+    fr, de = good_file(), good_file(code="de")
+    listing = [{"filename": "translations/fr-ana.tsv", "status": "renamed", "sha": blob_sha(fr),
+                "previous_filename": "translations/fr.tsv"},
+               {"filename": "translations/de.tsv", "status": "renamed", "sha": blob_sha(de),
+                "previous_filename": "translations/vf1_patcher.py"}]
+    gh = FakeGitHub({"translations/fr-ana.tsv": fr, "translations/de.tsv": de}, listing)
+    shape_ok, text, _ok, _text = check(gh, tmp_path)
+    assert not shape_ok and gh.fetched() == [blob_sha(fr)]
     assert "translations/de.tsv" in text and "renamed from a file that is not" in text
-    assert "vf1_patcher" not in text
-    gh = FakeGitHub(files, listing[:1])
-    ok, scanned, _text = pc.scan(gh.pr(), FakeScanner())
-    assert ok and list(scanned) == ["translations/fr-ana.tsv"]
+    assert "vf1_patcher" not in text and "vf1_patcher" not in (tmp_path / "files.json").read_text(encoding="utf-8")
+    gh = FakeGitHub({"translations/fr-ana.tsv": fr}, listing[:1])
+    shape_ok, _text, ok, text = check(gh, tmp_path / "again")
+    assert shape_ok and ok and "`translations/fr-ana.tsv`: OK" in text
 
 
 def test_the_event_must_be_usable():
-    for event in ({}, {"pull_request": {"number": 1, "head": {"sha": "x", "repo": {"full_name": "a/b"}}}},
-                  {"pull_request": {"number": 1, "head": {"sha": HEAD, "repo": {"full_name": "a/b; rm"}}}}):
+    for event in ({}, {"pull_request": {"number": 1, "head": {"sha": "x"}}},
+                  {"pull_request": {"number": "1", "head": {"sha": HEAD}}},
+                  {"pull_request": {"number": True, "head": {"sha": HEAD}}},
+                  {"pull_request": {"number": 1.0, "head": {"sha": HEAD}}},
+                  {"pull_request": {"number": 0, "head": {"sha": HEAD}}},
+                  {"pull_request": {"number": 1, "head": {"sha": HEAD + "\n"}}},
+                  {"pull_request": {"number": 1, "head": HEAD}}, []):
         with pytest.raises(pc.CheckError):
-            pc.PullRequest(event, "Lorsieab2/Virtual-Families-1-Fun-Patcher", None, api=lambda *a, **k: (500, b""))
+            pc.PullRequest(event, REPO, None, api=lambda *a, **k: (500, b""))
+    with pytest.raises(pc.CheckError):
+        pc.PullRequest({"pull_request": {"number": 1, "head": {"sha": HEAD}}}, "a/b; rm", None)
     with pytest.raises(pc.CheckError):
         pc.github("GET", "https://example.com/repos/x", None)
 
 
-def test_the_main_entry_comments_and_fails_closed(monkeypatch, tmp_path):
+def test_the_commands_run_as_the_workflow_runs_them(monkeypatch, tmp_path):
     gh = FakeGitHub({"translations/fr.tsv": good_file()})
     event = tmp_path / "event.json"
     event.write_text(json.dumps(gh.event), encoding="utf-8")
+    work = tmp_path / "check"
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
-    monkeypatch.setenv("GITHUB_REPOSITORY", "Lorsieab2/Virtual-Families-1-Fun-Patcher")
-    out = tmp_path / "out.txt"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
+    monkeypatch.setenv("WORK", str(work))
+    monkeypatch.setenv("GH_TOKEN", "token")
     monkeypatch.delenv("VT_API_KEY", raising=False)
-    monkeypatch.setattr(pc, "github", gh)
-    real = pc.PullRequest.__init__
-    monkeypatch.setattr(pc.PullRequest, "__init__", lambda self, e, r, t, api=gh: real(self, e, r, t, api=gh))
-    assert pc.main(["scan", str(tmp_path / "w")]) == 1                    # no key: not scanned, refused
-    assert "NOT SCANNED" in gh.comments[-1] and vt.MISSING_KEY in gh.comments[-1]
-    assert out.read_text(encoding="utf-8").strip() == "scanned={}"
-    monkeypatch.setenv("SCANNED", json.dumps({"translations/fr.tsv": hashlib.sha256(good_file()).hexdigest()}))
-    assert pc.main(["validate", str(tmp_path / "w")]) == 0
-    assert "every file is valid" in gh.comments[-1]
-    monkeypatch.setenv("SCANNED", "not json")
-    assert pc.main(["validate", str(tmp_path / "w")]) == 1
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    assert pc.main(["fetch-pr"], api=gh) == 0
+    assert pc.main(["shape"]) == 0
+    assert pc.main(["validate"]) == 0
+    monkeypatch.setenv("FETCH", "success")
+    monkeypatch.setenv("SHAPE", "success")
+    monkeypatch.setenv("VALIDATE", "success")
+    assert pc.main(["result"]) == 0
+    result = tpc.read_result(work / "result" / "result.json", HEAD)
+    assert (result["pr"], tpc.template_for(result)) == (12, "passed")
+    assert "### File check" in result["report"] and "### Translation check" in result["report"]
+    # A head that moved: fetch-pr fails, and nothing is listed for the later steps.
+    gh.heads = [NEWER]
+    shutil.rmtree(work)
+    assert pc.main(["fetch-pr"], api=gh) == 1
+    assert pc.main(["shape"]) == 2
+    assert pc.main(["nothing"]) == 2 and pc.main(["shape", "extra"]) == 2
 
 
 # ---------------------------------------------------------------------------------------------- the record

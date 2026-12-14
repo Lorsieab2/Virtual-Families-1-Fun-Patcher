@@ -212,14 +212,23 @@ every line, the game's and the patches', for trying out.
   changes nothing.
 - **Uploading by hand:** the folder's README explains how to download a file, translate it, type a credit name, and
   upload it with GitHub's **Add file > Upload files** (a pull request is opened for you).
-- **Checks on every pull request** (`.github/workflows/translations-check.yml`, `pull_request_target`, never
-  checking out or running the pull request): the changed `translations/` files are fetched through the API as data
-  (UTF-8 `.tsv` only, at most 2 MB), sent to **VirusTotal** first (`scripts/virustotal_scan.py`: looked up by
-  SHA-256, uploaded and polled when unknown, at most 4 requests a minute), and only then validated with the base
-  branch's validator (`scripts/translation_pr_check.py`); the result is commented on the pull request. Any engine
-  that calls a file malicious or suspicious refuses it, naming the engines; VirusTotal unreachable, too slow, or the
-  `VT_API_KEY` secret missing refuses it as "not scanned": nothing passes by default. Files sent to VirusTotal can
-  be seen by VirusTotal's partners.
+- **Checks on every pull request** (`.github/workflows/translations-check.yml`, the plain `pull_request` event: a
+  read-only token, no secrets, never checking out or running the pull request; the Virtual Villagers Fun Patcher's
+  #1034): the default branch is checked out, and the changed `translations/` files are read through the API by
+  blob SHA, as data (`scripts/translation_pr_check.py`: UTF-8 `.tsv` directly in the folder only, at most 2 MB;
+  `README.md` only from the owner and collaborators, exactly as the event's author association says; anything
+  outside `translations/` refused), then validated with the default branch's validator. The run cannot comment: it
+  keeps a small `result.json` as its download, and `translations-check-comment.yml` (`workflow_run`,
+  `scripts/translation_pr_comment.py`) checks every field of it, compares its commit with the pull request's head
+  and comments one of a few fixed texts, the report only inside a code block; a pull request that changes anything
+  outside `translations/` gets no result at all. The owner accepts a pull request by merging it; the
+  `accept-translation` label acts on issues only. There is no VirusTotal scan in the pull request's check (its runs
+  get no secrets, and GitHub refuses `pull_request_target` on public repositories by default since 2026-12-02):
+  the record below scans every file after the merge, and Download from GitHub... offers only the files it recorded
+  clean. **VirusTotal** (`scripts/virustotal_scan.py`: looked up by SHA-256, uploaded and polled when unknown, at
+  most 4 requests a minute) fails closed: any engine that calls a file malicious or suspicious, VirusTotal
+  unreachable or too slow, or the `VT_API_KEY` secret missing leaves the file out. Files sent to VirusTotal can be
+  seen by VirusTotal's partners.
 - **The record** (`translations-rescan.yml`, `scripts/translation_record.py`, the Virtual Villagers patcher's
   `translation-record.yml`): every push to main under `translations/` (and a manual run) scans each file again
   where its SHA-256 is not recorded clean, validates it, and regenerates `translations/manifest.json` with each
@@ -332,7 +341,8 @@ and anyone can download them at once with **Download from GitHub...**.
   - `tests/test_window_text_fit.py` opens every window in a 1.6-times-long translation and fails on any word that did
     not come through `T`, and on anything cut off or overlapping.
 - `scripts/accept_translation.py` is the Action's check; `.github/ISSUE_TEMPLATE/translation.yml` the form;
-  `scripts/virustotal_scan.py` the VirusTotal scan; `scripts/translation_pr_check.py` the pull request check;
+  `scripts/virustotal_scan.py` the VirusTotal scan; `scripts/translation_pr_check.py` the pull request check and
+  `scripts/translation_pr_comment.py` its comment;
   `patcher/vf1_translations_github.py` Download from GitHub....
 - A line is a printf format when the game hands it to sprintf as the format (`"format"` in
   `data/vf1_translation_limits.json`) or vf1fun.dll hands it to swprintf (`"format"` in `data/vf1_patch_strings.json`,
@@ -340,4 +350,4 @@ and anyone can download them at once with **Download from GitHub...**.
 - Tests: `tests/test_translation_format.py`, `tests/test_translations_runtime.py` (the DLL in Unicorn against the real
   game's GetString, template filler and guarded calls), `tests/test_translations_window.py`,
   `tests/test_translation_sharing.py`, `tests/test_patch_text_coverage.py`, `tests/test_virustotal_scan.py`,
-  `tests/test_translation_pr_check.py`, `tests/test_translations_github.py`.
+  `tests/test_translation_pr_check.py`, `tests/test_translation_pr_comment.py`, `tests/test_translations_github.py`.

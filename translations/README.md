@@ -44,14 +44,18 @@ Email addresses are never saved and are rejected from translation files.
 
 Every file in a pull request is checked automatically before the owner looks at it:
 
-- **VirusTotal:** each submitted file is sent to VirusTotal (virustotal.com) to be scanned for anything harmful. Files
-  sent to VirusTotal can be seen by VirusTotal's partners (security companies), so only upload what you are happy to
-  make public. Anything VirusTotal flags is rejected, and a file that could not be scanned is not accepted either.
+- **The file check:** only `.tsv` files of at most 2 MB, in UTF-8, directly in this folder, are accepted, and a
+  translation pull request may change only translation files.
 - **The patcher's own validator:** the file is read as text only (nothing in it is ever run) and every line is
   checked: the format, the keys, the placeholders (`{name}`, `%d`) and choices, and email addresses (refused, with
   the line named). The result is written as a comment on the pull request.
 
-Only `.tsv` files of at most 2 MB, in UTF-8, directly in this folder, are accepted.
+The owner accepts a file by merging the pull request. Then it is checked once more:
+
+- **VirusTotal:** each merged file is sent to VirusTotal (virustotal.com) to be scanned for anything harmful. Files
+  sent to VirusTotal can be seen by VirusTotal's partners (security companies), so only upload what you are happy to
+  make public. A file VirusTotal flags, or one that could not be scanned, is left out of the record below, so the
+  patcher never offers it.
 
 Once a file is here, every push to main scans it again where its SHA-256 is not yet recorded clean, checks it with
 the validator, and records each clean, valid file in `manifest.json` with its SHA-256, scan date and verdict

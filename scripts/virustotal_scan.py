@@ -4,10 +4,11 @@
     python -I scripts/virustotal_scan.py --changed-since <sha>    scan the translations/ files changed since a commit
 
 The owner (2026-11-02): "MORE SAFETY CHECKS FOR USER SUBMISSIONS: PLEASE RUN EVERY SINGLE USER-SUBMITTED FILE
-THROUGH VIRUSTOTAL AND REJECT ANYTHING THAT IS FLAGGED." Used by .github/workflows/translations-check.yml (every
-pull request that touches translations/), .github/workflows/accept-translation.yml (a file shared through the
-issue form) and, through scripts/translation_record.py, .github/workflows/translations-rescan.yml (every push to
-main under translations/: the record of the files scanned clean, translations/manifest.json).
+THROUGH VIRUSTOTAL AND REJECT ANYTHING THAT IS FLAGGED." Used by .github/workflows/accept-translation.yml (a file
+shared through the issue form) and, through scripts/translation_record.py, .github/workflows/translations-rescan.yml
+(every push to main under translations/: the record of the files scanned clean, translations/manifest.json). A pull
+request's check (.github/workflows/translations-check.yml, scripts/translation_pr_check.py) gets no secrets, so it
+uses only check_path and precheck here: its files are scanned by the rescan after the merge.
 
 * Pre-check (precheck): only a UTF-8 text file (a byte-order mark is fine) of at most MAX_BYTES; a pull request's
   file must be a .tsv directly under translations/ (check_path). Anything else is refused before it is sent.

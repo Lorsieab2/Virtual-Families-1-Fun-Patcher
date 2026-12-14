@@ -97,7 +97,9 @@ def test_no_email_address_anywhere_in_the_feature():
     files += [WORKFLOW, TEMPLATE, ROOT / "scripts" / "accept_translation.py", ROOT / "docs" / "translations.md"]
     files += [ROOT / "patcher" / "vf1_translations_github.py", ROOT / "scripts" / "virustotal_scan.py",
               ROOT / "scripts" / "translation_pr_check.py", ROOT / "translations" / "README.md",
+              ROOT / "scripts" / "translation_pr_comment.py",
               ROOT / ".github" / "workflows" / "translations-check.yml",
+              ROOT / ".github" / "workflows" / "translations-check-comment.yml",
               ROOT / ".github" / "workflows" / "translations-rescan.yml"]
     for path in files:
         text = path.read_text(encoding="utf-8")
