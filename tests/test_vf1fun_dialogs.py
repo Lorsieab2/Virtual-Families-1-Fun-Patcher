@@ -540,6 +540,9 @@ static int Writer(const char *folder) {
         { CE_WEEDS, L"15", L"", 0, 0, 0, true }, { CE_WEEDS, L"0", L"", 0, 0, 0, false },
         { CE_CLEAN_HOUSE, L"", L"", 0, 0, 0, true }, { CE_CLEAN_YARD, L"", L"", 0, 0, 0, true },
         { CE_COLLECTIBLE, L"", L"", 0, 0, 0, false }, { 0, L"1", L"", 0, 0, 0, false },
+        // the gender presentation: the Style box (1 the other style, 0 their own), for the event's person; F27 refuses it
+        { CE_PRESENTATION, L"", L"", 0, 1, 0, true }, { CE_PRESENTATION, L"", L"", 0, 0, 0, true },
+        { CE_PRESENTATION, L"", L"", 0, 2, 0, false }, { CE_PRESENTATION, L"", L"", 0, 1, 1u << 26, false },
     };
     int k = 0;
     for (const Box &b : kBoxes) {
@@ -643,7 +646,8 @@ static int Writer(const char *folder) {
                                  Fx(CE_CLEAN_YARD, L"", L"", 0, 0), Fx(CE_CURE, L"", L"", 0, 0),
                                  Fx(CE_PROMOTE, L"", L"", 1, 0), Fx(CE_ENERGY, L"-5", L"", 0, 0),
                                  Fx(CE_FED, L"+7", L"", 1, 0), Fx(CE_FOOD, L"-20", L"30", 0, 0),
-                                 Fx(CE_SICK, L"", L"", 1, 6) };
+                                 Fx(CE_SICK, L"", L"", 1, 6),
+                                 Fx(CE_PRESENTATION, L"", L"", 0, 1), Fx(CE_PRESENTATION, L"", L"", 0, 0) };
     for (const CeEffect &e : rightFx) r.effects[r.effectCount++] = e;
     const wchar_t *words1 = L"Hello {name}.\r\n\r\nA second paragraph with a \\ backslash and Zoë 日本語.";
     CHECK(CeDraftProblem(L"Written in the game", words1, w1, 0) == 0, "event 1 is refused");
@@ -1040,11 +1044,14 @@ static void RuntimeTexts() {
              L"the first 200 were loaded.", L"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW: it can make "
              L"someone sick, which your Content Filters keep out (F08).");
     RuntimeFit("Custom Events: the library", CustomEventsTemplate, ID_CE_NOTE, s);
-    for (int code = CE_MONEY; code <= CE_CLEAN_YARD; ++code)
+    for (int code = CE_MONEY; code <= CE_PRESENTATION; ++code)
         RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(code));
     gContentFilters |= kCeSickFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SICK));
     gContentFilters &= ~kCeSickFilter;
+    gContentFilters |= kCeLastingFilter;
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_PRESENTATION));
+    gContentFilters &= ~kCeLastingFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"The OK button has this one outcome."));
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"How likely it is, against the answer's other outcomes."));
     RuntimeFit("Choose Time Skip Amount", TimeSkipTemplate, ID_TS_NOTE,
@@ -1428,6 +1435,8 @@ Choice: Go right
     Fed: +7 everyone
     Food: -20 to 30
     Sick: allergies everyone
+    Presentation: other
+    Presentation: own
 
 Event: A quiet one
 Text: Nothing much happens.

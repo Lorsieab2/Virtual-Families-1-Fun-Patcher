@@ -1093,6 +1093,13 @@ static const wchar_t *CeKindHint(int code) {
     case CE_WEEDS: return TR(L"From 1 to 15 weeds in the yard.");
     case CE_CLEAN_HOUSE: return TR(L"The house is cleaned, as by the Housekeeping Service.");
     case CE_CLEAN_YARD: return TR(L"The yard is cleaned, as by the Landscaping Service.");
+    // the Virtual Villagers patcher's event editor's "A villager's gender presentation" (vv_cie_library_window.py)
+    case CE_PRESENTATION:
+        if (gContentFilters & kCeLastingFilter)
+            return TR(L"Your Content Filters keep out lasting changes to a family member (F27), so an event written "
+                      L"here can't change a gender presentation.");
+        return TR(L"The event's person dresses in the other sex's style, or in their own again; the recorded sex "
+                  L"stays. It needs Change Sex and Gender Presentation: without it the change is not made.");
     }
     return L"";
 }
@@ -1192,9 +1199,10 @@ static bool CeEffectValid(const CeEffect &x, unsigned filters, const wchar_t **w
 }
 
 // The effect the outcome window's boxes describe: kind `code`, the amount boxes ("to" blank: one amount), who
-// (CE_TARGET_PERSON / CE_TARGET_EVERYONE) and the sickness (6 allergies, 2 an upset stomach). True with *out made,
-// else false with *why. Pure: tests/test_vf1fun_dialogs.py runs it.
-static bool CeEffectFromBoxes(int code, const wchar_t *from, const wchar_t *to, int who, int sickness,
+// (CE_TARGET_PERSON / CE_TARGET_EVERYONE) and the choice box: the sickness (6 allergies, 2 an upset stomach) or the
+// style (1 the other style, 0 their own). True with *out made, else false with *why. Pure:
+// tests/test_vf1fun_dialogs.py runs it.
+static bool CeEffectFromBoxes(int code, const wchar_t *from, const wchar_t *to, int who, int choice,
                               unsigned filters, CeEffect *out, const wchar_t **why) {
     CeEffect x = { code, 0, 0, CeKindWho(code) ? who : CE_TARGET_PERSON };
     int amounts = CeKindAmounts(code);
@@ -1214,7 +1222,8 @@ static bool CeEffectFromBoxes(int code, const wchar_t *from, const wchar_t *to, 
         x.b = amounts == 2 ? (int)b : 0;
         if (!read && amounts == 2) x.b = x.a;
     }
-    if (code == CE_SICK) x.a = sickness;
+    if (code == CE_SICK) x.a = choice;
+    if (code == CE_PRESENTATION) x.a = choice;
     if (!CeEffectValid(x, filters, why)) return false;
     *out = x;
     return true;
@@ -1650,7 +1659,7 @@ static void CeOutcomeRow(const CeOutcome &o, int total, wchar_t *out, int cap) {
 
 // ---- the Outcome window: its chance, its words (Result) and its effects
 enum { ID_WO_WEIGHT = 1560, ID_WO_WEIGHT_NOTE, ID_WO_RESULT, ID_WO_EFFECTS, ID_WO_KIND, ID_WO_FROM, ID_WO_TO, ID_WO_WHO,
-       ID_WO_SICK, ID_WO_HINT, ID_WO_ADD, ID_WO_REMOVE };
+       ID_WO_SICK, ID_WO_HINT, ID_WO_ADD, ID_WO_REMOVE, ID_WO_CHOICE_LABEL };
 
 static void CeFillEffects(HWND dlg, const CeOutcome &o, int select) {
     HWND list = GetDlgItem(dlg, ID_WO_EFFECTS);
@@ -1666,12 +1675,28 @@ static void CeFillEffects(HWND dlg, const CeOutcome &o, int select) {
     EnableWindow(GetDlgItem(dlg, ID_WO_REMOVE), o.effectCount > 0);
 }
 
+// The choice box (ID_WO_SICK): the sickness, or for a gender presentation the style -- as the Virtual Villagers
+// patcher's event editor offers it, the other sex's look or their own again (the first, the other style, picked).
+static void CeFillChoice(HWND dlg, int code) {
+    SendDlgItemMessageW(dlg, ID_WO_SICK, CB_RESETCONTENT, 0, 0);
+    if (code == CE_PRESENTATION) {
+        CeComboAdd(dlg, ID_WO_SICK, TR(L"The other style"), 1);
+        CeComboAdd(dlg, ID_WO_SICK, TR(L"Their own style"), 0);
+    } else {
+        CeComboAdd(dlg, ID_WO_SICK, TR(L"Allergies"), 6);
+        CeComboAdd(dlg, ID_WO_SICK, TR(L"An upset stomach"), 2);
+    }
+    SendDlgItemMessageW(dlg, ID_WO_SICK, CB_SETCURSEL, 0, 0);
+}
+
 static void CeShowKind(HWND dlg) {
     int code = CeComboValue(dlg, ID_WO_KIND), amounts = CeKindAmounts(code);
     EnableWindow(GetDlgItem(dlg, ID_WO_FROM), amounts > 0);
     EnableWindow(GetDlgItem(dlg, ID_WO_TO), amounts == 2);
     EnableWindow(GetDlgItem(dlg, ID_WO_WHO), CeKindWho(code));
-    EnableWindow(GetDlgItem(dlg, ID_WO_SICK), code == CE_SICK);
+    SetDlgItemTextW(dlg, ID_WO_CHOICE_LABEL, code == CE_PRESENTATION ? TR(L"Style:") : TR(L"Sickness:"));
+    CeFillChoice(dlg, code);
+    EnableWindow(GetDlgItem(dlg, ID_WO_SICK), code == CE_SICK || code == CE_PRESENTATION);
     SetDlgItemTextW(dlg, ID_WO_HINT, CeKindHint(code));
 }
 
@@ -1686,15 +1711,13 @@ static INT_PTR CALLBACK CeOutcomeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) 
         SendDlgItemMessageW(dlg, ID_WO_RESULT, EM_SETLIMITTEXT, 0, 0);   // never cut: a long result is refused on OK
         SetDlgItemTextW(dlg, ID_WO_RESULT, o->result ? o->result : L"");
         for (int code = CE_MONEY; code <= CE_CLEAN_YARD; ++code) CeComboAdd(dlg, ID_WO_KIND, CeKindName(code), code);
+        CeComboAdd(dlg, ID_WO_KIND, CeKindName(CE_PRESENTATION), CE_PRESENTATION);
         SendDlgItemMessageW(dlg, ID_WO_KIND, CB_SETCURSEL, 0, 0);
         CeComboAdd(dlg, ID_WO_WHO, TR(L"The event's person"), CE_TARGET_PERSON);
         CeComboAdd(dlg, ID_WO_WHO, TR(L"Everyone"), CE_TARGET_EVERYONE);
         SendDlgItemMessageW(dlg, ID_WO_WHO, CB_SETCURSEL, 0, 0);
-        CeComboAdd(dlg, ID_WO_SICK, TR(L"Allergies"), 6);
-        CeComboAdd(dlg, ID_WO_SICK, TR(L"An upset stomach"), 2);
-        SendDlgItemMessageW(dlg, ID_WO_SICK, CB_SETCURSEL, 0, 0);
         CeFillEffects(dlg, *o, 0);
-        CeShowKind(dlg);
+        CeShowKind(dlg);                                 // fills the choice box (CeFillChoice)
         scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
@@ -1777,7 +1800,7 @@ static Template &CeOutcomeTemplate() {
     t.Item(EDIT, line, 288, 176, 52, 13, ID_WO_TO, L"");
     t.Item(STATIC, SS_LEFT, 16, 196, 34, 10, -1, TR_N(L"Who:"));
     t.Item(COMBOBOX, combo, 52, 194, 120, 60, ID_WO_WHO, L"");
-    t.Item(STATIC, SS_LEFT, 178, 196, 36, 10, -1, TR_N(L"Sickness:"));
+    t.Item(STATIC, SS_LEFT, 178, 196, 36, 10, ID_WO_CHOICE_LABEL, TR_N(L"Sickness:"));
     t.Item(COMBOBOX, combo, 216, 194, 124, 60, ID_WO_SICK, L"");
     t.Item(STATIC, SS_LEFT, 16, 212, 328, 26, ID_WO_HINT, L"");
     t.Item(BUTTON, push, 16, 242, 80, 14, ID_WO_ADD, TR_N(L"Add Effect"));

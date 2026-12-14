@@ -16,7 +16,12 @@ Players' Custom Events have it as well as More Events (Q63).
 * in a process built from vf1fun.cpp (MSVC only): without vf1gender.dll the If: leaves the outcome out and the effect
   says it could not be made; with a stand-in vf1gender.dll the writer is called once with (person, 1) or (person, 0);
   the DLL's loader reads the If: the patcher wrote;
-* the Custom Event Library offers it and writes it (and an If:) back as the patcher reads it.
+* the Custom Event Library offers it and writes it (and an If:) back as the patcher reads it;
+* the in-game Write an Event window's Outcome window offers it as the Virtual Villagers patcher's event editor does
+  (VVFP-ref origin/main src/vv_cie_library_window.py:123-136, :347-349 and :2775-2787: "A villager's gender
+  presentation", the other sex's look or their own again; its in-game Custom Island Event editor,
+  native/vvfp_story_upgrades/story_custom_ui.inc with dialog 303, offers none), and an event written there is saved
+  as the patcher compiles Presentation: other / own (tests/test_vf1fun_dialogs.py runs it, MSVC only).
 """
 from __future__ import annotations
 
@@ -182,6 +187,57 @@ def test_the_library_offers_it_and_writes_it_back():
     assert again.ok and [(o.conditions, [(x.kind, x.a) for x in o.effects]) for o in again.pages[0].choices[0].outcomes] \
         == [(["presentation available"], [("presentation", 1), ("happiness", 10)]), ([], [])]
 
+
+# ===================================================================== the in-game Write an Event window
+DIALOGS = (ROOT / "tests" / "test_vf1fun_dialogs.py").read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def _body(name: str) -> str:
+    return INC.split(name, 1)[1].split("\n}\n", 1)[0]
+
+
+def _joined(code: str) -> str:
+    """C source with its string literals' line continuations joined ("..." L"..." becomes one literal)."""
+    return re.sub(r'"\s*\n\s*L"', "", code)
+
+
+def test_the_outcome_window_offers_the_presentation_as_vvs_editor_does():
+    init = _body("static INT_PTR CALLBACK CeOutcomeProc(")
+    assert "CeComboAdd(dlg, ID_WO_KIND, CeKindName(CE_PRESENTATION), CE_PRESENTATION);" in init
+    # the choice box is the sickness's or the style's, as the effect picked (VV: the other sex's look or their own)
+    fill = _body("static void CeFillChoice(HWND dlg, int code) {")
+    assert fill.index('TR(L"The other style"), 1') < fill.index('TR(L"Their own style"), 0')
+    assert 'TR(L"Allergies"), 6' in fill and 'TR(L"An upset stomach"), 2' in fill
+    show = _body("static void CeShowKind(HWND dlg) {")
+    assert "code == CE_SICK || code == CE_PRESENTATION" in show and "CeFillChoice(dlg, code);" in show
+    assert 'code == CE_PRESENTATION ? TR(L"Style:") : TR(L"Sickness:")' in show
+    assert 'ID_WO_CHOICE_LABEL, TR_N(L"Sickness:")' in _body("static Template &CeOutcomeTemplate() {")
+    assert "if (code == CE_PRESENTATION) x.a = choice;" in _body("static bool CeEffectFromBoxes(")
+    hint = _joined(_body("static const wchar_t *CeKindHint(int code) {").split("case CE_PRESENTATION:", 1)[1])
+    assert "(gContentFilters & kCeLastingFilter)" in hint
+    for words in ("The event's person dresses in the other sex's style, or in their own again; the recorded sex "
+                  "stays. It needs Change Sex and Gender Presentation: without it the change is not made.",
+                  "Your Content Filters keep out lasting changes to a family member (F27), so an event written here "
+                  "can't change a gender presentation."):
+        assert f'TR(L"{words}")' in hint, words
+
+
+def test_an_event_written_in_the_game_has_the_presentation_lines_the_patcher_compiles():
+    written = DIALOGS.split('WRITTEN_TEXT = """\\\n', 1)[1].split('"""', 1)[0].replace("\\\\", "\\")
+    assert "    Presentation: other\n    Presentation: own\n" in written
+    events = ce.parse(written, "w.txt")
+    assert [e.problems for e in events] == [[], [], []]
+    lines = ce.compile_events(events)[0].decode("utf-8").split("\r\n")
+    assert "X\t20\t1\t0\t0" in lines and "X\t20\t0\t0\t0" in lines
+    # the harness writes the same two effects through the Outcome window's boxes, and checks their refusals
+    assert 'Fx(CE_PRESENTATION, L"", L"", 0, 1), Fx(CE_PRESENTATION, L"", L"", 0, 0)' in DIALOGS
+    for row in ('{ CE_PRESENTATION, L"", L"", 0, 1, 0, true }', '{ CE_PRESENTATION, L"", L"", 0, 0, 0, true }',
+                '{ CE_PRESENTATION, L"", L"", 0, 2, 0, false }',
+                '{ CE_PRESENTATION, L"", L"", 0, 1, 1u << 26, false }'):
+        assert row in DIALOGS, row
+    # its hints fit the Outcome window (RuntimeFit), with F27 ticked too
+    assert "for (int code = CE_MONEY; code <= CE_PRESENTATION; ++code)" in DIALOGS
+    assert "gContentFilters |= kCeLastingFilter;" in DIALOGS
 
 # ===================================================================== in a process built from vf1fun.cpp
 STAND_IN = r'''
