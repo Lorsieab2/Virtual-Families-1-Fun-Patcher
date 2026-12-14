@@ -298,8 +298,8 @@ Six settings change the base game on their own (plus the optional ones below):
 - **All Children Collect Together** (optional, off by default; Owner's Defaults ticks it): dropping one child
   on a collectible in the yard gives the dropped child and every other child at home one copy at once (a new item
   goes into the collection, a duplicate is sold online), and the others walk over for show. The item stays until the
-  dropped child picks it up, as in the original game, and nobody is ever paid twice for one item. Each drop is a
-  Family History record.
+  dropped child picks it up, as in the original game, and nobody is ever paid twice for one item. A child dropped with
+  no other child at home is credited the same way, at the drop. Each drop is a Family History record.
 - **All Three Pets at Once** (off by default; Select All Patches and Owner's Defaults tick it): the family can have a
   cat, a dog and a turtle at once, as in VF2. The store offers each pet the family lacks; dropping one it has asks the
   game's own "Replace your current pet?" and replaces only that one. Hold the mouse button on a pet and move to pick it

@@ -20,6 +20,7 @@
         "Drop one child on a collectible in the yard and every child at home gets it too, one each.",
         "The first of an item goes into its collection; one the family already has is sold online, as usual.",
         "The other children then run over and pick it up just for show: it already counts, even if they are interrupted.",
+        "A child dropped with no other child at home gets it the same way, at the drop.",
         "Only children under 14 who are at home take part. Messes such as socks and weeds are not shared.",
         "Each such drop is written to the Family History log.",
         "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game."
