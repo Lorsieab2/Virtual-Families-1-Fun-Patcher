@@ -13,8 +13,10 @@ read) is mapped into unicorn ALONE, with no patcher DLL, and the game's own code
 The stand-ins are tests/history_scenarios.py's (SpawnPeepFull, the rolls, the clock, the gender chooser ...), on
 tests/kids_emu.py's Emu with no DLL mapped.
 
-The last test (the "one pregnancy per house" gap) runs Revive a Family Member's DLL, built with MSVC, the way
-tests/test_revive.py does; it is marked xfail (strict): it documents a bug of today's code that a later PR fixes.
+The last tests (one pregnancy per house) run Revive a Family Member's DLL, built with MSVC, the way
+tests/test_revive.py does: with Revive, a revived wife could become pregnant while another woman in the house was
+already expecting, and the first baby never arrived. The DLL's choice of the step's mother now gives no mother while
+anybody living in the house is expecting.
 """
 from __future__ import annotations
 
@@ -248,7 +250,7 @@ def test_a_second_pregnancy_in_the_house_hides_the_first_baby_for_good(exe):
     assert w.find_empty_slot() == anns, "... and its place is handed out again"
 
 
-# ===================================================================== the gap: Revive's choice of mother
+# ===================================================================== one pregnancy per house, with Revive
 @pytest.fixture(scope="module")
 def revive_built(tmp_path_factory, exe):
     from test_family_history import _env, need_toolchain
@@ -260,11 +262,11 @@ def revive_built(tmp_path_factory, exe):
     return {"exe": exe, "dll": out / "vf1revive.dll"}
 
 
-def revived_wife_house(built):
+def revived_wife_house(built, conceive=True):
     """Bob (the founder) married Cat; Cat died before any child (the game frees her place); Bob married Ann, who
-    conceived (the game's own choice of mother: the only woman). Cat is then revived (Revive a Family Member: a spouse
-    whose partner remarried comes back as a family member) in a place before Ann's. Returns (world, Cat's slot, the
-    place reserved for Ann's baby)."""
+    conceived (the game's own choice of mother: the only woman) unless `conceive` is False. Cat is then revived (Revive
+    a Family Member: a spouse whose partner remarried comes back as a family member) in a place before Ann's. Returns
+    (world, Cat's slot, the place reserved for Ann's baby or -1)."""
     from revive_scenarios import ReviveWorld
     w = ReviveWorld(built["exe"], built["dll"])
     w.start_family(0, "Bob", MALE, 27)
@@ -273,37 +275,87 @@ def revived_wife_house(built):
     w.die(1)
     w.set_villager(4, "Ann", FEMALE, years=25, head=3, body=4)
     assert w.marry(0, 4) == 1
-    assert w.try_for_a_baby(4) == (4, 0, True)
-    anns = s32(w.e.r32(w.state + L.GAME_STATE_RESERVED_BABY))
-    assert anns >= 0 and w.e.read(w.villager(anns) + L.VILLAGER_PRESENT, 1) == b"\0"
+    anns = -1
+    if conceive:
+        assert w.try_for_a_baby(4) == (4, 0, True)
+        anns = s32(w.e.r32(w.state + L.GAME_STATE_RESERVED_BABY))
+        assert anns >= 0 and w.e.read(w.villager(anns) + L.VILLAGER_PRESENT, 1) == b"\0"
     cat, how = w.revive(0)
     assert how == 7 and 0 <= cat < 4, (cat, how)
     return w, cat, anns
 
 
-def test_revive_makes_a_second_woman_the_mother_of_the_next_try(revive_built):
-    """The setup of the gap below, as today's code runs it: with Cat back, the try-for-a-baby step's mother
-    (0x48EB40, Revive's choice: the first woman at home with a career or revived grown-up) is Cat, although Ann is
-    expecting, and the step goes on to its Impregnate call (0x48EBB2) with no check of the house. The stock checks
-    before the step look at the couple only (the drop pairing's 0x441079: the dropped villager not expecting; the
-    embrace reply's 0x4871FD / 0x487205: the two of them)."""
-    from unicorn.x86_const import UC_X86_REG_EDI
+def pregnancy(w, slot):
+    return s32(w.e.r32(w.villager(slot) + L.VILLAGER_PREGNANT)), s32(w.e.r32(w.villager(slot) + L.VILLAGER_CARRIED))
+
+
+def reserved(w):
+    return tuple(s32(w.e.r32(w.state + L.GAME_STATE_RESERVED_BABY + 4 * k)) for k in range(3))
+
+
+def test_the_step_gets_no_mother_while_someone_in_the_house_is_expecting(revive_built):
+    """With Cat back and Ann expecting, the try-for-a-baby step's mother (0x48EB40, Revive's choice) is null: the step
+    takes its own no-mother exit (0x48EB5D -> 0x48EE5A) and never reaches Impregnate (0x48EBB2). Before the fix the
+    mother was Cat (the first woman at home with a career or revived grown-up), with no check of the house; the stock
+    checks before the step look at the couple only (the drop pairing's 0x441079: the dropped villager not expecting;
+    the embrace reply's 0x4871FD / 0x487205: the two of them)."""
     w, cat, _anns = revived_wife_house(revive_built)
     plan = w.e.alloc(0x80)
     w.e.uc.ctl_remove_cache(0x48EB33, 0x48EBB8)               # translated before the stop at 0x48EBB2 was hooked
-    assert w.run_to(0x48EB33, (0x48EBB2, 0x48EE5A), ebx=plan, ebp=w.villager(cat)) == 0x48EBB2
-    assert w.e.reg(UC_X86_REG_EDI) == w.villager(cat), "the step's mother is Cat"
-    assert s32(w.e.r32(w.villager(4) + L.VILLAGER_PREGNANT)) != 0, "while Ann is expecting"
+    assert w.run_to(0x48EB33, (0x48EBB2, 0x48EE5A), ebx=plan, ebp=w.villager(cat)) == 0x48EE5A
+    assert pregnancy(w, 4)[0] != 0, "Ann is expecting"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="today's code: with Revive, the try-for-a-baby step can make a second woman pregnant while "
-                          "another is expecting; nothing checks the house (the fix is its own PR)")
 def test_no_second_pregnancy_while_someone_in_the_house_is_expecting(revive_built):
-    """THE GUARD A LATER PR ADDS: no try-for-a-baby step while anybody in the house is expecting. Today Impregnate runs
-    for Cat (the setup above) and overwrites the reserved list that held Ann's baby: Ann's baby is hidden for good
-    (test_a_second_pregnancy_in_the_house_hides_the_first_baby_for_good)."""
+    """The revived late wife is not made pregnant while the current wife is expecting: the step gives up, Cat's
+    pregnancy field stays 0 and the reserved list still holds Ann's baby (before the fix Impregnate ran for Cat and
+    overwrote it: test_a_second_pregnancy_in_the_house_hides_the_first_baby_for_good)."""
     w, cat, anns = revived_wife_house(revive_built)
-    w.try_for_a_baby(cat)
-    assert s32(w.e.r32(w.villager(cat) + L.VILLAGER_PREGNANT)) == 0, "a second woman conceived while Ann expects"
+    assert w.try_for_a_baby(cat) is None
+    assert pregnancy(w, cat)[0] == 0, "a second woman conceived while Ann expects"
     assert s32(w.e.r32(w.state + L.GAME_STATE_RESERVED_BABY)) == anns, "Ann's baby lost its reserved place"
+
+
+def test_the_expecting_wife_is_left_untouched(revive_built):
+    """Ann's pregnancy, her baby's reserved place and her delivery are as before the try: the delivery shows HER baby,
+    the villager Impregnate made for her (unchanged by the try), and clears the list."""
+    w, cat, anns = revived_wife_house(revive_built)
+    before, babys = pregnancy(w, 4), w.e.read(w.villager(anns) + L.VILLAGER_AGE, 0xA0)
+    assert w.try_for_a_baby(cat) is None
+    assert pregnancy(w, 4) == before and before[0] != 0 and before[1] == 1
+    assert reserved(w) == (anns, -1, -1)
+    assert w.e.read(w.villager(anns) + L.VILLAGER_PRESENT, 1) == b"\0"
+    assert w.e.read(w.villager(anns) + L.VILLAGER_AGE, 0xA0) == babys, "her baby, as Impregnate made it (its bio)"
+    assert w.e.cstr(w.villager(anns) + L.VILLAGER_AGE + 0x4E) == "Ann", "her baby: its mother is Ann"
+    w.physiology()                                             # the game's own delivery block
+    assert w.e.read(w.villager(anns) + L.VILLAGER_PRESENT, 1) == b"\1", "Ann's baby is born"
+    assert pregnancy(w, 4) == (0, 0) and reserved(w) == (-1, -1, -1)
+    assert pregnancy(w, cat) == (0, 0)
+
+
+def test_with_nobody_expecting_the_revived_wife_can_still_conceive(revive_built):
+    """Revive's revive-pregnancy rule is unchanged when nobody is expecting (docs/REVIVE.md): Cat, revived and first in
+    slot order, is the step's mother and conceives with Bob."""
+    w, cat, _anns = revived_wife_house(revive_built, conceive=False)
+    assert w.try_for_a_baby(cat) == (cat, 0, True)
+    baby = reserved(w)[0]
+    assert baby >= 0 and reserved(w) == (baby, -1, -1) and pregnancy(w, 4) == (0, 0)
+
+
+def test_after_the_delivery_the_house_can_have_a_baby_again(revive_built):
+    """The guard lasts only while someone is expecting: once Ann's baby is born, Cat can conceive."""
+    w, cat, anns = revived_wife_house(revive_built)
+    assert w.try_for_a_baby(cat) is None
+    w.physiology()
+    assert w.e.read(w.villager(anns) + L.VILLAGER_PRESENT, 1) == b"\1"
+    assert w.try_for_a_baby(cat) == (cat, 0, True)
+
+
+def test_a_mother_who_died_expecting_does_not_stop_the_house_for_good(revive_built):
+    """A mother who dies expecting keeps her pregnancy field and the reserved list (only the delivery, which runs for
+    the living, clears them): her babies are lost, in the game as before. Only the living count, so the house can have a
+    baby again, as in the game; a guard on the list alone would stop every later baby in the house."""
+    w, cat, anns = revived_wife_house(revive_built)
+    w.die(4)
+    assert pregnancy(w, 4)[0] != 0 and reserved(w) == (anns, -1, -1)
+    assert w.try_for_a_baby(cat) == (cat, 0, True)

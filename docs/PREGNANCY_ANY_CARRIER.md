@@ -56,8 +56,10 @@ is still expecting:
   0x489C70 gives their place to the next newcomer.
 
 `test_a_second_pregnancy_in_the_house_hides_the_first_baby_for_good` shows this. It documents today's game behavior:
-the corruption the guard must prevent. **Any new way to start a pregnancy must require that nobody in the house is
-expecting (every +0x2AF8 is 0) and that all three reserved places are -1.**
+the corruption the guard must prevent. **Any new way to start a pregnancy must require that nobody living in the house
+is expecting (+0x2AF8 is 0).** The reserved places alone are not the test: a mother who died expecting leaves them
+set for good (only the delivery, which runs for the living, clears them), and a guard on them would stop every later
+baby in the house (laptop2/fix-revive-second-pregnancy).
 
 ### Can an existing path start a second pregnancy today?
 
@@ -78,9 +80,9 @@ Checked for every path that reaches Impregnate:
   revived into a place before Ann's, the step's mother is Cat, and Impregnate runs for her while Ann expects. Ann's
   baby is then lost as above. (If Cat's place comes after Ann's, the mother is Ann again, already expecting, and
   Impregnate runs on her a second time.) This is a save-corrupting bug in today's code.
-  `test_revive_makes_a_second_woman_the_mother_of_the_next_try` shows the setup.
-  `test_no_second_pregnancy_while_someone_in_the_house_is_expecting` is marked xfail (strict) until the fix. The fix
-  is its own PR: no try-for-a-baby step while anybody in the house is expecting.
+  **Fixed** in its own PR (laptop2/fix-revive-second-pregnancy, v1.14): Revive's choice of mother answers null while
+  anybody living in the house is expecting, and the step takes its own no-mother exit. Its tests are in
+  tests/test_pregnancy_any_carrier.py (this branch carries the same file, so it merges cleanly after that PR).
 
 ## Condition 2: the baby's parent fields and "Joey"
 
