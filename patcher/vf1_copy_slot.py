@@ -21,6 +21,13 @@ What a slot is (source S, target T; every file is copied with S's numbers change
         the picked Email Events waiting on the computer, already paid for): moved and deleted with the slot, but
         never copied (a copy would be a second, unpaid set of the same e-mails; the copy's renamed save would
         not match it anyway);
+      * "Time Skip\\Virtual Families<n>.ldw.dat" and any "...ldw.unreadable-<k>.dat" (vf1fun time_skip.inc,
+        Choose Time Skip Amount: the time skip under way when the save was written, bound to that save's bytes,
+        or an empty record when none was): moved and deleted with the slot; a file holding a time skip under way
+        is never copied (the skip goes on when its save is loaded, and is paid for once, with its first step: a
+        copy would be a second time skip of the same purchase, one already paid for lived again unpaid), and the
+        copy's report says so (CopyResult.time_skips); an empty record and a file vf1fun set aside are copied as
+        they are;
       * "Last Names\\Virtual Families<n>.ldw.dat" (vf1last / vf1_last_names, Family Members Have Last Names: the
         family's rule, each person's own rule and the last names the family has used; copied as it is), and any
         "...ldw.earlier-<k>.dat" (an earlier family's, moved aside by vf1last.dll when a new family began);
@@ -132,6 +139,7 @@ REPLACED = "Replaced by copy"            # Backups\Replaced by copy <date>: what
 _SIDECAR = re.compile(r"^Virtual Families(\d+)\.ldw(\.unreadable-\d+)?\.dat$", re.IGNORECASE)
 _NAMES = re.compile(r"^Virtual Families(\d+)\.ldw\.txt$", re.IGNORECASE)    # vf1_names: the whole names
 EVENT_MAIL = "Event Mail"                # vf1fun event_mail.inc: picked e-mails waiting on the computer
+TIME_SKIP = "Time Skip"                  # vf1fun time_skip.inc: the Choose Time Skip Amount skip under way
 LAST_NAMES = "Last Names"                # vf1_last_names: the family's last-name rules (Virtual Families<N>.ldw.dat)
 _LAST_NAMES = re.compile(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+)?\.dat$", re.IGNORECASE)   # and earlier families
 ITEM_SLOTS = "Item Slots"               # vf1slots: Scrollable Item Slots' list (Virtual Families<N>.ldw.dat)
@@ -257,13 +265,42 @@ def regenerated(inner: Path) -> bool:
 
 
 # The patcher's data folders whose files are each a save's (named after it: Virtual Families<N>.ldw...).
-DATA_FOLDERS = ("Children", "Revive", "Skin Tones", "Outfits", EVENT_MAIL, vf1_names.FOLDER, LAST_NAMES, ITEM_SLOTS)
+DATA_FOLDERS = ("Children", "Revive", "Skin Tones", "Outfits", EVENT_MAIL, vf1_names.FOLDER, LAST_NAMES, ITEM_SLOTS,
+                TIME_SKIP)
 
 
 def data_file_pattern(sub: str) -> re.Pattern:
     """The names a save's files have in the data folder ``sub`` (one of DATA_FOLDERS), the save's number first."""
     return (_NAMES if sub == vf1_names.FOLDER else _LAST_NAMES if sub == LAST_NAMES
             else _ITEM_SLOTS if sub == ITEM_SLOTS else _SIDECAR)
+
+
+TIME_SKIP_MAGIC = b"VF1TSKIP"
+TIME_SKIP_SIZE = 56
+TIME_SKIP_YEARS = range(1, 73)           # time_skip.inc kTimeSkipMinYears .. kTimeSkipMaxYears
+
+
+def time_skip_under_way(data: bytes) -> tuple[int, int, bool] | None:
+    """(years asked for, years done, its price paid) of a Time Skip file that holds a time skip under way; None for
+    an empty record (years asked for 0: no skip was under way at the save) and for a file vf1fun would find damaged.
+    A skip saved before its first step is not yet paid for (time_skip.inc charges it with that step).
+
+    time_skip.inc TimeSkipDecode: 56 bytes, "VF1TSKIP", version 1, the file's size, the save's FNV-1a 64 (+16) and
+    size (+32), the years asked for (+24), done (+28) and left (+36), charged 0 / 1 (+40), and the FNV-1a 64 of every
+    byte before it; a skip has 1 to 72 years, done + left = years asked for, at least a year left, and is charged
+    once a year is done. Which save it is bound to does not matter here: one under way is never copied."""
+    import struct
+    if len(data) != TIME_SKIP_SIZE or data[:8] != TIME_SKIP_MAGIC:
+        return None
+    version, size = struct.unpack_from("<II", data, 8)
+    if version != 1 or size != len(data) or struct.unpack_from("<Q", data, len(data) - 8)[0] != gen.fnv1a64(data[:-8]):
+        return None
+    total, done = struct.unpack_from("<ii", data, 24)
+    left, charged = struct.unpack_from("<iI", data, 36)
+    if total not in TIME_SKIP_YEARS or done < 0 or left < 1 or done + left != total or charged > 1 \
+            or (done > 0 and not charged):
+        return None
+    return total, done, charged == 1
 
 
 def slot_files(folder: Path, slot: int) -> list[Path]:
@@ -335,6 +372,14 @@ class Write:
 
 
 @dataclass
+class LeftTimeSkip:
+    path: Path                    # the Time Skip file left out of the copy (relative to the save folder)
+    years: int                    # the years asked for
+    done: int                     # the years lived so far
+    paid: bool                    # its price was charged (with its first step)
+
+
+@dataclass
 class CopyPlan:
     folder: Path
     source: int
@@ -348,6 +393,7 @@ class CopyPlan:
     target_save: bytes | None = None                              # the target's save as read (None: empty slot)
     options: Write | None = None                                   # written last
     left_out: list[Path] = field(default_factory=list)            # the source's files not copied (and why: above)
+    time_skips: list[LeftTimeSkip] = field(default_factory=list)  # of left_out: a time skip under way (the report)
 
 
 def _rebind_children(data: bytes, sources: dict[int, bytes], targets: dict[int, bytes]) -> tuple[bytes, bool]:
@@ -483,6 +529,11 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
         elif len(parts) == 3 and parts[0].casefold() == DATA.casefold() and parts[1].casefold() == EVENT_MAIL.casefold():
             plan.left_out.append(relative)                          # paid-for e-mails: never doubled by a copy
             continue
+        elif len(parts) == 3 and parts[0].casefold() == DATA.casefold() and parts[1].casefold() == TIME_SKIP.casefold() \
+                and (skip := time_skip_under_way(_read(folder / relative))) is not None:
+            plan.left_out.append(relative)                          # a paid-for time skip: never doubled by a copy
+            plan.time_skips.append(LeftTimeSkip(relative, *skip))
+            continue
         elif len(parts) == 2:                                       # Virtual Families 1 Patcher Data\Slot <S>.ini
             dest = relative.with_name(f"Slot {target}.ini")
         else:                                                       # a game file, or a Children / Outfits file
@@ -567,6 +618,7 @@ class CopyResult:
     replaced: bool = False                                     # the target held a family
     replaced_name: str | None = None
     left_out: list[Path] = field(default_factory=list)
+    time_skips: list[LeftTimeSkip] = field(default_factory=list)   # of left_out: a time skip under way
 
 
 def running_exe(folder: Path, processes: save_backup.ProcessController) -> tuple[str, bool]:
@@ -733,4 +785,4 @@ def copy_slot(
             backup=backup.backup_folder)) from exc
     return CopyResult(folder, source, target, plan.old_name, new_name, backup,
                       [w.path for w in plan.writes] + [plan.options.path], list(plan.set_aside), plan.aside_folder,
-                      plan.target_save is not None, plan.replaced_name, plan.left_out)
+                      plan.target_save is not None, plan.replaced_name, plan.left_out, plan.time_skips)

@@ -7277,6 +7277,30 @@
    ]
   },
   {
+   "name": "gui.copied_time_skip",
+   "english": "Not copied: the time skip under way in Save {source} (years lived: {done} of {years}). It goes on in Save {source}; Save {target} starts with no time skip, so it is never lived or paid for twice.",
+   "room": 585,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.copied_time_skip_log",
+   "english": "Copy Player Slot: Save {source}'s time skip under way (years lived: {done} of {years}; price paid: {paid}) was left out of the copy: {file}.",
+   "room": 420,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.copied_time_skip_older",
+   "english": "Not copied: the time skip under way in {save}, an older save of Save {source} (years lived: {done} of {years}).",
+   "room": 333,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.copy_button",
    "english": "Copy",
    "room": 80,
@@ -7336,6 +7360,14 @@
    "name": "gui.copy_intro_move",
    "english": "Move instead takes the family itself, keeping its name, to the other slot with everything tied to its slot -- its save and the game's older copies of it, its Family History log, Family Tree files, Children, Outfits, Names and Slot files -- and leaves its slot empty. You see every file before saying Yes; the folder is backed up first (\"before move\").",
    "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.copy_intro_time_skip",
+   "english": "A time skip under way is not copied: it goes on in its own slot, so it is never lived or paid for twice, and the message after the copy says so. Move and Delete take it with the slot.",
+   "room": 549,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]

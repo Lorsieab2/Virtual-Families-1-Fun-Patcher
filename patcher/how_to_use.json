@@ -798,7 +798,7 @@
       "guide": [
         "Copies a family into another slot under a new name; the family you copy is not changed. Quit the game first, from its own menu.",
         "Pick the family, a slot and a new name (1 to 300 characters), then Copy and answer Yes. Return and Escape answer No.",
-        "Its Family History log (with a record of the copy), Family Tree, extra children and outfit pictures go along; old log files keep their old name.",
+        "Its Family History log (with a record of the copy), Family Tree, extra children and outfit pictures go along; old log files keep their old name. A time skip under way stays behind.",
         "Saves are backed up first (\"before copy\" or \"before move\"), so Restore Saves can undo it.",
         "A slot with no save file is empty, even if the menu still showed a name. A family in the slot is replaced only after Yes; its files go to Backups, never deleted.",
         "Choose Move to move the family itself, keeping its name, with all its files; its old slot is left empty. You see every file before saying Yes.",
