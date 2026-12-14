@@ -165,6 +165,8 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     # the logs do), and the Virtual Villagers patcher's answer that keeps a question asked
     "vf1_reconcile.py": ("GAME_TITLE", "REPORT_FOLDER", "REPORT_NAME", "DECISION_KIND", "DEPARTURES", "LIFE",
                          "DONT_KNOW"),
+    # the answers file's folder and name, and the Virtual Villagers patcher's kind they are kept under
+    "vf1_answered_questions.py": ("KIND", "FOLDER", "NAME"),
     "vf1_revive_backfill.py": ("FOLDER", "FIELDS", "ROLE_WORDS"),
     # the game folder's files Picture Studio copies for its Everything tab
     "vf1_picture_maker.py": ("EVERYTHING_ROOT_FILES",),

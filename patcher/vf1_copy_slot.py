@@ -30,7 +30,9 @@ What a slot is (source S, target T; every file is copied with S's numbers change
       * "Logs\\Family History\\Family History <k>.txt" (vf1logs, the Family History log),
       * "Daily Changes\\Daily Changes.dat" (vf1logs, the Daily changes record's days so far; it names no slot or
         family name, so it is copied and moved as it is),
-      * "Data\\Family Tree\\..." (the Family Tree Maker's .tree file and edits).
+      * "Data\\Family Tree\\..." (the Family Tree Maker's .tree file and edits);
+      * "Data\\Log Checks\\Virtual Families 1 Log Decisions - Save <S>.json" (vf1_answered_questions: the player's
+        answers to the reconciliation's questions, by the family members they name; renamed for T).
 
 What changes in the copy, and why each copied file still matches the copied save
     * The family name in the copied save (theGameState+0x1B12C), and in an older copy that holds the source's

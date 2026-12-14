@@ -646,11 +646,23 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     family member through the save, the game's two older copies of it (never the patcher's Backups), the save's
     Family Tree and the Family History log by who they are (sex, head, body, voice, parents' looks; namesakes told apart by their looks) and
     lists each contradiction (someone gone with no Death, Left Home or Divorce record, a rename or a sex change
-    with no record, a Family History file missing from the run, records dated after the save) with the Virtual
-    Villagers patcher's question ids. It only reports (it does not ask the player yet). The report is
+    with no record, a Family History file missing from the run, records dated after the save) as a question, with the
+    Virtual Villagers patcher's question ids and choices. The report is
     `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`
     (Copy / Move / Delete only read; Copy and Move leave it out). The modules are `patcher/vf1_reconcile.py` and `vf1_reconcile_view.py`,
     tested in `tests/test_reconcile.py`.
+  - **Asking the player, and Answered questions** (the Virtual Villagers patcher's Repair Saves & Logs questions and
+    `vv_answered_questions.py`): Repair Saves & Logs' checklist asks the reconciliation's questions (**Answer the
+    questions...**: each with its choices and "Don't know (leave it)", chosen until another is picked). When Repair is
+    pressed, any answer other than "Don't know" is kept in
+    `Virtual Families 1 Patcher\Save <N>\Data\Log Checks\Virtual Families 1 Log Decisions - Save <N>.json` (the
+    Virtual Villagers patcher's Log Decisions format, kind `reconcile`) and the question is not asked again: the
+    reconciliation shows it as a note, "You answered: ...". **Answered questions...** lists every answer kept, newest
+    first, with its date and whether it matches a question now; an answer may be changed or cleared (asked again).
+    Answering writes only that file (no backup is needed: the save, its copies and every log are left as they are;
+    an answer such as "give the name back" is kept, not carried out), and the Run Log lists every answer kept,
+    changed or cleared. The module is `patcher/vf1_answered_questions.py`, tested in
+    `tests/test_answered_questions.py`.
     Two more rows rename family members, each ticked when it finds something (the Virtual Villagers patcher's
     `vv_cut_names.py` and `vv_number_names.py`): **Restore names the Details screen cut short** gives a living family
     member whose name the original game's Details screen cut ("Bartholomew Christopher" became "Bartholomew") the
