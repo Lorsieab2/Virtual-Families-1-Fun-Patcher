@@ -323,6 +323,8 @@ Written by the modded game itself
   (only ever added to, through a temporary file; a file that is not a Last Names file is never touched).
 - Only while Family History Log is on (vf1logs.dll), beside the saves:
   Virtual Families 1 Patcher\Save <N>\Logs\Family History\Family History <k>.txt, one line per event.
+  An "Appearance changed" record is written at the slot's next save, not at the change (as the Virtual
+  Villagers Fun Patcher's: the log never runs ahead of the save).
   A new family or Start Over in a slot deletes that slot's Save <N> folder, except a Backups folder and pictures.
 - Only while Family Statistics is on (vf1stats.dll), at each save, beside the saves:
   Virtual Families 1 Patcher\Save <N>\Statistics\Family Statistics.txt (the statistics, plain text) and

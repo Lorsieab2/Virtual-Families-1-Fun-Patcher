@@ -46,6 +46,7 @@ import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import vf1_long_paths as lp
 import vf1_picture_image as pi
 from vf1_window_text import E, T, W
 
@@ -542,7 +543,7 @@ def slots(game_dir) -> list[Slot]:
                                 folder=game_dir))
     grids = _grids()
     out = []
-    for path in sorted(images.rglob("*"), key=lambda p: str(p).casefold()):
+    for path in sorted(lp.rglob(images, "*"), key=lambda p: str(p).casefold()):      # never into a link
         if not path.is_file() or path.suffix.lower() not in SUFFIXES:
             continue
         parts = path.relative_to(images).parts
@@ -591,7 +592,7 @@ def library_pictures(library) -> dict[str, tuple[str, Path]]:
     out: dict[str, tuple[str, Path]] = {}
     if not root.is_dir():
         return out
-    for path in root.rglob("*"):
+    for path in lp.rglob(root, "*"):                                                   # never into a link
         if path.is_file() and path.suffix.lower() in SUFFIXES and not path.name.endswith(".writing"):
             rel = "/".join((IMAGES, *path.relative_to(root).parts))
             try:
@@ -696,7 +697,7 @@ def _finish_swaps(game_dir: Path) -> None:
     root = _under(game_dir, ORIGINALS)
     if not root.is_dir():
         return
-    for side in root.rglob("*" + SWAPPING):
+    for side in lp.rglob(root, "*" + SWAPPING):                # never into a link: nothing there is replaced or deleted
         store = side.with_name(side.name[:-len(SWAPPING)])
         rel = "/".join(store.relative_to(root).parts)
         target = _under(game_dir, rel)

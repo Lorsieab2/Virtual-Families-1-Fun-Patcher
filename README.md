@@ -367,7 +367,9 @@ Six settings change the base game on their own (plus the optional ones below):
   Boarding School, The Talent Scout), Next Generation and its heir, a new family, Start Over, Evict Family, Roll the
   Dice, Rename Family, Copy Player Slot, and every Random Event as an Email Event or a Popup Event by the subject line or title the
   player sees, and once a game day a "Daily changes" record for each family member whose health or sickness changed on
-  its own (the Virtual Villagers Fun Patcher's; a time skip is one record). One file per save slot, `Virtual Families 1 Patcher\Save N\Logs\Family History\Family History
+  its own (the Virtual Villagers Fun Patcher's; a time skip is one record). A change of looks (an "Appearance
+  changed" record: Change Appearance, a skin tone, gender presentation, Change sex, Reset to original) is written at
+  the family's next save, as the Virtual Villagers Fun Patcher writes it, so the log never runs ahead of the save. One file per save slot, `Virtual Families 1 Patcher\Save N\Logs\Family History\Family History
   <k>.txt`, rolling every 2000 records. An existing family gets what its Family Tree holds, marked "backfilled, no
   date", once; a new family or Start Over clears that slot's folder (Backups and pictures kept); Evict Family keeps it. Its own
   DLL, `vf1logs.dll`; every hook is emulated from a live caller. **Not live tested yet** -- see

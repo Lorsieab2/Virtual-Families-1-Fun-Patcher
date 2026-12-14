@@ -36,7 +36,6 @@ the ones put into (or back in) a modded game folder (never the copy; the copy is
 """
 from __future__ import annotations
 
-import os
 import tkinter as tk
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,6 +43,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import scroll_both
 import vf1_game_art as ga
+import vf1_long_paths as lp
 import vf1_people_pictures as pp
 import vf1_picture_image as pi
 from vf1_scrollbars import FlowRow, horizontal_bar, open_page_window, window_page, wrap_to_width
@@ -181,7 +181,7 @@ def _files_under(folder: Path, sub: str) -> list[str]:
     root = Path(folder).joinpath(*sub.split("/"))
     out = []
     if root.is_dir():
-        for dirpath, _dirs, names in os.walk(root):
+        for dirpath, _dirs, names in lp.walk(root):                # never into a link (a junction loops)
             for name in names:
                 out.append((Path(dirpath) / name).relative_to(folder).as_posix())
     return sorted(out, key=str.casefold)
