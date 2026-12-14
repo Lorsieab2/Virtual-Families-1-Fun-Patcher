@@ -1300,6 +1300,111 @@ def hd_art_source(scale: int) -> Path | None:
     return None
 
 
+# HD art over the size gate (tools/hd_art_zips.py; the owner's release rule): when the art would take the release zip
+# to the gate, a scale ships in zips of its own beside it ("<release>-HD-Art-vf1-<k>x[-part-<n>-of-<m>].zip"), each
+# extracted into this folder, and the release's manifest.json lists them (hd_art_downloads: each zip's name, scale,
+# size and SHA-256, and each of its files' size and SHA-256). There is no installer: the ready check finds every file
+# listed, its size and SHA-256 (each file hashed once, then trusted while its size and time stay the same), and until
+# they are all in, HD stays off and the patcher names every zip of that scale.
+HD_ART_DOWNLOADS_KEY = "hd_art_downloads"
+HD_ART_READY_CACHE = "hd_art/ready_cache.json"
+# The words, as the Upscaling tab shows them (vf1_patcher_gui.PICTURE_HD_NOT_DOWNLOADED, the same English) and the
+# Run Log writes them.
+HD_ART_NOT_DOWNLOADED = "{scale}x HD Graphics (art not downloaded: {parts})"
+_HD_ART_HASHES: dict[str, tuple[int, int, str]] = {}    # path -> (size, mtime_ns, SHA-256), this run's
+
+
+def _patcher_files_folder() -> Path:
+    return Path(__file__).resolve().parent
+
+
+def hd_art_downloads(folder: Path | None = None) -> list[dict]:
+    """The release's HD art zips (manifest.json's hd_art_downloads beside this script), [] when there are none (every
+    scale ships inside the release zip, and in the repository)."""
+    try:
+        data = json.loads(((folder or _patcher_files_folder()) / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = data.get(HD_ART_DOWNLOADS_KEY) if isinstance(data, dict) else None
+    return [row for row in rows if isinstance(row, dict) and isinstance(row.get("files"), dict)
+            and isinstance(row.get("name"), str)] if isinstance(rows, list) else []
+
+
+def _hd_art_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def hd_art_missing(scale: int, folder: Path | None = None, hash_files: bool = True) -> list[str]:
+    """[] when the art for `scale` is all in: every file the release's HD art zips for that scale hold is in this
+    folder, its size and SHA-256 the ones manifest.json lists (or the scale ships inside the release zip). Otherwise
+    the names of every zip of that scale. hash_files False (the Upscaling tab): sizes, and the hashes already known,
+    only; nothing is read."""
+    folder = folder or _patcher_files_folder()
+    rows = [row for row in hd_art_downloads(folder) if row.get("scale") == scale]
+    if not rows:
+        return []
+    names = [row["name"] for row in rows]
+    wanted: dict[str, dict] = {}
+    for row in rows:
+        wanted.update(row["files"])
+    found = {}
+    for rel, want in wanted.items():
+        parts = rel.split("/")
+        if not isinstance(want, dict) or any(p in ("", ".", "..") for p in parts) or ":" in rel:
+            return names
+        try:
+            st = (folder / rel).stat()
+        except OSError:
+            return names
+        if st.st_size != want.get("size"):
+            return names
+        found[rel] = (st.st_size, st.st_mtime_ns)
+    cache_path = folder / HD_ART_READY_CACHE
+    try:
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        cache = cache if isinstance(cache, dict) else {}
+    except (OSError, ValueError):
+        cache = {}
+    changed = False
+    for rel, (size, mtime) in found.items():
+        key = str(folder / rel)
+        known = _HD_ART_HASHES.get(key)
+        sha = known[2] if known and known[:2] == (size, mtime) else None
+        if sha is None:
+            row = cache.get(rel)
+            if isinstance(row, list) and len(row) == 3 and row[:2] == [size, mtime]:
+                sha = row[2]
+        if sha is None:
+            if not hash_files:
+                continue
+            try:
+                sha = _hd_art_sha256(folder / rel)
+            except OSError:
+                return names
+            cache[rel] = [size, mtime, sha]
+            changed = True
+        _HD_ART_HASHES[key] = (size, mtime, sha)
+        if sha != wanted[rel].get("sha256"):
+            return names
+    if changed:
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text(json.dumps(cache, indent=1) + "\n", encoding="utf-8")
+        except OSError:
+            pass                                      # hashed again next time
+    return []
+
+
+def hd_art_not_downloaded(scale: int, names: list[str]) -> str:
+    """The Run Log's line for art not all in: HD_ART_NOT_DOWNLOADED and that HD stays off."""
+    return ("HD Graphics: " + HD_ART_NOT_DOWNLOADED.format(scale=scale, parts=", ".join(names))
+            + ". HD Graphics stays off until every part is extracted into the patcher folder.")
+
+
 def _package_hd_art():
     """src/package_hd_art.py (the Virtual Villagers Fun Patcher's, byte for byte): beside this script in the download,
     in src/ in the repository."""
@@ -1396,12 +1501,17 @@ def sharp_picture_ini_payload(args: argparse.Namespace, effective: set[str], out
 
 def sharp_picture_hd_choice(args: argparse.Namespace, old_data: bytes | None) -> int:
     """The HD Graphics scale this run writes: the one chosen (--sharp-picture-hd), else the one the modded folder's
-    "Sharp Picture.ini" already holds."""
+    "Sharp Picture.ini" already holds; 0 (HD off, said in the log) while that scale's art is not all downloaded
+    (hd_art_missing)."""
     hd = getattr(args, "sharp_picture_hd", None)
     if hd is None:
-        return sharp_picture_hd(old_data)
-    if isinstance(hd, bool) or hd not in SHARP_PICTURE_HD_SCALES:
+        hd = sharp_picture_hd(old_data)
+    elif isinstance(hd, bool) or hd not in SHARP_PICTURE_HD_SCALES:
         raise PatchError(f"HD Graphics: the scale must be 0 (Disabled), 2 or 4, not {hd!r}. Nothing was written.")
+    missing = hd_art_missing(hd) if hd else []
+    if missing:
+        emit_progress(args, hd_art_not_downloaded(hd, missing))
+        return 0
     return hd
 
 

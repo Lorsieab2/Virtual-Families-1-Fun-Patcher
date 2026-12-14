@@ -30,7 +30,9 @@ patcher's "Virtual Villagers Fun Patcher Files"), holding the rest, which the tw
   patcher_icon.ico and patcher_icon.png (Virtual Families 1's own icon, from patcher/assets/), picture_kit/ (the
   Fish and Plant Tycoon patcher's picture kit, src/picture_kit, byte for byte), and HD Graphics' install step
   package_hd_art.py (src/, the Virtual Villagers Fun Patcher's, byte for byte) with its art, hd_art/<k>x/ (from
-  assets/hd_art/vf1/<k>x/, when committed)
+  assets/hd_art/vf1/<k>x/, when committed). Only when that art would take the ZIP to the size gate (2,000,000,000
+  bytes) does a scale move out, into zips of its own beside it (tools/hd_art_zips.py), which manifest.json and the
+  README name
 
 manifest.json gets the version and the SHA-256 and size of every payload
 file, which the patcher checks before it installs them. No game files.
@@ -46,7 +48,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "patcher"))
+sys.path.insert(0, str(ROOT / "src"))     # package_hd_art, for hd_art_zips
 import vf1_patcher  # noqa: E402
+import hd_art_zips  # noqa: E402
 
 TRANSPARENCY_LOG = ROOT / "release" / "Transparency Log.txt"
 
@@ -167,7 +171,7 @@ def shipped_translations(folder: Path = TRANSLATIONS) -> list[Path]:
 
 
 def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = None,
-          translations: Path | None = None) -> Path:
+          translations: Path | None = None, art_root: Path | None = None) -> Path:
     top = f"Virtual-Families-1-Fun-Patcher-{version}"
     manifest = load_manifest()
     vf1_patcher.manifest_settings(manifest)  # refuse an inconsistent manifest
@@ -249,20 +253,50 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     # committed art folder (assets/hd_art/vf1/<k>x: listing.json and its PNGs) as hd_art/<k>x, where
     # vf1_patcher.hd_art_source finds it; the patcher installs the chosen scale into the game's patcher folder.
     files["package_hd_art.py"] = (ROOT / "src" / "package_hd_art.py").read_bytes()
-    art_files = hd_art_files()
+    art_files = hd_art_files(HD_ART if art_root is None else art_root)
     entries.update({f"{vf1_patcher.BUNDLE_FOLDER}/{name}": data for name, data in files.items()})
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"{top}.zip"
+    # The size gate (tools/hd_art_zips.py; the owner's release rule): the art ships inside, unless it would take this
+    # ZIP to the gate; then the largest scale moves out into a zip of its own (in parts when it is over the gate by
+    # itself), the next too if need be. manifest.json lists those zips (hd_art_downloads: each one's size and SHA-256,
+    # and each file's, for the patcher's ready check) and the README says to download them.
+    prefix = f"{top}/{vf1_patcher.BUNDLE_FOLDER}/"
+    hd_art_zips.clear(out_dir, top)
+    try:
+        plan = hd_art_zips.plan({f"{top}/{name}": len(data) for name, data in entries.items()},
+                                {name: path.stat().st_size for name, path in art_files.items()}, top, "vf1", prefix)
+        records = hd_art_zips.write(plan, art_files, out_dir, _art_compression) if plan["zips"] else []
+    except hd_art_zips.HdArtZipError as exc:
+        raise SystemExit(f"HD art: {exc}") from exc
+    if records:
+        manifest[HD_ART_DOWNLOADS] = records
+        entries[f"{vf1_patcher.BUNDLE_FOLDER}/manifest.json"] = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+        notes = hd_art_zips.notes(records, f'"{vf1_patcher.BUNDLE_FOLDER}", the folder beside Launch_GUI.bat')
+        entries[f"README-{version}-PATCHER.txt"] = crlf(text("README-PATCHER.txt").rstrip("\n") + "\n\n" + notes + "\n")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name, data in entries.items():
             z.writestr(f"{top}/{name}", data)
-        for name, path in art_files.items():   # PNGs are compressed already: stored, read from disk one at a time
-            z.write(path, f"{top}/{vf1_patcher.BUNDLE_FOLDER}/{name}",
-                    compress_type=zipfile.ZIP_STORED if path.suffix.lower() in (".png", ".dds") else zipfile.ZIP_DEFLATED)
+        for name in plan["inside"]:   # PNGs are compressed already: stored, read from disk one at a time
+            z.write(art_files[name], prefix + name, compress_type=_art_compression(name))
+    # The smoke check: every zip under the gate, each HD art zip the one manifest.json lists, and the zips together
+    # the listings' files exactly. A release that fails it is removed, never left looking finished.
+    try:
+        hd_art_zips.verify(out, prefix, records, out_dir)
+    except hd_art_zips.HdArtZipError as exc:
+        out.unlink()
+        hd_art_zips.clear(out_dir, top)
+        raise SystemExit(f"HD art: {exc}") from exc
     return out
 
 
 HD_ART = ROOT / "assets" / "hd_art" / "vf1"
+HD_ART_DOWNLOADS = "hd_art_downloads"     # manifest.json's list of the HD art zips (vf1_patcher.hd_art_downloads)
+
+
+def _art_compression(name: str) -> int:
+    """PNGs (and .dds) are compressed already: stored."""
+    return zipfile.ZIP_STORED if name.lower().endswith((".png", ".dds")) else zipfile.ZIP_DEFLATED
 
 
 def hd_art_files(art_root: Path = HD_ART) -> dict[str, Path]:
