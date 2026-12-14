@@ -2264,6 +2264,14 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  hands its files to the Windows Recycle Bin by their ordinary paths; a file whose path is 260 characters",
         "  or more cannot go there, so it is left where it is, never deleted for good, and listed in the message",
         "  and the Run Log.",
+        "- A backup's long files (Back Up Saves, and the backup every save tool makes first): a file whose place in",
+        "  the new backup would be 260 characters or more (a deep save folder) is copied instead into the backup's",
+        "  \"Long Paths (Fun Patcher)\" folder under a short name (\"<n> <its name, at most 40 letters>\"), and that",
+        "  folder's \"Long Paths Index.txt\" names its place in the save folder (one line each: the short name, a tab,",
+        "  the place). Restore Saves, the Backups window, the backups' game speed, Delete Player Slot and Repair",
+        "  Saves & Logs read it there, and a restore puts it back at its own place. An index line that names",
+        "  anything but a file in that folder, or a place outside the save folder, is ignored. The Virtual",
+        "  Villagers Fun Patcher's rule (its src/vv_save_backup.py).",
         "",
         "Backups window, Details... (Tools tab, only when you use it)",
         "------------------------------------------------------------",
@@ -2380,6 +2388,8 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         lines += [
             f"- Only while {settings['FamilyHistory'].label} is on (vf1logs.dll), beside the saves:",
             "  Virtual Families 1 Patcher\\Save <N>\\Logs\\Family History\\Family History <k>.txt, one line per event.",
+            "  An \"Appearance changed\" record is written at the slot's next save, not at the change (as the Virtual",
+            "  Villagers Fun Patcher's: the log never runs ahead of the save).",
             "  A new family or Start Over in a slot deletes that slot's Save <N> folder, except a Backups folder and pictures.",
         ]
     if "FamilyStatistics" in settings:

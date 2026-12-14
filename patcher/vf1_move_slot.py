@@ -122,6 +122,28 @@ def slot_everything(folder: Path, slot: int) -> list[Path]:
     return sorted(out, key=lambda p: str(p).casefold())
 
 
+def slot_of_relative(relative: Path, slot: int) -> bool:
+    """Whether a file at ``relative`` in a save folder is slot ``slot``'s by its path alone, by slot_everything's
+    rule (a backup's long file kept under a short name in its Long Paths folder, vf1_save_backup.long_places). The
+    Virtual Villagers patcher's src/vv_move_slot.py slot_of_relative."""
+    parts = Path(relative).parts
+    if not parts:
+        return False
+    numbers = cs._numbers(slot)
+    if len(parts) == 1:                                                 # Virtual Families<n>.ldw
+        return parts[0].casefold() in {f"{save_format.SAVE_PREFIX}{n}.ldw".casefold() for n in numbers}
+    top = parts[0].casefold()
+    if top == LOGS_ROOT.casefold():                                     # Virtual Families 1 Patcher\Save <S>\...
+        return len(parts) >= 3 and parts[1].casefold() == f"save {slot}"
+    if top != DATA.casefold():
+        return False
+    if len(parts) == 2:                                                 # ...Patcher Data\Slot <S>.ini
+        return parts[1].casefold() == f"slot {slot}.ini"
+    sub = next((s for s in cs.DATA_FOLDERS if s.casefold() == parts[1].casefold()), None)
+    match = cs.data_file_pattern(sub).match(parts[2]) if sub is not None and len(parts) == 3 else None
+    return match is not None and int(match.group(1)) in numbers
+
+
 # ---------------------------------------------------------------------------
 # Where each file goes
 # ---------------------------------------------------------------------------

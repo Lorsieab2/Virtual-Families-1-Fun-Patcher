@@ -55,7 +55,9 @@ def test_vf1logs_bridges_only_while_the_setting_is_on():
     assert "if (StatsAfterSave && !plan.chainSave) return false;" in cpp
     assert "if (plan.chainSave) {\n        NextSave = (GameStateSlotFn)plan.save;" in cpp
     # family slots only: never the settings file (0) nor the backup (N + 20), and only after a save that worked
-    assert "if (ok && slot >= 1 && slot <= 5) {\n        DailySaved(slot);" in cpp
+    # (the held "Appearance changed" records first, #13: written at the save, before the Daily changes record)
+    assert "if (ok && slot >= 1 && slot <= 5) {\n        ReleaseHeld(slot, true);" in cpp
+    assert cpp.index("        ReleaseHeld(slot, true);") < cpp.index("        DailySaved(slot);")
     assert "        StatisticsAfterSave(slot);\n    }" in cpp
     # everyone at home: present, not left home, alive
     assert "if (!v[LOGS_VILLAGER_PRESENT] || v[LOGS_VILLAGER_LEFT_HOME] || I32(v, LOGS_VILLAGER_HEALTH) <= 0) continue;" in cpp

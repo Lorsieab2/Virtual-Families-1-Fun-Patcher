@@ -236,7 +236,8 @@ def test_the_backup_comes_first_holds_the_old_name_and_is_listed(save):
     before = tree(save)
     result = rf.rename_family(save, 1, "New", Processes(), NOW)
     assert result.backup.backup_folder.name == "Backup 2026-10-24 12-30-05 (before rename)"
-    assert tree(result.backup.backup_folder) == before
+    assert {r.as_posix(): sb.lp.long_path(p).read_bytes()               # a long one in its Long Paths folder
+            for r, p in sb.backup_contents(result.backup.backup_folder).items()} == before
     listed = sb.list_backups(save)
     assert len(listed) == 1 and listed[0].before_rename and not listed[0].before_restore
     assert listed[0].label.endswith("(before rename)") and listed[0].slots == [1, 2, 3]
