@@ -259,13 +259,8 @@ def _tree(save, book: vf1_names.Book, slot: int) -> list[Seen]:
 def _history_files(folder: Path, slot: int) -> tuple[list[Path], list[Path]]:
     """(the numbered Family History files the log is read from, those after a gap in the numbers, never read)."""
     read = history.files(folder, slot)
-    base = gen.slot_root(folder, slot) / "Logs" / "Family History"
     stranded = []
-    try:
-        names = [p for p in lp.iterdir(base) if lp.long_path(p).is_file()] if lp.long_path(base).is_dir() else []
-    except OSError:
-        names = []
-    for p in names:
+    for p in history.every_file(folder, slot):         # never through a link, as history.files
         m = re.fullmatch(r"Family History (\d+)\.txt", p.name)
         if m and int(m.group(1)) > len(read) + 1:
             stranded.append(p)
@@ -540,8 +535,14 @@ def report_path(folder: Path, slot: int) -> Path:
 
 def export(rec: Reconciliation) -> Path:
     """Write the report, in English, through a temporary file moved into place (at any path length: lp.long_path
-    for the file calls; the path returned is the ordinary one)."""
+    for the file calls; the path returned is the ordinary one). Refused (OSError, nothing written) when the report, or
+    a folder on the way to it from the save folder, is a link (a junction or a symbolic link): the report would land
+    in the place it names."""
     target = report_path(rec.folder, rec.slot)
+    link = history.link_to(rec.folder, target)
+    if link is not None:
+        raise OSError(T("reconcile.link_in_the_way", "{link} is a link (a junction or a symbolic link) to another "
+                        "place, and nothing is ever written through a link", link=link))
     lp.long_path(target.parent).mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(target.name + ".tmp")
     lp.long_path(temporary).write_bytes(rec.render(E).replace("\n", "\r\n").encode("utf-8"))

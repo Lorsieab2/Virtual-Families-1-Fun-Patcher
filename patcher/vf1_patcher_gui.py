@@ -43,6 +43,7 @@ import vf1_game_speed as game_speed  # noqa: E402
 import vf1_log_tools as log_tools  # noqa: E402
 import vf1_reconcile_view as reconcile_view  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
+import vf1_family_history as family_history  # noqa: E402
 import vf1_skin_tones as skin_tones  # noqa: E402
 import vf1_picture_image as pi  # noqa: E402
 import vf1_sliders as sliders  # noqa: E402
@@ -2897,6 +2898,16 @@ class VF1PatcherGUI:
                                "symbolic link) to another place, which is never followed, copied, moved or deleted "
                                "through.", tool=tool, path=link) + "\n")
 
+    def _log_history_links(self, tool: str, folder, slots) -> None:
+        """One Run Log line for each link (a junction or a symbolic link) on the way to a slot's Family History log:
+        a log edit never goes through one, so that log got no record and no rename (vf1_family_history.links)."""
+        for slot in slots:
+            for link in family_history.links(Path(folder), slot):
+                self._append_log(E("gui.log_link_skipped_log", "{tool}: the Family History log of Save {slot} was "
+                                   "not edited: {path} is a link (a junction or a symbolic link) to another place, "
+                                   "and a log is never edited through a link.", tool=tool, slot=slot, path=link)
+                                 + "\n")
+
     def _show_apply_success(self, summary: dict[str, object]) -> None:
         settings = summary.get("settings", {})
         enabled_labels = []
@@ -4505,6 +4516,8 @@ class VF1PatcherGUI:
                 if result.before_restore else "")
         self.status_var.set(T("gui.restored_status", "Restore Saves: {folder} restored from {backup}.",
                               folder=folder.name, backup=info.label))
+        self._log_history_links(E("gui.restore_saves", "Restore Saves"), folder,
+                                save_backup.restored_slots(result.plan))
         messagebox.showinfo(
             T("gui.restore_saves", "Restore Saves"),
             T("gui.restored", "Restored {what} from the backup of {backup}: every file was checked against the "
@@ -4645,6 +4658,7 @@ class VF1PatcherGUI:
             old = result.old_name or T("gui.no_name", "(no name)")
             self.status_var.set(T("gui.renamed_status", "Rename Family: {old} is now {new}.", old=old,
                                   new=result.new_name))
+            self._log_history_links(E("gui.rename_family", "Rename Family"), where, [info.slot])
             matched = (" " + T("gui.renamed_children", "{count} Children file(s) matched to the renamed save.",
                                count=len(result.rematched)) if result.rematched else "")
             messagebox.showinfo(
@@ -5063,6 +5077,7 @@ class VF1PatcherGUI:
             self.status_var.set(T("gui.repair_done_status", "Repair Saves & Logs: {who}: {count} repair(s) done.",
                                   who=_who(info), count=len(done.done)))
             self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), done.backup.links)
+            self._log_history_links(E("gui.repair_logs", "Repair Saves & Logs"), folder, [info.slot])
             # Every change in the Run Log too (the Family History log has its "Repaired" record): each repair and
             # what it changed, and the backup made first.
             self._append_log(T("gui.repair_run_log", "Repair Saves & Logs: {report}", report=log_tools.describe(done))
@@ -5703,6 +5718,7 @@ class VF1PatcherGUI:
                 load_people()
                 return
             self.status_var.set(T("gui.last_names_saved_status", "Last Names: Save {slot} saved.", slot=info.slot))
+            self._log_history_links(E("gui.last_names", "Last Names"), where, [info.slot])
             message = T("gui.last_names_saved", "The last-name rules of \"{family}\" (Save {slot}) are saved.",
                         family=info.name, slot=info.slot)
             if result.renamed:
@@ -6701,6 +6717,7 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.skin_changed_status", "Skin Tones: {count} skin tone(s) changed in Save "
                                   "{slot}.", count=len(result.changes), slot=result.slot))
+            self._log_history_links(E("gui.skin_tones", "Skin Tones"), where, [result.slot])
             messagebox.showinfo(
                 T("gui.skin_tones", "Skin Tones"),
                 T("gui.skin_changed", "{count} skin tone(s) changed (Save {slot}, {folder}) and read back; {logs} "
@@ -7085,6 +7102,7 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.speed_status", "Game Speed: Save {slot} is now {speed}.", slot=info.slot,
                                   speed=game_speed.shown_speed(result.after)))
+            self._log_history_links(E("gui.game_speed", "Game Speed"), where, [info.slot])
             messagebox.showinfo(
                 title,
                 T("gui.speed_done", "\"{family}\" is now {new} (Save {slot}, {folder}); it was {old}.\n\nThe save was "

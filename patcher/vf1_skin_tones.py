@@ -587,10 +587,10 @@ def log_changes(folder: Path, slot: int, changes: list[Change], generations: int
                 how: str = "Skin Tones window") -> Path | None:
     """One "Appearance changed" record per change, added to the slot's newest Family History file and numbered after
     every earlier one in all of its files, if the log exists; returns the file written. Old files are never
-    rewritten, and no log is ever started."""
+    rewritten, and no log is ever started; a log with a link on its way gets none (vf1_family_history.appendable)."""
     import vf1_family_history as family_history
     import vf1_text
-    files = family_history.files(folder, slot)
+    files = family_history.appendable(folder, slot)
     if not files or not changes:
         return None
     number = 1
