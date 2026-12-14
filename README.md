@@ -679,8 +679,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     everyone the family tree knows who shares a name, the dead too, oldest first, as the Family Tree Maker numbers its
     picture (`patcher/vf1_number_names.py`). Two of one name with the same looks and sex, and records with no looks,
     are left as they are and listed. Both go everywhere the last names below go (`vf1_last_names.plan_everyone`: the
-    save and its older copies, the Children, Revive, Skin Tones and Time Skip files re-matched to the new save, the
-    Family History log, the Family Tree Maker's files, the Names and Last Names files), in the Virtual Villagers
+    save and its older copies, the Children, Revive, Skin Tones, Event Mail and Time Skip files re-matched to the new
+    save, the Family History log, the Family Tree Maker's files, the Names and Last Names files), in the Virtual Villagers
     patcher's row order (after the repairs and the records added below, the cut names before the last names and the numbering after
     them), each planned again on the files the rows before it left, each listed in the `Repaired` record as
     `Changed: <old> -> <new> (...)`, and never asked about by the close-time check. The Family Tree Maker's **Number duplicate names** asks (OK / Cancel) to number them in the
