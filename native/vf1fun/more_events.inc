@@ -28,8 +28,10 @@
 // Every Random Event Can Happen (events.inc, gEveryEventOn: the [Patches] value EveryEventCanHappen) covers these too,
 // as the Virtual Families 2 patcher's does: with it on, an event's age limits and needs are skipped (any family
 // member at home can be its person; the night and two people at home are not needed), except the needs that are
-// technically impossible without them: TV Night's TV (its group activity is watching it). Content Filters, each
-// outcome's If:, the replacement chance above and the money an event's choice may take (MeCost) are unchanged.
+// technically impossible without them: TV Night's TV (its group activity is watching it), and who the event is about:
+// "single", "a same-sex spouse at home" and, for an event that names the spouse ({spouse}), "a spouse at home" (a
+// couple's event never happens to someone it is not true of; MeKeepsPersonNeeds). Content Filters, each outcome's If:,
+// the replacement chance above and the money an event's choice may take (MeCost) are unchanged.
 
 struct MeInfo {
     const wchar_t *title;
@@ -45,6 +47,7 @@ struct MeInfo {
 enum { ME_EMAIL = 1, ME_POPUP = 2 };
 enum { ME_NEED_TV = 1, ME_NEED_NIGHT = 2, ME_NEED_TWO = 3 };   // 4..6 are Virtual Families 2's weather: none here
 enum { ME_NEED_CHILD = 7, ME_NEED_JOB = 8, ME_NEED_SPOUSE = 9 };   // the person's own: MePersonFits
+enum { ME_NEED_SINGLE = 10, ME_NEED_SAME_SEX_SPOUSE = 11 };          // who it is about: never skipped
 enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY };
 enum { ME_PICK_BASE = 1000 };       // Pick an Event's list data for More Events' event k: ME_PICK_BASE + k
 
@@ -162,8 +165,11 @@ static const wchar_t *MeFamily(int person, wchar_t *buf, int cap) {
     return buf;
 }
 
+static const wchar_t *MeSpouseName(int person);
+
 static const wchar_t *MeToken(const wchar_t *p, int person, size_t *used, wchar_t *buf, int cap) {
     if (wcsncmp(p, L"{family}", 8) == 0) { *used = 8; return MeFamily(person, buf, cap); }
+    if (wcsncmp(p, L"{spouse}", 8) == 0) { *used = 8; return MeSpouseName(person); }
     bool female = person >= 0 && *(int *)(Villager(person) + 0x2A38) == 1;
     for (const MeWord *w = gMeWords; w->token; ++w) {   // more_events_data.inc: the pronouns the events use
         size_t n = wcslen(w->token);
@@ -181,6 +187,9 @@ static bool MeAtHome(int i) { return VillagerPresent(i) && !Villager(i)[0x13578]
 static int FounderSlot();   // family.inc: the current couple
 static int SpouseSlot();
 static unsigned char *CurrentFamily();   // family.inc: the current generation's Family Tree record
+static unsigned char *FamilyRecord(int g);   // family.inc: generation g's record
+static int RecordSlot(unsigned char *peep);
+static int FamilyGenerations();
 
 static bool MeSameName(const unsigned char *a, const unsigned char *b) {
     return a[0] && strncmp((const char *)a, (const char *)b, 0x19) == 0;
@@ -243,6 +252,69 @@ static bool MeMarriedAtHome(int i) {
     return a >= 0 && b >= 0 && a != b && (i == a || i == b) && MeAtHome(a) && MeAtHome(b);
 }
 
+// One of a generation record's two parents (+4 or +0xDC) who is still that family member: a slot RecordSlot keeps
+// whose name is the record's (a slot freed by a death may hold someone else by now); else -1.
+static int MeRecordedParent(unsigned char *r, int off) {
+    unsigned char *peep = r + off;
+    int slot = RecordSlot(peep);
+    return slot >= 0 && MeSameName(peep, Villager(slot) + 0x2A44) ? slot : -1;
+}
+
+// The person's current spouse, a family member now (at home or not), or -1: the current couple's other (as
+// MeMarriedAtHome), else the other of an earlier generation's couple when both are still family members (the
+// grandparents who live on with the family after a Next Generation). Same-sex couples too: SameGenderWedding
+// (family.inc) records them through the game's own UpdateParents.
+static int MeSpouseOf(int i) {
+    if (i < 0) return -1;
+    int a = FounderSlot(), b = SpouseSlot();
+    if (a >= 0 && b >= 0 && a != b && (i == a || i == b)) return i == a ? b : a;
+    for (int g = FamilyGenerations() - 1; g >= 1; --g) {
+        unsigned char *r = FamilyRecord(g);
+        if (!r) continue;
+        int p = MeRecordedParent(r, 4), q = MeRecordedParent(r, 0xDC);
+        if (p >= 0 && q >= 0 && p != q && (i == p || i == q)) return i == p ? q : p;
+    }
+    return -1;
+}
+
+// "single": an adult (19 or more) with no current spouse. Never someone married, so a crush is never an affair.
+static bool MeSingle(int i) { return MeAge(i) >= 380 && MeSpouseOf(i) < 0; }
+
+// "a same-sex spouse at home": the spouse is at home and both RECORDED sex fields (+0x2A38) are the same; the sex the
+// pronouns follow, never the gender presentation (vf1gender.dll's look).
+static bool MeSameSexSpouseAtHome(int i) {
+    int s = MeSpouseOf(i);
+    return s >= 0 && MeAtHome(i) && MeAtHome(s) && *(int *)(Villager(i) + 0x2A38) == *(int *)(Villager(s) + 0x2A38);
+}
+
+// {spouse}: the person's spouse by the whole name (the Names file's, as {name}: NameW), or "someone" with none.
+static const wchar_t *MeSpouseName(int person) {
+    int s = MeSpouseOf(person);
+    return s >= 0 ? NameW((const char *)(Villager(s) + 0x2A44), 0x19) : TR(L"someone");
+}
+
+// The event names the person's spouse: {spouse} in its text, a choice or a result.
+static bool MeUsesSpouse(const MeInfo &e) {
+    const CePage *pg = e.page;
+    if (!pg) return false;
+    if (pg->text && wcsstr(pg->text, L"{spouse}")) return true;
+    for (int c = 0; c < pg->choiceCount; ++c) {
+        if (pg->choices[c].label && wcsstr(pg->choices[c].label, L"{spouse}")) return true;
+        for (int o = 0; o < pg->choices[c].outcomeCount; ++o) {
+            const wchar_t *result = pg->choices[c].outcomes[o].result;
+            if (result && wcsstr(result, L"{spouse}")) return true;
+        }
+    }
+    return false;
+}
+
+// The person needs that are never skipped (Every Random Event Can Happen, Pick an Event's override): "single", "a
+// same-sex spouse at home", and "a spouse at home" when the event names the spouse.
+static bool MeKeepsPersonNeeds(const MeInfo &e) {
+    return (e.needs & ((1u << ME_NEED_SINGLE) | (1u << ME_NEED_SAME_SEX_SPOUSE))) ||
+           ((e.needs & (1u << ME_NEED_SPOUSE)) && MeUsesSpouse(e));
+}
+
 // Pick an Event's override (events.inc) for the pick being looked at or played: the same relaxing as Every Random
 // Event Can Happen (no age limits or own needs, no night or two people), never the TV or the money.
 static bool gMeForce;
@@ -250,6 +322,10 @@ static bool MeRelaxed() { return gEveryEventOn || gMeForce; }
 
 static bool MePersonFits(const MeInfo &e, int i) {
     if (!MeAtHome(i)) return false;
+    // who the event is about, never skipped (MeKeepsPersonNeeds): a couple's event only for the couple
+    if ((e.needs & (1u << ME_NEED_SINGLE)) && !MeSingle(i)) return false;
+    if ((e.needs & (1u << ME_NEED_SAME_SEX_SPOUSE)) && !MeSameSexSpouseAtHome(i)) return false;
+    if ((e.needs & (1u << ME_NEED_SPOUSE)) && MeUsesSpouse(e) && !MeMarriedAtHome(i)) return false;
     if (MeRelaxed()) return true;                       // Every Random Event Can Happen: no age limits or own needs
     int age = MeAge(i);
     if (!((e.ageLow < 0 || age >= e.ageLow) && (e.ageHigh < 0 || age < e.ageHigh))) return false;
@@ -856,7 +932,8 @@ static void MeDescribe(int k, wchar_t *out, int cap) {
 static void MeGiveBack(int cost) { GivenBackMessage(cost); }   // events.inc: "No money has been deducted" when it was free
 
 // Pick an Event's list (events.inc): what event k needs that is not there now, in words, with the override's relaxing
-// when `force` (*unsafe: a need the override never skips, the TV or the money, so it can not be forced safely).
+// when `force` (*unsafe: a need the override never skips, the TV, the money or who the event is about, so it can not
+// be forced safely).
 static void MeWhy(int k, bool force, wchar_t *out, int cap, bool *unsafe) {
     *unsafe = false;
     bool was = gMeForce;
@@ -890,8 +967,11 @@ static void MeWhy(int k, bool force, wchar_t *out, int cap, bool *unsafe) {
         } else if (!MeRelaxed() && (e.needs & (1u << ME_NEED_TWO)) && home < 2) {
             words = TR(L"two family members at home");
         } else {
-            words = MeRelaxed() ? TR(L"a family member at home")
-                                : TR(L"a family member at home it fits (its ages and what it needs)");
+            // a need the override never skips (single, a same-sex spouse, the spouse it names): not forced safely
+            bool kept = MeKeepsPersonNeeds(e);
+            if (MeRelaxed() && kept) *unsafe = true;
+            words = MeRelaxed() && !kept ? TR(L"a family member at home")
+                                         : TR(L"a family member at home it fits (its ages and what it needs)");
         }
     }
     wcsncpy_s(out, cap, words ? words : L"", _TRUNCATE);

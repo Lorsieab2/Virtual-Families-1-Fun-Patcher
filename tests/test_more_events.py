@@ -517,6 +517,8 @@ TAKEN_FOR_GRANTED = {
     "their child 5+": re.compile(r"(?i)\byour child\b|\bthe kids\b"),
     "a job": re.compile(r"(?i)\bat work\b|\byour manager\b|\bthe office\b|\bbreak room\b"),
     "a spouse at home": re.compile(r"(?i)\banniversary\b"),
+    # a same-sex couple at home (plan step 5): never a guess from "two moms" in a story about someone else's family
+    "a same-sex spouse at home": re.compile(r"(?i)\btwo moms\b|\btwo dads\b|\bvows\b"),
 }
 
 
@@ -529,6 +531,7 @@ def _native_needs() -> dict[str, int]:
 def test_an_event_needs_what_its_words_take_for_granted():
     by_id = {ev.more.id: ev for ev in me.all_events()}
     assert {eid: by_id[eid].more.needs for eid in PERSON_NEEDS} == PERSON_NEEDS
+    assert set(TAKEN_FOR_GRANTED) <= set(me.NEEDS)
     for ev in me.all_events():
         page = ev.pages[0]
         words = " ".join([ev.title, page.text] + [c.label for c in page.choices])
