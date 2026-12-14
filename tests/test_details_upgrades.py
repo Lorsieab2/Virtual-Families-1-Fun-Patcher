@@ -84,7 +84,8 @@ def test_vf1fun_installs_the_button_and_loads_head_look():
         assert words in inc, words
     assert re.findall(r'TR_N\(L"([^"]+)"\), TR_N\(L"[^"]+"\), (\d+),\s+DU_ICON_\w+ \}', inc) == \
         [("Grant Youth", "50000"), ("Grant Running", "40000"), ("Set Age to 18", "50000"), ("Change Appearance", "5000"),
-         ("Grant Running to All Family Members", "1000000"), ("All Family Members are Exactly 18", "1000000")]
+         ("Grant Running to All Family Members", "1000000"), ("All Family Members are Exactly 18", "1000000"),
+         ("Change Appearance for All", "450000")]
     # every upgrade is logged, with its price
     assert inc.count("DuLog(") >= 4 and 'LOG_EN(L"Cost: $%d\\n")' in inc
     for bad in ("(TEST)", "C:\\\\", "OutputDebugString"):
@@ -393,7 +394,8 @@ static INT_PTR CALLBACK Stand(HWND, UINT msg, WPARAM, LPARAM) { return msg == WM
 
 static int Layout() {
     struct { const char *name; Template &(*get)(); bool needOk; } pages[] = {
-        { "Villager Upgrades", DuTemplate, false }, { "Change Appearance", DuPickTemplate, true } };
+        { "Villager Upgrades", DuTemplate, false }, { "Change Appearance", DuPickTemplate, true },
+        { "Change Appearance for All", DuAllTemplate, true } };
     for (auto &p : pages) {
         Template &t = p.get();
         DLGTEMPLATE *d = t.Get();
@@ -603,8 +605,165 @@ static int All() {
     return gFail ? 1 : 0;
 }
 
+// ---- Change Appearance for All: stand-ins for the other DLLs and the dice
+static int gLooks[30], gOrigHead[30] = { -1 }, gOrigBody[30], gTones[30], gRolls, gAllWritten, gLookFail = -1;
+static char gHows[600];
+static unsigned RollStub(unsigned n) { return (unsigned)(gRolls++) % n; }
+static int LookGetStub(int slot) { return gLooks[slot]; }
+static int AllHeadSetStub(int slot, int look) {
+    ++gHeadSets;
+    if (slot == gLookFail) return 0;
+    gLooks[slot] = look;
+    return 1;
+}
+static bool OriginalStub(int slot, int *head, int *body) {
+    if (gOrigHead[slot] < 0) return false;
+    *head = gOrigHead[slot]; *body = gOrigBody[slot];
+    return true;
+}
+static bool FemaleStub(int, const unsigned char *v) { return *(const int *)(v + 0x2A38) == 1; }
+static void AllWrittenStub(int slot, int, int, const char *how) {
+    ++gAllWritten;
+    char line[200];
+    sprintf_s(line, 200, "%d:%s#", slot, how);
+    strcat_s(gHows, line);
+}
+static int __cdecl AllSkinGetStub(int slot, int *tone, int *birth) { *tone = gTones[slot]; *birth = 9; return 1; }
+static int AllToneSetStub(int slot, int tone) { ++gToneSets; gTones[slot] = tone; return 1; }
+static void __cdecl CheatStub(int who, const wchar_t *what, const wchar_t *detail) {
+    wchar_t head[160];
+    swprintf(head, 160, L"Cheat|%d|%ls|", who, what);
+    wcscat_s(gRecords, head);
+    wcscat_s(gRecords, detail);
+    wcscat_s(gRecords, L"#");
+}
+static int H(unsigned char *v) { return *(int *)(v + 0x2A60); }
+static int B(unsigned char *v) { return *(int *)(v + 0x2A64); }
+
+static int Every() {
+    gDuMoneyNow = MoneyStub; gDuCharge = ChargeStub; gDuAsk = AskStub; gDuFamilyMember = FamilyStub;
+    gDuHeadSet = AllHeadSetStub; gDuToneSet = AllToneSetStub; gDuAllRoll = RollStub; gDuAllLookGet = LookGetStub;
+    gDuAllOriginal = OriginalStub; gDuAllFemale = FemaleStub; gDuAllLookWritten = AllWrittenStub;
+    SkinGet = AllSkinGetStub;
+    LogsEvent = &EventStub; LogsRecord = &RecordStub; LogsCheat = &CheatStub;
+    gFreeCheats = false;
+    for (int i = 0; i < 30; ++i) { gFamily[i] = 0; gOrigHead[i] = -1; gLooks[i] = DU_LOOK_AUTO; gTones[i] = 2; }
+    unsigned char *man = NewRecord(600), *woman = NewRecord(600), *boy = NewRecord(100);
+    *(int *)(woman + 0x2A38) = 1;
+    gFamily[0] = man; gFamily[4] = woman; gFamily[6] = boy;
+    auto looks = [&](int mh, int mb, int wh, int wb, int bh, int bb) {
+        *(int *)(man + 0x2A60) = mh; *(int *)(man + 0x2A64) = mb;
+        *(int *)(woman + 0x2A60) = wh; *(int *)(woman + 0x2A64) = wb;
+        *(int *)(boy + 0x2A60) = bh; *(int *)(boy + 0x2A64) = bb;
+    };
+    auto fresh = [&]() {
+        DuAllPick p = {};
+        p.body[0] = p.body[1] = p.head[0] = p.head[1] = DU_ALL_NONE;
+        p.look[0] = p.look[1] = DU_ALL_NONE;
+        p.lookOffered = p.toneOffered = true;
+        return p;
+    };
+    auto start = [&]() { Reset(); gRecords[0] = 0; gHows[0] = 0; gAllWritten = 0; gRolls = 0; gAnswer = IDOK; };
+    CHECK(DuPrice(DU_LOOKS_ALL) == 450000, "the price: %d", DuPrice(DU_LOOKS_ALL));
+    // nothing chosen: VV2's words, nothing paid
+    looks(5, 6, 7, 8, 5, 9); start(); gMoney = 1000000;
+    DuAllPick p = fresh();
+    CHECK(DuAllCommit(0, p) == DU_NO_CHANGE && gCharges == 0 &&
+          wcscmp(gLastText, L"No appearance options were selected. No money has been deducted.") == 0, "nothing: %ls",
+          gLastText);
+    // the men's head already that one: no one changes, nothing paid
+    p.head[0] = 5; start();
+    CHECK(DuAllCommit(0, p) == DU_NO_CHANGE && gCharges == 0 && gAllWritten == 0 &&
+          wcscmp(gLastText, L"No family members matched the selected appearance options. No money has been deducted.")
+          == 0, "no match: %ls", gLastText);
+    // the men's head 11: VV2's head genetics warning, then both men (the boy too), one charge, one record each
+    p.head[0] = 11; start();
+    CHECK(DuAllCommit(0, p) == DU_DONE && H(man) == 11 && H(boy) == 11 && H(woman) == 7 && B(man) == 6, "men's head");
+    CHECK(gCharges == 1 && gCharged == 450000 && gAllWritten == 2 && gAsks == 2, "charged %d, %d written, %d asks",
+          gCharged, gAllWritten, gAsks);
+    CHECK(strcmp(gHows, "0:Change Appearance for All#6:Change Appearance for All#") == 0, "hows: %s", gHows);
+    CHECK(wcscmp(gLastText, L"Change Appearance for All applied to 2 family members.") == 0, "%ls", gLastText);
+    CHECK(wcsstr(gRecords, L"Cheat|-1|Change Appearance for All|Bought: Change Appearance for All for $450000\n"
+                           L"Family members changed: 2\nMoney: $1000000 -> $550000\n#") != 0, "purchase: %ls", gRecords);
+    // the warning's Cancel: nothing written or paid (the window stays open)
+    looks(5, 6, 7, 8, 5, 9); start(); gAnswer = IDCANCEL; gMoney = 1000000;
+    CHECK(DuAllCommit(0, p) == DU_ASKED_NO && H(man) == 5 && gCharges == 0 && gAllWritten == 0, "warning cancel");
+    CHECK(wcsstr(gLastText, L"Warning: This will change the head genetics of every family member of the selected sex")
+          == gLastText, "%ls", gLastText);
+    // not enough money: nothing written, a "Purchase refused" record (the window stays open)
+    start(); gMoney = 449999;
+    CHECK(DuAllCommit(0, p) == DU_POOR && H(man) == 5 && gCharges == 0 && wcscmp(gLastText, L"Not enough money.") == 0,
+          "poor: %ls", gLastText);
+    CHECK(wcsstr(gRecords, L"Purchase refused|-1|Item: Change Appearance for All\nPrice: $450000") != 0, "%ls", gRecords);
+    // a skin tone alone: free, Skin Tones' own records, no purchase
+    p = fresh(); p.tone = 6; start(); gMoney = 0;
+    CHECK(DuAllCommit(0, p) == DU_DONE && gCharges == 0 && gToneSets == 3 && gTones[4] == 6 && gAllWritten == 0,
+          "tone only: %d charges, %d tones", gCharges, gToneSets);
+    CHECK(wcsstr(gRecords, L"Bought") == 0, "no purchase record: %ls", gRecords);
+    // the family-wide heads, by hair color (each one's sex): every head is one of that color's
+    for (int c = 0; c < DU_ALL_HAIRS; ++c) {
+        p = fresh(); p.headMode = DU_ALL_HEADS_HAIR + c; looks(49, 1, 49, 1, 49, 1); start(); gMoney = 1000000;
+        DuAllCommit(0, p);
+        unsigned char *who[3] = { man, woman, boy };
+        for (int k = 0; k < 3; ++k) {
+            int s = k == 1 ? 1 : 0, head = H(who[k]);
+            bool in = false;
+            for (int j = 0; j < kDuAllHairN[s][c]; ++j) in = in || kDuAllHair[s][c][j] == head;
+            CHECK(in || head == 49, "color %d: %d's head %d", c, k, head);
+        }
+    }
+    // every head is in exactly one group of each sex
+    for (int s = 0; s < 2; ++s)
+        for (int head = 0; head < 50; ++head) {
+            int found = 0;
+            for (int c = 0; c < DU_ALL_HAIRS; ++c)
+                for (int j = 0; j < kDuAllHairN[s][c]; ++j) found += kDuAllHair[s][c][j] == head;
+            CHECK(found == 1, "sex %d head %d in %d groups", s, head, found);
+        }
+    // Random bodies: the dice, one roll each; a cycler the mode replaced is not used
+    p = fresh(); p.bodyMode = 1; looks(5, 40, 7, 40, 5, 40); start(); gMoney = 1000000;
+    CHECK(DuAllCommit(0, p) == DU_DONE && B(man) == 0 && B(woman) == 1 && B(boy) == 2 && gAsks == 1, "random bodies");
+    // the head look (Head Look's file): the women Old; one record for the woman, a Cheat record (no head or body change)
+    p = fresh(); p.look[1] = DU_LOOK_OLD; start(); gMoney = 1000000;
+    CHECK(DuAllCommit(0, p) == DU_DONE && gLooks[4] == DU_LOOK_OLD && gLooks[0] == DU_LOOK_AUTO && gHeadSets == 1 &&
+          gCharges == 1, "women old");
+    CHECK(wcsstr(gRecords, L"Cheat|4|Change Appearance for All|Head look: Auto -> Old\n#") != 0, "%ls", gRecords);
+    // a head look that cannot be kept: the ones written put back, nothing else changed or paid
+    p = fresh(); p.look[0] = DU_LOOK_YOUNG; p.body[0] = 3; gLookFail = 6; looks(5, 6, 7, 8, 5, 9); start();
+    CHECK(DuAllCommit(0, p) == DU_NO_CHANGE && gLooks[0] == DU_LOOK_AUTO && B(man) == 6 && gCharges == 0, "look fails");
+    gLookFail = -1;
+    // Reset to original: the original head and body, the Auto head look, the birth tone; the unknown keep theirs
+    gOrigHead[0] = 20; gOrigBody[0] = 21; gLooks[0] = DU_LOOK_OLD;
+    p = fresh(); p.reset = true; looks(5, 6, 7, 8, 5, 9); start(); gMoney = 1000000;
+    CHECK(DuAllCommit(0, p) == DU_DONE && H(man) == 20 && B(man) == 21 && gLooks[0] == DU_LOOK_AUTO && gTones[0] == 9 &&
+          H(woman) == 7 && H(boy) == 5, "reset");
+    CHECK(strcmp(gHows, "0:Change Appearance for All; Head look: Old -> Auto#") == 0, "hows: %s", gHows);
+    // without Head Look or Skin Tones, their rows change nothing
+    p = fresh(); p.look[0] = DU_LOOK_OLD; p.tone = 4; p.lookOffered = p.toneOffered = false; start();
+    CHECK(DuAllCommit(0, p) == DU_NO_CHANGE && gHeadSets == 0 && gToneSets == 0, "not offered");
+    // Free and Guaranteed Cheats: free
+    gFreeCheats = true; p = fresh(); p.head[1] = 30; start(); gMoney = 0;
+    CHECK(DuAllCommit(0, p) == DU_DONE && H(woman) == 30 && gCharged == 0, "free");
+    gFreeCheats = false;
+    // the row asks VV's price question first; Cancel there opens nothing and is logged
+    gDuAllDialog = DialogStub; start(); gAnswer = IDCANCEL;
+    DuShowAllPicker(0);
+    CHECK(gDialogs == 0 && wcscmp(gLastText, L"Do you want to buy Change Appearance for All for $450,000?\r\nPress OK "
+                                             L"to confirm, or Cancel.") == 0, "question: %ls", gLastText);
+    start(); gAnswer = IDOK;
+    DuShowAllPicker(0);
+    CHECK(gDialogs == 1 && gCharges == 0, "opened");
+    LogsEvent = 0; LogsRecord = 0; LogsCheat = 0; SkinGet = 0;
+    gDuFamilyMember = DuFamilyMemberGame;
+    for (int i = 0; i < 30; ++i) gFamily[i] = 0;
+    free(man); free(woman); free(boy);
+    printf("every: ok\n");
+    return gFail ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "";
+    if (!strcmp(mode, "every")) return Every();
     if (!strcmp(mode, "log")) return Log();
     if (!strcmp(mode, "all")) return All();
     if (!strcmp(mode, "rules")) return Rules();
@@ -674,6 +833,17 @@ def test_the_whole_familys_rows_are_vvs_running_and_age_to_all(harness_exe):
 
 
 @SKIP_WITHOUT_TOOLCHAIN
+def test_change_appearance_for_all_is_vv2s_window_paid_once_when_someone_changed(harness_exe):
+    """The owner (2026-12-13): VV2's "Change Appearance for All" (dialog 214, without masks), $450,000, through the
+    existing looks writers only: VV's price question first; OK plans every living family member's look (Reset to
+    original, the cyclers, the family-wide Heads by hair color or Random, Random bodies, the head look, the skin tone),
+    then VV2's head genetics warning, then pays once and only when someone's head, body or head look changed (a skin
+    tone alone is free); one record for each family member changed and one for the purchase; a head look that cannot be
+    kept puts the others back and nothing is paid."""
+    assert "every: ok" in _run(harness_exe, "every")
+
+
+@SKIP_WITHOUT_TOOLCHAIN
 def test_change_appearance_charges_once_only_when_something_changed(harness_exe):
     assert "pick: ok" in _run(harness_exe, "pick")
 
@@ -681,7 +851,8 @@ def test_change_appearance_charges_once_only_when_something_changed(harness_exe)
 @SKIP_WITHOUT_TOOLCHAIN
 def test_both_windows_hold_every_control_inside_them(harness_exe):
     out = _run(harness_exe, "layout")
-    assert "Villager Upgrades: 35 controls" in out and "Change Appearance: 25 controls" in out
+    assert "Villager Upgrades: 40 controls" in out and "Change Appearance: 25 controls" in out
+    assert "Change Appearance for All: 49 controls" in out
 
 
 def test_change_appearance_has_vvs_sex_and_presentation_controls():

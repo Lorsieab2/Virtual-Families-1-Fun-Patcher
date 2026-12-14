@@ -448,7 +448,15 @@ Six settings change the base game on their own (plus the optional ones below):
   something). Under them, for the whole family (the owner, 2026-12-13: VV's Tech screen rows), Grant Running to All
   Family Members ($1,000,000: VV2's ApplyVV2RunningToAll, every living family member's Running dislike removed and
   the like given where a like place is free) and All Family Members are Exactly 18 ($1,000,000: VV2's ApplyVV2AgeToAll,
-  the age moved to 18), paid once and only when someone changed, with VV2's result words; then Choose Time Skip
+  the age moved to 18), paid once and only when someone changed, with VV2's result words; and Change Appearance for
+  All ($450,000: VV2's dialog 214 without its masks: for men and for women a Body and a Head cycler, each with "No
+  change" first; the family-wide Heads, Off / Random (by sex) / All Black / Brown / Red / Ginger / Blonde / Other Hair,
+  by Change Appearance's hair groups, and Bodies, Off / Random; the Head look rows, Leave as is / Auto / Young / Old /
+  Random; the Skin tone list; Undo changes and Reset to original. VV's price question first; OK plans every living
+  family member's look, warns once about head genetics, and pays once, only when someone's head, outfit or head look
+  changed; a skin tone alone is free. It writes only through the looks writers Change Appearance uses (the record with
+  Original Looks' patcher change, the family tree and Last Names, Head Look's file, Skin Tones' file): no file of its
+  own. One record for each family member changed and one for the purchase); then Choose Time Skip
   Amount. Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
   free; every upgrade is written to the Family History log (a whole-family row: a record for each family member it
   changed and one for the purchase). Each row has VV's picture beside it and VV's checkmark

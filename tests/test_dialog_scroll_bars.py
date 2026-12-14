@@ -142,7 +142,7 @@ static const Page kPages[] = {
     { "Custom Events: the library", CustomEventsTemplate }, { "Custom Event", CeWriterTemplate },
     { "Answer", CeAnswerTemplate }, { "Not in this game", CeNotHereTemplate }, { "Outcome", CeOutcomeTemplate },
     { "Choose Time Skip Amount", TimeSkipTemplate }, { "Villager Upgrades", DuTemplate },
-    { "Change Appearance", DuPickTemplate },
+    { "Change Appearance", DuPickTemplate }, { "Change Appearance for All", DuAllTemplate },
 };
 static int gFail;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); ++gFail; } } while (0)

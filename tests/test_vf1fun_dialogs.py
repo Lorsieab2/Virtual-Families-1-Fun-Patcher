@@ -46,6 +46,7 @@ static const Page kPages[] = {
     { "Custom Events: the library", CustomEventsTemplate }, { "Custom Event", CeWriterTemplate },
     { "Answer", CeAnswerTemplate }, { "Not in this game", CeNotHereTemplate }, { "Outcome", CeOutcomeTemplate }, { "Choose Time Skip Amount", TimeSkipTemplate },
     { "Villager Upgrades", DuTemplate }, { "Change Appearance", DuPickTemplate },
+    { "Change Appearance for All", DuAllTemplate },
 };
 
 struct Ctl { short x, y, cx, cy; WORD id, cls; };
@@ -1063,6 +1064,8 @@ static void RuntimeTexts() {
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_HEAD_NUM, L"Hairstyle 999");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_BODY_NUM, L"Outfit 999");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_PRICE, L"OK charges $2,000,000. Cancel changes nothing.");
+    RuntimeFit("Change Appearance for All", DuAllTemplate, du_all::ID_PRICE,
+               L"OK charges $4,500,000. Cancel changes nothing.");
     RuntimeFit("Patcher Achievements", AchievementsTemplate, ID_PA_LIST + 1, L"12 of 12 unlocked");
     RuntimeFit("Villager Cheats", VillagerCheatsTemplate, ID_VC_SEXNOW, L"Sex: Female");
     RuntimeFit("Story / Cheat Upgrades", StoryTemplate, ID_ST_PICK, TR(L"Pick an Event (free)..."));
@@ -1311,7 +1314,7 @@ def test_no_control_overlaps_another_and_every_text_fits_at_100_125_and_150_perc
     144 DPI: no two controls share a pixel (a control inside a group box that holds all of it excepted), no control
     is cut off by the window's edge, and every text the template gives a control fits it in the dialog's own font."""
     out = run_case(harness_exe, "overlap")
-    assert "overlap: 24 pages" in out, out
+    assert "overlap: 25 pages" in out, out
 
 
 def _has_segoe_ui_historic():

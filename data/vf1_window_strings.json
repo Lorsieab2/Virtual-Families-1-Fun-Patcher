@@ -27827,7 +27827,7 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.4",
-   "english": "Grant Running to All Family Members ($1,000,000: every living family member's Running dislike removed and the Running like given where there is a free place) and All Family Members are Exactly 18 ($1,000,000), as the Virtual Villagers Fun Patcher's Tech screen rows, paid once and only when someone changed; and Choose Time Skip Amount moves the whole family forward 1 to 72 years at the Time Warp's price, as on Time Controls. **The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender presentation need Change Sex and Gender Presentation;",
+   "english": "Grant Running to All Family Members ($1,000,000: every living family member's Running dislike removed and the Running like given where there is a free place) and All Family Members are Exactly 18 ($1,000,000), as the Virtual Villagers Fun Patcher's Tech screen rows, paid once and only when someone changed; Change Appearance for All ($450,000: the Tech screen's window for men and women, with a head and an outfit for each, the whole family's heads by hair color or at random, random outfits, the head look and the skin tone; paid once, only if someone's head, outfit or head look changed;",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -27835,8 +27835,8 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.5",
-   "english": "Choose Time Skip Amount needs Time Controls.** The head look is kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1headlook.dll; unticking the setting removes it.",
-   "room": 819,
+   "english": "a skin tone alone is free); and Choose Time Skip Amount moves the whole family forward 1 to 72 years at the Time Warp's price, as on Time Controls. **The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender presentation need Change Sex and Gender Presentation; Choose Time Skip Amount needs Time Controls.** The head look is kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1headlook.dll; unticking the setting removes it.",
+   "room": 1000,
    "where": [
     "patcher/manifest.json"
    ]
