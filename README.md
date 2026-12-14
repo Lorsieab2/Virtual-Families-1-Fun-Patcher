@@ -738,6 +738,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     patcher's `Slot <N>.ini`, `Children\Virtual Families<n>.ldw.dat` and `Outfits\Virtual Families<n>.ldw.dat`
     (and their `.unreadable-<k>.dat`) in `Virtual Families 1 Patcher Data`, and the `Virtual Families 1
     Patcher\Save <N>` folder (Family History log, Family Tree files): all are copied with the target's numbers.
+    Not copied: a time skip under way (Choose Time Skip Amount's `Time Skip\Virtual Families<n>.ldw.dat`; an empty
+    record, with no skip under way, is copied), like the paid-for Event Mail: the skip goes on in the source slot
+    and the copy starts with none, so it is never lived or paid for twice; the message and the Run Log say so.
     The new name goes into the copied save (and an older copy holding the old name) and into the target's
     slot-menu name in `Virtual Families0.ldw`, whose in-use flag for the target is set (traced in the stock exe:
     without it the menu shows the slot empty). Children files are re-matched to the copied save's bytes, the
@@ -752,7 +755,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     menu last, reads everything back, and moves everything back if anything fails. Module
     `patcher/vf1_copy_slot.py`, tests `tests/test_copy_slot.py`.
     The window's **Do:** choice also offers the Virtual Villagers patcher's **Move** and **Delete** (its PR #847).
-    **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, plus the slot's
+    **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, Event Mail and a
+    time skip under way included, plus the slot's
     `Backups` and the generated tree page and pictures, but not the reconciliation report, which goes to the
     Recycle Bin after the move and is logged) to the target slot, renaming each file for the target and leaving the source empty; inside a file only the slot number changes (a Family History file's first line
     `Family: <name> (Save <N>)`, a tree file's `"slot"`), and the newest Family History file gets one `Family
@@ -762,7 +766,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     `Backup <date> (before move)`, lists every file (No is the default), sets a target's files aside in
     `Backups\Replaced by move <date> - Save <N> - <old name>\`, renames every file (never over another), refuses if
     anything changed after the player confirmed, verifies, and puts everything back on any failure
-    (`patcher/vf1_move_slot.py`, `tests/test_move_slot.py`). **Delete** sends every file of one slot -- in the save
+    (`patcher/vf1_move_slot.py`, `tests/test_move_slot.py`). **Delete** sends every file of one slot (Move's list, the Time Skip files
+    included) -- in the save
     folder, inside every whole-folder backup, and the slot's own `Replaced by copy/move ... - Save <N> - ...` folders
     -- to the Recycle Bin (`SHFileOperationW` with `FOF_ALLOWUNDO`), keeping pictures, after the list and a second
     Yes / No; it makes no backup and clears only the slot's in-use flag, last (`patcher/vf1_delete_slot.py`,
