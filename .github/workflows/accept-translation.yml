@@ -22,7 +22,8 @@ name: Accept translation
 # and open the pull request, which the repository's branch ruleset refuses (it restricts creating and
 # updating every branch, and github-actions is not in its bypass list). This is the Virtual Villagers Fun
 # Patcher's accept-translation.yml (its #1029). translations-rescan.yml and translations-check.yml push
-# nothing either.
+# nothing either. The label acts on issues only: a pull request is accepted by merging it (translations-check.yml
+# checks it, read-only; the Virtual Villagers Fun Patcher's #1034).
 #
 # Everything in the issue is untrusted: no issue field is ever put into a shell command. The
 # script reads the issue from the event file itself; the shell sees only the issue NUMBER and the
@@ -52,6 +53,7 @@ jobs:
     if: >-
       github.event.label.name == 'accept-translation'
       && contains(github.event.issue.labels.*.name, 'translation')
+      && github.event.issue.pull_request == null
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

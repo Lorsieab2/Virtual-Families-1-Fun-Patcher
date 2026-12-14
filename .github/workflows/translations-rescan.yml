@@ -22,6 +22,8 @@ name: Translation rescan
 # manifest update should run the check again, so main shows whether the committed record is current.
 # There is no pull_request trigger on purpose: a translation pull request (usually from a fork, checked by
 # translations-check.yml) cannot update the manifest itself, because the manifest needs the VirusTotal scan.
+# This is where a merged translation is scanned: translations-check.yml runs on the plain pull_request event and
+# gets no secrets (the Virtual Villagers Fun Patcher's #1034).
 #
 # Security: this runs on the repository's own default branch (trusted code); the translation files are only
 # read as data. The token can only read. VT_API_KEY is a secret passed as an environment variable to the one
