@@ -165,7 +165,9 @@ def test_the_release_zip_holds_the_listed_files_and_never_a_test_one(shelf, tmp_
     write(shelf, "fr.tsv", "(TEST) - French AI Translation")
     record(shelf, {"de.tsv": clean(de)})
     dll, payload = _payload(tmp_path)
-    zip_path = package_release.build(VERSION, dll, tmp_path / "zip", payload, translations=shelf)
+    # no HD art (an empty art folder): the committed art is about 1.3 GB, and tests/test_release.py covers it
+    zip_path = package_release.build(VERSION, dll, tmp_path / "zip", payload, translations=shelf,
+                                     art_root=tmp_path / "no art")
     with zipfile.ZipFile(zip_path) as z:
         shipped = {n.rsplit("/", 1)[1]: z.read(n) for n in z.namelist() if "/translations/" in n}
     assert shipped == {"de.tsv": de.read_bytes()}
