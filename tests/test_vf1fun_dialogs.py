@@ -1059,7 +1059,7 @@ static void RuntimeTexts() {
                   L"after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It is "
                   L"free: Free and Guaranteed Cheats is on. Keep the game running (not paused) until it is done."));
     RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_WHO, kName);
-    for (int row = 0; row < DU_ROWS; ++row) RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_COST + row, L"$2,000,000");
+    for (int row = 0; row < DU_ROWS; ++row) RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_COST + row, L"$10,000,000");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_HEAD_NUM, L"Hairstyle 999");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_BODY_NUM, L"Outfit 999");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_PRICE, L"OK charges $2,000,000. Cancel changes nothing.");
@@ -1301,7 +1301,7 @@ def test_villager_upgrades_rows_show_vvs_pictures_and_a_hidden_checkmark(harness
     picture is VV's icon for it (vf1fun.rc), at the system's icon size as VV's ICON statement; the badge holds VV's
     checkmark and is hidden, as VV hides it on every Villager Upgrades row."""
     out = run_case(harness_exe, "icons")
-    for row, icon in enumerate((106, 108, 106, 106)):
+    for row, icon in enumerate((106, 108, 106, 106, 108, 106)):   # the whole family's: 108, 106
         assert f"row {row}: icon {icon} shown, badge hidden" in out, out
 
 

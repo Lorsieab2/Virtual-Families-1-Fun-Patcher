@@ -11,9 +11,15 @@
 //   Grant Running                        $40,000   VV1: the Running like into a free like place, its dislike removed
 //   Set Age to 18                        $50,000   VV1: the age becomes 360 units
 //   Change Appearance                    $5,000    VV1: charged once, only on an OK that changes something
-// (VV's fifth row, Grant Full Mastery, was not asked for.) Every price goes through the Prices slider, and Free and
-// Guaranteed Cheats makes it free, as every other Upgrades menu price. Under the rows, Choose Time Skip Amount
-// (time_skip.inc: the whole family, at the Time Warp's price; the owner, 2026-12-11), also on Time Controls.
+// (VV's fifth row, Grant Full Mastery, was not asked for.) Under them, for the whole family (the owner, 2026-12-13:
+// VV's Tech screen rows "Grant Running to All" and "Everyone Exactly 18", $1,000,000 each; VF has no Tech screen, so
+// they are here, with Choose Time Skip Amount):
+//   Grant Running to All Family Members  $1,000,000  VV2's ApplyVV2RunningToAll (vv2_origins_icons.c:540-593)
+//   All Family Members are Exactly 18    $1,000,000  VV2's ApplyVV2AgeToAll (vv2_origins_icons.c:632-677)
+//   Choose Time Skip Amount              (time_skip.inc: the whole family, at the Time Warp's price; the owner,
+//                                        2026-12-11), also on Time Controls
+// Every price goes through the Prices slider, and Free and Guaranteed Cheats makes it free, as every other Upgrades
+// menu price.
 //
 // Virtual Families 1's own rules where VV's do not fit:
 //   * a grown-up (18 or older, or with a career, a marriage or a baby on the way: story_page.inc's StoryWho) is never
@@ -34,7 +40,8 @@
 // Youth, Set Age to 18 and Change Appearance 106, Grant Running 108; the badge 109). VV shows the badge only on an owned
 // Tech or Food Point Doubler, never on a Villager Upgrades row (vv1_origins_icons.c:2828-2852), so here it is hidden.
 
-enum { DU_YOUTH, DU_RUNNING, DU_AGE18, DU_LOOKS, DU_ROWS };
+// The first DU_FAMILY rows are for the family member shown; the rest for the whole family.
+enum { DU_YOUTH, DU_RUNNING, DU_AGE18, DU_LOOKS, DU_RUNNING_ALL, DU_AGE18_ALL, DU_ROWS, DU_FAMILY = DU_RUNNING_ALL };
 // VV's icon resources (vv1_origins_icons.rc:6-9): vf1fun.rc holds the ones used here.
 enum { DU_ICON_YOUTH = 106, DU_ICON_RUNNING = 108, DU_ICON_CHECK = 109 };
 struct DuRow { const wchar_t *name; const wchar_t *label; int cost; int icon; };
@@ -43,6 +50,10 @@ static const DuRow kDuRows[DU_ROWS] = {
     { TR_N(L"Grant Running"), TR_N(L"Grant Running"), 40000, DU_ICON_RUNNING },
     { TR_N(L"Set Age to 18"), TR_N(L"Set Age to 18"), 50000, DU_ICON_YOUTH },
     { TR_N(L"Change Appearance"), TR_N(L"Change Appearance"), 5000, DU_ICON_YOUTH },
+    // VV2's Tech screen rows (vv2_origins_icons.rc:79-97: their pictures 108 and 106), "family members" for villagers
+    { TR_N(L"Grant Running to All Family Members"), TR_N(L"Grant Running to All Family Members"), 1000000,
+      DU_ICON_RUNNING },
+    { TR_N(L"All Family Members are Exactly 18"), TR_N(L"All Family Members are Exactly 18"), 1000000, DU_ICON_YOUTH },
 };
 static const int kDuYearsOff = 35 * 20;      // VV1: 700 age units
 static const int kDuChildFloor = 5 * 20;     // VV1: 100 age units
@@ -240,6 +251,155 @@ static int DuBuyRowWith(HWND owner, int row, const DuWho &who, int like, int dis
 static int DuBuyRow(HWND owner, int row, const DuWho &who) {
     return DuBuyRowWith(owner, row, who, DuRunningLike(), DuRunningDislike());
 }
+
+// ---------------------------------------------------------------- the whole family's rows
+// VV2's Tech screen rows "Grant Running to All Villagers" and "All Villagers are Exactly 18", for every living family
+// member (VV's vv2_record_eligible: in the game, health above 0; here VillagerPresent, as Villager Cheats' Everyone):
+//   * Running: a Running dislike is always removed; then the like goes into the first free like place, unless they
+//     like running already or their three like places are full (VV2: "already have 3 likes").
+//   * Age: the age is MOVED to exactly 18 (360 units), a pregnancy's age at conception with it (DuMoveAge; VV2 moves
+//     its lived age and conception mark the same way).
+// Paid once, only on OK and only when it changes someone (VV2 charges when its pass returns 1: a dislike removed
+// counts); VV2's result words, in family members and money. Every family member changed has their own Family History
+// record ("Values changed", how: the row), and the purchase one more (a "Cheat" record: the price, the money, how many).
+static unsigned char *DuFamilyMemberGame(int i) { return VillagerPresent(i) ? Villager(i) : 0; }
+static unsigned char *(*gDuFamilyMember)(int i) = DuFamilyMemberGame;   // stood in for by the tests
+
+struct DuAll { int changed, dislikes, already, full, members; };   // VV2's four counts (a, b, c, d); members changed
+
+static bool DuAllChanges(const DuAll &n) { return n.changed > 0 || n.dislikes > 0; }
+
+// One pass over the family (VV2's loop): what the row would change (apply false), or the change (apply true: each
+// family member changed logged). `like` / `dislike`: the Running entry's index (-1: the game has none).
+static DuAll DuAllPass(int row, int like, int dislike, bool apply) {
+    DuAll n = { 0, 0, 0, 0, 0 };
+    if (row == DU_RUNNING_ALL && like < 0) return n;
+    for (int i = 0; i < VillagerSlots; ++i) {
+        unsigned char *v = gDuFamilyMember(i);
+        if (!v) continue;
+        LogSnap before = {};
+        if (apply && LogOn()) before = LogSnapOf(i);
+        bool changed = false;
+        if (row == DU_AGE18_ALL) {
+            if (*DuAge(v) == kDuAge18) {
+                ++n.already;
+            } else {
+                if (apply) DuMoveAge(v, kDuAge18);
+                ++n.changed;
+                changed = true;
+            }
+        } else {
+            int *l = DuLikes(v), *d = DuDislikes(v), room = -1;
+            bool has = false, disliked = false;
+            for (int s = 0; s < 3; ++s) {
+                if (l[s] == like) has = true;
+                else if (l[s] == -1 && room < 0) room = s;
+                if (dislike >= 0 && d[s] == dislike) disliked = true;
+            }
+            if (disliked) {                              // always, even when the like cannot be added (VV2)
+                if (apply) DuClearDislike(v, dislike);
+                ++n.dislikes;
+                changed = true;
+            }
+            if (has) {
+                ++n.already;
+            } else if (room < 0) {
+                ++n.full;
+            } else {
+                if (apply) l[room] = like;
+                ++n.changed;
+                changed = true;
+            }
+        }
+        if (changed) ++n.members;
+        if (apply && changed) DuLog(i, row, before, 0, 0);
+    }
+    return n;
+}
+
+static const wchar_t *DuMembers(int n) { return n == 1 ? TR(L"family member") : TR(L"family members"); }
+
+// VV2's result words (ShowVV2UpgradeResult, vv2_origins_icons.c:1017-1046 and 1069-1083), in family members and money.
+static void DuAllText(wchar_t *text, int cap, int row, int status, const DuAll &n) {
+    wchar_t line[200];
+    if (status == DU_POOR) {
+        wcscpy_s(text, cap, TR(L"Not enough money."));
+    } else if (status != DU_DONE) {
+        wcscpy_s(text, cap, row == DU_AGE18_ALL
+                 ? TR(L"Everyone is already exactly 18. No money has been deducted.")
+                 : TR(L"Everyone already likes running, or has full Likes slots. No money has been deducted."));
+    } else if (row == DU_AGE18_ALL) {
+        swprintf(text, cap, TR(L"Set %d %ls to Age 18."), n.changed, DuMembers(n.changed));
+        swprintf(line, 200, TR(L"Skipped %d %ls: already exactly 18."), n.already, DuMembers(n.already));
+        wcscat_s(text, cap, L"\r\n\r\n");
+        wcscat_s(text, cap, line);
+    } else {
+        swprintf(text, cap, TR(L"Granted Running to %d %ls."), n.changed, DuMembers(n.changed));
+        swprintf(line, 200, TR(L"Removed a Running dislike from %d %ls."), n.dislikes, DuMembers(n.dislikes));
+        wcscat_s(text, cap, L"\r\n\r\n");
+        wcscat_s(text, cap, line);
+        swprintf(line, 200, TR(L"Skipped %d %ls: already like Running."), n.already, DuMembers(n.already));
+        wcscat_s(text, cap, L"\r\n\r\n");
+        wcscat_s(text, cap, line);
+        swprintf(line, 200, TR(L"Skipped %d %ls: already have 3 likes."), n.full, DuMembers(n.full));
+        wcscat_s(text, cap, L"\r\n\r\n");
+        wcscat_s(text, cap, line);
+    }
+}
+
+// The purchase's own Family History record: what was bought, its price, the money, and how many it changed.
+static void DuAllLogText(wchar_t *lines, int cap, int row, int price, const DuAll &n, double before, double after) {
+    swprintf(lines, cap, LOG_EN(L"Bought: %ls for $%d\nFamily members changed: %d\n"), kDuRows[row].name, price,
+             n.members);
+    wchar_t line[160];
+    if (row == DU_RUNNING_ALL) {
+        swprintf(line, 160, LOG_EN(L"Running granted: %d\nRunning dislikes removed: %d\n"), n.changed, n.dislikes);
+        wcscat_s(lines, cap, line);
+    }
+    swprintf(line, 160, LOG_EN(L"Money: $%.0f -> $%.0f\n"), before, after);
+    wcscat_s(lines, cap, line);
+}
+
+// A whole-family row, from start to finish (VF1's order, as DuBuyRowWith: nothing to change says so without asking;
+// then VV's price question, the money, the change, one charge, VV2's result). Returns the status shown.
+static int DuBuyAllWith(HWND owner, int row, int like, int dislike) {
+    DuAll n = DuAllPass(row, like, dislike, false);
+    wchar_t text[800];
+    if (!DuAllChanges(n)) {
+        DuAllText(text, 800, row, DU_NO_CHANGE, n);
+        gDuAsk(owner, text, MB_OK | MB_ICONINFORMATION);
+        return DU_NO_CHANGE;
+    }
+    int price = DuPrice(row);
+    if (!DuPriceQuestion(owner, row, -1)) return DU_ASKED_NO;
+    if (gDuMoneyNow() < (float)price) {
+        DuLogPoor(row, price, -1);
+        DuAllText(text, 800, row, DU_POOR, n);
+        gDuAsk(owner, text, MB_OK | MB_ICONINFORMATION);
+        return DU_POOR;
+    }
+    // asked again after the question: the game did not run while it was open, but nothing is written unchecked
+    if (!DuAllChanges(DuAllPass(row, like, dislike, false))) {
+        LogPurchase(PURCHASE_REFUSED, LOG_EN(kDuRows[row].name), 0, price,
+                    LOG_EN(L"after OK it had nothing left to change"), -1);
+        DuAllText(text, 800, row, DU_NO_CHANGE, n);
+        gDuAsk(owner, text, MB_OK | MB_ICONINFORMATION);
+        return DU_NO_CHANGE;
+    }
+    double before = gDuMoneyNow();
+    n = DuAllPass(row, like, dislike, true);
+    gDuCharge(price);
+    if (LogOn()) {
+        wchar_t lines[400];
+        DuAllLogText(lines, 400, row, price, n, before, gDuMoneyNow());
+        LogCheat(-1, LOG_EN(kDuRows[row].name), lines);
+    }
+    DuAllText(text, 800, row, DU_DONE, n);
+    gDuAsk(owner, text, MB_OK | MB_ICONINFORMATION);
+    return DU_DONE;
+}
+
+static int DuBuyAll(HWND owner, int row) { return DuBuyAllWith(owner, row, DuRunningLike(), DuRunningDislike()); }
 
 // ---------------------------------------------------------------- Change Appearance
 // The working look lives here until OK: the game's record is not written by a preview, so Cancel (or closing the
@@ -766,7 +926,8 @@ static void DuShowPicker(HWND owner, const DuWho &who) {
 }
 
 // ---------------------------------------------------------------- the Villager Upgrades window (VV1's dialog 202)
-enum { ID_DU_BUY = 3600, ID_DU_COST = 3610, ID_DU_WHO = 3620, ID_DU_SKIP = 3630, ID_DU_CHECK = 3640, ID_DU_ICON = 3650 };
+enum { ID_DU_BUY = 3600, ID_DU_COST = 3610, ID_DU_WHO = 3620, ID_DU_SKIP = 3630, ID_DU_CHECK = 3640, ID_DU_ICON = 3650,
+       ID_DU_FAMILY = 3660 };
 static DuWho gDuWho;
 
 // A row's picture, as the dialog manager draws VV's ICON statement: the icon resource at the system's icon size (the
@@ -812,6 +973,7 @@ static INT_PTR CALLBACK DuProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         } else if (id >= ID_DU_BUY && id < ID_DU_BUY + DU_ROWS) {
             int row = id - ID_DU_BUY;
             if (row == DU_LOOKS) DuShowPicker(dlg, gDuWho);
+            else if (row >= DU_FAMILY) DuBuyAll(dlg, row);
             else DuBuyRow(dlg, row, gDuWho);
         } else if (id == IDCANCEL || id == IDOK) {
             EndDialog(dlg, 0);
@@ -823,12 +985,16 @@ static INT_PTR CALLBACK DuProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     return FALSE;
 }
 
+// A row's top: the family member's rows under their name, the whole family's under "For the whole family:".
+static int DuRowY(int row) { return row < DU_FAMILY ? 22 + row * 32 : 164 + (row - DU_FAMILY) * 32; }
+
 static Template &DuTemplate() {
     static Template t;
-    t.Begin(kDuTitle, 310, 200);
+    t.Begin(kDuTitle, 310, 278);
     t.Item(STATIC, SS_LEFT | SS_NOPREFIX, 10, 6, 290, 10, ID_DU_WHO, L"");
+    t.Item(STATIC, SS_LEFT, 10, 150, 290, 10, ID_DU_FAMILY, TR_N(L"For the whole family:"));
     for (int row = 0; row < DU_ROWS; ++row) {
-        int y = 22 + row * 32;
+        int y = DuRowY(row);
         // VV's row (dialog 202): the picture at x 8, its badge on it at x 22, 12 units lower, the words from x 40
         t.Item(STATIC, SS_ICON, 8, y - 2, 24, 24, ID_DU_ICON + row, L"");
         t.Item(STATIC, SS_ICON, 22, y + 10, 12, 12, ID_DU_CHECK + row, L"");
@@ -837,9 +1003,9 @@ static Template &DuTemplate() {
         t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 240, y + 1, 55, 18, ID_DU_BUY + row, TR_N(L"Buy"));
     }
     // the label is set when the window opens: "Choose Time Skip Amount ($N)..." (time_skip.inc)
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 150, 285, 18, ID_DU_SKIP, TR_N(L"Choose Time Skip Amount (free)..."));
-    t.Item(STATIC, SS_CENTER, 20, 172, 270, 9, -1, TR_N(L"Press ESC to exit this menu."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 120, 182, 70, 14, IDCANCEL, TR_N(L"Cancel"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 228, 285, 18, ID_DU_SKIP, TR_N(L"Choose Time Skip Amount (free)..."));
+    t.Item(STATIC, SS_CENTER, 20, 250, 270, 9, -1, TR_N(L"Press ESC to exit this menu."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 120, 260, 70, 14, IDCANCEL, TR_N(L"Cancel"));
     return t;
 }
 

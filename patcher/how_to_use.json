@@ -355,6 +355,7 @@
         "Grant Youth ($50,000) makes them 35 years younger (at least 5; a grown-up at least 18). Grant Running ($40,000) makes them like running. Set Age to 18 costs $50,000.",
         "Change Appearance ($5,000) shows a preview to pick a head, an outfit and the head look (Auto, Young or Old). OK charges once, only if something changed; Cancel changes nothing.",
         "Its window also has Random (a Young or Old head look), Random head, Random body, Undo changes, Reset to original, Change sex..., Gender presentation and the skin tone with Reset to birth tone.",
+        "For the whole family: Grant Running to All Family Members and All Family Members are Exactly 18 ($1,000,000 each) change every living family member, paid once and only if someone changed.",
         "Choose Time Skip Amount (needs Time Controls) moves the whole family forward 1 to 72 years for the Time Warp's price, as on Time Controls. Once it starts, the window closes.",
         "Each asks OK / Cancel first and is written to the Family History log. On by default. Not yet tested in a running game, so back up your saves first."
       ]

@@ -57,7 +57,8 @@ def test_the_row_is_on_in_both_defaults_like_vvs():
     desc = row["description"]
     assert ("**The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender "
             "presentation need Change Sex and Gender Presentation; Choose Time Skip Amount needs Time Controls.**") in desc
-    assert "Under the rows, Choose Time Skip Amount moves the whole family forward 1 to 72 years" in desc
+    assert "and Choose Time Skip Amount moves the whole family forward 1 to 72 years" in desc
+    assert "Grant Running to All Family Members ($1,000,000" in desc and "All Family Members are Exactly 18 ($1,000,000)" in desc
     for words in ("Grant Youth ($50,000", "Grant Running ($40,000", "Set Age to 18 ($50,000", "Change Appearance ($5,000",
                   "Cancel changes nothing", "Family History log", "Prices slider", "Free and Guaranteed Cheats"):
         assert words in desc, words
@@ -81,8 +82,9 @@ def test_vf1fun_installs_the_button_and_loads_head_look():
                   "Warning: This will change the family member's head genetics.", "%ls completed.",
                   "Not enough money.", "No changes were needed. No money has been deducted."):
         assert words in inc, words
-    assert re.findall(r'TR_N\(L"(Grant Youth|Grant Running|Set Age to 18|Change Appearance)"\), TR_N\(L"[^"]+"\), (\d+), DU_ICON_\w+ \}', inc) == \
-        [("Grant Youth", "50000"), ("Grant Running", "40000"), ("Set Age to 18", "50000"), ("Change Appearance", "5000")]
+    assert re.findall(r'TR_N\(L"([^"]+)"\), TR_N\(L"[^"]+"\), (\d+),\s+DU_ICON_\w+ \}', inc) == \
+        [("Grant Youth", "50000"), ("Grant Running", "40000"), ("Set Age to 18", "50000"), ("Change Appearance", "5000"),
+         ("Grant Running to All Family Members", "1000000"), ("All Family Members are Exactly 18", "1000000")]
     # every upgrade is logged, with its price
     assert inc.count("DuLog(") >= 4 and 'LOG_EN(L"Cost: $%d\\n")' in inc
     for bad in ("(TEST)", "C:\\\\", "OutputDebugString"):
@@ -505,9 +507,106 @@ static int Log() {
     return gFail ? 1 : 0;
 }
 
+// The whole family's rows (VV2's Running to All and Age to All): four family members in slots 0, 3, 7 and 9.
+static unsigned char *gFamily[30];
+static unsigned char *FamilyStub(int i) { return i >= 0 && i < 30 ? gFamily[i] : 0; }
+static int *L(unsigned char *v) { return (int *)(v + 0x13620); }
+static int *D(unsigned char *v) { return (int *)(v + 0x1362C); }
+static int AgeOf(unsigned char *v) { return *(int *)(v + 0x2A34); }
+static int All() {
+    gDuMoneyNow = MoneyStub; gDuCharge = ChargeStub; gDuAsk = AskStub; gDuFamilyMember = FamilyStub;
+    LogsEvent = &EventStub;
+    LogsRecord = &RecordStub;
+    gRecords[0] = 0;
+    gFreeCheats = false;
+    unsigned char *a = NewRecord(1000), *b = NewRecord(360), *c = NewRecord(100), *d = NewRecord(600);
+    gFamily[0] = a; gFamily[3] = b; gFamily[7] = c; gFamily[9] = d;
+    L(a)[0] = 29;                                          // likes running already
+    L(b)[0] = 1; L(b)[1] = 2; L(b)[2] = 3; D(b)[1] = 29;   // full likes, a Running dislike
+    L(c)[0] = 4;                                           // a free place
+    D(d)[2] = 29;                                          // a free place and a Running dislike
+    // Cancel on VV's price question: nothing written or charged, logged for no one
+    Reset(); gMoney = 2000000; gAnswer = IDCANCEL;
+    CHECK(DuBuyAllWith(0, DU_RUNNING_ALL, 29, 29) == DU_ASKED_NO && gCharges == 0 && L(c)[1] == -1 && D(b)[1] == 29,
+          "running cancel");
+    CHECK(wcscmp(gLastText, L"Do you want to buy Grant Running to All Family Members for $1,000,000?\r\nPress OK to "
+                            L"confirm, or Cancel.") == 0, "question: %ls", gLastText);
+    // not enough money
+    Reset(); gMoney = 999999; gAnswer = IDOK;
+    CHECK(DuBuyAllWith(0, DU_RUNNING_ALL, 29, 29) == DU_POOR && gCharges == 0 && D(d)[2] == 29 &&
+          wcscmp(gLastText, L"Not enough money.") == 0, "running poor: %ls", gLastText);
+    const wchar_t *want =
+        L"Purchase cancelled|-1|Item: Grant Running to All Family Members\nPrice: $1000000\nCharged: nothing\n"
+        L"How: Cancel on the price question\n#"
+        L"Purchase refused|-1|Item: Grant Running to All Family Members\nPrice: $1000000\nCharged: nothing\n"
+        L"How: not enough money ($999999)\n#";
+    CHECK(wcscmp(gRecords, want) == 0, "records:\n%ls", gRecords);
+    LogsEvent = 0;                                         // the change's own records need the game (LogSnapOf)
+    LogsRecord = 0;
+    // OK: VV2's pass, one charge, VV2's words
+    Reset(); gMoney = 1000000;
+    CHECK(DuBuyAllWith(0, DU_RUNNING_ALL, 29, 29) == DU_DONE && gCharges == 1 && gCharged == 1000000, "running ok");
+    CHECK(L(a)[0] == 29 && L(a)[1] == -1, "a: already liked running");
+    CHECK(L(b)[0] == 1 && L(b)[1] == 2 && L(b)[2] == 3 && D(b)[1] == -1, "b: full, the dislike removed");
+    CHECK(L(c)[0] == 4 && L(c)[1] == 29, "c: running in the free place");
+    CHECK(L(d)[0] == 29 && D(d)[2] == -1, "d: running, the dislike removed");
+    CHECK(wcscmp(gLastText, L"Granted Running to 2 family members.\r\n\r\nRemoved a Running dislike from 2 family "
+                            L"members.\r\n\r\nSkipped 1 family member: already like Running.\r\n\r\nSkipped 1 "
+                            L"family member: already have 3 likes.") == 0, "running done: %ls", gLastText);
+    // nothing left to change: said without asking, nothing charged
+    Reset();
+    CHECK(DuBuyAllWith(0, DU_RUNNING_ALL, 29, 29) == DU_NO_CHANGE && gAsks == 1 && gCharges == 0 &&
+          wcscmp(gLastText, L"Everyone already likes running, or has full Likes slots. No money has been deducted.") == 0,
+          "running no change: %ls", gLastText);
+    // a Running dislike alone is a change, and is paid for (VV2)
+    D(a)[0] = 29; Reset(); gMoney = 1000000;
+    CHECK(DuBuyAllWith(0, DU_RUNNING_ALL, 29, 29) == DU_DONE && D(a)[0] == -1 && gCharged == 1000000, "dislike only");
+    CHECK(wcscmp(gLastText, L"Granted Running to 0 family members.\r\n\r\nRemoved a Running dislike from 1 family "
+                            L"member.\r\n\r\nSkipped 3 family members: already like Running.\r\n\r\nSkipped 1 "
+                            L"family member: already have 3 likes.") == 0, "dislike only: %ls", gLastText);
+    // the game has no running: nothing
+    Reset();
+    CHECK(DuBuyAllWith(0, DU_RUNNING_ALL, -1, -1) == DU_NO_CHANGE && gCharges == 0, "no running");
+    // All Family Members are Exactly 18: the age moved, a pregnancy's age at conception with it
+    *(int *)(a + 0x2AF8) = 900;
+    Reset(); gMoney = 1500000;
+    CHECK(DuBuyAllWith(0, DU_AGE18_ALL, 29, 29) == DU_DONE && gCharges == 1 && gCharged == 1000000, "age ok");
+    CHECK(AgeOf(a) == 360 && AgeOf(b) == 360 && AgeOf(c) == 360 && AgeOf(d) == 360 && *(int *)(a + 0x2AF8) == 260,
+          "ages %d %d %d %d, conceived %d", AgeOf(a), AgeOf(b), AgeOf(c), AgeOf(d), *(int *)(a + 0x2AF8));
+    CHECK(wcscmp(gLastText, L"Set 3 family members to Age 18.\r\n\r\nSkipped 1 family member: already exactly 18.")
+          == 0, "age done: %ls", gLastText);
+    Reset();
+    CHECK(DuBuyAllWith(0, DU_AGE18_ALL, 29, 29) == DU_NO_CHANGE && gCharges == 0 &&
+          wcscmp(gLastText, L"Everyone is already exactly 18. No money has been deducted.") == 0, "age no change");
+    // Free and Guaranteed Cheats: free
+    gFreeCheats = true; *(int *)(c + 0x2A34) = 200; Reset(); gMoney = 0;
+    CHECK(DuBuyAllWith(0, DU_AGE18_ALL, 29, 29) == DU_DONE && AgeOf(c) == 360 && gCharged == 0, "free");
+    gFreeCheats = false;
+    // nobody living: nothing
+    for (int i = 0; i < 30; ++i) gFamily[i] = 0;
+    Reset();
+    CHECK(DuBuyAllWith(0, DU_AGE18_ALL, 29, 29) == DU_NO_CHANGE && gCharges == 0, "nobody");
+    // the purchase's own record
+    DuAll n = { 2, 2, 1, 1, 3 };
+    wchar_t lines[400];
+    DuAllLogText(lines, 400, DU_RUNNING_ALL, 1000000, n, 1500000, 500000);
+    CHECK(wcscmp(lines, L"Bought: Grant Running to All Family Members for $1000000\nFamily members changed: 3\n"
+                        L"Running granted: 2\nRunning dislikes removed: 2\nMoney: $1500000 -> $500000\n") == 0,
+          "record: %ls", lines);
+    DuAll m = { 3, 0, 1, 0, 3 };
+    DuAllLogText(lines, 400, DU_AGE18_ALL, 0, m, 10, 10);
+    CHECK(wcscmp(lines, L"Bought: All Family Members are Exactly 18 for $0\nFamily members changed: 3\n"
+                        L"Money: $10 -> $10\n") == 0, "age record: %ls", lines);
+    gDuFamilyMember = DuFamilyMemberGame;
+    free(a); free(b); free(c); free(d);
+    printf("all: ok\n");
+    return gFail ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "";
     if (!strcmp(mode, "log")) return Log();
+    if (!strcmp(mode, "all")) return All();
     if (!strcmp(mode, "rules")) return Rules();
     if (!strcmp(mode, "buy")) return Buy();
     if (!strcmp(mode, "pick")) return Pick();
@@ -565,6 +664,16 @@ def test_a_villager_upgrade_called_off_or_too_dear_is_logged(harness_exe):
 
 
 @SKIP_WITHOUT_TOOLCHAIN
+def test_the_whole_familys_rows_are_vvs_running_and_age_to_all(harness_exe):
+    """The owner (2026-12-13): VV's "Grant Running to All" and "Everyone Exactly 18", $1,000,000 each. VV2's passes
+    (ApplyVV2RunningToAll, ApplyVV2AgeToAll) over every living family member: a Running dislike always removed, the
+    like into a free place unless liked already or the likes are full; the age moved to exactly 18. Paid once, only on
+    OK and only when someone changed (a dislike alone counts, as VV2); VV2's result words; Cancel and not enough money
+    logged for no one."""
+    assert "all: ok" in _run(harness_exe, "all")
+
+
+@SKIP_WITHOUT_TOOLCHAIN
 def test_change_appearance_charges_once_only_when_something_changed(harness_exe):
     assert "pick: ok" in _run(harness_exe, "pick")
 
@@ -572,7 +681,7 @@ def test_change_appearance_charges_once_only_when_something_changed(harness_exe)
 @SKIP_WITHOUT_TOOLCHAIN
 def test_both_windows_hold_every_control_inside_them(harness_exe):
     out = _run(harness_exe, "layout")
-    assert "Villager Upgrades: 24 controls" in out and "Change Appearance: 25 controls" in out
+    assert "Villager Upgrades: 35 controls" in out and "Change Appearance: 25 controls" in out
 
 
 def test_change_appearance_has_vvs_sex_and_presentation_controls():

@@ -445,8 +445,13 @@ Six settings change the base game on their own (plus the optional ones below):
   Youth ($50,000: 35 years younger, at least 5, a grown-up at least 18, never older), Grant Running ($40,000: the
   Running like, its dislike removed), Set Age to 18 ($50,000) and Change Appearance ($5,000: a picker with a live
   preview from the game's own sheets and the head look Auto / Young / Old; charged once, only on an OK that changes
-  something). Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
-  free; every upgrade is written to the Family History log. Each row has VV's picture beside it and VV's checkmark
+  something). Under them, for the whole family (the owner, 2026-12-13: VV's Tech screen rows), Grant Running to All
+  Family Members ($1,000,000: VV2's ApplyVV2RunningToAll, every living family member's Running dislike removed and
+  the like given where a like place is free) and All Family Members are Exactly 18 ($1,000,000: VV2's ApplyVV2AgeToAll,
+  the age moved to 18), paid once and only when someone changed, with VV2's result words; then Choose Time Skip
+  Amount. Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
+  free; every upgrade is written to the Family History log (a whole-family row: a record for each family member it
+  changed and one for the purchase). Each row has VV's picture beside it and VV's checkmark
   badge, which VV shows only on an owned doubler, so it stays hidden here: the icons are VV's own, byte for byte
   (`native/vf1fun/origins`, built in by `native/vf1fun/vf1fun.rc`; `data/origins_icons_source.json`). The head look
   is kept in `Virtual Families 1 Patcher\Save

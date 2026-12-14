@@ -56,8 +56,10 @@ def test_villager_upgrades_rows_have_vvs_picture_and_badge_places():
     du = (FUN / "details_upgrades.inc").read_text(encoding="utf-8")
     rows = du[du.index("static const DuRow kDuRows[DU_ROWS] = {"):]
     rows = rows[:rows.index("};")]
-    icons = re.findall(r", (DU_ICON_\w+) \},", rows)
-    assert icons == ["DU_ICON_YOUTH", "DU_ICON_RUNNING", "DU_ICON_YOUTH", "DU_ICON_YOUTH"]
+    icons = re.findall(r",\s+(DU_ICON_\w+) \},", rows)
+    # the whole family's rows: VV2's Tech screen pictures (vv2_origins_icons.rc:79-97)
+    assert icons == ["DU_ICON_YOUTH", "DU_ICON_RUNNING", "DU_ICON_YOUTH", "DU_ICON_YOUTH", "DU_ICON_RUNNING",
+                     "DU_ICON_YOUTH"]
     assert "enum { DU_ICON_YOUTH = 106, DU_ICON_RUNNING = 108, DU_ICON_CHECK = 109 };" in du
     template = du[du.index("static Template &DuTemplate()"):]
     template = template[:template.index("return t;")]
