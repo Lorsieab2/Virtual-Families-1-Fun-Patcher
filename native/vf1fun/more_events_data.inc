@@ -2,7 +2,7 @@
 // More Events' events, as Custom Events' own structures (custom_events.inc). Every text is marked (TR_N) for
 // the patch-strings list and translated where it is shown. Placeholders: {name} {family} and the pronouns
 // these events use (gMeWords, at the end).
-enum { ME_COUNT = 65, ME_REPLACE_DEFAULT = 30 };
+enum { ME_COUNT = 71, ME_REPLACE_DEFAULT = 30 };
 static CeEffect gMeX0_0_0[] = { { 1, 10, 10, 0 } };
 static CeOutcome gMeO0_0[] = { { 1, -1, 1, (wchar_t *)L"", gMeX0_0_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"(no effect)"), 0 } };
 static CeChoice gMeC0[] = { { (wchar_t *)L"", 2, gMeO0_0 } };
@@ -298,6 +298,50 @@ static CeEffect gMeX64_0_0[] = { { 4, 15, 0, 0 } };
 static CeOutcome gMeO64_0[] = { { 1, -1, 1, (wchar_t *)L"", gMeX64_0_0 } };
 static CeChoice gMeC64[] = { { (wchar_t *)L"", 1, gMeO64_0 } };
 static CePage gMeP64[] = { { (wchar_t *)TR_N(L"Subject: You Made My Week\n\nDear {name}, I just wanted to say thank you for your help last Tuesday. You were patient and kind, and you didn't laugh when I called the stapler \"the clicker.\" I told your manager."), 1, gMeC64 } };
+static CeOutcome gMeO65_0[] = { { 1, -1, 0, (wchar_t *)TR_N(L"{name} hears that two people can care about each other so much that they choose to build a life together.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} learns that a best friend and a sweetheart are not always the same thing.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO65_1[] = { { 1, -1, 0, (wchar_t *)TR_N(L"{name} hears that a family can have a mom and a dad, two moms, two dads or just one parent, and that love is what makes it a family.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} learns that some grown-ups are happiest on their own, and that's okay too.\n\n(no effect)"), 0 } };
+static CeEffect gMeX65_2_1[] = { { 4, 10, 0, 0 } };
+static CeOutcome gMeO65_2[] = { { 1, -1, 0, (wchar_t *)TR_N(L"Someone at the table tells the story of meeting a very special person for the first time.\n\n(no effect)"), 0 }, { 1, -1, 1, (wchar_t *)TR_N(L"The story of a very awkward first meeting makes {name} laugh until {he} gets the hiccups."), gMeX65_2_1 } };
+static CeOutcome gMeO65_3[] = { { 1, -1, 0, (wchar_t *)TR_N(L"{name} decides that crushes sound like a lot of work and goes back to {his} dessert.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} happily goes back to building a pillow fort.\n\n(no effect)"), 0 } };
+static CeChoice gMeC65[] = { { (wchar_t *)TR_N(L"Explain Affection and Choice"), 2, gMeO65_0 }, { (wchar_t *)TR_N(L"Talk About Different Families"), 2, gMeO65_1 }, { (wchar_t *)TR_N(L"Tell a Gentle Family Story"), 2, gMeO65_2 }, { (wchar_t *)TR_N(L"Let the Questions Wait"), 2, gMeO65_3 } };
+static CePage gMeP65[] = { { (wchar_t *)TR_N(L"{name} has been watching the grown-ups at home and asks a big question at dinner: \"Why do people fall in love?\""), 4, gMeC65 } };
+static CeEffect gMeX66_0_0[] = { { 4, 10, 0, 1 } };
+static CeEffect gMeX66_0_1[] = { { 4, 5, 0, 1 } };
+static CeOutcome gMeO66_0[] = { { 1, -1, 1, (wchar_t *)TR_N(L"The three couples cut one giant cake together, and the first dance turns into everybody's dance."), gMeX66_0_0 }, { 1, -1, 1, (wchar_t *)TR_N(L"A little rain moves the party under the picnic shelter. Nobody minds."), gMeX66_0_1 } };
+static CeEffect gMeX66_1_0[] = { { 2, -10, -10, 0 }, { 4, 10, 0, 0 } };
+static CeOutcome gMeO66_1[] = { { 1, -1, 2, (wchar_t *)TR_N(L"{name}'s potato salad is gone in ten minutes."), gMeX66_1_0 } };
+static CeEffect gMeX66_2_0[] = { { 6, -10, 0, 0 }, { 4, 10, 0, 0 } };
+static CeOutcome gMeO66_2[] = { { 1, -1, 2, (wchar_t *)TR_N(L"{name} hangs paper lanterns in every tree in the park."), gMeX66_2_0 } };
+static CeOutcome gMeO66_3[] = { { 1, -1, 0, (wchar_t *)TR_N(L"The couples write back with a thank-you note and a photo of all six of them.\n\n(no effect)"), 0 } };
+static CeChoice gMeC66[] = { { (wchar_t *)TR_N(L"Go and Dance"), 2, gMeO66_0 }, { (wchar_t *)TR_N(L"Bring a Dish"), 1, gMeO66_1 }, { (wchar_t *)TR_N(L"Help Decorate"), 1, gMeO66_2 }, { (wchar_t *)TR_N(L"Send a Card"), 1, gMeO66_3 } };
+static CePage gMeP66[] = { { (wchar_t *)TR_N(L"Subject: You're Invited!\n\nDear {family} family, three couples on our street are getting married on the same Saturday, so we're throwing one big wedding party in the park for all of them: Rosa and Dan, Mike and Theo, and Grace and June. Everyone is welcome. Bring your dancing shoes!"), 4, gMeC66 } };
+static CeOutcome gMeO67_0[] = { { 1, -1, 0, (wchar_t *)TR_N(L"Friends start using it right away, and it sounds just right.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"A few friends need reminders, but everyone makes a sincere effort.\n\n(no effect)"), 0 } };
+static CeEffect gMeX67_1_0[] = { { 4, 10, 0, 1 } };
+static CeOutcome gMeO67_1[] = { { 1, -1, 1, (wchar_t *)TR_N(L"The family bakes a cake with the new name written on top in icing."), gMeX67_1_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} decides a quiet \"congratulations\" at dinner feels better.\n\n(no effect)"), 0 } };
+static CeEffect gMeX67_2_0[] = { { 4, 10, 0, 0 } };
+static CeOutcome gMeO67_2[] = { { 1, -1, 1, (wchar_t *)TR_N(L"{name} smiles every time someone at home says the new name out loud."), gMeX67_2_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} tries out one more name before deciding.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO67_3[] = { { 1, -1, 0, (wchar_t *)TR_N(L"Nobody asks for a reason, and nobody needs one.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"A few weeks later, {name} shares what the name means, when ready.\n\n(no effect)"), 0 } };
+static CeChoice gMeC67[] = { { (wchar_t *)TR_N(L"Tell Friends the New Name"), 2, gMeO67_0 }, { (wchar_t *)TR_N(L"Ask for a Small Celebration"), 2, gMeO67_1 }, { (wchar_t *)TR_N(L"Try the Name at Home First"), 2, gMeO67_2 }, { (wchar_t *)TR_N(L"Skip the Explanation"), 2, gMeO67_3 } };
+static CePage gMeP67[] = { { (wchar_t *)TR_N(L"{name} has been thinking about a new name, one that feels more like {his} own, and asks the family to try it out."), 4, gMeC67 } };
+static CeOutcome gMeO68_0[] = { { 1, -1, 0, (wchar_t *)TR_N(L"The one {name} picks listens warmly and keeps it safe.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"They aren't sure what to say, so they ask how they can help.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO68_1[] = { { 1, -1, 0, (wchar_t *)TR_N(L"Writing it in a notebook makes the words easier to find.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} decides the notebook is just for {him}.\n\n(no effect)"), 0 } };
+static CeEffect gMeX68_2_0[] = { { 4, 10, 0, 0 } };
+static CeOutcome gMeO68_2[] = { { 1, -1, 1, (wchar_t *)TR_N(L"{name} feels relieved to go at {his} own pace."), gMeX68_2_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"A kind talk at breakfast helps {name} decide to share it sooner.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO68_3[] = { { 1, -1, 0, (wchar_t *)TR_N(L"{name} feels heard without telling everything.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"The family respects {name}'s privacy and doesn't ask for more.\n\n(no effect)"), 0 } };
+static CeChoice gMeC68[] = { { (wchar_t *)TR_N(L"Tell One Trusted Person"), 2, gMeO68_0 }, { (wchar_t *)TR_N(L"Write It Down First"), 2, gMeO68_1 }, { (wchar_t *)TR_N(L"Wait Until Ready"), 2, gMeO68_2 }, { (wchar_t *)TR_N(L"Share Only Part of It"), 2, gMeO68_3 } };
+static CePage gMeP68[] = { { (wchar_t *)TR_N(L"{name} wants to tell the family something important about who {he} is, but isn't ready for everyone to know at once."), 4, gMeC68 } };
+static CeOutcome gMeO69_0[] = { { 1, -1, 0, (wchar_t *)TR_N(L"The friend says that's exactly what they needed to hear.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} admits to feeling unsure, but stays just as close.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO69_1[] = { { 1, -1, 0, (wchar_t *)TR_N(L"The friend answers what they're comfortable sharing.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"The friend asks for a little privacy, and {name} respects it.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO69_2[] = { { 1, -1, 0, (wchar_t *)TR_N(L"{name} gets more comfortable with a few new words.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} realizes a good friend doesn't need every detail to be there for someone.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO69_3[] = { { 1, -1, 0, (wchar_t *)TR_N(L"They spend the afternoon playing video games, same as always.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"They agree to talk about it again only if the friend wants to.\n\n(no effect)"), 0 } };
+static CeChoice gMeC69[] = { { (wchar_t *)TR_N(L"Say the Friendship Matters"), 2, gMeO69_0 }, { (wchar_t *)TR_N(L"Ask Respectful Questions"), 2, gMeO69_1 }, { (wchar_t *)TR_N(L"Listen and Learn"), 2, gMeO69_2 }, { (wchar_t *)TR_N(L"Hang Out Like Always"), 2, gMeO69_3 } };
+static CePage gMeP69[] = { { (wchar_t *)TR_N(L"{name}'s best friend shared some big personal news today about who they are. {name} was surprised, and wants to answer kindly."), 4, gMeC69 } };
+static CeOutcome gMeO70_0[] = { { 1, -1, 0, (wchar_t *)TR_N(L"The child feels safe and loved.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"The child is glad, and then asks for a little quiet time.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO70_1[] = { { 1, -1, 0, (wchar_t *)TR_N(L"{name} helps choose how to spell the new name, and a favorite shirt.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"The child only asks {name} to listen.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO70_2[] = { { 1, -1, 0, (wchar_t *)TR_N(L"Little by little, the whole family gets used to it.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} slips up now and then, and corrects it gently.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO70_3[] = { { 1, -1, 0, (wchar_t *)TR_N(L"The child chooses who to tell, and when.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"The child wants to keep it in the family for now.\n\n(no effect)"), 0 } };
+static CeChoice gMeC70[] = { { (wchar_t *)TR_N(L"Hug Your Child First"), 2, gMeO70_0 }, { (wchar_t *)TR_N(L"Ask What Would Help"), 2, gMeO70_1 }, { (wchar_t *)TR_N(L"Practice the New Name"), 2, gMeO70_2 }, { (wchar_t *)TR_N(L"Let the Child Decide Who to Tell"), 2, gMeO70_3 } };
+static CePage gMeP70[] = { { (wchar_t *)TR_N(L"One of {name}'s children asks to be called by a different name, and to dress a little differently. {name} wants to understand."), 4, gMeC70 } };
 // title, kind (1 Email Event, 2 Popup Event), the person's age [low, high) in age units (-1: none),
 // needs (bit k: NEEDS k), the event's own filters, each outcome's filters and If: (in choice order),
 // its content note, its page.
@@ -367,6 +411,12 @@ static const MeInfo gMoreEvents[ME_COUNT] = {
     { TR_N(L"Retirement Party at Work"), 1, 380, -1, 0x100u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP62 },   // E27
     { TR_N(L"First Paycheck"), 2, 280, 380, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP63 },   // P39
     { TR_N(L"A Thank-You From a Customer"), 1, 380, -1, 0x100u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP64 },   // E28
+    { TR_N(L"Why Do People Fall in Love?"), 2, 100, 220, 0x8u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0, 0, 0, 0, 0, 0 }, 0, gMeP65 },   // P40
+    { TR_N(L"You're Invited!"), 1, 380, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0, 0, 0 }, 0, gMeP66 },   // E29
+    { TR_N(L"The Name That Fits"), 2, 280, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0, 0, 0, 0, 0, 0 }, 0, gMeP67 },   // P41
+    { TR_N(L"The Private Truth"), 2, 280, -1, 0x8u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0, 0, 0, 0, 0, 0 }, 0, gMeP68 },   // P42
+    { TR_N(L"The Friend Who Needed Time"), 2, 280, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0, 0, 0, 0, 0, 0 }, 0, gMeP69 },   // P43
+    { TR_N(L"The Parent Who Wanted to Understand"), 2, 380, -1, 0x80u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0, 0, 0, 0, 0, 0 }, 0, gMeP70 },   // P44
 };
 // The pronouns these events use (MeToken): the man's word and the woman's, each translated where it is
 // put in. Only the ones used, so every word here is shown; the list ends with an empty row.
@@ -375,6 +425,7 @@ static const MeWord gMeWords[] = {
     { L"{He}", TR_N(L"He"), TR_N(L"She") },
     { L"{his}", TR_N(L"his"), TR_N(L"her") },
     { L"{His}", TR_N(L"His"), TR_N(L"Her") },
+    { L"{him}", TR_N(L"him"), TR_N(L"her") },
     { L"{Him}", TR_N(L"Him"), TR_N(L"Her") },
     { L"{himself}", TR_N(L"himself"), TR_N(L"herself") },
     { 0, 0, 0 },

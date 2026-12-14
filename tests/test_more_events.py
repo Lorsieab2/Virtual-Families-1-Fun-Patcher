@@ -18,21 +18,51 @@ import vf1_more_events as me  # noqa: E402
 NATIVE = ROOT / "native" / "vf1fun"
 
 
-def test_every_event_parses_and_vf1_builds_65():
+def test_every_event_parses_and_vf1_builds_71():
     events = me.all_events()
-    assert len(events) == 67                                 # the approved 40 and More Events 2's 27 (Part A)
+    assert len(events) == 73              # the approved 40, More Events 2's 27 (Part A) and the packs' 6 (so far)
     assert [ev.problems for ev in events if ev.problems] == []
     vf1 = me.events_for("VF1")
-    assert len(vf1) == 65
-    assert sum(ev.more.kind == "email" for ev in vf1) == 28
+    assert len(vf1) == 71
+    assert sum(ev.more.kind == "email" for ev in vf1) == 29
     assert {ev.more.id for ev in events} - {ev.more.id for ev in vf1} == {"P16", "P17"}   # Virtual Families 2 only
-    assert len({ev.title for ev in events}) == 67
-    assert len({ev.more.id for ev in events}) == 67
+    assert len({ev.title for ev in events}) == 73
+    assert len({ev.more.id for ev in events}) == 73
+
+
+PACK_EVENTS = {   # the owner's items #10 and #27 (2026-12-14): the family-friendly packs, in the list's order
+    "families": ["P40", "E29"],
+    "names": ["P41", "P42", "P43", "P44"],
+}
+
+
+def test_the_packs_are_named_in_one_place_and_count_as_one_slot_each():
+    # each pack event says its pack; PACKS names each pack and the row that turns it on (More Events itself, until
+    # the owner decides whether the packs get a row of their own)
+    assert {k: v[1] for k, v in me.PACKS.items()} == {"families": "MoreEvents", "names": "MoreEvents"}
+    manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
+    assert {s["id"] for s in manifest["settings"]} >= {row for _, row in me.PACKS.values()}
+    assert {pack: [ev.more.id for ev in me.pack_events(pack, "VF1")] for pack in me.PACKS} == PACK_EVENTS
+    packed = [ev.more.id for ev in me.events_for("VF1") if ev.more.pack]
+    assert sorted(packed) == sorted(sum(PACK_EVENTS.values(), []))
+    # the natural draw's slots: a pack's events of one kind are one slot, everything else one each
+    slots = {kind: me.draw_slots(kind, "VF1") for kind in ("email", "popup")}
+    assert ("P41", "P42", "P43", "P44") in slots["popup"] and ("P40",) in slots["popup"]
+    assert ("E29",) in slots["email"] and ("M03",) in slots["email"] and ("M01",) in slots["popup"]
+    every = [i for kind in slots for slot in slots[kind] for i in slot]
+    assert sorted(every) == sorted([ev.more.id for ev in me.events_for("VF1")] + ["M01", "M02", "M03"])
+    assert sum(len(s) for s in slots.values()) == len(me.events_for("VF1")) + 3 - 3   # the 4 names events: 1 slot
+    # a pack the list does not know is refused, and a player's own file never reads Pack:
+    bad = ce.parse("Event: A\nId: P90\nGames: VF1\nKind: Popup\nWho: adult\nPack: robots\nText: x\n", "More",
+                   more=me.MoreSyntax)
+    assert any("Pack: write families, names" in p for p in bad[0].problems)
+    own = ce.parse("Event: A\nText: x\nPack: names\n", "t.txt")
+    assert own[0].more is None and any("unknown line Pack:" in p for p in own[0].problems)
 
 
 def test_more_events_2_part_a_is_the_draft():
     # The owner's answer of 2026-12-03: keep all 27 (19 Popups, 8 Emails), ids E21..E28 and P21..P39, both games.
-    two = [ev for ev in me.all_events() if int(ev.more.id[1:]) >= (21 if ev.more.id[0] == "E" else 21)]
+    two = [ev for ev in me.all_events() if int(ev.more.id[1:]) >= 21 and not ev.more.pack]
     assert sorted(ev.more.id for ev in two) == [f"E{i}" for i in range(21, 29)] + [f"P{i}" for i in range(21, 40)]
     assert all(ev.more.games == ("VF1", "VF2") for ev in two)
     by_id = {ev.more.id: ev for ev in two}
@@ -52,7 +82,7 @@ def test_the_generated_table_is_fresh():
 
 def test_the_table_holds_the_default_chance_and_count():
     inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
-    assert "ME_COUNT = 65, ME_REPLACE_DEFAULT = 30 }" in inc
+    assert "ME_COUNT = 71, ME_REPLACE_DEFAULT = 30 }" in inc
     assert "MX_COUNT = 3, MX_TRIP = 0, MX_MILESTONE = 1, MX_NEWS = 2, MX_TRIP_PLACES = 16" in inc
     assert "ME_REPLACE_LOW" not in inc and "ME_REPLACE_HIGH" not in inc      # no share drawn each time any more
     # the owner, 2026-12-05: "Slider, 50% in OD" -- 30 by default, 50 in Owner's Defaults, 0..100 in steps of 5
@@ -231,7 +261,7 @@ def test_the_mixers_join_the_roll_pick_an_event_the_log_and_the_filters():
 def test_the_mixers_on_the_game_mechanics_page():
     import vf1_game_mechanics as gm
     texts = [f.text for f in gm._more_events()]
-    assert any("68 more Random Events (29 Email Events, 39 Popup Events; 3 of them" in t for t in texts)
+    assert any("74 more Random Events (30 Email Events, 44 Popup Events; 3 of them" in t for t in texts)
     assert any(t.startswith("Popup Event: The Family Trip (") and "a tropical island $500" in t for t in texts)
     assert any(t.startswith("Email Event: Good News From School / Work (") and "1 time in 5" in t for t in texts)
 
@@ -395,7 +425,7 @@ def test_an_age_limited_event_never_picks_a_baby():
     by_id = {ev.more.id: ev for ev in me.all_events()}
     assert {eid: by_id[eid].more.who for eid in AGE_FIXES} == AGE_FIXES
     native = _native_events()
-    assert len(native) == 65
+    assert len(native) == 71
     for eid in AGE_FIXES:
         if eid in native:   # P16 is Virtual Families 2 only
             assert not any(_native_person_fits(native[eid], age) for age in BABY_AGES), eid
@@ -512,6 +542,7 @@ PERSON_NEEDS = {
     "E28": ("a job",),                           # A Thank-You From a Customer: "I told your manager"
     "P38": ("a job", "their child 5+"),          # The Big Presentation: "at work tomorrow ... The kids can now give it too"
     "P33": ("two people", "a spouse at home"),   # Anniversary Dinner: "It's an anniversary!"
+    "P44": ("their child 5+",),                  # The Parent Who Wanted to Understand: "Hug Your Child First"
 }
 TAKEN_FOR_GRANTED = {
     "their child 5+": re.compile(r"(?i)\byour child\b|\bthe kids\b"),
