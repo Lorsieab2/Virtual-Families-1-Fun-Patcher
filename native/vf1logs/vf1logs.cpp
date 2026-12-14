@@ -1517,6 +1517,18 @@ static char gConceptionHow[64];
 // companions inside the same call (vf1last.dll) can ask for him: the mother's slot + 1 (0 none) and his villager.
 static int gConceivingMother;
 static const unsigned char *gConceivingFather;
+// A couple pregnancy made by an event (vf1fun.dll's coming effect, owner items #8 and #9), told through
+// VF1Logs_ConceptionPartner just before the event makes the carrier pregnant: the other parent's villager slot (-1:
+// none told) and whether the couple's PARTNER carries (the carry roll gave the babies to the partner instead of the
+// villager the event named). The game's own field keeps the constant "Joey"; the log names the real partner. Only
+// for the conception in progress: ConceptionHook forgets it after the call.
+static int gConceptionPartner = -1;
+static int gPartnerCarries;
+
+// A villager's name in a record line, or "(unknown)" when the villager is not known.
+static Text &NameOr(Text &t, const Person &p, bool known) {
+    return known ? t.Name(p.name, LOGS_VILLAGER_NAME_LEN) : t.S("(unknown)");
+}
 
 static void OnConception(const unsigned char *mother, const unsigned char *father) {
     int slot = CurrentSlot();
@@ -1538,6 +1550,18 @@ static void OnConception(const unsigned char *mother, const unsigned char *fathe
     t.S("  Babies ").S(Word(LOGS_STR_NURSING)).S(": ").I(I32(mother, LOGS_VILLAGER_CARRIED)).NL();
     if (gConceptionHow[0]) Field(t, "  ", "How", gConceptionHow);
     Generation(t, Generations());
+    // Who carries (the Virtual Villagers patcher's notes, word for word): the carrier is always the record's Mother
+    // (the villager the game made pregnant, whatever their sex) and the partner its Father, so a man who carries, and
+    // a couple's pregnancy in which the partner carries, each get a note naming both.
+    const bool male = m.sex == 0;
+    if (gPartnerCarries) {
+        t.S("  Note: The partner carries (").Name(m.name, LOGS_VILLAGER_NAME_LEN).S(" carries the babies instead of ");
+        NameOr(t, f, father != 0).S("; ").Name(m.name, LOGS_VILLAGER_NAME_LEN).S(" is named as the Mother)").NL();
+    } else if (male) {
+        t.S("  Note: Carried by ").Name(m.name, LOGS_VILLAGER_NAME_LEN).S(", who is male (named as the Mother; ");
+        NameOr(t, f, father != 0).S(" is named as the Father)").NL();
+    }
+    if (gPartnerCarries && male) t.S("  Note: ").Name(m.name, LOGS_VILLAGER_NAME_LEN).S(", who carries, is male").NL();
     Write(slot, "Conception", Body);
 }
 
@@ -1637,6 +1661,12 @@ static void OnBirths(int mother) {
     Capture(Villager(mother), m);
     bool known = Father(m, f);
     if (m.slot >= 0) Fathers[m.slot].valid = 0;
+    // Parents by their sex (the Virtual Villagers patcher's parents_follow_sex): a man who carried a woman's baby is the
+    // child's Father and she its Mother, each with their own name, head and body, and the record says who carried (its
+    // CARRIED_BY_FATHER_FORMAT, which a reader pairing the carrier's Conception with this Birth looks for). Two of one
+    // sex, or a partner not known, keep the carrier as the Mother, as the game recorded it.
+    const bool bySex = known && m.sex == 0 && f.sex == 1;
+    const Person &mo = bySex ? f : m, &fa = bySex ? m : f;
     for (int i = 0; i < n; ++i) {
         Person c;
         Capture(Villager(born[i]), c);
@@ -1645,12 +1675,16 @@ static void OnBirths(int mother) {
         t.S("  Child: ").Name(c.name, 25).NL();
         t.S("    Sex: ").S(SexWord(c.sex)).NL().S("    Head: ").I(c.head).NL().S("    Body: ").I(c.body).NL();
         if (int tone = BabySkinTone(born[i])) Field(t, "    ", "Skin tone", SkinToneName(tone));
-        t.S("  Mother: ").Name(m.name, 25).NL().S("    Head: ").I(m.head).NL().S("    Body: ").I(m.body).NL();
-        if (known) t.S("  Father: ").Name(f.name, 25).NL().S("    Head: ").I(f.head).NL().S("    Body: ").I(f.body).NL();
+        t.S("  Mother: ").Name(mo.name, 25).NL().S("    Head: ").I(mo.head).NL().S("    Body: ").I(mo.body).NL();
+        if (known) t.S("  Father: ").Name(fa.name, 25).NL().S("    Head: ").I(fa.head).NL().S("    Body: ").I(fa.body).NL();
         else Field(t, "  ", "Father", "(unknown)");
         Field(t, "  ", "Born as", n == 1 ? "Single birth" : n == 2 ? "Twin" : "Triplet");
         if (const char *twins = n > 1 ? TwinsOutcomeName(born[i]) : 0) Field(t, "  ", "Twins and triplets skin tone", twins);
         Generation(t, Generations());
+        if (bySex) {
+            t.S("  Note: Carried by ").Name(m.name, 25).S(", who is male (named as the Father; ").Name(f.name, 25)
+                .S(" is named as the Mother)").NL();
+        }
         Write(slot, "Birth", Body);
     }
 }
@@ -2433,6 +2467,17 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_ConceptionHow(const wchar_
     if (how) Narrow(how, gConceptionHow, sizeof(gConceptionHow));
 }
 
+// An event's couple pregnancy (vf1fun.dll), just before it makes the carrier pregnant through the step's Impregnate call
+// (0x48EBB2, this DLL's hook in the chain): `partner` is the other parent's villager slot, `partnerCarries` 1 when the
+// carry roll gave the babies to the couple's partner instead of the villager the event named. The Conception record
+// names the partner as its Father (whatever the partner's sex) and says who carries; the babies' Birth records name
+// the parents by their sex. Only for the conception in progress (ConceptionHook forgets it after the call); a partner
+// out of range, or not the villager whose head and body the call passes, is not used.
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_ConceptionPartner(int partner, int partnerCarries) {
+    gConceptionPartner = partner >= 0 && partner < (int)LOGS_HOUSEHOLD_SLOTS ? partner : -1;
+    gPartnerCarries = gConceptionPartner >= 0 && partnerCarries != 0;
+}
+
 // ---- reading the log back, for the other companions
 // The father of the babies of the mother in `mother` (a villager slot): the man this DLL found at the conception --
 // the one in progress (inside the game's Impregnate) or her last one this session. His villager slot, or -1 when
@@ -2566,6 +2611,8 @@ static void OnLoaded(int slot) {
     DailyLoaded(slot);                     // the days as the slot's last save kept them
     Zero(DeathHow, sizeof(DeathHow));
     gConceptionHow[0] = 0;
+    gConceptionPartner = -1;
+    gPartnerCarries = 0;
     ForgetCareers();
     SeeCareers(-1, false, 0);              // what the save holds is where the careers start
     if (Generations() <= 0) return;        // no family: the new family's adoption starts the log
@@ -2602,11 +2649,20 @@ static unsigned char *TreeFather(const void *mother, int head, int body) {
 }
 
 static bool __fastcall ConceptionHook(void *mother, void *, int one, const char *father, int head, int body, int flag) {
-    // The step passes the patriarch's head and body (0x48EB99..0x48EBB2): he is the father.
-    unsigned char *patriarch = (unsigned char *)((ThisPtrFn)LOGS_VM_GET_PATRIARCH)(Manager());
-    if (patriarch && (I32(patriarch, LOGS_VILLAGER_HEAD) != head || I32(patriarch, LOGS_VILLAGER_BODY) != body))
-        patriarch = 0;
-    if (!patriarch) patriarch = TreeFather(mother, head, body);   // a revived father with no career
+    unsigned char *patriarch = 0;
+    if (gConceptionPartner >= 0) {
+        // An event's couple pregnancy: the partner it told, when the call passes the partner's head and body.
+        unsigned char *p = Villager(gConceptionPartner);
+        if (p != mother && p[LOGS_VILLAGER_PRESENT] && I32(p, LOGS_VILLAGER_HEAD) == head &&
+            I32(p, LOGS_VILLAGER_BODY) == body)
+            patriarch = p;
+    } else {
+        // The step passes the patriarch's head and body (0x48EB99..0x48EBB2): he is the father.
+        patriarch = (unsigned char *)((ThisPtrFn)LOGS_VM_GET_PATRIARCH)(Manager());
+        if (patriarch && (I32(patriarch, LOGS_VILLAGER_HEAD) != head || I32(patriarch, LOGS_VILLAGER_BODY) != body))
+            patriarch = 0;
+        if (!patriarch) patriarch = TreeFather(mother, head, body);   // a revived father with no career
+    }
     int m = SlotOf(mother);
     gConceivingMother = m + 1;                                    // for VF1Logs_ConceptionFather, during the call
     gConceivingFather = patriarch;
@@ -2615,6 +2671,8 @@ static bool __fastcall ConceptionHook(void *mother, void *, int one, const char 
     gConceivingFather = 0;
     if (ok && !gInLoad) OnConception((const unsigned char *)mother, patriarch);
     gConceptionHow[0] = 0;
+    gConceptionPartner = -1;
+    gPartnerCarries = 0;
     return ok;
 }
 
