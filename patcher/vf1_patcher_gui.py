@@ -5098,14 +5098,24 @@ class VF1PatcherGUI:
                                     parent=window)
                 return
             if not ids:
-                kept = keep_auto()
-                if kept is None:
+                # Only the setting changed: a Repair as the Virtual Villagers patcher's (its Repair runs whatever is
+                # ticked): the save folder backed up first, then the setting kept, and both reported.
+                try:
+                    backup = self._run_with_wait(T("gui.repairing_wait", "Repairing…\n\nThe save folder is backed up "
+                                                   "first."), lambda: log_tools.back_up(folder))
+                except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
                     self._regrab(window)
+                    self.status_var.set(T("gui.repair_nothing_repaired", "Repair Saves & Logs: nothing was repaired."))
+                    messagebox.showerror(title, patcher.shown_path(exc), parent=window)
                     return
-                self._append_log(T("gui.repair_run_log", "Repair Saves & Logs: {report}", report=kept) + "\n")
-                self.status_var.set(T("gui.repair_run_log", "Repair Saves & Logs: {report}", report=kept))
+                kept = keep_auto()
+                report = "\n".join(([kept] if kept else []) + [T("log_tools.describe_backup", "Backup: {folder}",
+                                                                  folder=backup.backup_folder)])
+                self.status_var.set(T("gui.repair_done_status", "Repair Saves & Logs: {who}: {count} repair(s) done.",
+                                      who=_who(info), count=0))
+                self._append_log(T("gui.repair_run_log", "Repair Saves & Logs: {report}", report=report) + "\n")
                 close()
-                messagebox.showinfo(title, kept, parent=parent)
+                messagebox.showinfo(title, report, parent=parent)
                 return
             try:
                 done = self._run_with_wait(T("gui.repairing_wait", "Repairing…\n\nThe save folder is backed up first."),

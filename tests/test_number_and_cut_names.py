@@ -535,6 +535,14 @@ def test_the_setting_is_kept_with_the_numbers_and_refused_while_the_game_runs(tw
     assert path.read_bytes() == b"something else\n"
 
 
+def test_a_repair_of_the_setting_alone_backs_the_save_folder_up_first(twins):
+    # The Virtual Villagers patcher's Repair backs the save folder up whatever is ticked (approve_repair).
+    with pytest.raises(lt.GameRunning):
+        lt.back_up(twins, processes=Processes(running=True))
+    done = lt.back_up(twins, processes=Processes())
+    assert done.backup_folder.is_dir() and any(done.backup_folder.rglob("*.*"))
+
+
 def test_the_checklist_holds_the_numbering_while_automatic_and_keeps_the_setting(tk_root, tmp_path, monkeypatch):
     import vf1_patcher_gui as gui
     history = birth(1, "Cid", "Male", 11, 12) + birth(2, "Cid", "Female", 13, 14)
@@ -562,9 +570,13 @@ def test_the_checklist_holds_the_numbering_while_automatic_and_keeps_the_setting
     ticks[nn.KIND_ID].set(False)
     for fix_id, var in checklist._vf1_ticks:
         var.set(False)
-    checklist._vf1_start()                      # only the setting changed: kept, nothing repaired
-    assert shown[-1] == ("showinfo", ("Repair Saves & Logs",
-                                      "Number family members who share a name automatically: off."))
+    before = {p for p in folder.rglob("*") if p.is_file()}
+    checklist._vf1_start()                      # only the setting changed: a Repair as VV's, backed up first
+    kind, (title, report) = shown[-1]
+    assert kind == "showinfo" and title == "Repair Saves & Logs"
+    assert report.startswith("Number family members who share a name automatically: off.\nBackup: "), report
+    backups = [p for p in folder.rglob("*") if p.is_file() and p not in before and "Backups" in p.parts]
+    assert backups, "the save folder was backed up first"
     assert nn.read_auto(folder, 1) is False and nn.setting_path(folder, 1).read_bytes() == \
         b"VF1 NUMBER NAMES v1\nauto\toff\n"
     assert "Number family members who share a name automatically: off." in app.log_text.get("1.0", "end")

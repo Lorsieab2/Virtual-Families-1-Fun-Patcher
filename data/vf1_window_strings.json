@@ -11321,7 +11321,8 @@
    "english": "Backup: {folder}",
    "room": 80,
    "where": [
-    "patcher/vf1_log_tools.py"
+    "patcher/vf1_log_tools.py",
+    "patcher/vf1_patcher_gui.py"
    ]
   },
   {

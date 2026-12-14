@@ -20,7 +20,7 @@ for that name (including dead/gone holders in the logs)".
 | The family member who already had the name keeps it until Repair Saves & Logs makes them "I" (in the save and every log, backed up first) | the Repair row |
 | A name already ending in a numeral is left as it is; so is a numbered name that does not fit (18 bytes, or 1,200 with Render Unicode with In-Game Fonts or Use Unicode Font, the save then keeping the short form) | NnNext; NumberBorn |
 | The save's own setting: "auto<TAB>off" in its file keeps every baby's name (no file, or no such line: on) | NnAutoOn; `vf1_number_names.read_auto` |
-| Repair Saves & Logs' "Number family members who share a name automatically" tick is that setting: on, the Number duplicate names row is held ticked while there is something to number; off, a tick the setting made is taken back and the player's stays; kept when Repair is pressed (refused while the game runs; the numbers the file keeps are kept) | `vf1_patcher_gui.auto_number_tick`, `_show_repair_checklist`; `vf1_log_tools.save_number_auto` |
+| Repair Saves & Logs' "Number family members who share a name automatically" tick is that setting: on, the Number duplicate names row is held ticked while there is something to number; off, a tick the setting made is taken back and the player's stays; kept when Repair is pressed, after the save folder's backup even when it is the only change (refused while the game runs; the numbers the file keeps are kept) | `vf1_patcher_gui.auto_number_tick`, `_show_repair_checklist`; `vf1_log_tools.save_number_auto`, `back_up` |
 | A 7th to 28th child of Up to 28 Children is numbered too, through CFamilyTree::ChangeName as their last name is | `vf1last.cpp` PutName |
 
 ## The file
@@ -48,8 +48,11 @@ count)`, `VF1Numbers_Numeral(number, out, cap)` and `VF1Numbers_Given(file, name
   is its own DLL behind its own setting, and the DLL that names a baby, vf1last.dll, asks it.
 * **The per-save tick is the Virtual Villagers patcher's** ("Number villagers who share a name automatically" in
   Repair Saves & Logs, here "Number family members..."): the same file line, the same hold of the Number duplicate
-  names row (auto_number_tick, ported), kept after the repairs. The one difference: here pressing Repair with only the
-  tick changed keeps it (the Virtual Villagers window keeps it only along with a repair).
+  names row (auto_number_tick, ported), kept after the repairs. As there, Repair with only the tick changed is a
+  Repair all the same (the main PC, 2026-12-13: Virtual Families matches the Virtual Villagers patcher here): the
+  save folder is backed up first, then the setting is kept, and the report and the Run Log give both. Still as before:
+  Repair with nothing ticked and the tick unchanged asks to tick something (the Virtual Villagers Repair makes a
+  backup and reports nothing to change).
 * **Numbered at the conception**, where Virtual Families 1 names its babies (CVillager::Impregnate), not at the
   delivery.
 * **A 7th to 28th child (Up to 28 Children) is numbered too** (the main PC, 2026-12-13), with no new executable
@@ -72,4 +75,5 @@ count)`, `VF1Numbers_Numeral(number, out, cap)` and `VF1Numbers_Given(file, name
   (`tests/last_names_scenarios.py` NumbersStandIn).
   A 7th child (AddOffspring recording nothing) is numbered through ChangeName and the record is left alone.
 * `tests/test_number_and_cut_names.py`: the file, the numbers never given twice, the Repair row writing it, the
-  per-save tick (auto_number_tick, save_number_auto, the checklist holding the row and keeping the setting).
+  per-save tick (auto_number_tick, save_number_auto, the checklist holding the row and keeping the setting, and Repair with only the tick changed backing the save
+  folder up first).
