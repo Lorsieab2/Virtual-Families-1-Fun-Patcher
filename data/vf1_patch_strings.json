@@ -118,11 +118,11 @@
     "native/vf1fun/custom_events.inc:1906",
     "native/vf1fun/family_page.inc:155",
     "native/vf1fun/family_page.inc:290",
-    "native/vf1fun/owned_upgrades.inc:293",
+    "native/vf1fun/owned_upgrades.inc:296",
     "native/vf1fun/pages.inc:120",
     "native/vf1fun/pages.inc:202",
-    "native/vf1fun/pages.inc:354",
-    "native/vf1fun/pages.inc:446",
+    "native/vf1fun/pages.inc:394",
+    "native/vf1fun/pages.inc:486",
     "native/vf1fun/patcher_achievements.inc:134",
     "native/vf1fun/services.inc:272",
     "native/vf1fun/story_page.inc:347",
@@ -1727,7 +1727,8 @@
    "format": false,
    "where": [
     "native/vf1fun/custom_events.inc:1831",
-    "native/vf1fun/custom_events.inc:2439"
+    "native/vf1fun/custom_events.inc:2439",
+    "native/vf1fun/pages.inc:265"
    ]
   },
   {
@@ -2527,7 +2528,7 @@
    "where": [
     "native/vf1fun/details_upgrades.inc:191",
     "native/vf1fun/details_upgrades.inc:326",
-    "native/vf1fun/pages.inc:309",
+    "native/vf1fun/pages.inc:346",
     "native/vf1fun/vf1fun.cpp:1152"
    ]
   },
@@ -2539,7 +2540,7 @@
    "format": true,
    "where": [
     "native/vf1fun/details_upgrades.inc:194",
-    "native/vf1fun/pages.inc:318",
+    "native/vf1fun/pages.inc:355",
     "native/vf1fun/vf1fun.cpp:1157"
    ]
   },
@@ -2863,7 +2864,8 @@
    "format": false,
    "where": [
     "native/vf1fun/details_upgrades.inc:1003",
-    "native/vf1fun/pages.inc:353",
+    "native/vf1fun/pages.inc:265",
+    "native/vf1fun/pages.inc:390",
     "native/vf1fun/services.inc:271",
     "native/vf1fun/vf1fun.cpp:1069"
    ]
@@ -10505,8 +10507,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:43",
-    "native/vf1fun/pages.inc:235"
+    "native/vf1fun/owned_upgrades.inc:44",
+    "native/vf1fun/pages.inc:244"
    ]
   },
   {
@@ -10516,8 +10518,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:44",
-    "native/vf1fun/pages.inc:236"
+    "native/vf1fun/owned_upgrades.inc:45",
+    "native/vf1fun/pages.inc:245"
    ]
   },
   {
@@ -10527,8 +10529,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:45",
-    "native/vf1fun/pages.inc:237"
+    "native/vf1fun/owned_upgrades.inc:46",
+    "native/vf1fun/pages.inc:246"
    ]
   },
   {
@@ -10538,8 +10540,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:46",
-    "native/vf1fun/pages.inc:238"
+    "native/vf1fun/owned_upgrades.inc:47",
+    "native/vf1fun/pages.inc:247"
    ]
   },
   {
@@ -10549,8 +10551,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:47",
-    "native/vf1fun/pages.inc:239"
+    "native/vf1fun/owned_upgrades.inc:48",
+    "native/vf1fun/pages.inc:248"
    ]
   },
   {
@@ -10560,8 +10562,30 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:48",
-    "native/vf1fun/pages.inc:240"
+    "native/vf1fun/owned_upgrades.inc:49",
+    "native/vf1fun/pages.inc:249"
+   ]
+  },
+  {
+   "id": "vf1fun.money_doubler",
+   "english": "Money Doubler",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:50",
+    "native/vf1fun/pages.inc:250"
+   ]
+  },
+  {
+   "id": "vf1fun.food_doubler",
+   "english": "Food Doubler",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:51",
+    "native/vf1fun/pages.inc:251"
    ]
   },
   {
@@ -10571,7 +10595,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:149"
+    "native/vf1fun/owned_upgrades.inc:152"
    ]
   },
   {
@@ -10581,7 +10605,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:156"
+    "native/vf1fun/owned_upgrades.inc:159"
    ]
   },
   {
@@ -10591,7 +10615,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:156"
+    "native/vf1fun/owned_upgrades.inc:159"
    ]
   },
   {
@@ -10601,7 +10625,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:174"
+    "native/vf1fun/owned_upgrades.inc:177"
    ]
   },
   {
@@ -10611,7 +10635,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:178"
+    "native/vf1fun/owned_upgrades.inc:181"
    ]
   },
   {
@@ -10621,7 +10645,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:184"
+    "native/vf1fun/owned_upgrades.inc:187"
    ]
   },
   {
@@ -10631,7 +10655,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:189"
+    "native/vf1fun/owned_upgrades.inc:192"
    ]
   },
   {
@@ -10641,7 +10665,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:194"
+    "native/vf1fun/owned_upgrades.inc:197"
    ]
   },
   {
@@ -10651,7 +10675,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:197"
+    "native/vf1fun/owned_upgrades.inc:200"
    ]
   },
   {
@@ -10661,8 +10685,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:201",
-    "native/vf1fun/owned_upgrades.inc:280"
+    "native/vf1fun/owned_upgrades.inc:204",
+    "native/vf1fun/owned_upgrades.inc:283"
    ]
   },
   {
@@ -10672,7 +10696,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:213"
+    "native/vf1fun/owned_upgrades.inc:216"
    ]
   },
   {
@@ -10682,7 +10706,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:281"
+    "native/vf1fun/owned_upgrades.inc:284"
    ]
   },
   {
@@ -10692,7 +10716,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:284"
+    "native/vf1fun/owned_upgrades.inc:287"
    ]
   },
   {
@@ -10702,7 +10726,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:290"
+    "native/vf1fun/owned_upgrades.inc:293"
    ]
   },
   {
@@ -10712,7 +10736,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:292"
+    "native/vf1fun/owned_upgrades.inc:295"
    ]
   },
   {
@@ -11064,7 +11088,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:235"
+    "native/vf1fun/pages.inc:244"
    ]
   },
   {
@@ -11074,7 +11098,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:236"
+    "native/vf1fun/pages.inc:245"
    ]
   },
   {
@@ -11084,7 +11108,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:237"
+    "native/vf1fun/pages.inc:246"
    ]
   },
   {
@@ -11094,7 +11118,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:238"
+    "native/vf1fun/pages.inc:247"
    ]
   },
   {
@@ -11104,7 +11128,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:239"
+    "native/vf1fun/pages.inc:248"
    ]
   },
   {
@@ -11114,7 +11138,27 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:240"
+    "native/vf1fun/pages.inc:249"
+   ]
+  },
+  {
+   "id": "vf1fun.doubles_every_salary_payment_and_the_pay_for_each_job_done_a",
+   "english": "Doubles every salary payment and the pay for each job done, as the Virtual Villagers patcher's Tech Point Doubler. Purchases, cheats and events are never doubled. Remove it at any time; it is not refunded.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/pages.inc:250"
+   ]
+  },
+  {
+   "id": "vf1fun.doubles_the_food_of_every_grocery_bag_put_in_the_kitchen_and",
+   "english": "Doubles the food of every grocery bag put in the kitchen and of the School Fund-raiser, as the Virtual Villagers patcher's Food Point Doubler. Cheats and the Food Club are never doubled. Remove it at any time; it is not refunded.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/pages.inc:251"
    ]
   },
   {
@@ -11124,27 +11168,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:249"
+    "native/vf1fun/pages.inc:274"
    ]
   },
   {
-   "id": "vf1fun.remove_s_it_is_not_refunded_and_you_can_buy_it_again_later",
-   "english": "Remove %s? It is not refunded, and you can buy it again later.",
-   "room": 186,
+   "id": "vf1fun.ls_was_removed_no_refund_was_issued",
+   "english": "%ls was removed. No refund was issued.",
+   "room": 114,
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:288"
-   ]
-  },
-  {
-   "id": "vf1fun.s_removed",
-   "english": "%s removed.",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/pages.inc:294"
+    "native/vf1fun/pages.inc:321"
    ]
   },
   {
@@ -11154,8 +11188,29 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:300",
-    "native/vf1fun/pages.inc:350"
+    "native/vf1fun/pages.inc:322",
+    "native/vf1fun/pages.inc:337",
+    "native/vf1fun/pages.inc:387"
+   ]
+  },
+  {
+   "id": "vf1fun.remove_s_it_is_not_refunded_and_you_can_buy_it_again_later",
+   "english": "Remove %s? It is not refunded, and you can buy it again later.",
+   "room": 186,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/pages.inc:325"
+   ]
+  },
+  {
+   "id": "vf1fun.s_removed",
+   "english": "%s removed.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/pages.inc:331"
    ]
   },
   {
@@ -11165,7 +11220,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:323"
+    "native/vf1fun/pages.inc:360"
    ]
   },
   {
@@ -11175,7 +11230,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:327"
+    "native/vf1fun/pages.inc:364"
    ]
   },
   {
@@ -11185,7 +11240,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:330"
+    "native/vf1fun/pages.inc:367"
    ]
   },
   {
@@ -11195,7 +11250,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:375"
+    "native/vf1fun/pages.inc:415"
    ]
   },
   {
@@ -11205,7 +11260,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:375"
+    "native/vf1fun/pages.inc:415"
    ]
   },
   {
@@ -11215,7 +11270,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:375"
+    "native/vf1fun/pages.inc:415"
    ]
   },
   {
@@ -11225,7 +11280,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:376"
+    "native/vf1fun/pages.inc:416"
    ]
   },
   {
@@ -11235,7 +11290,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:376"
+    "native/vf1fun/pages.inc:416"
    ]
   },
   {
@@ -11245,7 +11300,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:376"
+    "native/vf1fun/pages.inc:416"
    ]
   },
   {
@@ -11255,7 +11310,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:381"
+    "native/vf1fun/pages.inc:421"
    ]
   },
   {
@@ -11265,7 +11320,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:382"
+    "native/vf1fun/pages.inc:422"
    ]
   },
   {
@@ -11275,7 +11330,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:395"
+    "native/vf1fun/pages.inc:435"
    ]
   },
   {
@@ -11285,7 +11340,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:400"
+    "native/vf1fun/pages.inc:440"
    ]
   },
   {
@@ -11295,7 +11350,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:402"
+    "native/vf1fun/pages.inc:442"
    ]
   },
   {
@@ -11305,7 +11360,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:406",
+    "native/vf1fun/pages.inc:446",
     "native/vf1fun/services.inc:247"
    ]
   },
@@ -11316,7 +11371,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:435"
+    "native/vf1fun/pages.inc:475"
    ]
   },
   {
@@ -11326,7 +11381,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:437"
+    "native/vf1fun/pages.inc:477"
    ]
   },
   {
@@ -11336,7 +11391,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:438"
+    "native/vf1fun/pages.inc:478"
    ]
   },
   {
@@ -11346,7 +11401,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:439"
+    "native/vf1fun/pages.inc:479"
    ]
   },
   {
@@ -11356,7 +11411,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:440"
+    "native/vf1fun/pages.inc:480"
    ]
   },
   {
@@ -11366,7 +11421,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:441"
+    "native/vf1fun/pages.inc:481"
    ]
   },
   {

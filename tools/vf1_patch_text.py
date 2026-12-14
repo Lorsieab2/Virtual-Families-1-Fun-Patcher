@@ -136,7 +136,8 @@ NOT_SHOWN_IN = {
     "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",
-                     "PatcherAchievements", "BankInterestPercent", "MaidNextVisit", "GardenerNextVisit"},
+                     "PatcherAchievements", "BankInterestPercent", "MaidNextVisit", "GardenerNextVisit",
+                     "MoneyDoubler", "FoodDoubler"},
 }
 
 

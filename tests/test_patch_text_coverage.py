@@ -274,7 +274,7 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
     # Home Improvement and Anti-spam Software names are the game's text
     owned = source("owned_upgrades.inc")
     assert "wcscpy_s(out, cap, Tr(r.name))" in owned and "GameTextW(name, 120)" in owned
-    assert owned.count("TR_N(L\"") - owned.count("t.Item(") - owned.count("t.Begin(") <= 6
+    assert owned.count("TR_N(L\"") - owned.count("t.Item(") - owned.count("t.Begin(") <= 8   # with the Doublers
     cpp = source("vf1fun.cpp")
     assert "title = Tr(title);" in cpp and "text = Tr(text);" in cpp
     # Message, Confirm and ConfirmRisky (Yes / No with No the default) translate the text they are given

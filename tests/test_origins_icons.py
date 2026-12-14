@@ -20,7 +20,8 @@ NATIVE = ROOT / "native"
 FUN = NATIVE / "vf1fun"
 RECORD = json.loads((ROOT / "data" / "origins_icons_source.json").read_text(encoding="utf-8"))
 # VV's resource numbers (vv1_origins_icons.rc:1-10) of the icons copied
-VV_NUMBERS = {"106-grant-youth.ico": 106, "108-grant-running.ico": 108, "109-upgrade-checkmark.ico": 109}
+VV_NUMBERS = {"104-tech-point-doubler.ico": 104, "105-food-point-doubler.ico": 105, "106-grant-youth.ico": 106,
+              "108-grant-running.ico": 108, "109-upgrade-checkmark.ico": 109}
 
 
 def _git_blob(data: bytes) -> str:
@@ -69,6 +70,22 @@ def test_villager_upgrades_rows_have_vvs_picture_and_badge_places():
     assert "t.Item(STATIC, SS_LEFT, 40, y + 12, 150, 9, ID_DU_COST + row, L\"\");" in template
     # the badge comes after the picture, as VV's two ICON lines
     assert template.index("ID_DU_ICON + row") < template.index("ID_DU_CHECK + row")
+
+
+def test_special_upgrades_doublers_have_vvs_pictures_and_the_checkmark_while_owned():
+    """The Money and Food Doublers (the owner, 2026-12-13): VV's Tech and Food Point Doubler pictures (104, 105) beside
+    the Buy button when one is picked, and VV's checkmark on it only while it is owned (VV2's Tech menu: "Only the
+    two Doublers may ever show a green check, and only while they are owned in the current save")."""
+    pages = (FUN / "pages.inc").read_text(encoding="utf-8")
+    assert "enum { SU_ICON_MONEY = 104, SU_ICON_FOOD = 105, SU_ICON_CHECK = 109 };" in pages
+    row = pages[pages.index("static void ShowPurchaseRow("):]
+    row = row[:row.index("\n}\n")]
+    assert "ShowWindow(GetDlgItem(dlg, ID_SU_ICON), doubler ? SW_SHOW : SW_HIDE);" in row
+    assert "ShowWindow(GetDlgItem(dlg, ID_SU_CHECK), owned ? SW_SHOW : SW_HIDE);" in row
+    template = pages[pages.index("static Template &PurchasesTemplate()"):]
+    template = template[:template.index("return t;")]
+    assert "t.Item(STATIC, SS_ICON, 113, 152, 24, 24, ID_SU_ICON, L\"\");" in template
+    assert "t.Item(STATIC, SS_ICON, 127, 164, 12, 12, ID_SU_CHECK, L\"\");" in template
 
 
 def test_the_badge_is_shown_only_where_vv_shows_it():

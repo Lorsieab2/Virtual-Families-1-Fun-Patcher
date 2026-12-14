@@ -1,11 +1,19 @@
 {
-  "what": "The Virtual Villagers Fun Patcher's upgrade-row icons (its assets/origins, built into its Origins Icons DLL by native/vv1_origins_icons/vv1_origins_icons.rc), copied byte for byte (the owner, 2026-12-13: VV's icon and checkmark beside each upgrade). vf1fun.rc builds them into vf1fun.dll under VV's resource numbers. Never edited here: a change is made upstream and copied again with this record.",
+  "what": "The Virtual Villagers Fun Patcher's upgrade-row icons (its assets/origins, built into its Origins Icons DLL by native/vv1_origins_icons/vv1_origins_icons.rc), copied byte for byte (the owner, 2026-12-13: VV's icon and checkmark beside each upgrade; 104 and 105, VV's Tech and Food Point Doublers, for the Money and Food Doublers on Special Upgrades). vf1fun.rc builds them into vf1fun.dll under VV's resource numbers. Never edited here: a change is made upstream and copied again with this record.",
   "source_repository": "Lorsieab2/Virtual-Villagers-Fun-Patcher",
   "source_branch": "main",
   "source_commit": "aa1581a416f6978e8dc2663489ed28520b776cbd",
   "source_folder": "assets/origins",
   "folder": "native/vf1fun/origins",
   "files": {
+    "104-tech-point-doubler.ico": {
+      "sha256": "c2a1935055d60da116fa907ce0078687c7673a994977ac17f7f1a213f2f1694e",
+      "git_blob": "bc767c075f4b1710a79e850a475da61187c14d18"
+    },
+    "105-food-point-doubler.ico": {
+      "sha256": "7e4d4f9ebc56fe3b512e223b6ac293893ae015481a776d27d16bb064a1b814a7",
+      "git_blob": "31a170530097abbb1f776268c10dd20a6732238c"
+    },
     "106-grant-youth.ico": {
       "sha256": "862a2454c3d4fe41d294d710ee08cc9e5f30660dd91666af3b1db6ad4b953be6",
       "git_blob": "17ccf699b451a49286d2f1651540e99484ce2d45"
