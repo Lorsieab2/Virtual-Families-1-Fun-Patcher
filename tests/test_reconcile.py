@@ -608,3 +608,100 @@ def test_wait_for_workers_waits_for_every_worker(family, monkeypatch):
     go.set()
     assert view.wait_for_workers(10)
     assert rc.report_path(family, 1).exists()   # nobody dropped it: its report is written, then it is done
+
+
+# Writing the report: every write has its own temporary file in the report's folder, and the write and its move into
+# place are made under one gate (two writes of one report once used one ".tmp" name: one's move took the file from
+# under the other, FileNotFoundError, or the other still had it open, PermissionError).
+
+def _leftovers(folder: Path) -> list:
+    return sorted(p.name for p in rc.report_path(folder, 1).parent.glob("*.tmp"))
+
+
+def test_writes_of_one_report_at_once_never_clash(family):
+    rec = rc.reconcile(family, 1)
+    expected = rc.export(rec).read_bytes()  # one write alone
+    for _round in range(40):
+        barrier, errors = threading.Barrier(4), []
+
+        def write() -> None:
+            barrier.wait(10)
+            try:
+                rc.export(rec)
+            except Exception as exc:        # noqa: BLE001 -- any of them is the failure looked for
+                errors.append(exc)
+        threads = [threading.Thread(target=write) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+        assert errors == []
+        report = rc.report_path(family, 1).read_bytes()
+        assert report.splitlines()[3:] == expected.splitlines()[3:], "the report is whole"   # past its time
+        assert _leftovers(family) == []
+
+
+def test_a_failed_write_removes_its_own_temporary_file_only(family, monkeypatch):
+    rec = rc.reconcile(family, 1)
+    folder = rc.report_path(family, 1).parent
+    folder.mkdir(parents=True)
+    others = [folder / (rc.report_path(family, 1).name + ".1-2-3.tmp"), folder / "someone else's.tmp"]
+    for other in others:
+        other.write_bytes(b"not this write's")
+
+    def fail(*_args):
+        raise PermissionError("in use")
+    monkeypatch.setattr(rc.os, "replace", fail)
+    with pytest.raises(PermissionError):
+        rc.export(rec)
+    monkeypatch.undo()
+    assert _leftovers(family) == sorted(p.name for p in others), "only its own temporary file is removed"
+    assert all(other.read_bytes() == b"not this write's" for other in others)
+    assert not rc.report_path(family, 1).exists()
+
+
+def test_the_write_and_its_move_into_place_are_made_under_the_gate(family, monkeypatch):
+    assert view._EXPORT_GATE is rc.EXPORT_GATE, "the pickers' stop check and the write share one gate"
+    rec = rc.reconcile(family, 1)
+    seen = []
+    real_replace = rc.os.replace
+
+    def free() -> bool:                     # the gate, tried from another thread
+        box = []
+
+        def attempt() -> None:
+            box.append(rc.EXPORT_GATE.acquire(blocking=False))
+            if box[0]:
+                rc.EXPORT_GATE.release()
+        thread = threading.Thread(target=attempt)
+        thread.start()
+        thread.join(10)
+        return box[0]
+
+    def replace(source, target):
+        seen.append((Path(source).name, Path(source).exists(), free()))
+        return real_replace(source, target)
+    monkeypatch.setattr(rc.os, "replace", replace)
+    rc.export(rec)
+    rc.export(rec)
+    monkeypatch.undo()
+    assert len(seen) == 2 and all(written and not gate_free for _name, written, gate_free in seen)
+    assert seen[0][0] != seen[1][0], "each write has its own temporary file"
+    assert all(name.startswith(rc.report_path(family, 1).name + ".") and name.endswith(".tmp") for name, *_ in seen)
+    assert free(), "the gate is let go once the report is in place"
+
+
+def test_a_save_folders_snapshot_waits_for_a_report_being_made(family, monkeypatch):
+    from test_log_tools import tree
+    go = threading.Event()
+    real = rc.reconcile
+
+    def slow(folder, slot, answered=None):
+        go.wait(10)
+        return real(folder, slot, answered)
+    monkeypatch.setattr(rc, "reconcile", slow)
+    view.watch(_Window(), _Var(), family, 1)
+    threading.Timer(0.3, go.set).start()
+    snapshot = tree(family)                 # no report's temporary file read while it is written or moved
+    name = rc.report_path(family, 1).relative_to(family).as_posix()
+    assert name in snapshot and not [key for key in snapshot if key.endswith(".tmp")]

@@ -195,8 +195,12 @@ Every accepted translation is in the repository's public [`translations/`](../tr
 file per language: `translations/<language code>.tsv` (`fr.tsv`, `pt-BR.tsv`), and `<code>-<credit>.tsv` when that
 language already has a file (`fr-ann-lee.tsv`, then `fr-ann-lee-2.tsv`: ASCII, lower case, `a-z 0-9 -`, at most 40
 letters; nothing is ever overwritten). The content is the same format as above (only the name and the `.tsv`
-extension differ). The older `patcher/translations/vf1/*.txt` place is still read. A release ships every accepted
-file except a "(TEST)" one (its language name or credit starts with "(TEST)", or its file name says it).
+extension differ). The older `patcher/translations/vf1/*.txt` place is still read. A release
+(`tools/package_release.py`) ships every `translations/*.tsv` but a "(TEST)" one (its language name or credit starts
+with "(TEST)", or its file name says it; never shipped, never an error), and each must be listed clean in
+`translations/manifest.json` with exactly its SHA-256. A flagged, unscanned or since-changed file refuses the whole
+build before anything is written, and the refusal names every such file, as the Virtual Villagers Fun Patcher's
+release does; a missing or unreadable manifest stops the build too.
 `translations/fr.tsv`, "(TEST) - French AI Translation" (credit "(TEST) AI translation"), is one: an AI translation of
 every line, the game's and the patches', for trying out.
 
