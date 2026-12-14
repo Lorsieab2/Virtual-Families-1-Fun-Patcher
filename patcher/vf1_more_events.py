@@ -97,6 +97,9 @@ WHO = {
     "teen 16+": (16, "adult"),           # a driving test
     "teen 17+": (17, "adult"),           # graduating
     "age 16": (16, 17),                  # turning sixteen
+    # The owner's elder (2026-12-14): 45 or more, the age both games draw the old head from (Virtual Families 2's
+    # 900 age units). The Virtual Villagers patcher's elder is 55, but few here live long past it.
+    "elder": (45, None),
 }
 NEEDS = {
     "tv": 1,               # a TV in the house (TV Night's own requirement)
@@ -1323,6 +1326,214 @@ Outcome: 1
 Result: The child wants to keep it in the family for now.
 
     (no effect)
+
+Event: A Name From the Family Tree
+Id: P45
+Games: VF1, VF2
+Kind: Popup
+Who: teen or adult
+Pack: names
+Text: (Name) has been looking through old family photos and finds a great-grandparent's name that feels like a
+    perfect fit. (Name) wonders about going by it.
+Choice: Ask the Family About Them
+Outcome: 1
+Result: Everyone shares a story about the great-grandparent, and the name feels even more right.
+Happiness: +10 person
+Outcome: 1
+Result: Nobody remembers much, but a faded letter in the album says the great-grandparent loved to dance.
+
+    (no effect)
+Choice: Try It at Home First
+Result: The family practices the name at dinner. It takes a few tries, and then it sticks.
+Happiness: +5 everyone
+Choice: Keep It as a Middle Name
+Result: (Name) decides to keep it close as a middle name for now.
+
+    (no effect)
+
+Event: A New Name at Last
+Id: P46
+Games: VF1, VF2
+Kind: Popup
+Who: elder
+Pack: names
+Text: (Name) tells the family that (he/she) has never liked (his/her) first name, and that it's never too late to
+    go by a new name.
+Choice: Throw a Little Party
+Result: The family makes a banner with the new name on it, and (Name) laughs harder than anyone.
+Happiness: +10 person
+Choice: Ask Why Now
+Result: (Name) says life is too short to answer to a name that never fit.
+
+    (no effect)
+Choice: Practice Together
+Result: Everyone slips up once or twice, and (Name) gently corrects them each time.
+
+    (no effect)
+
+Event: A New Name at Work
+Id: P47
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Needs: a job
+Pack: names
+Text: A coworker of (Name)'s has started going by a new name and asked everyone at work to use it. (Name) wants to
+    get it right.
+Choice: Practice It Out Loud
+Result: (Name) practices on the way in and gets it right on the first try.
+Happiness: +5 person
+Choice: Ask the Coworker
+Result: The coworker is glad (Name) asked, and shows how to say it.
+
+    (no effect)
+Choice: Correct Others Kindly
+Result: When someone slips up, (Name) quietly says the new name, and the coworker gives a grateful nod.
+Happiness: +5 person
+
+Event: Coming Out After All These Years
+Id: P48
+Games: VF1, VF2
+Kind: Popup
+Who: elder
+Needs: two people
+Pack: names
+Text: (Name) gathers the family in the living room. After many years of keeping it private, (Name) wants everyone
+    to know that (he/she) is gay.
+Choice: Give a Big Hug
+Result: The family hugs (Name) all at once.
+Happiness: +10 person
+Choice: Say Thank You for Telling Us
+Result: (Name) says it feels like setting down a heavy bag after a long walk.
+Happiness: +10 person
+Choice: Ask Gentle Questions
+Outcome: 1
+Result: (Name) answers a few and saves the rest for another day.
+
+    (no effect)
+Outcome: 1
+Result: (Name) tells the story of the first time (he/she) knew, and everyone listens.
+Happiness: +5 everyone
+
+Event: Why Does Someone Have a New Name?
+Id: P49
+Games: VF1, VF2
+Kind: Popup
+Who: child 5 to 10
+Pack: names
+Text: (Name)'s teacher came back after the break with a new name, and (Name) has a lot of questions about it.
+Choice: Explain Simply
+Result: (Name) hears that sometimes people choose a name that fits them better, and that using it is a way to be
+    kind.
+
+    (no effect)
+Choice: Practice the New Name
+Result: (Name) practices the teacher's new name until it's easy.
+Happiness: +5 person
+Choice: Draw a Welcome Back Card
+Result: (Name) draws a card with the teacher's new name in big, bright letters.
+Happiness: +5 person
+
+Event: The Couple and the New Name
+Id: P50
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Needs: a spouse at home
+Pack: names
+Text: (Name)'s spouse has been thinking about going by a new name and asks what (Name) thinks.
+Choice: Say It Sounds Right
+Result: Hearing it from (Name) first makes the new name feel real.
+Happiness: +5 everyone
+Choice: Help Choose the Spelling
+Result: They spend the evening trying out spellings on sticky notes.
+
+    (no effect)
+Choice: Ask What Would Help
+Result: The only wish is for (Name) to use the new name at home first.
+
+    (no effect)
+
+Event: Happy Without Romance
+Id: P51
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Pack: families
+Text: A nosy relative calls to ask when (Name) will settle down. (Name) explains that (he/she) isn't looking for
+    romance, and is perfectly happy with friends, family and a good book.
+Choice: Stand Firm
+Result: The relative says, "Fair enough," and asks about the garden instead.
+Happiness: +5 person
+Choice: Change the Subject
+Result: (Name) talks about a new recipe, and the call ends with laughter.
+
+    (no effect)
+Choice: Invite Them Over
+Result: The relative comes for dinner and never brings it up again.
+Happiness: +5 everyone
+
+Event: Every Color
+Id: P52
+Games: VF1, VF2
+Kind: Popup
+Who: anyone 5+
+Pack: families
+Text: The neighborhood is having a chalk day for "families of every kind," and (Name) wants to draw something on
+    the sidewalk out front.
+Choice: Draw the Whole Family
+Result: (Name) draws everyone holding hands, in every color in the box.
+Happiness: +10 person
+Choice: Draw a Big Rainbow
+Result: The rainbow stretches across three driveways, and the neighbors add their names under it.
+Happiness: +5 everyone
+Choice: Share the Chalk
+Result: (Name) shares the chalk with the kids next door and makes two new friends.
+Energy: -5 person
+Happiness: +5 person
+
+Event: The Party Without Labels
+Id: P53
+Games: VF1, VF2
+Kind: Popup
+Who: teen or adult
+Pack: families
+Text: (Name) is invited to a party where the only rule is "come as you are." Nobody asks anyone to explain
+    themselves, just what music they like.
+Choice: Dance All Night
+Result: (Name) dances until (his/her) feet hurt and comes home grinning.
+Energy: -10 person
+Happiness: +10 person
+Choice: Help Make the Snacks
+Result: (Name) makes two new friends over a bowl of popcorn.
+Happiness: +5 person
+Choice: Stay Home This Time
+Result: (Name) stays home, glad to know the door is open next time.
+
+    (no effect)
+
+Event: Families Day at the Library
+Id: E30
+Games: VF1, VF2
+Kind: Email
+Who: adult
+Pack: families
+Text: Subject: Families Day at the Library
+
+    Dear (Family) family, this Saturday the library is celebrating families of every kind: big ones, small ones,
+    one-parent families, two-mom and two-dad families, and grandparents raising grandkids. There will be story time,
+    crafts and cookies. Please join us!
+Choice: Bring Everyone
+Result: The children's librarian reads a story so funny that everybody snorts.
+Happiness: +5 everyone
+Choice: Volunteer to Read
+Result: (Name) reads a story aloud and gets a round of applause.
+Energy: -10 person
+Happiness: +10 person
+Choice: Send a Thank-You Note
+Result: The librarian pins it up on the board by the front desk.
+
+    (no effect)
 """
 
 # Who: "child or teen" (E06, "a child or teen") is every family member younger than an adult.
@@ -1887,7 +2098,8 @@ def describe(ev: ce.CustomEvent, game: str = GAME) -> str:
            "anyone 5+": "anyone of 5 or more", "anyone 10+": "anyone of 10 or more",
            "teen or adult": "a teen or an adult", "child 5+ or teen": "a child of 5 or more or a teen",
            "child 6+ or teen": "a child of 6 or more or a teen", "teen 16+": "a teen of 16 or more",
-           "teen 17+": "a teen of 17 or more", "age 16": "someone who is 16"}[ev.more.who]
+           "teen 17+": "a teen of 17 or more", "age 16": "someone who is 16",
+           "elder": "an elder of 45 or more"}[ev.more.who]
     needs = {"tv": "a TV in the house", "night": "night", "two people": "two or more at home",
              "rain or storm": "rain or a storm", "snow": "snow", "normal or sunny": "Normal or Sunny weather",
              "their child 5+": "a child of theirs of 5 or more at home", "a job": "a job",

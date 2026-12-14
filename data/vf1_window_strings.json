@@ -28244,7 +28244,7 @@
   },
   {
    "name": "setting.MoreEvents.description.1",
-   "english": "Adds the owner's 74 new Random Events to Virtual Families 1 (30 Email Events, letters in the inbox, and 44 Popup Events), such as The Ice Cream Truck, Pancake Sunday and Lost Tooth, and family-friendly ones about families of every kind, chosen names and coming out (nobody is ever renamed by them).",
+   "english": "Adds the owner's 84 new Random Events to Virtual Families 1 (31 Email Events, letters in the inbox, and 53 Popup Events), such as The Ice Cream Truck, Pancake Sunday and Lost Tooth, and family-friendly ones about families of every kind, chosen names and coming out (nobody is ever renamed by them).",
    "room": 894,
    "where": [
     "patcher/manifest.json"

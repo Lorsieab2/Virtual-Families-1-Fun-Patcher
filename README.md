@@ -193,7 +193,7 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     Custom Events.dat` is copied there once and kept), so patching again keeps
     them. They have one page: pages that branch are written in the folder.
 - **More Events** (patch More Events, off by default; Owner's Defaults and
-  Select All tick it): the owner's 74 new Random Events (30 Email Events, 44
+  Select All tick it): the owner's 84 new Random Events (31 Email Events, 53
   Popup Events; `patcher/vf1_more_events.py`, the approved drafts word for
   word), played through Custom Events' own engine. Two packs of them are
   family-friendly events about families of every kind, chosen names and

@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- More Events (setting MoreEvents)
-// The Virtual Villagers patcher's "More Island Events" for Virtual Families: the owner's 74 new Random Events for
+// The Virtual Villagers patcher's "More Island Events" for Virtual Families: the owner's 84 new Random Events for
 // this game (patcher/vf1_more_events.py, the approved drafts word for word; more_events_data.inc is written from it):
-// 71 written events and More Events 2's three mixers, whose text is put together each time (MxPlay, below).
+// 81 written events and More Events 2's three mixers, whose text is put together each time (MxPlay, below).
 // They are Custom Events' events (custom_events.inc): the same structures, outcomes, effects, Content Filters and
 // Content Notes, and this DLL's own random numbers (CeRandom). They show in the GAME'S OWN Random Event popup, in its
 // own fonts and art (ingame_popup.inc; an Email Event in the game's e-mail look): their text scrolls, nothing is ever

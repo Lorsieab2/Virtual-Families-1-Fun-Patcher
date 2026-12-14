@@ -102,8 +102,8 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    Custom events never change how often the game's own
                    events come.
   More Events      (patch More Events, off by default; Owner's Defaults
-                   ticks it) the owner's 74 new Random Events: 30 letters
-                   in the inbox and 44 popups, family-friendly ones about
+                   ticks it) the owner's 84 new Random Events: 31 letters
+                   in the inbox and 53 popups, family-friendly ones about
                    families of every kind, chosen names and coming out
                    among them (nobody is ever renamed by them). The
                    Family Trip, Milestone
