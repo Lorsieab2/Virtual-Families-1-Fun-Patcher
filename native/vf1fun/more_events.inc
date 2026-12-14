@@ -246,12 +246,6 @@ static bool MeHasOwnChild(int p) {
     return false;
 }
 
-// The person is one of the current couple, and both are at home.
-static bool MeMarriedAtHome(int i) {
-    int a = FounderSlot(), b = SpouseSlot();
-    return a >= 0 && b >= 0 && a != b && (i == a || i == b) && MeAtHome(a) && MeAtHome(b);
-}
-
 // One of a generation record's two parents (+4 or +0xDC) who is still that family member: a slot RecordSlot keeps
 // whose name is the record's (a slot freed by a death may hold someone else by now); else -1.
 static int MeRecordedParent(unsigned char *r, int off) {
@@ -260,21 +254,28 @@ static int MeRecordedParent(unsigned char *r, int off) {
     return slot >= 0 && MeSameName(peep, Villager(slot) + 0x2A44) ? slot : -1;
 }
 
-// The person's current spouse, a family member now (at home or not), or -1: the current couple's other (as
-// MeMarriedAtHome), else the other of an earlier generation's couple when both are still family members (the
-// grandparents who live on with the family after a Next Generation). Same-sex couples too: SameGenderWedding
-// (family.inc) records them through the game's own UpdateParents.
+// The person's current spouse, a family member now (at home or not), or -1: the other of a generation's couple when
+// both are still family members, the current couple first, then each earlier generation's (the grandparents who live
+// on with the family after a Next Generation). Every record's slot is checked with its name (MeRecordedParent): a slot
+// freed by a death may hold someone else by now. Same-sex couples too: SameGenderWedding (family.inc) records them
+// through the game's own UpdateParents.
 static int MeSpouseOf(int i) {
     if (i < 0) return -1;
-    int a = FounderSlot(), b = SpouseSlot();
-    if (a >= 0 && b >= 0 && a != b && (i == a || i == b)) return i == a ? b : a;
-    for (int g = FamilyGenerations() - 1; g >= 1; --g) {
-        unsigned char *r = FamilyRecord(g);
+    for (int g = FamilyGenerations(); g >= 1; --g) {
+        unsigned char *r = g == FamilyGenerations() ? CurrentFamily() : FamilyRecord(g);
         if (!r) continue;
         int p = MeRecordedParent(r, 4), q = MeRecordedParent(r, 0xDC);
         if (p >= 0 && q >= 0 && p != q && (i == p || i == q)) return i == p ? q : p;
     }
     return -1;
+}
+
+// The person's spouse at home, or -1: the person and their current spouse (MeSpouseOf: any generation) both at home.
+// One rule for "a spouse at home", "a same-sex spouse at home" and {spouse}, in both games (VV keeps no marriage, so
+// it has no such need: the main PC's ruling, anyone with a living spouse at home, any generation).
+static int MeSpouseAtHome(int i) {
+    int s = MeSpouseOf(i);
+    return s >= 0 && MeAtHome(i) && MeAtHome(s) ? s : -1;
 }
 
 // "single": an adult (19 or more) with no current spouse. Never someone married, so a crush is never an affair.
@@ -283,13 +284,14 @@ static bool MeSingle(int i) { return MeAge(i) >= 380 && MeSpouseOf(i) < 0; }
 // "a same-sex spouse at home": the spouse is at home and both RECORDED sex fields (+0x2A38) are the same; the sex the
 // pronouns follow, never the gender presentation (vf1gender.dll's look).
 static bool MeSameSexSpouseAtHome(int i) {
-    int s = MeSpouseOf(i);
-    return s >= 0 && MeAtHome(i) && MeAtHome(s) && *(int *)(Villager(i) + 0x2A38) == *(int *)(Villager(s) + 0x2A38);
+    int s = MeSpouseAtHome(i);
+    return s >= 0 && *(int *)(Villager(i) + 0x2A38) == *(int *)(Villager(s) + 0x2A38);
 }
 
-// {spouse}: the person's spouse by the whole name (the Names file's, as {name}: NameW), or "someone" with none.
+// {spouse}: the person's spouse at home (MeSpouseAtHome) by the whole name (the Names file's, as {name}: NameW), or
+// "someone" with none.
 static const wchar_t *MeSpouseName(int person) {
-    int s = MeSpouseOf(person);
+    int s = MeSpouseAtHome(person);
     return s >= 0 ? NameW((const char *)(Villager(s) + 0x2A44), 0x19) : TR(L"someone");
 }
 
@@ -325,14 +327,14 @@ static bool MePersonFits(const MeInfo &e, int i) {
     // who the event is about, never skipped (MeKeepsPersonNeeds): a couple's event only for the couple
     if ((e.needs & (1u << ME_NEED_SINGLE)) && !MeSingle(i)) return false;
     if ((e.needs & (1u << ME_NEED_SAME_SEX_SPOUSE)) && !MeSameSexSpouseAtHome(i)) return false;
-    if ((e.needs & (1u << ME_NEED_SPOUSE)) && MeUsesSpouse(e) && !MeMarriedAtHome(i)) return false;
+    if ((e.needs & (1u << ME_NEED_SPOUSE)) && MeUsesSpouse(e) && MeSpouseAtHome(i) < 0) return false;
     if (MeRelaxed()) return true;                       // Every Random Event Can Happen: no age limits or own needs
     int age = MeAge(i);
     if (!((e.ageLow < 0 || age >= e.ageLow) && (e.ageHigh < 0 || age < e.ageHigh))) return false;
     // what the event's words take for granted about the person (vf1_more_events.NEEDS 7..9)
     if ((e.needs & (1u << ME_NEED_JOB)) && !HasCareer(i)) return false;
     if ((e.needs & (1u << ME_NEED_CHILD)) && !MeHasOwnChild(i)) return false;
-    if ((e.needs & (1u << ME_NEED_SPOUSE)) && !MeMarriedAtHome(i)) return false;
+    if ((e.needs & (1u << ME_NEED_SPOUSE)) && MeSpouseAtHome(i) < 0) return false;
     return true;
 }
 

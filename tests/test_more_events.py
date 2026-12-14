@@ -550,7 +550,7 @@ def test_an_event_needs_what_its_words_take_for_granted():
     skip, age = fits.index("if (MeRelaxed()) return true;"), fits.index("MeAge(i)")
     for check in ("(e.needs & (1u << ME_NEED_JOB)) && !HasCareer(i)",
                   "(e.needs & (1u << ME_NEED_CHILD)) && !MeHasOwnChild(i)",
-                  "(e.needs & (1u << ME_NEED_SPOUSE)) && !MeMarriedAtHome(i)"):
+                  "(e.needs & (1u << ME_NEED_SPOUSE)) && MeSpouseAtHome(i) < 0"):
         assert skip < age < fits.index(check), check
     child = _body(src, "static bool MeHasOwnChild(")
     assert "age >= 100 && age < 380 && MeChildOf(c, p)" in child and "MeAtHome(c)" in child
@@ -562,8 +562,8 @@ def test_an_event_needs_what_its_words_take_for_granted():
     record = _body(src, "static bool MeInParentsRecord(")
     assert "p != FounderSlot() && p != SpouseSlot()" in record and "r + 0x1B8 + k * 0xD8" in record
     assert "peep[0x1A] && *(const int *)(peep + 0x28) == c" in record
-    married = _body(src, "static bool MeMarriedAtHome(")
-    assert "(i == a || i == b) && MeAtHome(a) && MeAtHome(b)" in married
+    married = _body(src, "static int MeSpouseAtHome(")   # the couple of any generation (test_more_events_couples)
+    assert "int s = MeSpouseOf(i);" in married and "MeAtHome(i) && MeAtHome(s)" in married
 
 
 def test_work_news_needs_a_job():

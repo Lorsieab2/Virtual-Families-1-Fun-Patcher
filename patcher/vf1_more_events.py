@@ -103,7 +103,7 @@ NEEDS = {
     # Happen skips these, as it skips the ages):
     "their child 5+": 7,   # a child of the person's own (5 or more, under 19) at home: "a card your child made you"
     "a job": 8,            # the person has a career: "at work", "your manager"
-    "a spouse at home": 9,  # the person is married and the spouse is at home: "It's an anniversary!"
+    "a spouse at home": 9,  # the person and their spouse (any generation's couple) at home: "It's an anniversary!"
     # Who the event is about (Every Random Event Can Happen and Pick an Event's override never skip these: a couple's
     # or a single adult's event never happens to someone it is not true of):
     "single": 10,          # an adult (19+) with no current spouse: never someone who is married
@@ -1570,13 +1570,38 @@ def check_spouse_needs(ev: ce.CustomEvent) -> None:
     assert not spouse_problem(ev), (ev.title, spouse_problem(ev))
 
 
+def title_problem(ev: ce.CustomEvent) -> str:
+    """Why the title can not be used ("" when it can): a title is shown as it is written, so a name in it would show
+    as "(Spouse)"."""
+    for draft, token in PLACEHOLDERS.items():
+        if draft in ev.title or token in ev.title:
+            used = draft if draft in ev.title else token
+            return f"Event: the title is shown as written, so it can't hold {used}; put names in the text"
+    return ""
+
+
+def needs_problem(ev: ce.CustomEvent) -> str:
+    """Why the needs can never all hold ("" when they can): "single" with a spouse at home."""
+    needs = ev.more.needs if ev.more is not None else ()
+    for other in SPOUSE_NEEDS:
+        if "single" in needs and other in needs:
+            return f"Needs: single can't go with Needs: {other} (nobody is both)"
+    return ""
+
+
 def checked(events: list[ce.CustomEvent]) -> list[ce.CustomEvent]:
-    """The parsed events, each with the More Events rules the parser does not know (spouse_problem) added."""
+    """The parsed events, each with the More Events rules the parser does not know (title_problem, needs_problem,
+    spouse_problem) added."""
     for ev in events:
-        why = spouse_problem(ev)
-        if why:
-            ev.problems.append(why)
+        for why in (title_problem(ev), needs_problem(ev), spouse_problem(ev)):
+            if why:
+                ev.problems.append(why)
     return events
+
+
+def mixer_problems() -> list[str]:
+    """The mixers' lines that name the spouse: a mixer has no needs, so (Spouse) in one could name nobody."""
+    return [line for line in mixer_lines() if "(Spouse)" in line or "{spouse}" in line]
 
 
 def all_events() -> list[ce.CustomEvent]:
@@ -1754,6 +1779,7 @@ def mixer_table(game: str = GAME) -> list[str]:
     """More Events 2's mixers (Part B) as more_events.inc's MxInfo / MxLine / MxPlace tables."""
     mixers = mixers_for(game)
     assert [m.id for m in mixers] == ["M01", "M02", "M03"], mixers   # more_events.inc MX_TRIP, MX_MILESTONE, MX_NEWS
+    assert not mixer_problems(), ("(Spouse) in a mixer line", mixer_problems())
     lines = [
         "// ---- More Events 2's mixers (the draft's Part B): each one's text is put together from these pools.",
         f"enum {{ MX_COUNT = {len(mixers)}, MX_TRIP = 0, MX_MILESTONE = 1, MX_NEWS = 2, "

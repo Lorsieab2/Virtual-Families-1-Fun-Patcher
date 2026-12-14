@@ -7,6 +7,7 @@ for an event that names the spouse: a couple event never happens to someone it i
 The source checks run everywhere; the casting and the names build a harness DLL that includes native/vf1fun/vf1fun.cpp
 and run it with the vanilla exe in one unicorn address space (tests/kids_emu.py), the Family Tree's own
 GetCurrentFamily included."""
+import dataclasses
 import os
 import re
 import subprocess
@@ -18,6 +19,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "patcher"))
+import translation_format as tf  # noqa: E402
 import vf1_custom_events as ce  # noqa: E402
 import vf1_more_events as me  # noqa: E402
 
@@ -95,12 +97,12 @@ def test_every_random_event_can_happen_never_skips_the_couple_needs():
     skip = fits.index("if (MeRelaxed()) return true;")
     for check in ("(e.needs & (1u << ME_NEED_SINGLE)) && !MeSingle(i)",
                   "(e.needs & (1u << ME_NEED_SAME_SEX_SPOUSE)) && !MeSameSexSpouseAtHome(i)",
-                  "(e.needs & (1u << ME_NEED_SPOUSE)) && MeUsesSpouse(e) && !MeMarriedAtHome(i)"):
+                  "(e.needs & (1u << ME_NEED_SPOUSE)) && MeUsesSpouse(e) && MeSpouseAtHome(i) < 0"):
         assert fits.index("MeAtHome(i)") < fits.index(check) < skip, check
     # the recorded sex of both (+0x2A38), never the gender presentation
     same = _body(MORE, "static bool MeSameSexSpouseAtHome(")
     assert "*(int *)(Villager(i) + 0x2A38) == *(int *)(Villager(s) + 0x2A38)" in same
-    assert "MeAtHome(s)" in same
+    assert "int s = MeSpouseAtHome(i);" in same
     single = _body(MORE, "static bool MeSingle(")
     assert "MeAge(i) >= 380" in single and "MeSpouseOf(i) < 0" in single
     # Pick an Event's override cannot force them: "it can not be forced safely"
@@ -111,6 +113,69 @@ def test_every_random_event_can_happen_never_skips_the_couple_needs():
     assert 'wcsncmp(p, L"{spouse}", 8) == 0' in token
     spouse = _body(MORE, "static const wchar_t *MeSpouseName(int person) {")
     assert "NameW((const char *)(Villager(s) + 0x2A44), 0x19)" in spouse
+    assert "int s = MeSpouseAtHome(person);" in spouse
+
+
+def test_one_rule_for_a_spouse_at_home():
+    """Needs 9 and 11 and {spouse} share one rule (the main PC's ruling; VV keeps no marriage, so it has no such need):
+    the person and their current spouse at home, the spouse from any generation's couple, every record's slot
+    checked with its name. "single" is an adult with no current spouse at all (at home or not)."""
+    fits = _body(MORE, "static bool MePersonFits(")
+    assert "MeMarriedAtHome" not in MORE
+    assert "(e.needs & (1u << ME_NEED_SPOUSE)) && MeSpouseAtHome(i) < 0" in fits
+    at_home = _body(MORE, "static int MeSpouseAtHome(int i) {")
+    assert "int s = MeSpouseOf(i);" in at_home and "MeAtHome(i) && MeAtHome(s)" in at_home
+    of = _body(MORE, "static int MeSpouseOf(int i) {")
+    assert "FounderSlot()" not in of and "SpouseSlot()" not in of     # never a slot by RecordSlot alone
+    assert "MeRecordedParent(r, 4), q = MeRecordedParent(r, 0xDC)" in of
+    assert "for (int g = FamilyGenerations(); g >= 1; --g)" in of
+
+
+def test_a_title_never_holds_a_placeholder():
+    """A title is shown as it is written (native_table writes it as is): a name in it would show as "(Spouse)"."""
+    for title in ("(Spouse)'s Birthday", "(Name) Wins", "Dinner for {spouse}"):
+        text = EVENT.format(needs="Needs: a spouse at home\n").replace("Event: Test", f"Event: {title}")
+        ev = me.checked(ce.parse(text, "More Events", more=me.MoreSyntax))[0]
+        assert not ev.ok and any(p.startswith("Event: the title is shown as written") for p in ev.problems), \
+            (title, ev.problems)
+    assert not any(me.title_problem(ev) for ev in me.all_events())
+
+
+def test_single_never_goes_with_a_spouse_need():
+    """"single" and a spouse need can never both hold: such an event could never be cast."""
+    for other in ("a spouse at home", "a same-sex spouse at home"):
+        for needs in (f"Needs: single\nNeeds: {other}\n", f"Needs: {other}\nNeeds: single\n"):
+            ev = me.checked(ce.parse(EVENT.format(needs=needs), "More Events", more=me.MoreSyntax))[0]
+            assert not ev.ok and f"Needs: single can't go with Needs: {other} (nobody is both)" in ev.problems, \
+                ev.problems
+    assert not any(me.needs_problem(ev) for ev in me.all_events())
+
+
+def test_no_mixer_line_names_the_spouse(monkeypatch):
+    """A mixer has no needs, so (Spouse) in any of its lines could name nobody: the native table refuses it."""
+    assert me.mixer_problems() == []
+    me.mixer_table("VF1")
+    monkeypatch.setattr(me, "TRIP_TITLES", me.TRIP_TITLES + (me.Line("(Name) and (Spouse) Get Away"),))
+    assert me.mixer_problems() == ["(Name) and (Spouse) Get Away"]
+    with pytest.raises(AssertionError):
+        me.mixer_table("VF1")
+    monkeypatch.undo()
+    place = me.TRIP_PLACES[0]
+    monkeypatch.setattr(me, "TRIP_PLACES", (dataclasses.replace(place, souvenir="mug for {spouse}"),) + me.TRIP_PLACES[1:])
+    assert me.mixer_problems() == ["mug for {spouse}"]
+    with pytest.raises(AssertionError):
+        me.mixer_table("VF1")
+
+
+def test_a_translation_keeps_the_englishs_names():
+    """The DLL checks the English for {spouse} (MeUsesSpouse) but shows the translation: the translation format already
+    refuses a translation that adds or drops a {...} name, so the two always name the same people."""
+    english = "{name} and {spouse} take a walk."
+    assert tf.check_translation(english, "{name} et {spouse} se promènent.", "fr")[0] == []
+    errors = tf.check_translation(english, "{name} se promène.", "fr")[0]
+    assert "missing {spouse}" in errors
+    errors = tf.check_translation("{name} takes a walk.", "{name} et {spouse} se promènent.", "fr")[0]
+    assert "{spouse} is not in the English" in errors
 
 
 def test_a_whole_name_always_fits_where_names_are_put_in():
@@ -297,6 +362,31 @@ def test_an_earlier_generations_couple_is_still_married(emu):
     assert _fill(emu, "{name} and {spouse}", 4) == "Gran and Nana"
     _villager(emu, 5, "Zed", 0, age=3 * 20)                  # Nana's slot now holds someone else
     assert _fits(emu, SINGLE, 4) == 1 and _fits(emu, SAME_SEX, 4) == 0
+
+
+def test_a_spouse_at_home_is_one_rule_in_every_generation(emu):
+    """Need 9 as needs 11 and {spouse}: the grandparents' couple has a spouse at home too; a spouse away is none."""
+    _family(emu)
+    _villager(emu, 4, "Gran", 1, age=70 * 20)
+    _villager(emu, 5, "Pop", 0, age=72 * 20)
+    _tree(emu, 2)
+    _record(emu, 1, 4, 5, {**NAMES, 5: "Pop"})
+    _record(emu, 2, 0, 1, NAMES)
+    assert [_fits(emu, SPOUSE, p) for p in (0, 1, 2, 3, 4, 5)] == [1, 1, 0, 0, 1, 1]
+    assert [_fits(emu, SPOUSE, p, "{name} and {spouse}") for p in (4, 5)] == [1, 1]
+    assert [_fits(emu, SINGLE, p) for p in (4, 5)] == [0, 0] and _fits(emu, SAME_SEX, 4) == 0
+    assert _fill(emu, "{name} and {spouse}", 5) == "Pop and Gran"
+    _villager(emu, 4, "Gran", 1, age=70 * 20, away=True)     # Gran away: Pop has no spouse at home, and is not single
+    assert _fits(emu, SPOUSE, 5) == 0 and _fits(emu, SINGLE, 5) == 0
+    assert _fill(emu, "{name} and {spouse}", 5) == "Pop and someone"
+
+
+def test_the_current_couple_is_checked_by_name(emu):
+    """A slot the current record names may hold someone else by now: that one is nobody's spouse."""
+    _family(emu)
+    _villager(emu, 1, "Zed", 0, age=3 * 20)                  # Mia's slot holds a baby now
+    assert _fits(emu, SINGLE, 0) == 1 and _fits(emu, SPOUSE, 0) == 0 and _fits(emu, SAME_SEX, 0) == 0
+    assert _fill(emu, "{name} and {spouse}", 0) == "Ann and someone"
 
 
 def test_every_random_event_can_happen_and_the_override_keep_these_needs(emu):
