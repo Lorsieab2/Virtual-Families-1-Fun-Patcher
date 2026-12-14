@@ -275,8 +275,8 @@ def test_repair_backs_up_first_and_does_only_what_was_ticked(folder, monkeypatch
     assert (folder / "Virtual Families1.ldw").read_bytes() == data      # not ticked: left as it is
     backups = sb.list_backups(folder)
     assert len(backups) == 1 and backups[0].before_repair and backups[0].label.endswith("(before repair)")
-    copy = backups[0].path / log.relative_to(folder)
-    assert copy.read_bytes() == cut
+    copy = sb.backup_contents(backups[0].path)[log.relative_to(folder)]     # a long one in its Long Paths folder
+    assert sb.lp.long_path(copy).read_bytes() == cut
     assert [r.id for r in result.done] == ["end_cut_records"]
     assert "(before repair)" in lt.describe(result)
     assert [r.id for r in lt.check(folder, 1).repairs] == ["reset_values"]
