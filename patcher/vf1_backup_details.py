@@ -123,6 +123,8 @@ def logs_in(folder: Path, slot: int, places: dict[Path, Path] | None = None) -> 
         return dict(sorted(found.items(), key=lambda item: item[0].casefold()))
     for entry in entries:
         try:
+            if lp.is_link(entry):
+                continue                     # a junction or a symbolic link: never followed (vf1_long_paths.walk)
             if lp.long_path(entry).is_dir():
                 count = sum(1 for p in lp.rglob(entry, "*") if lp.long_path(p).is_file())
                 if count:

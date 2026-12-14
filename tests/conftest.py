@@ -140,8 +140,8 @@ _count_tk_roots()
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_teardown(item, nextitem):
-    # A backstop for the reconciliation workers (a family window's closing already waits for its own): none still
-    # running when this test's folders are removed, so none writes a report into one afterwards.
+    # The reconciliation workers (a family window's closing never waits for its own): none still running when this
+    # test's folders are removed, so none writes a report into one afterwards.
     view = sys.modules.get("vf1_reconcile_view")
     if view is not None and hasattr(view, "wait_for_workers"):
         view.wait_for_workers()

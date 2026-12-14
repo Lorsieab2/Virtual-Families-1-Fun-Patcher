@@ -2889,6 +2889,14 @@ class VF1PatcherGUI:
         self.log_text.see("end")
         self.log_text.configure(state="disabled")
 
+    def _log_links(self, tool: str, links) -> None:
+        """One Run Log line for each link (a junction or a symbolic link) a save tool met and skipped: nothing in the
+        place it names was read, copied, moved or deleted (vf1_long_paths.is_link)."""
+        for link in links:
+            self._append_log(E("gui.link_skipped_log", "{tool}: skipped {path}: it is a link (a junction or a "
+                               "symbolic link) to another place, which is never followed, copied, moved or deleted "
+                               "through.", tool=tool, path=link) + "\n")
+
     def _show_apply_success(self, summary: dict[str, object]) -> None:
         settings = summary.get("settings", {})
         enabled_labels = []
@@ -5054,6 +5062,7 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.repair_done_status", "Repair Saves & Logs: {who}: {count} repair(s) done.",
                                   who=_who(info), count=len(done.done)))
+            self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), done.backup.links)
             # Every change in the Run Log too (the Family History log has its "Repaired" record): each repair and
             # what it changed, and the backup made first.
             self._append_log(T("gui.repair_run_log", "Repair Saves & Logs: {report}", report=log_tools.describe(done))
@@ -6056,6 +6065,7 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.moved_status", "Move Player Slot: {name} moved from Save {source} to Save "
                                   "{target}.", name=result.name, source=result.source, target=result.target))
+            self._log_links(E(move_slot.TITLE), result.links)
             if result.recycled:
                 self._append_log(E("gui.moved_report_recycled_log", "Move Player Slot: Save {source}'s old "
                                    "reconciliation report ({count} file(s) in Logs\\Reconciliation) was sent to the "
@@ -6110,6 +6120,7 @@ class VF1PatcherGUI:
                 messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
+            self._log_links(E(delete_slot.TITLE), result.links)
             notes = ("\n\n" + "\n".join(result.notes)) if result.notes else ""
             kept = (" " + T("gui.pictures_kept", "{count} picture(s) were kept.", count=len(result.pictures))
                     if result.pictures else "")
@@ -6168,6 +6179,7 @@ class VF1PatcherGUI:
             old_name = result.old_name or T("gui.no_name", "(no name)")
             self.status_var.set(T("gui.copied_status", "Copy Player Slot: {old} was copied to Save {target} as "
                                   "{new}.", old=old_name, target=result.target, new=result.new_name))
+            self._log_links(E("gui.copy_player_slot", "Copy Player Slot"), result.links)
             report_left = [p for p in result.left_out if copy_slot.regenerated(Path(*p.parts[2:]))]
             if report_left:
                 self._append_log(E("gui.copied_left_out_log", "Copy Player Slot: Save {source}'s Logs\\Reconciliation "

@@ -217,43 +217,28 @@ def test_the_games_own_icon_ships_beside_the_scripts(bundle):
 
 def test_test_translations_never_ship(bundle, tmp_path):
     """The owner: "Only exclude TEST files". The release ships the accepted translations of the public translations/
-    folder (and of patcher/translations/vf1/), but never a "(TEST)" one: its display name (@language) or its credit
-    (@translator) starts with "(TEST)", or, as a backstop, its file name says "(TEST)"."""
+    folder that its record lists clean (tests/test_release_translations.py), but never a "(TEST)" one: its display
+    name (@language) or its credit (@translator) starts with "(TEST)", or, as a backstop, its file name says "(TEST)"."""
     _folder, names = bundle
     assert not any("(TEST)" in n.upper() for n in names)
-    for name in names:                                                  # the real folders: no (TEST) file shipped
+    for name in names:                                                  # the real folder: no (TEST) file shipped
         if "/translations/vf1/" in name:
-            source = next(p for f in package_release.TRANSLATION_FOLDERS for p in [f / name.rsplit("/", 1)[1]]
-                          if p.is_file())
+            source = package_release.TRANSLATIONS / name.rsplit("/", 1)[1]
             assert not package_release.is_test_translation(source), name
+            entry = package_release.translation_record().get(source.name)
+            assert not package_release.listing_problem(source.name, source.read_bytes(), entry), name
     french = ROOT / "translations" / "fr.tsv"
     if french.is_file() and "(TEST)" in french.read_text(encoding="utf-8-sig")[:2000]:
         assert package_release.is_test_translation(french)
-    shelf = tmp_path / "shelf"
-    shelf.mkdir()
     head = "Key\tEnglish\tTranslation\tNotes\r\n@format\t1\t1\r\n@game\tVirtual Families\t\r\n"
-    (shelf / "Virtual Families - Deutsch.txt").write_text(head + "@language\tEnglish\tDeutsch\r\n", encoding="utf-8")
-    (shelf / "de.tsv").write_text(head + "@language\tEnglish\tDeutsch\r\n@translator\t\tBob\r\n", encoding="utf-8")
-    (shelf / "Virtual Families - Test.txt").write_text(
-        head + "@language\tEnglish\t(TEST) - French AI Translation\r\n", encoding="utf-8")
-    (shelf / "Virtual Families - Credit.txt").write_text(
-        head + "@language\tEnglish\tFrançais\r\n@translator\t\t(TEST) AI translation\r\n", encoding="utf-8")
-    (shelf / "fr.tsv").write_text("﻿" + head + "@language\tEnglish\t(test) Français\r\n", encoding="utf-8")
-    (shelf / "(TEST) Virtual Families - Español.txt").write_text(head, encoding="utf-8")
-    assert sorted(p.name for p in package_release.shipped_translations(shelf)) == ["Virtual Families - Deutsch.txt",
-                                                                                  "de.tsv"]
-    dll = tmp_path / "vf1fun.dll"
-    dll.write_bytes(b"MZ stand-in")
-    (tmp_path / vp.SAVE_FOLDER_DLL).write_bytes(b"MZ stand-in")
-    payload = tmp_path / "payload2"
-    for setting in package_release.load_manifest()["settings"]:
-        for row in setting.get("files", []):
-            (payload / row["source"]).parent.mkdir(parents=True, exist_ok=True)
-            (payload / row["source"]).write_bytes(b"stand-in")
-    zip_path = package_release.build(VERSION, dll, tmp_path / "zip2", payload, translation_roots=[shelf])
-    with zipfile.ZipFile(zip_path) as z:
-        shipped = sorted(n.rsplit("/", 1)[1] for n in z.namelist() if "/translations/vf1/" in n)
-    assert shipped == ["Virtual Families - Deutsch.txt", "de.tsv"]       # an accepted one ships, no (TEST) one
+    for text, marked in [(head + "@language\tEnglish\tDeutsch\r\n@translator\t\tBob\r\n", False),
+                         (head + "@language\tEnglish\t(TEST) - French AI Translation\r\n", True),
+                         (head + "@language\tEnglish\tFrançais\r\n@translator\t\t(TEST) AI translation\r\n", True),
+                         ("\ufeff" + head + "@language\tEnglish\t(test) Français\r\n", True)]:
+        path = tmp_path / "probe.tsv"
+        path.write_text(text, encoding="utf-8")
+        assert package_release.is_test_translation(path) is marked, text
+    assert package_release.is_test_translation(tmp_path / "(TEST) Virtual Families - Español.txt")
 
 
 def test_no_shipped_file_names_a_folder_on_the_developers_pc(bundle):
