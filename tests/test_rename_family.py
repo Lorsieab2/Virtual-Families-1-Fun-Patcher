@@ -279,6 +279,24 @@ def test_the_family_history_gets_one_record_numbered_after_the_others_and_nothin
     assert {p: p.read_bytes() for p in snapshot} == snapshot       # the old logs keep their history and header
 
 
+def test_a_time_skip_under_way_is_re_matched_to_the_renamed_saves(save):
+    """The renamed save's bytes change, so its Time Skip files (vf1fun time_skip.inc: bound to the save's hash and size)
+    are re-matched to them, as the Children files are: the skip under way goes on at the next load."""
+    from test_copy_slot import time_skip_file
+    skips = save / sb.PATCHER_DATA_FOLDER / "Time Skip"
+    skips.mkdir(parents=True)
+    one, older = (save / "Virtual Families1.ldw").read_bytes(), (save / "Virtual Families21.ldw").read_bytes()
+    (skips / "Virtual Families1.ldw.dat").write_bytes(time_skip_file(one, 20, 6, True))
+    (skips / "Virtual Families21.ldw.dat").write_bytes(time_skip_file(older, 9))
+    three = time_skip_file((save / "Virtual Families3.ldw").read_bytes(), 4, 1, True)
+    (skips / "Virtual Families3.ldw.dat").write_bytes(three)
+    rf.rename_family(save, 1, "The Joneses", Processes(), NOW)
+    one, older = (save / "Virtual Families1.ldw").read_bytes(), (save / "Virtual Families21.ldw").read_bytes()
+    assert (skips / "Virtual Families1.ldw.dat").read_bytes() == time_skip_file(one, 20, 6, True)
+    assert (skips / "Virtual Families21.ldw.dat").read_bytes() == time_skip_file(older, 9)
+    assert (skips / "Virtual Families3.ldw.dat").read_bytes() == three                  # another slot's: left alone
+
+
 def test_a_line_that_ended_without_a_newline_is_continued_properly(save):
     (path,) = add_history(save, 1, 1, text="[2026-01-01 00:00:00] Event")
     rf.rename_family(save, 1, "New", Processes(), NOW)

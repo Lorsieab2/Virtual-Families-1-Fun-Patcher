@@ -18,7 +18,7 @@ import vf1_log_tools as lt
 import vf1_names
 import vf1_save as vs
 import vf1_save_backup as sb
-from save_snapshots import without_reconciliation_reports
+from save_snapshots import wait_for_reports, without_reconciliation_reports
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "vf1_saves"
 NOW = datetime(2026, 12, 3, 12, 0, 0)
@@ -85,6 +85,7 @@ def history_file(folder: Path, k: int = 1) -> Path:
 
 
 def tree(folder: Path) -> dict[str, bytes]:
+    wait_for_reports()                      # no reconciliation report half-written while the folder is read
     return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*")
             if p.is_file() and sb.BACKUPS_FOLDER not in p.relative_to(folder).parts}
 
@@ -299,6 +300,20 @@ def test_reset_values_clamps_and_rematches_the_sidecars(folder):
     assert save.villagers[0].health == 100 and save.villagers[4].stats[2] == -500
     assert gen.sidecar_key(kids.read_bytes()) == (gen.fnv1a64(fixed), len(fixed))
     assert lt.check(folder, 1).wrong == 0
+
+
+def test_reset_values_re_matches_a_time_skip_under_way(folder):
+    """Repair's reset rewrites the save, so its Time Skip file is re-matched to the new bytes with the Children files
+    (vf1_genealogy.children_rekeys): the skip under way goes on at the next load."""
+    from test_copy_slot import time_skip_file
+    data = with_value(fixture_save(), 0, 0x0C, 150)
+    (folder / "Virtual Families1.ldw").write_bytes(data)
+    skip = folder / "Virtual Families 1 Patcher Data" / "Time Skip" / "Virtual Families1.ldw.dat"
+    skip.parent.mkdir(parents=True)
+    skip.write_bytes(time_skip_file(data, 12, 3, True))
+    lt.repair(folder, 1, {"reset_values"}, processes=Processes(), now=NOW)
+    fixed = (folder / "Virtual Families1.ldw").read_bytes()
+    assert fixed != data and skip.read_bytes() == time_skip_file(fixed, 12, 3, True)
 
 
 def test_a_repair_adds_one_repaired_record_listing_each_value_reset(folder):

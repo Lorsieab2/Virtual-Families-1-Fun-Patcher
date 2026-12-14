@@ -572,6 +572,7 @@ def test_a_skin_tone_change_is_an_appearance_changed_record(built):
     w.set_villager(5, "Ola", 1, years=18, head=21, body=22, career=-1)
     w.event(8, 5, 5, 10)
     w.event(8, 5, 10, 15)
+    w.save()                                                  # written at the next save (#13)
     assert find(w, "Appearance changed 1") == body(
         STAMP + "Appearance changed 1", "  Name: Ola", "  Age: 18", "  Sex: Female", "  Head: 21", "  Body: 22",
         "  Old skin tone: Copper", "  New skin tone: Ebony", "  How: Change Appearance", "  Generation: 1")
@@ -652,6 +653,167 @@ def test_eviction_keeps_the_log_for_the_next_family(built):
     w.set_villager(4, "Ole", 0, years=31)
     w.marry(3, 4)
     assert "Remarried" not in find(w, "Marriage 2")
+
+
+# The real wipe on real folders: vf1logs.cpp compiled into a small harness with the MSVC toolchain.
+def _wipe_harness(build: Path) -> Path:
+    """`wipe_harness.exe <folder>` runs DeleteTree on the folder; `wipe_harness.exe <slot folder> <save folder>` runs
+    WipeSlot's WipeFolder (the link check first) and prints "wiped" or "refused <the link>" first. Then
+    "<removed> <pictures> <failed> <backups>" and the record's lines (WipedLines). vf1logs.log (Log) is written in
+    the folder it runs in."""
+    need_toolchain()
+    build.mkdir(parents=True, exist_ok=True)
+    (build / "wipe_harness.cpp").write_text(
+        '#include "vf1logs.cpp"\n'
+        "#include <stdio.h>\n"
+        "int main(int argc, char **argv) {\n"
+        "    if (argc != 2 && argc != 3) return 2;\n"
+        "    char path[MAX_PATH + 64], lines[1024];\n"
+        "    lstrcpynA(path, argv[1], MAX_PATH);\n"
+        "    Zero(&Wiped, sizeof(Wiped));\n"
+        "    if (argc == 3) {\n"
+        "        bool wiped = WipeFolder(path, Length(path), Length(argv[2]), sizeof(path));\n"
+        '        printf("%s%s%s\\n", wiped ? "wiped" : "refused", wiped ? "" : " ", wiped ? "" : WipeRefusedAt);\n'
+        "    } else {\n"
+        "        DeleteTree(path, Length(path), sizeof(path));\n"
+        "    }\n"
+        "    Text t;\n"
+        "    t.Init(lines, sizeof(lines));\n"
+        "    WipedLines(t);\n"
+        '    printf("%u %u %u %u\\n%s", Wiped.removed, Wiped.pictures, Wiped.failed, Wiped.backups, lines);\n'
+        "    return 0;\n"
+        "}\n", encoding="ascii")
+    (build / "build.bat").write_text(
+        "@echo off\r\n"
+        f'call "{VCVARS}" >nul || exit /b 1\r\n'
+        f'cl /nologo /O2 /MT /EHsc /W4 /WX /I "{SRC}" wipe_harness.cpp /Fewipe_harness.exe /link kernel32.lib '
+        "|| exit /b 1\r\n", encoding="ascii")
+    r = subprocess.run(["cmd.exe", "/c", str(build / "build.bat")], cwd=build, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr          # /W4 /WX
+    return build / "wipe_harness.exe"
+
+
+def _harness_lines(out: str) -> list:
+    """The harness's lines (the record's CRLF lines through text-mode stdout read back as blank lines too)."""
+    return [line for line in out.splitlines() if line]
+
+
+def _junction(link: Path, target: Path) -> None:
+    """A directory junction (mklink /J) at `link` naming `target`; skips the test where none can be made."""
+    r = subprocess.run(["cmd.exe", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True)
+    if r.returncode != 0:
+        pytest.skip("mklink /J is not available here: " + r.stdout + r.stderr)
+
+
+def _tree(folder: Path) -> dict:
+    """Every file under `folder` (never through a link) and its bytes, and every folder."""
+    out = {}
+    for here, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not os.path.isjunction(os.path.join(here, d))]
+        out.update({os.path.relpath(os.path.join(here, d), folder): None for d in dirs})
+        out.update({os.path.relpath(os.path.join(here, f), folder): Path(here, f).read_bytes() for f in files})
+    return out
+
+
+HARNESS_REMOVED = "  Removed: {} (the logs, the statistics, the data, and the Family Tree page and report)"
+NOT_WIPED = ("  Not removed: everything (the slot's folder, or a folder above it, is a link to another place: a "
+             "junction or a symbolic link is never wiped through)")
+
+
+@pytest.mark.parametrize("link_at", ["Virtual Families 1 Patcher/Save 1", "Virtual Families 1 Patcher"],
+                         ids=["the slot folder", "the folder above it"])
+def test_the_wipe_never_goes_through_a_link_to_the_slot_folder(tmp_path, link_at):
+    """DeleteTree skips every link inside, but WipeSlot gave it the slot folder as it was, so a slot folder that is a
+    junction (or one above it) had the place it names wiped. Now WipeFolder refuses: nothing there is deleted, the
+    record says so and vf1logs.log names the folder."""
+    build = tmp_path / "build"
+    harness = _wipe_harness(build)
+    save = tmp_path / "save"
+    outside = tmp_path / "outside"
+    target = outside / "Save 1" if link_at == "Virtual Families 1 Patcher" else outside
+    for name in ["Logs/Family History/Family History 1.txt", "Statistics/Family Statistics.txt", "sentinel.txt"]:
+        (target / name).parent.mkdir(parents=True, exist_ok=True)
+        (target / name).write_bytes(b"not mine " + name.encode())
+    (save / link_at).parent.mkdir(parents=True, exist_ok=True)
+    link = save / link_at
+    _junction(link, outside)
+    try:
+        before = _tree(outside)
+        slot = save / "Virtual Families 1 Patcher" / "Save 1"
+        r = subprocess.run([str(harness), str(slot), str(save) + "\\"], cwd=build, capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+        lines = _harness_lines(r.stdout)
+        assert lines[0] == f"refused {link}", r.stdout
+        assert lines[1:] == ["0 0 0 0", HARNESS_REMOVED.format("0 files"), NOT_WIPED], r.stdout
+        assert _tree(outside) == before
+        assert (target / "sentinel.txt").read_bytes() == b"not mine sentinel.txt"
+        assert (build / "vf1logs.log").read_bytes().decode("mbcs") == (
+            "Wipe refused (nothing deleted): this folder is a link (a junction or a symbolic link) to another place: "
+            f"{link}\r\n")
+    finally:
+        os.rmdir(link)                    # the junction only, never what it names
+    assert (target / "sentinel.txt").is_file()
+
+
+def test_a_save_folder_kept_elsewhere_through_a_link_is_still_wiped(tmp_path):
+    """The save folder itself may be kept elsewhere through a link (the patcher's walks begin at it too): only the
+    folders below it are asked about."""
+    harness = _wipe_harness(tmp_path / "build")
+    real = tmp_path / "real save"
+    slot = real / "Virtual Families 1 Patcher" / "Save 1"
+    for name in ["Logs/Family History/Family History 1.txt", "Family Tree/t.png"]:
+        (slot / name).parent.mkdir(parents=True, exist_ok=True)
+        (slot / name).write_bytes(b"x")
+    save = tmp_path / "save"
+    _junction(save, real)
+    try:
+        r = subprocess.run([str(harness), str(save / "Virtual Families 1 Patcher" / "Save 1"), str(save) + "\\"],
+                           capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert _harness_lines(r.stdout)[:2] == ["wiped", "1 1 0 0"], r.stdout
+        assert not (slot / "Logs").exists()
+        assert (slot / "Family Tree/t.png").read_bytes() == b"x"
+    finally:
+        os.rmdir(save)
+
+
+def test_a_normal_slot_folder_is_still_wiped(tmp_path):
+    build = tmp_path / "build"
+    harness = _wipe_harness(build)
+    save = tmp_path / "save"
+    slot = save / "Virtual Families 1 Patcher" / "Save 3"
+    for name in ["Logs/Family History/Family History 1.txt", "Backups/b.txt", "Family Tree/t.png"]:
+        (slot / name).parent.mkdir(parents=True, exist_ok=True)
+        (slot / name).write_bytes(b"x")
+    r = subprocess.run([str(harness), str(slot), str(save) + "\\"], cwd=build, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert _harness_lines(r.stdout) == ["wiped", "1 1 0 1", HARNESS_REMOVED.format("1 file"),
+                                        "  Kept: the Backups folder and 1 picture"]
+    assert not (slot / "Logs").exists()
+    assert (slot / "Backups/b.txt").is_file() and (slot / "Family Tree/t.png").is_file()
+    assert not (build / "vf1logs.log").exists()
+
+
+def test_the_wipe_asks_about_links_by_fps_rule_by_its_source():
+    """WipeSlot wipes only through WipeFolder; a link is a reparse point with the name-surrogate bit (FP's rule: a
+    OneDrive placeholder is not one), asked with the wide calls in the \\\\?\\ form; DeleteTree's own skip stays; a
+    refused Start Over does not say the history was cleared."""
+    text = (SRC / "vf1logs.cpp").read_text(encoding="utf-8")
+    wipe = text[text.index("static void WipeSlot("):]
+    wipe = wipe[:wipe.index("\n}\n")]
+    assert "WipeFolder(path, t.n, t.n - (unsigned)(sizeof(kSaves) - 1) - 1, sizeof(path));" in wipe
+    assert "DeleteTree(" not in wipe
+    check = text[text.index("static bool IsLinkFolder("):text.index("static unsigned LinkOnTheWay(")]
+    assert "GetFileAttributesW(wide)" in check and "FindFirstFileW(wide, &found)" in check
+    assert "(found.dwReserved0 & kNameSurrogate) != 0" in check and "kNameSurrogate = 0x20000000u" in text
+    assert 'L"\\\\\\\\?\\\\"' in check and 'L"\\\\\\\\?\\\\UNC\\\\"' in check
+    folder = text[text.index("static bool WipeFolder("):text.index("static void WipeSlot(")]
+    assert folder.index("LinkOnTheWay(path, len, keep)") < folder.index("Log(line);") < folder.index("DeleteTree(")
+    body = text[text.index("static void DeleteTree("):text.index("static void WipeSlot(")]
+    assert "if (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;" in body
+    assert "cleared = turn != TURN_STARTED_OVER && (Wiped.removed || Wiped.failed || Wiped.refused);" in text
+    assert ('t.S(Wiped.refused ? "  The earlier family\'s history was not cleared." :\n'
+            '                            "  The earlier family\'s history was cleared.").NL();') in text
 
 
 # What a wipe's record says it removed and kept (vf1logs.cpp WipedLines).
@@ -1476,6 +1638,7 @@ def test_the_father_and_the_parents_are_read_back_for_the_other_companions(built
 def test_a_first_skin_tone_is_an_appearance_changed_record(built):
     w = family(built)
     w.event(10, 1, 0, 4)
+    w.save()                                                  # written at the next save (#13)
     assert find(w, "Appearance changed 1") == body(
         STAMP + "Appearance changed 1", "  Name: Bob", "  Age: 27", "  Sex: Male", "  Head: 7", "  Body: 8",
         "  Old skin tone: (none)", "  New skin tone: Light olive", "  How: First seen", "  Generation: 1")
@@ -1494,16 +1657,61 @@ def test_a_gender_presentation_change_has_vvs_old_and_new_lines(built):
         return p
 
     w.export("VF1Logs_AppearanceChangedEx", 1, 7, 8, 7, 8, 0, 0, 0, 1, text("Gender presentation on"))
+    w.save()                                                  # written at the next save (#13)
     assert find(w, "Appearance changed 1") == body(
         STAMP + "Appearance changed 1", "  Name: Bob", "  Old head: 7", "  Old body: 8", "  New head: 7",
         "  New body: 8", "  Old sex: Male", "  New sex: Male", "  Old gender presentation: Own look",
         "  New gender presentation: Other sex's look", "  How: Gender presentation on", "  Generation: 1")
     w.export("VF1Logs_AppearanceChangedEx", 1, 7, 8, 7, 8, 0, 0, 1, 0, text("Gender presentation off"))
+    w.export("VF1Logs_AppearanceChanged", 1, 7, 8, 7, 8, 0, 1, text("Change sex"))
+    w.save()
     assert "  Old gender presentation: Other sex's look\n  New gender presentation: Own look\n" in \
         find(w, "Appearance changed 2")
-    w.export("VF1Logs_AppearanceChanged", 1, 7, 8, 7, 8, 0, 1, text("Change sex"))
     third = find(w, "Appearance changed 3")
     assert "  Old sex: Male\n  New sex: Female\n  How: Change sex" in third and "gender presentation" not in third
+
+
+def test_appearance_changed_is_written_at_the_next_save_as_vv(built):
+    """The owner (#13): an "Appearance changed" record is written when the game next saves, as the Virtual Villagers
+    patcher's (its Parentage Export holds it until the save: the game keeps the new look in the save only then, so the
+    log never runs ahead of the save). It is made at the change (the looks as they were then) and written, in order,
+    by the slot's next save, dated then and numbered as written, before that save's Daily changes record. A save of
+    another slot leaves it waiting; the records of every other kind are written at once, as before."""
+    w = family(built)
+    w.set_villager(5, "Ola", 1, years=18, head=21, body=22, career=-1)
+    w.event(8, 5, 5, 10)                                      # Skin Tones' Change Appearance
+    p = w.e.alloc(32)
+    w.e.write(p, b"Change Appearance\0")
+    w.export("VF1Logs_AppearanceChanged", 1, 7, 8, 9, 8, 0, 0, p)
+    w.event(5, -1, 500)                                       # Roll the Dice: written at once
+    heads = [h for h in w.headings() if "Appearance changed" in h]
+    assert not heads, "nothing before the save"
+    assert any(h.endswith("] Roll the Dice 1") for h in w.headings())
+    w.set_clock(13)
+    assert w.save(2) == 1                                     # another slot's save: still waiting
+    assert not [h for h in w.headings() if "Appearance changed" in h]
+    w.set_clock(14)
+    assert w.save() == 1
+    later = STAMP.replace("12:34:56", "14:00:00")
+    assert [h for h in w.headings() if "Appearance changed" in h] == [later + "Appearance changed 1",
+                                                                      later + "Appearance changed 2"]
+    assert w.headings().index(later + "Appearance changed 1") > w.headings().index(STAMP + "Roll the Dice 1")
+    assert "  Name: Ola\n" in find(w, "Appearance changed 1") and "  New skin tone: Ebony\n" in \
+        find(w, "Appearance changed 1")
+    assert "  Name: Bob\n  Old head: 7\n  Old body: 8\n  New head: 9\n" in find(w, "Appearance changed 2")
+    w.set_clock(15)
+    w.save()
+    assert len([h for h in w.headings() if "Appearance changed" in h]) == 2, "never twice"
+
+
+def test_a_waiting_appearance_record_goes_with_start_over(built):
+    """Start Over clears the earlier family's history: a look change it never saved goes with it, not into the next
+    family's log."""
+    w = family(built)
+    w.event(8, 1, 5, 10)
+    w.start_over()
+    w.save()
+    assert "Appearance changed" not in w.history()
 
 def test_vf1fun_tells_the_log_what_each_player_action_changed():
     fun = ROOT / "native" / "vf1fun"

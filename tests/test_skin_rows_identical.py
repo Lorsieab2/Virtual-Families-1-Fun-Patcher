@@ -11,12 +11,13 @@ per-thread recolour tables and the faster FNV of a sheet change WHEN and WHERE a
   everything queued go.
 
 Both run natively (tests/native_harness/skin_rows_harness.cpp, compiled in one translation unit with the DLL's source).
+The masks are the shipped ones without the skin's outline (MASK_OUTLINE, 2026-12-13: toned but never counted, which
+BEFORE has no notion of; tests/test_skin_mask_outline.py covers it), 8-bit, so today's DLL reads them at 2 bits a pixel.
 Needs VF1_VANILLA_DIR (a copy of the vanilla game, only read), the Visual Studio 18 32-bit toolchain and git.
 """
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -44,8 +45,10 @@ def harnesses(tmp_path_factory, vanilla_dir):
         (before / name).write_bytes(r.stdout)
     masks = out / "patcher" / "Skin Masks"
     masks.mkdir(parents=True)
+    import vf1_skin_masks as M
     for png in (ROOT / "patcher" / "payload" / "SkinMasks").glob("*.png"):
-        shutil.copy(png, masks / png.name)
+        w, _h, rows = M.read_mask_values(png.read_bytes())
+        (masks / png.name).write_bytes(M.mask_png([r.replace(bytes([M.MASK_OUTLINE]), b"\0") for r in rows], w, 8))
     (out / "before_main.cpp").write_text(f'#include "{before / "vf1skin.cpp"}"\n#include "{HARNESS}"\n')
     (out / "now_main.cpp").write_text(f'#define SKIN_WARM 1\n#include "{SOURCE / "vf1skin.cpp"}"\n#include "{HARNESS}"\n')
     bat = out / "build.bat"          # a batch file: cmd.exe /c with quoted arguments mangles the quotes
