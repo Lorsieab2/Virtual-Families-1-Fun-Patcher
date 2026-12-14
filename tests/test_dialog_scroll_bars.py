@@ -9,7 +9,10 @@ windows that use the windows dialogs have scroll bars, horizontal and vertical t
   rest;
 * built for real (MSVC, the toolchain native/build.bat uses), every page's template opens with both bars shown and
   grayed at its opening size, a sizing border, and shrunk to its smallest size the vertical bar comes alive and
-  scrolling to the end brings Close (or Cancel) into view."""
+  scrolling to the end brings Close (or Cancel) into view; and on a smaller screen (a work area 816 and 600 pixels
+  tall, made up for scroll_both.h, where this screen's is taller: the Virtual Villagers patcher's
+  dialog_kit_harness.c checks), a page taller than it opens as tall as the work area and wholly inside it, title
+  bar too, with the vertical bar live and its last control reachable, and one that fits opens exactly as here."""
 import hashlib
 import json
 import os
@@ -127,7 +130,20 @@ def test_the_clothing_canvas_keeps_its_own_wheel():
 
 
 HARNESS = r'''
+#define WIN32_LEAN_AND_MEAN
+#define ISOLATION_AWARE_ENABLED 1
+#include <windows.h>
+// A smaller screen, made up: while gWorkHeight is not 0, scroll_both.h (vf1fun.cpp's only GetMonitorInfoW caller)
+// sees the monitor's work area cut to that height, so every PC checks how a page taller than a small screen opens.
+static int gWorkHeight;
+static BOOL WINAPI WorkInfo(HMONITOR monitor, LPMONITORINFO info) {
+    BOOL ok = GetMonitorInfoW(monitor, info);
+    if (ok && gWorkHeight > 0) info->rcWork.bottom = info->rcWork.top + gWorkHeight;
+    return ok;
+}
+#define GetMonitorInfoW WorkInfo
 #include "@SOURCE@"
+#undef GetMonitorInfoW
 
 struct Page { const char *name; Template &(*get)(); };
 static const Page kPages[] = {
@@ -164,6 +180,62 @@ static bool Live(HWND dlg, LONG which) {
     SCROLLBARINFO i = { sizeof i };
     if (!GetScrollBarInfo(dlg, which, &i)) return false;
     return !(i.rgstate[0] & (STATE_SYSTEM_UNAVAILABLE | STATE_SYSTEM_INVISIBLE));
+}
+// the shown control farthest right and down
+static HWND LastControl(HWND dlg) {
+    HWND best = 0;
+    LONG edge = -1;
+    for (HWND c = GetWindow(dlg, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
+        if (!(GetWindowLongW(c, GWL_STYLE) & WS_VISIBLE)) continue;
+        RECT r; GetWindowRect(c, &r);
+        if (r.right + r.bottom > edge) { edge = r.right + r.bottom; best = c; }
+    }
+    return best;
+}
+
+// A page on a smaller screen (a work area `height` px tall, made up for scroll_both.h): one taller than that opens
+// as tall as the work area, wholly inside it (its title bar too), with the vertical bar live and its last control
+// reachable; one that fits opens exactly as it does on this screen.
+static int gSmall;
+static void SmallScreen(const Page &p, int height) {
+    HWND dlg = CreateDialogIndirectParamW(GetModuleHandleW(0), p.get().Get(), 0, Stand, 0);
+    if (!dlg) return;
+    RECT full; GetWindowRect(dlg, &full);
+    DestroyWindow(dlg);
+    gWorkHeight = height;
+    dlg = CreateDialogIndirectParamW(GetModuleHandleW(0), p.get().Get(), 0, Stand, 0);
+    MONITORINFO mi = { sizeof mi };
+    if (dlg) WorkInfo(MonitorFromWindow(dlg, MONITOR_DEFAULTTONEAREST), &mi);
+    gWorkHeight = 0;
+    CHECK(dlg != 0, "%s: work area %d px tall: CreateDialogIndirectParamW failed", p.name, height);
+    if (!dlg) return;
+    ++gSmall;
+    Pump();
+    RECT now; GetWindowRect(dlg, &now);
+    LONG fullH = full.bottom - full.top, wantH = fullH < height ? fullH : height;
+    CHECK(now.bottom - now.top == wantH, "%s: work area %d px tall: opens %ld px tall, want %ld", p.name, height,
+          now.bottom - now.top, wantH);
+    if (fullH <= height) {
+        CHECK(EqualRect(&now, &full), "%s: work area %d px tall: it fits, yet it moved or changed size", p.name, height);
+    } else {
+        CHECK(now.left >= mi.rcWork.left && now.top >= mi.rcWork.top && now.right <= mi.rcWork.right
+              && now.bottom <= mi.rcWork.bottom,
+              "%s: work area %d px tall: window (%ld,%ld,%ld,%ld) not inside the work area (%ld,%ld,%ld,%ld)", p.name,
+              height, now.left, now.top, now.right, now.bottom, mi.rcWork.left, mi.rcWork.top, mi.rcWork.right,
+              mi.rcWork.bottom);
+        CHECK(Live(dlg, OBJID_VSCROLL), "%s: work area %d px tall: cut to the work area, yet the vertical bar is not live",
+              p.name, height);
+        HWND last = LastControl(dlg);
+        if (last) {
+            SendMessageW(dlg, WM_VSCROLL, SB_BOTTOM, 0);
+            Pump();
+            RECT client; GetClientRect(dlg, &client);
+            RECT end; GetWindowRect(last, &end); MapWindowPoints(0, dlg, (POINT *)&end, 2);
+            CHECK(end.bottom <= client.bottom, "%s: work area %d px tall: scrolled to the end, control %d still cut off",
+                  p.name, height, GetDlgCtrlID(last));
+        }
+    }
+    DestroyWindow(dlg);
 }
 
 int main() {
@@ -211,7 +283,12 @@ int main() {
               b.left, b.top, b.right, b.bottom, client.right, client.bottom);
         printf("%s: ok at %ldx%ld\n", p.name, wr.right - wr.left, wr.bottom - wr.top);
         DestroyWindow(dlg);
+        static const int kSmall[] = { 816, 600 };
+        for (int s : kSmall) {
+            if (s < work.bottom - work.top) SmallScreen(p, s);   // only smaller than this screen's own
+        }
     }
+    printf("small screens: %d checks\n", gSmall);
     printf(gFail ? "FAILED %d\n" : "ALL OK\n", gFail);
     return gFail ? 1 : 0;
 }
