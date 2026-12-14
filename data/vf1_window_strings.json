@@ -8677,6 +8677,14 @@
    ]
   },
   {
+   "name": "gui.log_link_skipped_log",
+   "english": "{tool}: the Family History log of Save {slot} was not edited: {path} is a link (a junction or a symbolic link) to another place, and a log is never edited through a link.",
+   "room": 510,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.male",
    "english": "male",
    "room": 80,
@@ -11069,6 +11077,14 @@
    ]
   },
   {
+   "name": "gui.upscaling.hd_not_downloaded",
+   "english": "{scale}x HD Graphics (art not downloaded: {parts})",
+   "room": 150,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.upscaling.intro",
    "english": "How the game's picture fills your window or screen, and how it is drawn. Patch again after a change.",
    "room": 300,
@@ -11944,6 +11960,14 @@
    "name": "log_tools.log_behind",
    "english": "the log reaches generation {log}, the save {save} (the log began later, or the patch was off for a generation).",
    "room": 333,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.log_behind_a_link",
+   "english": "not added: the Family History log is reached through a link (a junction or a symbolic link) to another place, and a log is never edited through a link.",
+   "room": 453,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -25225,6 +25249,14 @@
    ]
   },
   {
+   "name": "reconcile.link_in_the_way",
+   "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link",
+   "room": 327,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
    "name": "reconcile.looks",
    "english": "{name} (head {head}, body {body})",
    "room": 99,
@@ -33542,6 +33574,14 @@
    "name": "tree.number_names_title",
    "english": "Number Duplicate Names",
    "room": 80,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_tool",
+   "english": "Number Duplicate Names (Family Tree Maker)",
+   "room": 126,
    "where": [
     "patcher/vf1_family_tree_window.py"
    ]
