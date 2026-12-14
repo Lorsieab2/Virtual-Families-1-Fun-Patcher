@@ -53,7 +53,7 @@ import vf1_tree_memory
 import vf1_tree_editor_tools
 from vf1_tree_editor_tools import BOLD_ROLES, CanvasTools, ScrollingTab, picture_scene, panel_colour, scrollable_frame, tool_text
 from vf1_scrollbars import horizontal_bar, scrolled_listbox
-from vf1_window_text import T, W
+from vf1_window_text import E, T, W
 
 SELECT = "#1f6fd1"
 OUTSIDE = "#9a9a9a"                     # the canvas around the page
@@ -3113,7 +3113,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 (T("tree.fit", "Fit"), "", self._zoom_fit), ("100%", "Ctrl+0", lambda: self._zoom_to(1.0)), None,
                 (T("tree.menu.toggle_panel", "Hide or Show the Panel"), "F4", self._toggle_panel),
                 (T("tree.menu.full_screen", "Full Screen"), "F11", self._toggle_full)],
-            T("tree.menu.tools", "Tools"): [(T("tree.menu.number_names", "Number Duplicate Names..."), "", self._number_names)],
+            T("tree.menu.tools", "Tools"): [(T("tree.menu.number_names", "Number Duplicate Names..."), "", self._number_names),
+                                            (T("tree.menu.family_roster", "Write Family Roster"), "", self._write_roster)],
             T("tree.menu.help", "Help"): [(T("tree.menu.controls", "Controls"), "F1", self._help)],
         }
         for name, entries in items.items():
@@ -4942,6 +4943,33 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             self._saved()
         self.status.set(T("tree.renumbered", "{count} family member(s) renumbered.", count=changed) if changed else
                         T("tree.numbers_match", "Every number in your own text already matches the tree."))
+
+    def _write_roster(self) -> None:
+        """Tools > Write Family Roster (the Tools tab's Write Family Roster...): this family's roster, in its save's
+        Logs\\Family Roster, read again from the save as the Tools tab reads it (the tree's own edits are not in it)."""
+        import vf1_family_roster as family_roster
+        title = T("tree.family_roster_title", "Write Family Roster")
+        work = lambda: family_roster.write_roster(self.folder, self.slot)  # noqa: E731
+        try:
+            run = getattr(self.app, "_run_with_wait", None)
+            written = run(T("tree.family_roster_wait", "Writing the family roster…\n\nThe save is only read."),
+                          work) if run else work()
+        except (gen.GenealogyError, OSError) as exc:
+            if hasattr(self.app, "_append_log"):
+                self.app._append_log(E("tree.family_roster_failed", "Write Family Roster (Family Tree Maker): the "
+                                       "roster was not written. {error}", error=lp.shown_path(exc)) + "\n")
+            self.status.set(T("tree.family_roster_failed", "Write Family Roster (Family Tree Maker): the roster was "
+                              "not written. {error}", error=lp.shown_path(exc)).splitlines()[0])
+            messagebox.showerror(title, T("tree.family_roster_failed", "Write Family Roster (Family Tree Maker): the "
+                                          "roster was not written. {error}", error=lp.shown_path(exc)), parent=self)
+            return
+        if hasattr(self.app, "_append_log"):
+            self.app._append_log(family_roster.describe(written) + "\n")
+        self.status.set(T("tree.family_roster_status", "Family Roster written: {count} family {count: one=member | "
+                          "other=members}, {path}", count=written.people, path=written.paths[0]))
+        messagebox.showinfo(title, T("tree.family_roster_written", "The family roster lists {count} family "
+                                     "{count: one=member | other=members}.\n\n{path}", count=written.people,
+                                     path="\n".join(str(p) for p in written.paths)), parent=self)
 
     def _number_names(self) -> None:
         """Number Duplicate Names (the owner: "If there are duplicate "Soda"s, name the first one "Soda I", and the

@@ -7813,6 +7813,54 @@
    ]
   },
   {
+   "name": "gui.family_roster",
+   "english": "Write Family Roster",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.family_roster_failed",
+   "english": "Write Family Roster: {who} (Save {slot}): the roster was not written. {error}",
+   "room": 231,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.family_roster_intro",
+   "english": "Writes one text file listing every family member of the chosen save: name, age, sex, head and body, parents, spouse, career, skin tone, whether they are alive and whether they were revived. It goes in <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster, replacing the one written before. The save is only read, so the game may be running.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.family_roster_status",
+   "english": "Write Family Roster: {who} (Save {slot}): {count} family {count: one=member | other=members} written.",
+   "room": 303,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.family_roster_wait",
+   "english": "Writing the family roster…\n\nThe save is only read.",
+   "room": 156,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.family_roster_written",
+   "english": "The family roster of {who} (Save {slot}) lists {count} family {count: one=member | other=members}.\n\n{path}",
+   "room": 318,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.female",
    "english": "female",
    "room": 80,
@@ -8287,6 +8335,14 @@
   {
    "name": "gui.link.ellipsis",
    "english": "{tool}...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.link.family_roster",
+   "english": "Write Family Roster...",
    "room": 80,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -31531,6 +31587,46 @@
    ]
   },
   {
+   "name": "tree.family_roster_failed",
+   "english": "Write Family Roster (Family Tree Maker): the roster was not written. {error}",
+   "room": 228,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.family_roster_status",
+   "english": "Family Roster written: {count} family {count: one=member | other=members}, {path}",
+   "room": 243,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.family_roster_title",
+   "english": "Write Family Roster",
+   "room": 80,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.family_roster_wait",
+   "english": "Writing the family roster…\n\nThe save is only read.",
+   "room": 156,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.family_roster_written",
+   "english": "The family roster lists {count} family {count: one=member | other=members}.\n\n{path}",
+   "room": 249,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
    "name": "tree.family_tree_files",
    "english": "Family tree",
    "room": 80,
@@ -32573,6 +32669,14 @@
   {
    "name": "tree.menu.edit",
    "english": "Edit",
+   "room": 80,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.menu.family_roster",
+   "english": "Write Family Roster",
    "room": 80,
    "where": [
     "patcher/vf1_family_tree_window.py"

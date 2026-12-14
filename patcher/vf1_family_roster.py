@@ -1,0 +1,289 @@
+"""Write Family Roster (the owner's #40): every family member of one save in one text file to read and search.
+
+The Virtual Villagers Fun Patcher's "Village Population" roster (its native/population_export/population_export.c:
+WriteVillagePopulation, write_villager and publish_file), ported to Python and to a Virtual Families 1 family. It is
+written only when asked: the Tools tab's Write Family Roster... and the Family Tree Maker's Tools > Write Family Roster.
+
+Where
+    <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster\\Family Roster.txt. As the Virtual
+    Villagers roster, a file holds at most 256 people: a larger family goes on in "Family Roster 2.txt",
+    "Family Roster 3.txt" ... and any higher-numbered file a larger family left there is deleted, so every file in the
+    folder describes the family as it is now. The family is read from the save as the Family Tree Maker reads it
+    (vf1_genealogy.load_village); the save and the other logs are only read.
+
+How
+    Each file is written to "<its name>.tmp", flushed to the disk, then moved over the old one (os.replace), as the
+    Virtual Villagers roster's publish_file (MoveFileExW): a write that fails removes the temporary files and leaves
+    the old roster exactly as it was, never a half-written one. Every file call goes through vf1_long_paths, so a save
+    folder of any length works. The text is English, as the logs are, in UTF-8 with Windows line ends.
+
+What each family member's block says (the Virtual Villagers roster's fields, mapped to Virtual Families 1)
+    Name (the whole name, with any last name, from the Names file) -- as Name; Age (now, or at death) and Sex -- as
+    Age and Sex; Head and Body -- the same numbers the Family History log writes; Nursing -- "Expecting: yes" for a
+    mother-to-be, and Babies nursing -- "Babies on the way" when there are two or three; Likes and Dislikes -- the
+    words the save's Family Tree keeps; Parents with their Head and Body -- the same block. Added for a family:
+    Generation, Alive (or how they are gone) with the Cause of death when known, Left home, Skin tone (the Skin Tones
+    file), Career, each Spouse with their Head and Body, and Revived (a "Revived" record in the Family History log, or
+    a revived snapshot in the Revive file of this very save).
+    Left out, as Virtual Families keeps no such thing: Custom title, Special villager, Mask, Faction, the kept values
+    of a title, the Father of the child she carries (the game keeps the parents of each baby, listed under the baby
+    once born), and Skills (a family member has one career and its level, written as Career).
+    The Virtual Villagers roster lists the living only; a family roster lists everyone the records name, the dead
+    and those no longer in the house too, and says which. A baby on the way is listed once born.
+"""
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+import vf1_family_history
+import vf1_genealogy as gen
+import vf1_long_paths as lp
+
+FOLDER = "Family Roster"                  # Save <N>\Logs\Family Roster
+FILE_STEM = "Family Roster"
+PEOPLE_PER_FILE = 256                     # the Virtual Villagers roster's VILLAGERS_PER_FILE
+TITLE = f"{gen.GAME_TITLE} Family Roster"
+NEWLINE = "\r\n"
+_NUMBERED = re.compile(r"^Family Roster (\d+)\.txt$", re.IGNORECASE)
+
+
+@dataclass
+class Written:
+    """What one Write Family Roster wrote: the files (ordinary paths, file 1 first), the people in them and how many
+    are living, and the higher-numbered files a larger family had left, deleted."""
+    folder: Path
+    slot: int
+    family: str
+    paths: list[Path]
+    people: int
+    living: int
+    removed: list[Path] = field(default_factory=list)
+
+
+def roster_folder(folder: Path, slot: int) -> Path:
+    """<save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster."""
+    return gen.slot_root(Path(folder), slot) / "Logs" / FOLDER
+
+
+def roster_path(folder: Path, slot: int, number: int = 1) -> Path:
+    """File ``number`` of the roster: "Family Roster.txt", then "Family Roster 2.txt", "Family Roster 3.txt" ..."""
+    name = f"{FILE_STEM}.txt" if number == 1 else f"{FILE_STEM} {number}.txt"
+    return roster_folder(folder, slot) / name
+
+
+# ---------------------------------------------------------------------------------------------- what is read
+def _looks_match(p: gen.Person, name: str, head: str, body: str) -> bool:
+    return (name == p.name or name in p.former) and head.strip() == str(p.head) and body.strip() == str(p.body)
+
+
+def _match(village: gen.Village, name: str, head: str, body: str) -> gen.Person | None:
+    """The family member a record names: their name and looks; else the one family member of that name (a look the
+    record does not give, or one changed since)."""
+    people = [p for p in village.known()]
+    exact = [p for p in people if _looks_match(p, name, head, body)]
+    if len(exact) == 1:
+        return exact[0]
+    named = [p for p in people if name and (name == p.name or name in p.former)]
+    return named[0] if len(named) == 1 and not exact else None
+
+
+def revived_ids(folder: Path, slot: int, village: gen.Village) -> set[int]:
+    """The family members brought back with Revive a Family Member: a "Revived" record in the slot's Family History
+    log, or a revived snapshot in the Revive file of this very save (vf1revive marks a snapshot revived)."""
+    found: set[int] = set()
+    history = vf1_family_history.read(Path(folder), slot)
+    for e in history.entries if history is not None else []:
+        if e.kind == "Revived":
+            p = _match(village, e.get("Name") or "", e.get("Head") or "", e.get("Body") or "")
+            if p is not None:
+                found.add(p.id)
+    import vf1_revive_backfill as revive
+    try:
+        save = lp.long_path(gen.save_path(Path(folder), slot)).read_bytes()
+        data = lp.long_path(revive.sidecar_path(Path(folder), slot)).read_bytes()
+    except OSError:
+        return found
+    sidecar = revive.read_sidecar(data)
+    if sidecar is None or (sidecar.save_hash, sidecar.save_size) != (gen.fnv1a64(save), len(save)):
+        return found
+    for raw in sidecar.entries:
+        snap = revive.Snapshot(raw)
+        if snap.state != revive.STATE_REVIVED:
+            continue
+        for name in dict.fromkeys(n for n in (snap.whole_name, snap.name) if n):
+            p = _match(village, name, str(snap.head), str(snap.body))
+            if p is not None:
+                found.add(p.id)
+                break
+    return found
+
+
+# ---------------------------------------------------------------------------------------------- the text
+def _number(value: int | None) -> str:
+    return "unknown" if value is None else str(value)
+
+
+def spouses(village: gen.Village, p: gen.Person) -> list[gen.Person]:
+    """Everyone the family's records marry to ``p``: the other parent of their generation's couple, a spouse the
+    Family History log names (a marriage with no child), and the other parent of each of their children."""
+    people = village.people
+    found: list[int] = []
+
+    def add(pid) -> None:
+        if pid is not None and pid != p.id and pid in people and not people[pid].upcoming and pid not in found:
+            found.append(pid)
+    for couple in village.couples.values():
+        if p.id in couple:
+            for pid in couple:
+                add(pid)
+    add(p.partner)
+    for q in people.values():
+        if q.partner == p.id:
+            add(q.id)
+    for child in village.children_of(p.id):
+        add(child.mother if child.father == p.id else child.father)
+    return sorted((people[pid] for pid in found), key=lambda q: q.order_key())
+
+
+def career_text(p: gen.Person) -> str:
+    """"Pastry Designer, Novice": the game's own words, as the Family Tree Maker's Career line; "" without one."""
+    import vf1_game_mechanics as gm
+    if p.career is None or not 0 <= p.career < len(gm.CAREER_LIST):
+        return ""
+    career = gm.CAREER_LIST[p.career].name
+    level = p.career_level
+    return f"{career}, {gm.LEVELS[level]}" if level is not None and 0 <= level < len(gm.LEVELS) else career
+
+
+def skin_text(p: gen.Person) -> str:
+    import vf1_skin_tones
+    return str(vf1_skin_tones.tone_name(p.skin_tone)) if p.skin_tone else ""
+
+
+def person_lines(village: gen.Village, p: gen.Person, number: int, revived: set[int]) -> list[str]:
+    """One family member's block, in the Virtual Villagers roster's order and wording."""
+    people = village.people
+    lines = [f"Family member {number}", f"  Name: {p.name}", f"  Generation: {gen.roman(p.generation)}"]
+    if p.years is None:
+        lines.append("  Age: unknown")
+    else:
+        lines.append(f"  Age: {p.years}" + (" (at death)" if p.gone == "died" else ""))
+    lines.append(f"  Sex: {p.sex or '(unknown)'}")
+    if p.alive:
+        lines.append("  Alive: yes")
+    else:
+        lines.append("  Alive: no (died)" if p.gone == "died" else "  Alive: no (no longer in the house)")
+    if p.cause and p.gone == "died":
+        lines.append(f"  Cause of death: {p.cause}")
+    if p.alive and p.left_home:
+        lines.append("  Left home: yes")
+    lines += [f"  Head: {_number(p.head)}", f"  Body: {_number(p.body)}"]
+    for label, text in (("Skin tone", skin_text(p)), ("Career", career_text(p))):
+        if text:
+            lines.append(f"  {label}: {text}")
+    if p.alive and p.expecting:
+        lines.append("  Expecting: yes")
+        babies = sum(1 for q in people.values() if q.upcoming and q.mother == p.id)
+        if babies > 1:
+            lines.append(f"  Babies on the way: {babies}")
+    for label, words in (("Likes", p.likes), ("Dislikes", p.dislikes)):
+        if words:
+            lines.append(f"  {label}: {', '.join(words)}")
+    for q in spouses(village, p):
+        lines += [f"  Spouse: {q.name}" + (" (divorced)" if q.divorced or p.divorced else ""),
+                  f"    Head: {_number(q.head)}", f"    Body: {_number(q.body)}"]
+    parents = [(label, people[pid]) for label, pid in (("Father", p.father), ("Mother", p.mother))
+               if pid is not None and pid in people]
+    if parents:
+        lines.append("  Parents:")
+        for label, q in parents:
+            lines += [f"    {label}: {q.name}", f"      Head: {_number(q.head)}", f"      Body: {_number(q.body)}"]
+    lines.append(f"  Revived: {'yes' if p.id in revived else 'no'}")
+    return lines
+
+
+def roster_texts(village: gen.Village, revived: set[int], when: datetime) -> list[str]:
+    """The roster's files, each its whole text: PEOPLE_PER_FILE family members a file, oldest first (their numbers on
+    the Family Tree). An empty family is one file with the heading only, never the old roster left in place."""
+    people = sorted(village.known(), key=lambda q: (q.number if q.number is not None else 1 << 30, q.order_key()))
+    chunks = [people[k:k + PEOPLE_PER_FILE] for k in range(0, len(people), PEOPLE_PER_FILE)] or [[]]
+    family = village.tribe or "(no name)"
+    living = sum(1 for q in people if q.alive)
+    texts = []
+    start = 1
+    for k, chunk in enumerate(chunks, 1):
+        lines = [TITLE, f"Family: {family} (Save {village.slot})", f"Written: {when:%Y-%m-%d %H:%M:%S}",
+                 f"Family members: {len(people)} ({living} living)"]
+        if len(chunks) > 1:
+            lines.append(f"File {k} of {len(chunks)}: family members {start} to {start + len(chunk) - 1}")
+        lines.append("")
+        for n, p in enumerate(chunk, start):
+            lines += person_lines(village, p, n, revived) + [""]
+        start += len(chunk)
+        texts.append(NEWLINE.join(lines) + NEWLINE)
+    return texts
+
+
+# ---------------------------------------------------------------------------------------------- the files
+def _write_file(path: Path, text: str) -> None:
+    with open(lp.long_path(path), "wb") as f:
+        f.write(text.encode("utf-8"))
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def publish(paths: list[Path], texts: list[str]) -> None:
+    """Every file written to its .tmp first, then each moved over its old one. Any failure removes every temporary
+    file and raises: nothing half-written is ever left in the folder."""
+    temporaries = [path.with_name(path.name + ".tmp") for path in paths]
+    try:
+        for temporary, text in zip(temporaries, texts):
+            _write_file(temporary, text)
+        for temporary, path in zip(temporaries, paths):
+            os.replace(lp.long_path(temporary), lp.long_path(path))
+    except BaseException:
+        for temporary in temporaries:
+            try:
+                lp.long_path(temporary).unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
+
+def write_roster(folder: Path, slot: int, when: datetime | None = None,
+                 village: gen.Village | None = None) -> Written:
+    """Write the slot's Family Roster (and only it). ``village``: the family already read (the Family Tree Maker's),
+    else it is read from the save. Raises vf1_genealogy.GenealogyError when the save cannot be read and OSError when
+    a file cannot be written; then the roster already there is left as it was."""
+    folder = Path(folder)
+    if village is None:
+        village = gen.load_village(folder, gen.GAME, slot)
+    texts = roster_texts(village, revived_ids(folder, slot, village), when or datetime.now())
+    target = roster_folder(folder, slot)
+    lp.long_path(target).mkdir(parents=True, exist_ok=True)
+    paths = [roster_path(folder, slot, k) for k in range(1, len(texts) + 1)]
+    publish(paths, texts)
+    removed = []
+    for old in lp.iterdir(target):
+        m = _NUMBERED.match(old.name)
+        if m and int(m.group(1)) > len(paths):
+            try:
+                lp.long_path(old).unlink()
+                removed.append(old)
+            except OSError:
+                pass
+    known = village.known()
+    return Written(folder, slot, village.tribe, paths, len(known), sum(1 for p in known if p.alive), removed)
+
+
+def describe(written: Written) -> str:
+    """The Run Log's words for one write (English, as the log is)."""
+    family = written.family or "(no name)"
+    more = f" (and {len(written.paths) - 1} more files beside it)" if len(written.paths) > 1 else ""
+    gone = f"; {len(written.removed)} older roster files deleted" if written.removed else ""
+    return (f"Write Family Roster: {family} (Save {written.slot}): {written.people} family members "
+            f"({written.living} living) written to {lp.shown_path(written.paths[0])}{more}{gone}.")

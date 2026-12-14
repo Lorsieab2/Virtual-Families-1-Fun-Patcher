@@ -1,0 +1,779 @@
+Virtual Families 1 Family Roster
+Family: Lorsieab2 (Save 1)
+Written: 2026-12-14 09:30:00
+Family members: 43 (8 living)
+
+Family member 1
+  Name: Soonie
+  Generation: I
+  Age: unknown
+  Sex: Female
+  Alive: no (died)
+  Head: 33
+  Body: 37
+  Career: Rocket Scientist
+  Dislikes: computers
+  Spouse: Gregor
+    Head: 34
+    Body: 18
+  Revived: no
+
+Family member 2
+  Name: Gregor
+  Generation: I
+  Age: unknown
+  Sex: Male
+  Alive: no (died)
+  Head: 34
+  Body: 18
+  Career: Journalist
+  Likes: rocks
+  Dislikes: crowds
+  Spouse: Soonie
+    Head: 33
+    Body: 37
+  Revived: no
+
+Family member 3
+  Name: Franco
+  Generation: II
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 32
+  Body: 20
+  Likes: pizza
+  Dislikes: running, stories
+  Parents:
+    Father: Gregor
+      Head: 34
+      Body: 18
+    Mother: Soonie
+      Head: 33
+      Body: 37
+  Revived: no
+
+Family member 4
+  Name: Basilia
+  Generation: II
+  Age: unknown
+  Sex: Female
+  Alive: no (no longer in the house)
+  Head: 33
+  Body: 3
+  Likes: pinball, eating
+  Dislikes: rice
+  Parents:
+    Father: Gregor
+      Head: 34
+      Body: 18
+    Mother: Soonie
+      Head: 33
+      Body: 37
+  Revived: no
+
+Family member 5
+  Name: Metro
+  Generation: II
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 33
+  Body: 34
+  Likes: crab meat
+  Parents:
+    Father: Gregor
+      Head: 34
+      Body: 18
+    Mother: Soonie
+      Head: 33
+      Body: 37
+  Revived: no
+
+Family member 6
+  Name: Maestro
+  Generation: II
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 33
+  Body: 45
+  Likes: TV
+  Parents:
+    Father: Gregor
+      Head: 34
+      Body: 18
+    Mother: Soonie
+      Head: 33
+      Body: 37
+  Revived: no
+
+Family member 7
+  Name: Marcetto
+  Generation: II
+  Age: unknown
+  Sex: Male
+  Alive: no (died)
+  Head: 17
+  Body: 43
+  Likes: dancing
+  Spouse: Katiana
+    Head: 28
+    Body: 37
+  Parents:
+    Father: Gregor
+      Head: 34
+      Body: 18
+    Mother: Soonie
+      Head: 33
+      Body: 37
+  Revived: no
+
+Family member 8
+  Name: Hiro
+  Generation: II
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 17
+  Body: 43
+  Likes: dancing
+  Parents:
+    Father: Gregor
+      Head: 34
+      Body: 18
+    Mother: Soonie
+      Head: 33
+      Body: 37
+  Revived: no
+
+Family member 9
+  Name: Katiana
+  Generation: II
+  Age: unknown
+  Sex: Female
+  Alive: no (died)
+  Head: 28
+  Body: 37
+  Career: Math Tutor
+  Likes: bathing
+  Dislikes: TV
+  Spouse: Marcetto
+    Head: 17
+    Body: 43
+  Revived: no
+
+Family member 10
+  Name: Lilette
+  Generation: III
+  Age: unknown
+  Sex: Female
+  Alive: no (no longer in the house)
+  Head: 22
+  Body: 6
+  Likes: rice
+  Dislikes: soup
+  Parents:
+    Father: Marcetto
+      Head: 17
+      Body: 43
+    Mother: Katiana
+      Head: 28
+      Body: 37
+  Revived: no
+
+Family member 11
+  Name: Pennania
+  Generation: III
+  Age: unknown
+  Sex: Female
+  Alive: no (died)
+  Head: 22
+  Body: 25
+  Spouse: Akone
+    Head: 1
+    Body: 32
+  Parents:
+    Father: Marcetto
+      Head: 17
+      Body: 43
+    Mother: Katiana
+      Head: 28
+      Body: 37
+  Revived: no
+
+Family member 12
+  Name: Francetto
+  Generation: III
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 21
+  Body: 9
+  Dislikes: wind
+  Parents:
+    Father: Marcetto
+      Head: 17
+      Body: 43
+    Mother: Katiana
+      Head: 28
+      Body: 37
+  Revived: no
+
+Family member 13
+  Name: Kel
+  Generation: III
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 21
+  Body: 9
+  Dislikes: wind
+  Parents:
+    Father: Marcetto
+      Head: 17
+      Body: 43
+    Mother: Katiana
+      Head: 28
+      Body: 37
+  Revived: no
+
+Family member 14
+  Name: Stephor
+  Generation: III
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 23
+  Body: 39
+  Likes: flowers
+  Dislikes: fixing
+  Parents:
+    Father: Marcetto
+      Head: 17
+      Body: 43
+    Mother: Katiana
+      Head: 28
+      Body: 37
+  Revived: no
+
+Family member 15
+  Name: Comet
+  Generation: III
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 23
+  Body: 39
+  Likes: flowers
+  Dislikes: fixing
+  Parents:
+    Father: Marcetto
+      Head: 17
+      Body: 43
+    Mother: Katiana
+      Head: 28
+      Body: 37
+  Revived: no
+
+Family member 16
+  Name: Akone
+  Generation: III
+  Age: unknown
+  Sex: Male
+  Alive: no (died)
+  Head: 1
+  Body: 32
+  Career: Toaster Repairer
+  Likes: grass
+  Spouse: Pennania
+    Head: 22
+    Body: 25
+  Revived: no
+
+Family member 17
+  Name: Caretta
+  Generation: IV
+  Age: unknown
+  Sex: Female
+  Alive: no (no longer in the house)
+  Head: 11
+  Body: 24
+  Likes: vegetables
+  Parents:
+    Father: Akone
+      Head: 1
+      Body: 32
+    Mother: Pennania
+      Head: 22
+      Body: 25
+  Revived: no
+
+Family member 18
+  Name: Rio
+  Generation: IV
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 12
+  Body: 14
+  Dislikes: toys
+  Parents:
+    Father: Akone
+      Head: 1
+      Body: 32
+    Mother: Pennania
+      Head: 22
+      Body: 25
+  Revived: no
+
+Family member 19
+  Name: Margania
+  Generation: IV
+  Age: unknown
+  Sex: Female
+  Alive: no (no longer in the house)
+  Head: 12
+  Body: 23
+  Likes: dirt
+  Parents:
+    Father: Akone
+      Head: 1
+      Body: 32
+    Mother: Pennania
+      Head: 22
+      Body: 25
+  Revived: no
+
+Family member 20
+  Name: Lilania
+  Generation: IV
+  Age: unknown
+  Sex: Female
+  Alive: no (died)
+  Head: 10
+  Body: 20
+  Likes: exercising
+  Spouse: Bingur
+    Head: 5
+    Body: 12
+  Parents:
+    Father: Akone
+      Head: 1
+      Body: 32
+    Mother: Pennania
+      Head: 22
+      Body: 25
+  Revived: no
+
+Family member 21
+  Name: Dora
+  Generation: IV
+  Age: unknown
+  Sex: Female
+  Alive: no (no longer in the house)
+  Head: 11
+  Body: 1
+  Likes: burgers
+  Dislikes: insects, flowers
+  Parents:
+    Father: Akone
+      Head: 1
+      Body: 32
+    Mother: Pennania
+      Head: 22
+      Body: 25
+  Revived: no
+
+Family member 22
+  Name: Puma
+  Generation: IV
+  Age: unknown
+  Sex: Female
+  Alive: no (no longer in the house)
+  Head: 11
+  Body: 1
+  Likes: burgers
+  Dislikes: insects, flowers
+  Parents:
+    Father: Akone
+      Head: 1
+      Body: 32
+    Mother: Pennania
+      Head: 22
+      Body: 25
+  Revived: no
+
+Family member 23
+  Name: Bingur
+  Generation: IV
+  Age: unknown
+  Sex: Male
+  Alive: no (died)
+  Head: 5
+  Body: 12
+  Career: Vitamin Inventor
+  Spouse: Lilania
+    Head: 10
+    Body: 20
+  Revived: no
+
+Family member 24
+  Name: Lucila
+  Generation: V
+  Age: unknown
+  Sex: Female
+  Alive: no (died)
+  Head: 33
+  Body: 24
+  Spouse: Brunolo 
+    Head: 18
+    Body: 24
+  Parents:
+    Father: Bingur
+      Head: 5
+      Body: 12
+    Mother: Lilania
+      Head: 10
+      Body: 20
+  Revived: no
+
+Family member 25
+  Name: Pam
+  Generation: V
+  Age: unknown
+  Sex: Female
+  Alive: no (no longer in the house)
+  Head: 33
+  Body: 24
+  Parents:
+    Father: Bingur
+      Head: 5
+      Body: 12
+    Mother: Lilania
+      Head: 10
+      Body: 20
+  Revived: no
+
+Family member 26
+  Name: Pop
+  Generation: V
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 8
+  Body: 3
+  Likes: peanut butter
+  Parents:
+    Father: Bingur
+      Head: 5
+      Body: 12
+    Mother: Lilania
+      Head: 10
+      Body: 20
+  Revived: no
+
+Family member 27
+  Name: Arrow
+  Generation: V
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 8
+  Body: 3
+  Likes: peanut butter
+  Parents:
+    Father: Bingur
+      Head: 5
+      Body: 12
+    Mother: Lilania
+      Head: 10
+      Body: 20
+  Revived: no
+
+Family member 28
+  Name: Tor
+  Generation: V
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 6
+  Body: 6
+  Parents:
+    Father: Bingur
+      Head: 5
+      Body: 12
+    Mother: Lilania
+      Head: 10
+      Body: 20
+  Revived: no
+
+Family member 29
+  Name: Paulolo
+  Generation: V
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 7
+  Body: 20
+  Likes: playing
+  Parents:
+    Father: Bingur
+      Head: 5
+      Body: 12
+    Mother: Lilania
+      Head: 10
+      Body: 20
+  Revived: no
+
+Family member 30
+  Name: Brunolo 
+  Generation: V
+  Age: unknown
+  Sex: Male
+  Alive: no (died)
+  Head: 18
+  Body: 24
+  Career: Cocktail Inventor
+  Likes: stars
+  Dislikes: resting
+  Spouse: Lucila
+    Head: 33
+    Body: 24
+  Revived: no
+
+Family member 31
+  Name: Bengono
+  Generation: VI
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 24
+  Body: 38
+  Parents:
+    Father: Brunolo 
+      Head: 18
+      Body: 24
+    Mother: Lucila
+      Head: 33
+      Body: 24
+  Revived: no
+
+Family member 32
+  Name: Atlas
+  Generation: VI
+  Age: unknown
+  Sex: Female
+  Alive: no (no longer in the house)
+  Head: 25
+  Body: 2
+  Parents:
+    Father: Brunolo 
+      Head: 18
+      Body: 24
+    Mother: Lucila
+      Head: 33
+      Body: 24
+  Revived: no
+
+Family member 33
+  Name: Francico
+  Generation: VI
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 24
+  Body: 15
+  Likes: resting
+  Dislikes: bathing
+  Parents:
+    Father: Brunolo 
+      Head: 18
+      Body: 24
+    Mother: Lucila
+      Head: 33
+      Body: 24
+  Revived: no
+
+Family member 34
+  Name: Bono
+  Generation: VI
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 25
+  Body: 33
+  Dislikes: TV
+  Parents:
+    Father: Brunolo 
+      Head: 18
+      Body: 24
+    Mother: Lucila
+      Head: 33
+      Body: 24
+  Revived: no
+
+Family member 35
+  Name: Logi
+  Generation: VI
+  Age: unknown
+  Sex: Male
+  Alive: no (no longer in the house)
+  Head: 25
+  Body: 8
+  Likes: burgers
+  Parents:
+    Father: Brunolo 
+      Head: 18
+      Body: 24
+    Mother: Lucila
+      Head: 33
+      Body: 24
+  Revived: no
+
+Family member 36
+  Name: Vesta
+  Generation: VI
+  Age: 41
+  Sex: Female
+  Alive: yes
+  Head: 24
+  Body: 22
+  Career: Film Processor, Master
+  Dislikes: lifting
+  Spouse: Bengor
+    Head: 29
+    Body: 26
+  Parents:
+    Father: Brunolo 
+      Head: 18
+      Body: 24
+    Mother: Lucila
+      Head: 33
+      Body: 24
+  Revived: no
+
+Family member 37
+  Name: Bengor
+  Generation: VI
+  Age: 41
+  Sex: Male
+  Alive: yes
+  Head: 29
+  Body: 26
+  Skin tone: Light golden
+  Career: Silverware Polisher, Master
+  Spouse: Vesta
+    Head: 24
+    Body: 22
+  Revived: no
+
+Family member 38
+  Name: Input
+  Generation: VII
+  Age: 19
+  Sex: Male
+  Alive: yes
+  Left home: yes
+  Head: 26
+  Body: 40
+  Parents:
+    Father: Bengor
+      Head: 29
+      Body: 26
+    Mother: Vesta
+      Head: 24
+      Body: 22
+  Revived: no
+
+Family member 39
+  Name: Dico
+  Generation: VII
+  Age: 20
+  Sex: Male
+  Alive: yes
+  Left home: yes
+  Head: 26
+  Body: 8
+  Skin tone: Default/Base Game
+  Likes: combing hair, laundry
+  Parents:
+    Father: Bengor
+      Head: 29
+      Body: 26
+    Mother: Vesta
+      Head: 24
+      Body: 22
+  Revived: no
+
+Family member 40
+  Name: Pennella
+  Generation: VII
+  Age: 16
+  Sex: Female
+  Alive: yes
+  Head: 26
+  Body: 8
+  Skin tone: Deep brown
+  Likes: clouds
+  Parents:
+    Father: Bengor
+      Head: 29
+      Body: 26
+    Mother: Vesta
+      Head: 24
+      Body: 22
+  Revived: yes
+
+Family member 41
+  Name: Tilde
+  Generation: VII
+  Age: 8
+  Sex: Female
+  Alive: yes
+  Head: 25
+  Body: 20
+  Parents:
+    Father: Bengor
+      Head: 29
+      Body: 26
+    Mother: Vesta
+      Head: 24
+      Body: 22
+  Revived: no
+
+Family member 42
+  Name: Fabiana
+  Generation: VII
+  Age: 8
+  Sex: Female
+  Alive: yes
+  Head: 25
+  Body: 20
+  Parents:
+    Father: Bengor
+      Head: 29
+      Body: 26
+    Mother: Vesta
+      Head: 24
+      Body: 22
+  Revived: no
+
+Family member 43
+  Name: Francone
+  Generation: VII
+  Age: 3
+  Sex: Male
+  Alive: yes
+  Head: 26
+  Body: 9
+  Likes: quiet
+  Parents:
+    Father: Bengor
+      Head: 29
+      Body: 26
+    Mother: Vesta
+      Head: 24
+      Body: 22
+  Revived: no
+
