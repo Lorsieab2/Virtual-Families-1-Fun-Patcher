@@ -148,72 +148,8 @@ def test_each_part_is_an_ordinary_zip_with_the_patcher_zips_paths_and_the_same_l
         assert (extracted / rel).read_bytes() == path.read_bytes()
 
 
-def _patcher_zip(path: Path, prefix: str, members: dict[str, bytes]) -> Path:
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr(prefix + "manifest.json", b"{}")
-        for rel, data in members.items():
-            z.writestr(prefix + rel, data)
-    return path
-
-
-def _split(tmp_path, monkeypatch):
-    two = _art(tmp_path, 2, {"a.png": 300})
-    four = _art(tmp_path, 4, {"a.png": 5000, "b.png": 4000, "c.png": 3000})
-    sizes = _sizes(four)
-    listing = "hd_art/4x/listing.json"
-    monkeypatch.setattr(hz, "GATE", _bound({listing: sizes[listing], "hd_art/4x/a.png": 5000}) + 1)
-    plan = hz.plan({}, sizes, STEM, "vf1")
-    out = tmp_path / "out"
-    records = hz.write(plan, four, out)
-    patcher = _patcher_zip(out / f"{STEM}.zip", "top/files/", {r: p.read_bytes() for r, p in two.items()})
-    return patcher, records, out, four
-
-
-def test_the_smoke_check_passes_parts_that_together_are_the_listing(tmp_path, monkeypatch):
-    patcher, records, out, _four = _split(tmp_path, monkeypatch)
-    summary = hz.verify(patcher, "top/files/", records, out)
-    assert summary == {2: {"inside": 1, "zips": []}, 4: {"inside": 0, "zips": [r["name"] for r in records]}}
-
-
-def test_the_smoke_check_refuses_a_part_member_outside_the_listing(tmp_path, monkeypatch):
-    patcher, records, out, _four = _split(tmp_path, monkeypatch)
-    path = out / records[0]["name"]
-    with zipfile.ZipFile(path, "a") as z:
-        z.writestr("hd_art/4x/stray.png", b"not in the listing")
-    data = path.read_bytes()
-    records[0]["size"], records[0]["sha256"] = len(data), hashlib.sha256(data).hexdigest()
-    records[0]["files"]["hd_art/4x/stray.png"] = {"size": 18, "sha256": hashlib.sha256(b"not in the listing").hexdigest()}
-    with pytest.raises(hz.HdArtZipError, match="stray.png"):
-        hz.verify(patcher, "top/files/", records, out)
-
-
-def test_the_smoke_check_refuses_overlap_and_a_missing_file(tmp_path, monkeypatch):
-    patcher, records, out, four = _split(tmp_path, monkeypatch)
-    with zipfile.ZipFile(patcher, "a") as z:                            # a 4x file both inside and in a part
-        z.writestr("top/files/hd_art/4x/a.png", four["hd_art/4x/a.png"].read_bytes())
-    with pytest.raises(hz.HdArtZipError, match="a.png"):
-        hz.verify(patcher, "top/files/", records, out)
-    patcher, records, out, four = _split(tmp_path / "again", monkeypatch)
-    with pytest.raises(hz.HdArtZipError, match="b.png|c.png"):          # a part left out: the listing is short
-        hz.verify(patcher, "top/files/", [r for r in records if "hd_art/4x/a.png" in r["files"]], out)
-
-
-def test_the_smoke_check_refuses_a_part_that_is_not_the_one_the_manifest_lists(tmp_path, monkeypatch):
-    patcher, records, out, _four = _split(tmp_path, monkeypatch)
-    records[1]["sha256"] = "0" * 64
-    with pytest.raises(hz.HdArtZipError, match=records[1]["name"]):
-        hz.verify(patcher, "top/files/", records, out)
-
-
-def test_the_smoke_check_refuses_any_zip_at_the_gate(tmp_path, monkeypatch):
-    patcher, records, out, _four = _split(tmp_path, monkeypatch)
-    monkeypatch.setattr(hz, "GATE", patcher.stat().st_size)
-    with pytest.raises(hz.HdArtZipError, match="gate"):
-        hz.verify(patcher, "top/files/", records, out)
-
-
 def test_the_release_notes_say_download_every_part_and_extract_all(tmp_path, monkeypatch):
-    _patcher, records, _out, _four = _split(tmp_path, monkeypatch)
+    records = [{"name": f"{STEM}-HD-Art-vf1-4x-part-{n}-of-3.zip", "scale": 4} for n in (1, 2, 3)]
     text = hz.notes(records, "the patcher folder name")
     assert "download every part for 4x and extract all into the patcher folder" in text
     for record in records:

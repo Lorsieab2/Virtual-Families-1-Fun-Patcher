@@ -1400,9 +1400,11 @@ def hd_art_missing(scale: int, folder: Path | None = None, hash_files: bool = Tr
 
 
 def hd_art_not_downloaded(scale: int, names: list[str]) -> str:
-    """The Run Log's line for art not all in: HD_ART_NOT_DOWNLOADED and that HD stays off."""
+    """The Run Log's line for art not all in: HD_ART_NOT_DOWNLOADED and that HD stays off until the scale's zip is
+    extracted, or every part of it (as the README says it)."""
+    until = "every part is" if len(names) > 1 else "it is"
     return ("HD Graphics: " + HD_ART_NOT_DOWNLOADED.format(scale=scale, parts=", ".join(names))
-            + ". HD Graphics stays off until every part is extracted into the patcher folder.")
+            + f". HD Graphics stays off until {until} extracted into the patcher folder.")
 
 
 def _package_hd_art():

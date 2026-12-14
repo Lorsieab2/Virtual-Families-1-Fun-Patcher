@@ -48,9 +48,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "patcher"))
-sys.path.insert(0, str(ROOT / "src"))     # package_hd_art, for hd_art_zips
 import vf1_patcher  # noqa: E402
+sys.path.insert(0, str(ROOT / "src"))     # package_hd_art, the listing format, for verify_hd_art_zips
 import hd_art_zips  # noqa: E402
+import verify_hd_art_zips  # noqa: E402
 
 TRANSPARENCY_LOG = ROOT / "release" / "Transparency Log.txt"
 
@@ -279,11 +280,12 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
             z.writestr(f"{top}/{name}", data)
         for name in plan["inside"]:   # PNGs are compressed already: stored, read from disk one at a time
             z.write(art_files[name], prefix + name, compress_type=_art_compression(name))
-    # The smoke check: every zip under the gate, each HD art zip the one manifest.json lists, and the zips together
-    # the listings' files exactly. A release that fails it is removed, never left looking finished.
+    # The smoke check (tools/verify_hd_art_zips.py, which reads the zips themselves, never the plan): every zip under
+    # the gate, each HD art zip the one manifest.json lists, and the zips together the listings' files exactly. A
+    # release that fails it is removed, never left looking finished.
     try:
-        hd_art_zips.verify(out, prefix, records, out_dir)
-    except hd_art_zips.HdArtZipError as exc:
+        verify_hd_art_zips.verify_hd_art_zips(out, prefix, records, out_dir)
+    except (ValueError, KeyError, zipfile.BadZipFile) as exc:
         out.unlink()
         hd_art_zips.clear(out_dir, top)
         raise SystemExit(f"HD art: {exc}") from exc

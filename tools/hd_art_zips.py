@@ -13,17 +13,14 @@ would reach GATE does the build move scales out, the largest first, each into it
 * any zip at or over GATE is refused, the patcher zip included, and so is a file that cannot fit a part.
 
 There is no installer: the patcher's ready check finds every file the release manifest lists for the scale (size and
-SHA-256), and until they are all in, HD stays off and the patcher names the zips. The smoke check (verify) checks
-each zip against the release manifest's record of it, each zip's members against the listing, and that the zips and
-the patcher zip together hold the listing exactly, no file twice.
+SHA-256), and until they are all in, HD stays off and the patcher names the zips. The smoke check is not here: the
+release verifier reads the zips and their listing.json itself, so a mistake in this plan cannot pass its own check.
 
-Shared by the Virtual Families patchers byte for byte; it imports nothing patcher-specific but package_hd_art (the
-Virtual Villagers Fun Patcher's, byte for byte), for the files a listing names.
+Shared by the Virtual Families patchers byte for byte; it imports nothing patcher-specific.
 """
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 import zipfile
 from pathlib import Path
@@ -194,93 +191,6 @@ def check_size(path: Path) -> None:
     size = Path(path).stat().st_size
     if size >= _gate():
         raise HdArtZipError(f"{Path(path).name}: {size:,} bytes, at or over the gate of {_gate():,} bytes")
-
-
-def listing_files(listing: dict) -> tuple[set[str], set[str]]:
-    """(the files a listing names that every release ships: its PNGs, each part of a split picture; the files it may
-    ship besides: its big pictures' .dds), relative to its folder."""
-    import package_hd_art
-    pngs: set[str] = set()
-    for e in listing.get("pictures", []):
-        if "parts" in e:
-            pngs.update(p["file"] for p in e["parts"])
-        else:
-            pngs.add(e["file"])
-    dds = {package_hd_art.bc3_name(e) for e in listing.get("pictures", []) if package_hd_art.uses_bc3(e)}
-    return pngs, dds
-
-
-def verify(patcher_zip: Path, prefix: str, records: list[dict], folder: Path) -> dict:
-    """The smoke check of a release's HD art: every zip under the gate; each HD art zip in `folder` the one `records`
-    (the release manifest's) lists, its size, SHA-256 and each file's; each zip's members part of its scale's
-    listing, the same listing.json in every zip of a scale; and, for every scale, the zips' files and the patcher
-    zip's (under `prefix`, its hd_art/<k>x) together the listing's files exactly, none twice. Returns {scale:
-    {"inside": files in the patcher zip, "zips": [names]}}; raises HdArtZipError."""
-    check_size(patcher_zip)
-    places: dict[int, dict[str, list[str]]] = {}      # scale -> {file: [where it is]}
-    listings: dict[int, bytes] = {}
-    summary: dict[int, dict] = {}
-    with zipfile.ZipFile(patcher_zip) as z:
-        for name in z.namelist():
-            if not name.startswith(prefix) or name.endswith("/"):
-                continue
-            rel = name[len(prefix):]
-            scale = scale_of(rel)
-            if scale is None:
-                continue
-            summary.setdefault(scale, {"inside": 0, "zips": []})
-            if rel == f"hd_art/{scale}x/{LISTING}":
-                listings[scale] = z.read(name)
-                continue
-            places.setdefault(scale, {}).setdefault(rel, []).append(Path(patcher_zip).name)
-            summary[scale]["inside"] += 1
-    for record in records:
-        name, scale = record["name"], record["scale"]
-        path = Path(folder) / name
-        if not path.is_file():
-            raise HdArtZipError(f"{name}: missing beside {Path(patcher_zip).name}")
-        check_size(path)
-        if path.stat().st_size != record["size"] or _file_sha256(path) != record["sha256"]:
-            raise HdArtZipError(f"{name}: not the zip the release manifest lists (size or SHA-256)")
-        summary.setdefault(scale, {"inside": 0, "zips": []})["zips"].append(name)
-        listing_rel = f"hd_art/{scale}x/{LISTING}"
-        with zipfile.ZipFile(path) as z:
-            names = [n for n in z.namelist() if not n.endswith("/")]
-            if sorted(names) != sorted(record["files"]):
-                raise HdArtZipError(f"{name}: its files are not the ones the release manifest lists")
-            for member in names:
-                data = z.read(member)
-                if {"size": len(data), "sha256": _sha256(data)} != record["files"][member]:
-                    raise HdArtZipError(f"{name}: {member} is not the file the release manifest lists")
-                if scale_of(member) != scale:
-                    raise HdArtZipError(f"{name}: {member} is not {scale}x art")
-                if member == listing_rel:
-                    if listings.setdefault(scale, data) != data:
-                        raise HdArtZipError(f"{name}: its {LISTING} is not the one the other {scale}x zips carry")
-                    continue
-                places.setdefault(scale, {}).setdefault(member, []).append(name)
-            if listing_rel not in names:
-                raise HdArtZipError(f"{name}: has no {LISTING}")
-    for scale in sorted(set(places) | set(summary)):
-        if scale not in listings:
-            raise HdArtZipError(f"hd_art/{scale}x has no {LISTING}")
-        pngs, dds = listing_files(json.loads(listings[scale].decode("utf-8")))
-        base = f"hd_art/{scale}x/"
-        listed = {base + f for f in pngs}
-        allowed = listed | {base + f for f in dds}
-        found = places.get(scale, {})
-        stray = sorted(rel for rel in found if rel not in allowed)
-        if stray:
-            raise HdArtZipError(f"{scale}x: not in its {LISTING}: {', '.join(stray[:5])} "
-                                f"(in {', '.join(sorted({w for r in stray for w in found[r]}))})")
-        twice = sorted(rel for rel, where in found.items() if len(where) > 1)
-        if twice:
-            raise HdArtZipError(f"{scale}x: in more than one zip: " + ", ".join(
-                f"{rel} ({', '.join(found[rel])})" for rel in twice[:5]))
-        missing = sorted(listed - set(found))
-        if missing:
-            raise HdArtZipError(f"{scale}x: its {LISTING} names files no zip holds: {', '.join(missing[:5])}")
-    return {scale: summary[scale] for scale in sorted(summary)}
 
 
 def notes(records: list[dict], folder: str) -> str:

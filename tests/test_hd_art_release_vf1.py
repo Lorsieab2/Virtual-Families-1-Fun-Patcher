@@ -227,6 +227,33 @@ def test_hd_stays_off_and_the_run_log_names_the_parts(monkeypatch):
     assert vp.sharp_picture_hd_choice(args, None) == 2 and len(lines) == 2
 
 
+def test_a_scale_in_one_zip_names_that_zip_never_every_part(monkeypatch):
+    one = f"{TOP}-HD-Art-vf1-4x.zip"
+    monkeypatch.setattr(vp, "hd_art_missing", lambda scale, folder=None, hash_files=True: [one] if scale == 4 else [])
+    lines = []
+    assert vp.sharp_picture_hd_choice(Namespace(sharp_picture_hd=4, progress_callback=lines.append), None) == 0
+    assert lines == [f"HD Graphics: 4x HD Graphics (art not downloaded: {one}). HD Graphics stays off until it is "
+                     "extracted into the patcher folder."]
+    assert wt.T(gui.PICTURE_HD_NOT_DOWNLOADED, scale=4, parts=one) == f"4x HD Graphics (art not downloaded: {one})"
+
+
+def test_a_planner_bug_does_not_fool_the_smoke_check(release, tmp_path, monkeypatch):
+    """The smoke check reads the zips and the listing itself: a plan that leaves a file out of every part (and a
+    release manifest that agrees with the zips written from it) is still refused."""
+    build, gate = release
+    _over_4x(monkeypatch, gate)
+    real_plan = hz.plan
+
+    def buggy_plan(*args, **kwargs):
+        plan = real_plan(*args, **kwargs)
+        plan["zips"][-1]["members"].pop()
+        return plan
+    monkeypatch.setattr(hz, "plan", buggy_plan)
+    with pytest.raises(SystemExit, match="Images__c.png.png"):
+        build(tmp_path / "zip")
+    assert not list((tmp_path / "zip").glob("*.zip"))                  # nothing left looking released
+
+
 def test_in_the_repository_nothing_is_a_download(tmp_path):
     assert vp.hd_art_downloads() == []                                   # patcher/manifest.json: no parts
     assert vp.hd_art_missing(4) == [] and vp.hd_art_missing(2) == []
