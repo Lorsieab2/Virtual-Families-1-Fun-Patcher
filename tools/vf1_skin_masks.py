@@ -80,6 +80,8 @@ OUTLINE_MIN_SKIN = 10         # a cell with fewer opaque skin pixels than this h
 OUTLINE_WHITE_L, OUTLINE_WHITE_C = 0.80, 0.05     # heads: a near-white pixel (an eye's white or its rim) never
 OUTLINE_LIP_HUES, OUTLINE_LIP_C = (330.0, 49.0), 0.06   # heads: a red to pink one (the lips) never
 OUTLINE_BROW_DARK = 0.25      # heads: one this much darker than the cell's skin middle (a brow or lash) never
+OUTLINE_EYE_NEAR = 2          # heads: never an eye white (eye_whites), nor one this near a pixel the outline would
+                              # make eye_whites find (the outline's skin round an eye changes what it reads as the eye)
 
 
 def fnv1a64(data: bytes) -> int:
@@ -164,7 +166,9 @@ def outline_candidates(art, skin, cell_w: int, cell_h: int, head: bool, allowed=
     (its OUTLINE_LOW_PCT percentile) less OUTLINE_DARKER, and nearer (OKLab) to the colour of an opaque skin pixel
     within OUTLINE_REACH than to that of any other opaque pixel there (cloth, hair, an eye, the lips: the edge where
     the skin meets them is theirs).  On a head sheet an eye's near-white, the lips' red and a brow's dark are never
-    one.  The tests count these on the shipped masks (none may be left)."""
+    one, and neither is a pixel that would make skin_masks_from_descriptions.eye_whites() find an eye white it does
+    not find on the skin alone, nor one within OUTLINE_EYE_NEAR of such a white (_off_the_eyes): eyes are never
+    toned.  The tests count these on the shipped masks (none may be left)."""
     import numpy as np
     import skin_mask_rules as R
     alpha = art[..., 3]
@@ -221,7 +225,38 @@ def outline_candidates(art, skin, cell_w: int, cell_h: int, head: bool, allowed=
             to_other = np.where(inside & other[yy, xx], np.minimum(to_other, d), to_other)
     out = np.zeros_like(cand)
     out[ys, xs] = to_skin < to_other
+    if head and out.any():
+        out = _off_the_eyes(art, skin, out, cell_w, cell_h)
     return out
+
+
+def _off_the_eyes(art, skin, cand, cell_w: int, cell_h: int):
+    """`cand` without the pixels that would make eye_whites() find, in their head cell, an eye white it does not
+    find on `skin` alone (the pixel itself, or skin by an eye the added outline makes it read differently), nor any
+    within OUTLINE_EYE_NEAR of one; again until adding what is left finds none."""
+    import numpy as np
+    import skin_masks_from_descriptions as D
+    cand = cand.copy()
+    for r, c in sorted({(int(y) // cell_h, int(x) // cell_w) for y, x in zip(*np.nonzero(cand))}):
+        ys, xs = slice(r * cell_h, (r + 1) * cell_h), slice(c * cell_w, (c + 1) * cell_w)
+        a, s, more = art[ys, xs], skin[ys, xs], cand[ys, xs].copy()
+        before = D.eye_whites(a, s) & s
+        while more.any():
+            m = s | more
+            new = D.eye_whites(a, m) & m & ~before
+            if not new.any():
+                break
+            near = new.copy()
+            for _ in range(OUTLINE_EYE_NEAR):
+                grown = near.copy()
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        grown |= _shifted(near, dy, dx)
+                near = grown
+            drop = near & more
+            more &= ~(drop if drop.any() else more)
+        cand[ys, xs] = more
+    return cand
 
 
 def _shifted(m, dy: int, dx: int):

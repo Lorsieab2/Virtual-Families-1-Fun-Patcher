@@ -136,7 +136,7 @@ def untoned_outline(vanilla_dir, name):
 def test_no_skin_coloured_outline_pixel_is_left_untoned(vanilla_dir, name):
     """No part see-through pixel that touches the toned skin and has the skin's colour (outline_candidates: the
     skin's hue, no darker than its darkest shading, nearer the skin's colours round it than any other's) is left out
-    of a shipped mask.  The masks before 2026-12-13 left 31,450 in all after the outline's every pass
+    of a shipped mask.  The masks before 2026-12-13 left 31,404 in all after the outline's every pass
     (highrez_bodies_final2 alone 2,760)."""
     left = untoned_outline(vanilla_dir, name)
     ys, xs = np.nonzero(left)
@@ -312,3 +312,83 @@ def test_the_portrait_bodies_keep_their_old_average_colour(vanilla_dir, row, ton
         mine = [i for i in skin.colours if (i % w) // cell == person and i not in skin.outline]
         now = np.mean([toned[i] for i in mine], 0)
         assert np.abs(now - np.array(old)).max() <= 0.006, (person, tuple(np.round(now, 2)), old)
+
+
+# ---- vf1skin.dll keeps a mask at 2 bits a pixel ----------------------------------------------------------------------
+# The masks share the game's 32-bit address space with the HD renderer's art, so vf1skin.cpp's PackMask keeps an 8-bit
+# mask of only 0, MASK_OUTLINE and 255 at 2 bits a pixel (the leftmost in the top two bits; MaskCodes: 0 not skin,
+# 1 the outline, 2 skin) and MaskValue gives back the same 8-bit value; any other mask stays at 8 bits.  The files and
+# vf1_skin_art keep the 8-bit meaning; these are the DLL's packing and lookup, in numpy.
+CODES = (0, 254, 255, 255)
+
+
+def _pack(values, w: int, h: int):
+    """vf1skin.cpp PackMask: (packed rows, stride) of an 8-bit mask (`values`: h x w), or None when it holds a value
+    other than 0, 254 and 255 (it stays at 8 bits)."""
+    v = np.asarray(values, np.uint8).reshape(h, w)
+    if not np.isin(v, (0, 254, 255)).all():
+        return None
+    stride = (w * 2 + 7) // 8
+    codes = np.zeros((h, stride * 4), np.uint8)
+    codes[:, :w] = np.where(v == 255, 2, np.where(v == 254, 1, 0))
+    c = codes.reshape(h, stride, 4)
+    return (c[..., 0] << 6 | c[..., 1] << 4 | c[..., 2] << 2 | c[..., 3]).astype(np.uint8), stride
+
+
+def _unpack(packed, w: int):
+    """vf1skin.cpp MaskValue on a packed mask, every pixel: MaskCodes[(row[x >> 2] >> (6 - 2 * (x & 3))) & 3]."""
+    x = np.arange(w)
+    return np.asarray(CODES, np.uint8)[(packed[:, x >> 2] >> (6 - 2 * (x & 3))) & 3]
+
+
+def test_a_mask_packs_to_2_bits_and_reads_back_the_same():
+    v = np.array([[255, 254, 0, 255, 0, 0, 254], [0, 0, 0, 0, 255, 255, 255]], np.uint8)   # 7 wide: a part byte
+    packed, stride = _pack(v, 7, 2)
+    assert stride == 2 and packed.tolist() == [[0b10010010, 0b00000100], [0, 0b10101000]]
+    assert (_unpack(packed, 7) == v).all()
+    assert _pack(np.array([[255, 128]], np.uint8), 2, 1) is None                  # a value between: stays 8 bits
+    assert _pack(np.zeros((3, 5), np.uint8), 5, 3)[0].sum() == 0
+
+
+def test_the_dll_packs_and_reads_its_masks_as_these_do():
+    cpp = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
+    assert "static const unsigned MaskCodes[4] = { 0, SkinOutline, 255, 255 };" in cpp
+    assert "if (mask[i] && mask[i] != SkinOutline && mask[i] != 255) return mask;" in cpp
+    assert "const unsigned code = row[x] == 255 ? 2u : row[x] == SkinOutline ? 1u : 0u;" in cpp
+    assert "out[x >> 2] |= (unsigned char)(code << (6 - 2 * (x & 3)));" in cpp
+    assert "const unsigned stride = (w * 2 + 7) / 8;" in cpp
+    assert "if (depth == 8) result = PackMask(result, w, h, strideOut, depthOut);" in cpp
+    assert "if (s.depth == 2) return MaskCodes[(row[x >> 2] >> (6 - 2 * (x & 3))) & 3];" in cpp
+
+
+def test_every_shipped_mask_packs_exactly_to_a_quarter():
+    """Every shipped mask holds only 0, 254 and 255, so the DLL packs it, and every pixel reads back as it is."""
+    eight = packed_total = 0
+    for name, *_rest in M.SHEETS:
+        v = _values(name)
+        h, w = v.shape
+        packed, stride = _pack(v, w, h)
+        assert (_unpack(packed, w) == v).all(), name
+        eight += w * h
+        packed_total += stride * h
+    assert eight == 62_429_688 and packed_total == 15_621_232
+
+
+@pytest.mark.parametrize("name", [s[0] for s in M.SHEETS])
+def test_the_2_bit_mask_tones_every_row_as_the_8_bit_one(vanilla_dir, name):
+    """Every row of the sheet, Porcelain, Copper and Ebony: the recolour on the packed mask's lookups is the recolour
+    on the 8-bit mask, pixel for pixel."""
+    import vf1_skin_art as A
+    art, _mask = _load(vanilla_dir, name)
+    w, h, rows = A.read_mask((MASKS / name).read_bytes())
+    packed, _stride = _pack(np.frombuffer(b"".join(rows), np.uint8), w, h)
+    unpacked = [bytes(r) for r in _unpack(packed, w)]
+    nrows = next(n for sheet, _i, _p, n in M.SHEETS if sheet == name)
+    ch, columns, people = h // nrows, A.COLUMNS[name], A.PEOPLE_ACROSS[name]
+    lips = name in A.LIP_SHEETS
+    sheet = A.pi.Image(art.shape[1], art.shape[0], bytearray(np.ascontiguousarray(art).tobytes()))
+    for row in range(nrows):
+        _b, eight = A.band_of(sheet, rows, row * ch, ch, columns, people, lips=lips)
+        _b, two = A.band_of(sheet, unpacked, row * ch, ch, columns, people, lips=lips)
+        for tone in (1, 5, 10):
+            assert two.toned(tone) == eight.toned(tone), (name, row, tone)

@@ -544,8 +544,11 @@ hue of the cell's opaque skin (within 40 degrees, chroma 0.02 or more), no darke
 0.05 (the recolour's reach: the dark drawn outline stays as it is), and nearer (OKLab) to an opaque skin pixel within
 3 pixels than to any other opaque pixel there (cloth, hair, an eye, the lips). On a head sheet an eye's near-white
 (L 0.80 or more, chroma under 0.05), the lips' red to pink (hue 330 to 49 degrees, chroma 0.06 or more), a brow's dark
-(0.25 under the cell's skin middle) and a stock eye-white pixel the BOTH EYES ALIKE list put back never are. It runs
-again until no such pixel is left, so a two-pixel outline is skin as far as it keeps the skin's colour, and it only
+(0.25 under the cell's skin middle) and a stock eye-white pixel the BOTH EYES ALIKE list put back never are; nor is a
+pixel that would make `eye_whites` find an eye white it does not find on the skin alone, or one within 2 pixels of
+such a white (`_off_the_eyes`, 2026-12-13: with the first outline `eye_whites` found 91 toned eye-white pixels, some
+of the outline itself, some skin by an eye that the outline beside it made it read differently; 46 outline pixels
+are left out now and it finds none). It runs again until no such pixel is left, so a two-pixel outline is skin as far as it keeps the skin's colour, and it only
 adds whole pixels. Tests: `tests/test_skin_mask_outline.py` (no such pixel is left on any shipped mask; the dress's
 arm is toned; the portrait bodies keep their old average colour).
 
@@ -557,16 +560,18 @@ its share is 255) but never counted in its person's percentiles and middle (`vf1
 `Counted`, `SkinOutline` in `skin_tables.h`). On a head sheet the lips are found, and their cheek taken, as on a mask
 without the outline (an outline pixel is not skin to them: `Band`'s lips, vf1skin.cpp `Lips`; counted as skin there,
 it moved up to 11 lip pixels of a head row). Each person's counted skin is exactly what it was, so every row of every
-sheet tones its old skin and lips exactly as before (checked on all 586 rows the outline touches, Porcelain, Copper
+sheet tones its old skin and lips exactly as before (checked on all 581 rows the outline touches, Porcelain, Copper
 and Ebony: no pixel moves). An earlier try, leaving out every body pixel the art draws under alpha 128, still moved 47
 rows 1.1 to 2.9 levels (the outline pixels drawn at 128 or more, and every head sheet's).
 
-On the workbench of 2026-12-13 it adds 31,450 outline pixels to the 1,891,219 skin pixels of the 14 masks (none
+On the workbench of 2026-12-13 it adds 31,404 outline pixels to the 1,891,219 skin pixels of the 14 masks (none
 removed): female bodies 7,892, female actions 5,773, female sitting 4,284, male bodies 3,834, the portrait bodies
-(highrez_bodies_final2) 2,760, male actions 2,286, male sitting 1,565, male heads 1,082 and 559, female heads 663 and
-610, big heads 105 and 36, carrying.png 1. The 14 masks went from 530,109 bytes (1-bit) to 671,265 (8-bit;
-female_bodies00.png, the largest, 140,417 to 169,472); vf1skin.dll keeps a mask a byte a pixel in memory, about 60 MB
-for all 14 (7.4 MB at 1 bit).
+(highrez_bodies_final2) 2,760, male actions 2,286, male sitting 1,565, male heads 1,061 and 543, female heads 662 and
+609, big heads 101 and 33, carrying.png 1. The 14 masks went from 530,109 bytes (1-bit) to 671,185 (8-bit;
+female_bodies00.png, the largest, 140,417 to 169,472). In memory vf1skin.dll keeps each at 2 bits a pixel (PackMask: 0
+not skin, 1 the outline, 2 skin; MaskValue gives back the 8-bit value; a mask holding any other value stays at 8 bits):
+15,621,232 bytes for all 14, where a byte a pixel took 62,429,688 (the 32-bit game shares its address space with the
+HD renderer's art; the 1-bit masks took 7.8 MB).
 
 ## Steps and commands, in order
 

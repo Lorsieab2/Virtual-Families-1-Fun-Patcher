@@ -58,7 +58,8 @@
 // min(255, ceil(mask * 255 / its own alpha)) / 255 of the tone over the game's own colour, and the row's percentiles
 // count only the pixels with a share of SkinSolidShare or more (the Virtual Villagers patcher's soft-edged cuts); a
 // 1-bit mask's skin is wholly toned. A pixel an 8-bit mask marks SkinOutline (the skin's see-through outline) is
-// toned but never counted (Counted).
+// toned but never counted (Counted). An 8-bit mask of only 0, SkinOutline and 255 is kept in memory at 2 bits a
+// pixel (PackMask).
 //
 // vf1fun.dll loads this DLL (while the SkinTones setting is on) after vf1kids, vf1logs and vf1revive, and calls
 // VF1Skin_Startup() once: setting -> verify every pin -> plan -> apply, all or nothing. VF1 has no ASLR. Every buffer
@@ -856,9 +857,35 @@ static unsigned long long Fnv(unsigned long long h, const unsigned char *p, unsi
     return (unsigned long long)hi << 32 | lo;
 }
 
+// An 8-bit mask that holds only 0, SkinOutline and 255 (every mask the patcher ships) is kept at 2 bits a pixel, the
+// leftmost in the top two bits: 0 not skin, 1 the outline, 2 skin (MaskCodes; MaskValue gives back the same 8-bit
+// value). The masks share the game's 32-bit address space with the HD renderer's art: the 14 take about 15 MB so, 60 MB
+// at a byte a pixel. Any other mask (a value between) stays at 8 bits, so every lookup is exact.
+static const unsigned MaskCodes[4] = { 0, SkinOutline, 255, 255 };
+
+static unsigned char *PackMask(unsigned char *mask, unsigned w, unsigned h, unsigned *strideOut, unsigned *depthOut) {
+    for (unsigned i = 0, n = w * h; i < n; ++i)
+        if (mask[i] && mask[i] != SkinOutline && mask[i] != 255) return mask;
+    const unsigned stride = (w * 2 + 7) / 8;
+    unsigned char *packed = (unsigned char *)VirtualAlloc(0, stride * h, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!packed) return mask;
+    for (unsigned y = 0; y < h; ++y) {                  // VirtualAlloc's pages start zeroed: 0 is not skin
+        const unsigned char *row = mask + y * w;
+        unsigned char *out = packed + y * stride;
+        for (unsigned x = 0; x < w; ++x) {
+            const unsigned code = row[x] == 255 ? 2u : row[x] == SkinOutline ? 1u : 0u;
+            out[x >> 2] |= (unsigned char)(code << (6 - 2 * (x & 3)));
+        }
+    }
+    VirtualFree(mask, 0, MEM_RELEASE);
+    *strideOut = stride;
+    *depthOut = 2;
+    return packed;
+}
+
 // The mask of sheet i, row after row, `stride` bytes a row: one bit a pixel (the leftmost in the top bit) when *depthOut
-// is 1, one byte a pixel (0..255) when it is 8. Returns 0 unless the sheet file is the one the mask was made from and
-// the mask is a 1-bit or 8-bit greyscale picture of its size.
+// is 1, two (PackMask) when it is 2, one byte a pixel (0..255) when it is 8. Returns 0 unless the sheet file is the one
+// the mask was made from and the mask is a 1-bit or 8-bit greyscale picture of its size.
 static unsigned char *LoadMask(const SkinSheetInfo &info, unsigned *strideOut, unsigned *depthOut) {
     wchar_t path[MAX_PATH];
     Append(path, MAX_PATH, GameFolder, L"Images\\", info.file);
@@ -939,6 +966,7 @@ static unsigned char *LoadMask(const SkinSheetInfo &info, unsigned *strideOut, u
             raw = 0;
             *strideOut = stride;
             *depthOut = depth;
+            if (depth == 8) result = PackMask(result, w, h, strideOut, depthOut);
         }
     }
     if (raw) VirtualFree(raw, 0, MEM_RELEASE);
@@ -960,9 +988,10 @@ static FreeSurfaceFn FreeSurface;
 enum { SHEET_UNREAD = 0, SHEET_READY = 1, SHEET_REFUSED = 2 };
 struct Sheet { int state; unsigned char *skin; unsigned stride, depth; };
 
-// A mask pixel's value, 0..255 (a 1-bit mask's skin is 255).
+// A mask pixel's value, 0..255 (a 1-bit mask's skin is 255; a packed one's, MaskCodes).
 static unsigned MaskValue(const Sheet &s, const unsigned char *row, int x) {
     if (s.depth == 8) return row[x];
+    if (s.depth == 2) return MaskCodes[(row[x >> 2] >> (6 - 2 * (x & 3))) & 3];
     return (row[x >> 3] >> (7 - (x & 7))) & 1 ? 255u : 0u;
 }
 
