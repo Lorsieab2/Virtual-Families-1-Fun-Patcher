@@ -1283,17 +1283,21 @@ def restore_backup(
 RESTORED = "Backup restored"
 
 
+def restored_slots(plan: RestorePlan) -> list[int]:
+    """The slots a restore changed: the one restored, or each slot (1 to 5) a file of a whole-folder restore names."""
+    changed = plan.replace + plan.add + plan.remove
+    return [plan.slot] if plan.slot is not None else sorted(
+        {owner for owner in (file_slot(p) for p in changed) if isinstance(owner, int) and 1 <= owner <= 5})
+
+
 def note_restore(plan: RestorePlan, before: BackupResult | None, when: datetime) -> list[Path]:
     """One "Backup restored" record in the Family History log of each slot the restore changed (the owner, 2026-12-06:
     "everything is important and must be logged"), at the end of the log as it is after the restore (the backup's own,
     when the backup holds one), so the log says the family went back. A slot with no log gets none (no log is ever
     started); a log that cannot be written is left as it is. Returns the files written."""
     import vf1_history_notes as notes
-    changed = plan.replace + plan.add + plan.remove
-    slots = [plan.slot] if plan.slot is not None else sorted(
-        {owner for owner in (file_slot(p) for p in changed) if isinstance(owner, int) and 1 <= owner <= 5})
     written: list[Path] = []
-    for slot in slots:
+    for slot in restored_slots(plan):
         lines = [f"  Restored from: {plan.backup.name}",
                  f"  Restored: {f'Save {slot}' if plan.slot is not None else 'the whole save folder'}"]
         if before is not None:

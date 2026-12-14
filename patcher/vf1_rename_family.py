@@ -71,6 +71,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+import vf1_family_history as family_history
 import vf1_genealogy as gen
 import vf1_long_paths as lp
 import vf1_names
@@ -437,15 +438,14 @@ def history_folder(folder: Path, slot: int) -> Path:
 
 
 def newest_history(folder: Path, slot: int) -> Path | None:
-    """The slot's newest Family History file, or None when it has none."""
-    best: tuple[int, Path] | None = None
-    try:
-        entries = list(lp.iterdir(history_folder(folder, slot)))
-    except OSError:
+    """The slot's newest Family History file, or None when it has none, or when the log has a link on its way (a
+    junction or a symbolic link: vf1_family_history.links), so the record is never written through one."""
+    if family_history.links(folder, slot):
         return None
-    for entry in entries:
+    best: tuple[int, Path] | None = None
+    for entry in family_history.every_file(folder, slot):
         match = _HISTORY_FILE.match(entry.name)
-        if match and lp.long_path(entry).is_file() and (best is None or int(match.group(1)) > best[0]):
+        if match and (best is None or int(match.group(1)) > best[0]):
             best = (int(match.group(1)), entry)
     return None if best is None else best[1]
 
@@ -466,8 +466,8 @@ def plan_log_notes(folder: Path, slot: int, old: str, new: str, when: datetime) 
         return []
     number = 1
     try:
-        for entry in lp.iterdir(history_folder(folder, slot)):
-            if _HISTORY_FILE.match(entry.name) and lp.long_path(entry).is_file():
+        for entry in family_history.every_file(folder, slot):
+            if _HISTORY_FILE.match(entry.name):
                 text = vf1_text.decode_lines(lp.long_path(entry).read_bytes())
                 number = max([number] + [int(n) + 1 for n in _RENAMED.findall(text)])
         data = lp.long_path(path).read_bytes()

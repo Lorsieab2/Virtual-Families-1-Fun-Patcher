@@ -53,7 +53,7 @@ import vf1_tree_memory
 import vf1_tree_editor_tools
 from vf1_tree_editor_tools import BOLD_ROLES, CanvasTools, ScrollingTab, picture_scene, panel_colour, scrollable_frame, tool_text
 from vf1_scrollbars import horizontal_bar, scrolled_listbox
-from vf1_window_text import T, W
+from vf1_window_text import E, T, W
 
 SELECT = "#1f6fd1"
 OUTSIDE = "#9a9a9a"                     # the canvas around the page
@@ -5014,6 +5014,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if hasattr(self.app, "_append_log"):
             self.app._append_log(T("tree.number_names_run_log", "Number Duplicate Names (Family Tree Maker): {report}",
                                    report=log_tools.describe(done)) + "\n")
+        if hasattr(self.app, "_log_history_links"):
+            self.app._log_history_links(E("tree.number_names_tool", "Number Duplicate Names (Family Tree Maker)"),
+                                        self.folder, [self.slot])
         try:                                    # the tree's edits follow the new names (re-keyed on disk)
             self.edits = ft.Edits.load(ft.Edits.path(self.folder, self.game, self.slot))
         except (OSError, ValueError):

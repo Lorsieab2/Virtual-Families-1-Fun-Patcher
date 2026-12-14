@@ -740,11 +740,10 @@ def rename_log(text: str, renames: dict[tuple, str], whole, unique: dict[str, st
 
 
 def _history_files(folder: Path, slot: int) -> list[Path]:
-    try:
-        return sorted(p for p in lp.iterdir(rename.history_folder(Path(folder), slot))
-                      if lp.long_path(p).is_file() and rename._HISTORY_FILE.match(p.name))
-    except OSError:
-        return []
+    """The slot's Family History files the renames rewrite: never one reached through a link (a junction or a symbolic
+    link, vf1_family_history.every_file), so no log outside the save folder is ever edited."""
+    import vf1_family_history as family_history
+    return family_history.every_file(Path(folder), slot)
 
 
 @dataclass

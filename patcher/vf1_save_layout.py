@@ -1,0 +1,155 @@
+"""One folder per save (the owner, #38): where each file the patcher keeps about a save is, in the older layout or in
+the save's own folder. Ported from the Virtual Villagers Fun Patcher (src/vv_save_layout.py, per_save_place, route,
+both_places and _fits); docs/per-save-folders.md is the inventory and the rules.
+
+    the older layout   <save folder>\\Virtual Families 1 Patcher Data\\<Kind>\\<its name>
+    the save's own     <save folder>\\Virtual Families 1 Patcher\\Save <S>\\Data\\<Kind>\\<the same name>
+
+A file keeps its name ("Virtual Families<n>.ldw.dat", n = S, S + 20 or S + 40; the Names file's ".ldw.txt"), and a
+helper file (".tmp", ".unreadable-<k>.dat") goes with the file it belongs to.
+
+NOTHING IS MOVED HERE. Every reader and writer builds the older path and asks `route` where the file is: the older
+place or the save's own, decided only by what is already there (never by a clock or a guess), so a writer and every
+reader always agree. Only the player's "Move Files to Save Folders..." moves files, once every installed DLL routes
+too. Never moved (per_save_place gives None): Slot <S>.ini, Custom Events, an earlier family's ".earlier-<k>.dat"
+file (promised never to be deleted), the Revive backfill's "Before Backfill <date>" copies, and everything that is
+already in the save's own folder.
+
+Nothing here creates a folder or writes a file."""
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+
+import vf1_long_paths as lp
+
+DATA = "Virtual Families 1 Patcher Data"      # the older layout: one folder for every save
+SAVES = "Virtual Families 1 Patcher"          # the save's own folder: SAVES\Save <S>
+SAVE_DATA = "Data"
+# The kinds that move, as the DLLs name their folders, and the extension of their files.
+KINDS = {
+    "Children": ".dat",          # vf1kids.cpp SidecarPath
+    "Revive": ".dat",            # vf1revive.cpp SidecarPath
+    "Skin Tones": ".dat",        # vf1skin.cpp SidecarPath
+    "Outfits": ".dat",           # vf1fun outfits.inc OutfitPaths
+    "Item Slots": ".dat",        # vf1slots.cpp Paths
+    "Event Mail": ".dat",        # vf1fun event_mail.inc EvMailPaths
+    "Time Skip": ".dat",         # vf1fun time_skip.inc TimeSkipPaths
+    "Last Names": ".dat",        # vf1last.cpp LastNamesPath
+    "Names": ".txt",             # vf1text names.inc NamesPath
+}
+# What the DLLs keep in the older layout that never moves: Slot <S>.ini (vf1fun features.inc SidecarPath) and every
+# save's written Custom Events (vf1fun custom_events.inc CeWrittenPath).
+NEVER_MOVED = ("Slot <S>.ini", "Custom Events")
+MAX_PATH = 260                   # the games' path limit: a new place that would not fit is never used
+HELPER_ROOM = 32                 # the longest helper name a writer adds (".unreadable-<k>.dat", ".tmp")
+
+_KIND_NAMES = {kind.casefold(): kind for kind in KINDS}
+_SAVE_FILE = re.compile(r"^(Virtual Families(\d+)\.ldw)(.*)$", re.IGNORECASE)
+_SET_ASIDE = re.compile(r"^\.unreadable-\d+\.dat$", re.IGNORECASE)
+
+
+def _slot(number: int) -> int | None:
+    """The slot of save file number `number` (S, S + 20, S + 40; vf1_save.slot_of_save_number), or None."""
+    for base in (0, 20, 40):
+        if 1 <= number - base <= 5:
+            return number - base
+    return None
+
+
+def _unit_name(name: str, extension: str) -> str | None:
+    """The name of the file `name` belongs to (itself, or the file a helper file is beside), or None when `name` is
+    not one save's file of a kind with this extension (an earlier family's included)."""
+    found = _SAVE_FILE.match(name)
+    if not found or _slot(int(found.group(2))) is None:
+        return None
+    stem, rest = found.group(1), found.group(3)
+    if rest.casefold() == extension or rest.casefold().startswith(extension + "."):
+        return stem + rest[:len(extension)]
+    if extension == ".dat" and _SET_ASIDE.match(rest):
+        return stem + ".dat"
+    return None
+
+
+def per_save_place(old_path: str | os.PathLike[str]) -> Path | None:
+    """The place in its save's own folder of a file of the older layout, or None when it does not move (see above).
+    Names only; nothing is looked at."""
+    old = Path(old_path)
+    parts = old.parts
+    if len(parts) < 4 or parts[-3].casefold() != DATA.casefold():
+        return None
+    kind = _KIND_NAMES.get(parts[-2].casefold())
+    if kind is None or _unit_name(parts[-1], KINDS[kind]) is None:
+        return None
+    slot = _slot(int(_SAVE_FILE.match(parts[-1]).group(2)))
+    return old.parents[2] / SAVES / f"Save {slot}" / SAVE_DATA / kind / parts[-1]
+
+
+def _there(path: Path) -> bool | None:
+    """True a file or folder, False certainly absent, None there but not examinable (counted as there)."""
+    try:
+        os.stat(lp.long_path(path))
+        return True
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return None
+
+
+def _written(path: Path) -> int:
+    try:
+        return os.stat(lp.long_path(path)).st_mtime_ns
+    except OSError:
+        return -1
+
+
+def _is_file(path: Path) -> bool:
+    return lp.long_path(path).is_file()
+
+
+def _ansi_length(text: str) -> int:
+    """`text`'s length in bytes in the ANSI code page, the DLLs' paths (a letter it lacks counts one)."""
+    try:
+        return len(text.encode("mbcs", "replace"))
+    except LookupError:          # not Windows: no ANSI code page
+        return len(text)
+
+
+def _fits(path: str | os.PathLike[str]) -> bool:
+    """Whether a DLL can use `path` and its helper files: its length (the longer of its UTF-16 units and its ANSI
+    bytes) plus the helper names' room is below MAX_PATH. The native router counts the same way."""
+    text = str(lp.plain_path(path))
+    units = sum(2 if ord(c) > 0xFFFF else 1 for c in text)
+    return max(units, _ansi_length(text)) + HELPER_ROOM < MAX_PATH
+
+
+def route(old_path: str | os.PathLike[str]) -> Path:
+    """The one place to read AND write a file of the older layout (docs/per-save-folders.md section 5):
+    a new place that does not fit MAX_PATH is never used; only one place has the file: that one; both: the one written
+    last (a tie: the new); neither: the new place once the save's own folder of that kind exists, else the older one.
+    A file that does not move: its own path."""
+    old = Path(old_path)
+    new = per_save_place(old)
+    if new is None or not _fits(new):
+        return old
+    kind = KINDS[_KIND_NAMES[new.parent.name.casefold()]]
+    unit = _unit_name(old.name, kind)
+    old_unit, new_unit = old.with_name(unit), new.with_name(unit)
+    old_there, new_there = _there(old_unit), _there(new_unit)
+    if old_there is False and new_there is False:
+        return new if lp.long_path(new.parent).is_dir() else old
+    if old_there is False:
+        return new
+    if new_there is False:
+        return old
+    if _is_file(old_unit) and _is_file(new_unit) and _written(old_unit) > _written(new_unit):
+        return old
+    return new
+
+
+def both_places(old_path: str | os.PathLike[str]) -> list[Path]:
+    """Every place a file of the older layout is: the older one first, then the save's own; none when it is nowhere."""
+    old = Path(old_path)
+    new = per_save_place(old)
+    return [p for p in (old, new) if p is not None and _there(p) is not False]
