@@ -34,7 +34,11 @@ owner's decisions of 2026-11-26 (one per line below). Not yet tested in a runnin
   only. Before v1.14 a revived late wife (first in slot order) could become pregnant while the current wife was
   expecting, and the first baby never arrived. A mother who died expecting does not count: her babies are lost (the
   delivery runs for the living only), and, as in the game, the house can have a baby again. Once the baby is born, a
-  revived wife can conceive as before. Tests: tests/test_pregnancy_any_carrier.py.
+  revived wife can conceive as before. The rule holds with Revive switched off after a revival too: vf1fun.dll's call
+  at the step's pregnancy roll (0x48EB8C, the one Allow Older Pregnancies and Force Successful Pregnancy use; in place
+  while either is on, both on by default) takes the same exit while anybody living in the house is expecting, before
+  any roll, so the failed roll's cooldown and mood changes do not happen either. Tests:
+  tests/test_pregnancy_any_carrier.py.
 - **The same person**: name (a long name's whole name: the Names file gives back its short form), sex, head and body,
   the parents' names and looks, likes and dislikes, career (career, level and salary as at death: the game keeps no
   career history), fertility, "Wants kids?" and, with Skin Tones on, their skin tone and birth tone (a snapshot
@@ -129,6 +133,6 @@ Nothing here has run in the game yet. Not proved safe until a live check:
 - A family member outside the Family Tree: the game has no other such villager.
 - One pregnancy per house: with the current wife expecting and a revived late wife at home, the couple's tries do
   nothing (no pregnancy, no message) until the baby is born; then the revived wife can conceive.
-- With Revive turned off after a revival, the hook is not installed: a revived late wife who came back with a career
-  is the first woman with a career at home, and the game's own GetMatriarch can choose her while the current wife is
-  expecting (not tried; the guard is in vf1revive.dll).
+- The same with Revive turned off after a revival (vf1revive.dll not loaded): the game's own GetMatriarch chooses the
+  revived late wife, the first woman with a career at home, and vf1fun.dll's guard at the pregnancy roll stops the
+  try; once the baby is born she can conceive.

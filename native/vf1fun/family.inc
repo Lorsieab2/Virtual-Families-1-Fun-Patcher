@@ -150,6 +150,36 @@ static bool __fastcall ChanceWrapper(void *state, void *, int a, int b, int c) {
     }
     return ChanceOfPregnancy(state, a, b, c);
 }
+// One pregnancy per house (v1.14, the same rule as vf1revive.dll's BabyMother): while anybody living in the house is
+// expecting, the try-for-a-baby step takes its own no-mother exit (0x48EB5D -> 0x48EE5A), so nobody conceives and
+// nothing else happens (no roll, and not the failed roll's cooldown and mood changes at 0x48EC55). The step's mother
+// (GetMatriarch 0x489950) is the first adult woman at home in slot order, so a revived wife in a lower place than an
+// expecting wife could conceive alongside her, even with Revive switched off later, and the first baby never arrived.
+// A mother who died expecting keeps her pregnancy field (only the delivery, which runs for the living, clears it), so
+// only the living count.
+extern "C" int __cdecl SomeoneLivingExpecting() {
+    for (int s = 0; s < VillagerSlots; ++s) {
+        const unsigned char *v = Villager(s);
+        if (v[0x13574] && *(const int *)(v + 0x2AE0) > 0 && *(const int *)(v + 0x2AF8) != 0) return 1;
+    }
+    return 0;
+}
+// 0x48EB8C's call: ChanceWrapper, or while someone is expecting the step's exit. The call's return address (0x48EB91)
+// and ChanceOfPregnancy's three arguments are dropped, which leaves the stack as at 0x48EB5D's jump to the exit.
+__declspec(naked) static void ChanceStep() {
+    __asm {
+        pushad
+        call SomeoneLivingExpecting
+        test eax, eax
+        popad                       // does not change the flags
+        jnz no_baby
+        jmp ChanceWrapper
+    no_baby:
+        add esp, 16
+        push 0x48EE5A
+        ret
+    }
+}
 // 0x48EBB2: the same step's Impregnate call.
 static bool __fastcall ImpregnateWrapper(void *v, void *, int one, const char *father, int head, int body, int flag) {
     // the Family History log's Conception record says the cheat made it (vf1logs.dll forgets it after this call)
@@ -481,7 +511,10 @@ static void InstallCooldownRule() {
 }
 
 static void InstallChanceHook() {  // Allow Older Pregnancies and Force Successful Pregnancy share this call site
-    RetargetCall(0x48EB8C, 0x48FC10, (void *)&ChanceWrapper);
+    // the step's exit, where ChanceStep leaves: pop edi; pop esi; mov ecx, [esp+0x28]
+    static const unsigned char stepExit[] = { 0x5F, 0x5E, 0x8B, 0x4C, 0x24, 0x28 };
+    bool exitHolds = BytesAre(0x48EE5A, stepExit, sizeof stepExit);
+    RetargetCall(0x48EB8C, 0x48FC10, exitHolds ? (void *)&ChanceStep : (void *)&ChanceWrapper);
     RetargetCall(0x4412CA, 0x4036D0, (void *)&PairingSeconds);
 }
 

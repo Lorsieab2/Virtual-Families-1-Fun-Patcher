@@ -16,7 +16,9 @@ tests/kids_emu.py's Emu with no DLL mapped.
 The last tests (one pregnancy per house) run Revive a Family Member's DLL, built with MSVC, the way
 tests/test_revive.py does: with Revive, a revived wife could become pregnant while another woman in the house was
 already expecting, and the first baby never arrived. The DLL's choice of the step's mother now gives no mother while
-anybody living in the house is expecting.
+anybody living in the house is expecting. The same rule without Revive (switched off after a revival) runs vf1fun.dll's
+call at the step's pregnancy roll (0x48EB8C), in a harness DLL that includes vf1fun.cpp: while anybody living in the
+house is expecting, the step takes its own no-mother exit.
 """
 from __future__ import annotations
 
@@ -356,6 +358,140 @@ def test_a_mother_who_died_expecting_does_not_stop_the_house_for_good(revive_bui
     the living, clears them): her babies are lost, in the game as before. Only the living count, so the house can have a
     baby again, as in the game; a guard on the list alone would stop every later baby in the house."""
     w, cat, anns = revived_wife_house(revive_built)
+    w.die(4)
+    assert pregnancy(w, 4)[0] != 0 and reserved(w) == (anns, -1, -1)
+    assert w.try_for_a_baby(cat) == (cat, 0, True)
+
+
+# ===================================================================== one pregnancy per house, without Revive
+# vf1fun.dll's call at the step's pregnancy roll (0x48EB8C, Allow Older Pregnancies and Force Successful Pregnancy),
+# run in a harness DLL that includes vf1fun.cpp. vf1revive.dll is not loaded (Revive switched off after a revival): the
+# save already has the revived wife, a grown woman at home with a career, in a place before the expecting wife's.
+FUN_HARNESS = r'''
+#include "@SOURCE@"
+extern "C" __declspec(dllexport) void __cdecl T_InstallChanceHook() { InstallChanceHook(); }
+'''
+CHANCE_CALL, CHANCE_RETURN, FAILED_ROLL, STEP_EXIT = 0x48EB8C, 0x48EB91, 0x48EC55, 0x48EE5A
+MOOD, MOOD_2 = 0x2AD4 + 0x3C, 0x2AD4 + 0x38      # what the failed roll lowers (0x48F9F0 -50, 0x48F990 -3)
+COOLDOWN = 0x1B150                                 # gameState: the failed roll's "too soon" time (0x48EC70)
+
+
+def test_the_step_and_its_exit_are_as_vf1fun_expects(exe):
+    """The vanilla bytes the guard relies on: the roll's call with its three arguments, the no-mother jumps to the exit,
+    and the exit itself (the bytes vf1fun.dll checks before it uses it)."""
+    raw = pefile.PE(str(exe)).get_memory_mapped_image()
+    at = lambda va, n: bytes(raw[va - 0x400000:va - 0x400000 + n])  # noqa: E731
+    # test ebx, ebx; je exit; test edi, edi; je exit (no father, no mother)
+    assert at(0x48EB53, 0x10) == bytes.fromhex("85db" "0f84ff020000" "85ff" "0f84f7020000")
+    # push eax; push ecx; lea esi, [edi+0x2AD4]; push edx; mov ecx, esi; call ChanceOfPregnancy; test al, al; je failed
+    assert at(0x48EB81, 0x18) == bytes.fromhex("50" "51" "8db7d42a0000" "52" "8bce" "e87f100000" "84c0" "0f84bc000000")
+    assert CHANCE_CALL + 5 + struct.unpack("<i", at(CHANCE_CALL + 1, 4))[0] == 0x48FC10
+    assert 0x48EB93 + 6 + struct.unpack("<i", at(0x48EB95, 4))[0] == FAILED_ROLL
+    assert 0x48EB55 + 6 + struct.unpack("<i", at(0x48EB57, 4))[0] == STEP_EXIT
+    assert 0x48EB5D + 6 + struct.unpack("<i", at(0x48EB5F, 4))[0] == STEP_EXIT
+    assert at(STEP_EXIT, 6) == bytes.fromhex("5f" "5e" "8b4c2428")   # pop edi; pop esi; mov ecx, [esp+0x28]
+    fam = (ROOT / "native" / "vf1fun" / "family.inc").read_text(encoding="utf-8")
+    assert "{ 0x5F, 0x5E, 0x8B, 0x4C, 0x24, 0x28 }" in fam and "push 0x48EE5A" in fam
+
+
+@pytest.fixture(scope="module")
+def fun_built(tmp_path_factory, exe):
+    from test_family_history import VCVARS, _env, need_toolchain
+    need_toolchain()
+    out = tmp_path_factory.mktemp("fun_chance_build")
+    src = out / "fun_chance_harness.cpp"
+    src.write_text(FUN_HARNESS.replace("@SOURCE@", (ROOT / "native" / "vf1fun" / "vf1fun.cpp").as_posix()),
+                   encoding="utf-8")
+    dll = out / "fun_chance_harness.dll"
+    bat = out / "build.bat"
+    bat.write_text("@echo off\r\n"
+                   f'call "{VCVARS}" >nul || exit /b 1\r\n'
+                   f'cl /nologo /O2 /MT /EHsc /W4 /WX /LD "{src}" /Fo"{out}\\\\" /Fe"{dll}" '
+                   "/link user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib || exit /b 1\r\n",
+                   encoding="ascii")
+    r = subprocess.run(["cmd", "/c", str(bat)], capture_output=True, text=True, env=_env())
+    assert r.returncode == 0, r.stdout + r.stderr          # /W4 /WX, as native/build.bat
+    return {"exe": exe, "dll": dll}
+
+
+def fun_house(built, conceive=True):
+    """Revive switched off: vf1revive.dll is not loaded, vf1fun.dll's call at 0x48EB8C is in place. Bob (the founder)
+    married Ann, who conceived (the game's own choice of mother: the only woman) unless `conceive` is False. Cat,
+    revived in an earlier session, is a grown woman at home with a career in a place before Ann's: the game's mother
+    (GetMatriarch, the first such woman in slot order). Returns (world, Cat's slot, the place reserved for Ann's baby
+    or -1)."""
+    from revive_scenarios import ReviveWorld
+    w = ReviveWorld(built["exe"], built["dll"], install=False)
+    w.e.call(w.e.dll_export("T_InstallChanceHook"), ())
+    assert w.e.read(CHANCE_CALL, 1) == b"\xe8"
+    assert CHANCE_RETURN + s32(w.e.r32(CHANCE_CALL + 1)) != 0x48FC10, "vf1fun.dll's call, not the stock roll"
+    w.e.uc.ctl_remove_cache(0x48EB33, 0x48EBC0)
+    w.start_family(0, "Bob", MALE, 27)
+    w.set_villager(4, "Ann", FEMALE, years=25, head=3, body=4)
+    assert w.marry(0, 4) == 1
+    anns = -1
+    if conceive:
+        assert w.try_for_a_baby(4) == (4, 0, True)
+        anns = reserved(w)[0]
+        assert anns >= 0 and w.e.read(w.villager(anns) + L.VILLAGER_PRESENT, 1) == b"\0"
+    cat = next(s for s in (1, 2, 3) if s != anns)
+    w.set_villager(cat, "Cat", FEMALE, years=26, head=5, body=6, career=5)
+    return w, cat, anns
+
+
+def test_without_revive_the_step_takes_its_no_mother_exit_while_someone_is_expecting(fun_built):
+    """With Ann expecting, the step's roll (vf1fun.dll's call) takes the step's own no-mother exit: no roll, no
+    Impregnate, and not the failed roll's path (its cooldown and the couple's mood). Before the guard the roll ran and
+    Cat went on to Impregnate."""
+    w, cat, _anns = fun_house(fun_built)
+    moods = [(w.e.r32(w.villager(s) + MOOD), w.e.r32(w.villager(s) + MOOD_2)) for s in (0, cat)]
+    cooldown = w.e.r32(w.state + COOLDOWN)
+    plan = w.e.alloc(0x80)
+    w.e.uc.ctl_remove_cache(0x48EB33, 0x48EE60)
+    assert w.run_to(0x48EB33, (CHANCE_RETURN, FAILED_ROLL, 0x48EBB2, STEP_EXIT), ebx=plan,
+                    ebp=w.villager(cat)) == STEP_EXIT
+    assert [(w.e.r32(w.villager(s) + MOOD), w.e.r32(w.villager(s) + MOOD_2)) for s in (0, cat)] == moods
+    assert w.e.r32(w.state + COOLDOWN) == cooldown
+
+
+def test_without_revive_no_second_pregnancy_and_the_expecting_wifes_baby_is_born(fun_built):
+    """Revive switched off after a revival: Cat does not conceive while Ann is expecting (before the guard she did, and
+    Ann's baby never arrived). Ann's pregnancy, her baby's reserved place and her baby are untouched, and the delivery
+    shows HER baby."""
+    w, cat, anns = fun_house(fun_built)
+    before, babys = pregnancy(w, 4), w.e.read(w.villager(anns) + L.VILLAGER_AGE, 0xA0)
+    assert w.try_for_a_baby(cat) is None
+    assert pregnancy(w, cat) == (0, 0)
+    assert pregnancy(w, 4) == before and before[0] != 0 and before[1] == 1
+    assert reserved(w) == (anns, -1, -1)
+    assert w.e.read(w.villager(anns) + L.VILLAGER_AGE, 0xA0) == babys, "her baby, as Impregnate made it (its bio)"
+    assert w.e.cstr(w.villager(anns) + L.VILLAGER_AGE + 0x4E) == "Ann", "her baby: its mother is Ann"
+    w.physiology()                                             # the game's own delivery block
+    assert w.e.read(w.villager(anns) + L.VILLAGER_PRESENT, 1) == b"\1", "Ann's baby is born"
+    assert pregnancy(w, 4) == (0, 0) and reserved(w) == (-1, -1, -1)
+    assert pregnancy(w, cat) == (0, 0)
+
+
+def test_without_revive_with_nobody_expecting_nothing_changes(fun_built):
+    """Nobody expecting: vf1fun.dll's roll runs as before, and Cat (the game's mother) conceives with Bob."""
+    w, cat, _anns = fun_house(fun_built, conceive=False)
+    assert w.try_for_a_baby(cat) == (cat, 0, True)
+    baby = reserved(w)[0]
+    assert baby >= 0 and reserved(w) == (baby, -1, -1) and pregnancy(w, 4) == (0, 0)
+
+
+def test_without_revive_after_the_delivery_the_house_can_have_a_baby_again(fun_built):
+    w, cat, anns = fun_house(fun_built)
+    assert w.try_for_a_baby(cat) is None
+    w.physiology()
+    assert w.e.read(w.villager(anns) + L.VILLAGER_PRESENT, 1) == b"\1"
+    assert w.try_for_a_baby(cat) == (cat, 0, True)
+
+
+def test_without_revive_a_mother_who_died_expecting_does_not_stop_the_house_for_good(fun_built):
+    """Only the living count, as with Revive: Ann died expecting (her pregnancy field and the list stay, as in the
+    game); Cat can conceive."""
+    w, cat, anns = fun_house(fun_built)
     w.die(4)
     assert pregnancy(w, 4)[0] != 0 and reserved(w) == (anns, -1, -1)
     assert w.try_for_a_baby(cat) == (cat, 0, True)
