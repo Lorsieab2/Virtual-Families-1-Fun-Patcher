@@ -5093,13 +5093,10 @@ class VF1PatcherGUI:
 
         def start() -> None:
             ids = [fix_id for fix_id, var in ticks if var.get()]
-            if not ids and auto_var.get() == auto_on:
-                messagebox.showinfo(title, T("gui.tick_one_repair", "Tick at least one thing to repair."),
-                                    parent=window)
-                return
             if not ids:
-                # Only the setting changed: a Repair as the Virtual Villagers patcher's (its Repair runs whatever is
-                # ticked): the save folder backed up first, then the setting kept, and both reported.
+                # Nothing ticked, or only the setting changed: a Repair as the Virtual Villagers patcher's (its Repair
+                # always runs, whatever is ticked): the save folder backed up first, then the setting kept if it
+                # changed, and both reported.
                 try:
                     backup = self._run_with_wait(T("gui.repairing_wait", "Repairing…\n\nThe save folder is backed up "
                                                    "first."), lambda: log_tools.back_up(folder))

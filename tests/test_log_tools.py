@@ -522,15 +522,19 @@ def test_a_save_this_tool_cannot_read_can_still_be_checked(app, folder):
 
 def test_repair_with_nothing_to_do_still_opens_the_checklist(app, folder):
     """As the Virtual Villagers patcher's: the checklist always opens (it holds Backups... and Game speed... too), each
-    kind a disabled row with its gray note; Repair with nothing ticked writes nothing."""
+    kind a disabled row with its gray note; Repair with nothing ticked backs the save folder up and says where,
+    as the Virtual Villagers patcher's Repair (it always runs), and changes nothing else."""
     dialog = app.repair_saves_and_logs()
     dialog._vf1_start()
     checklist = next(w for w in walk(app.root) if hasattr(w, "_vf1_ticks"))
     assert checklist._vf1_ticks == [] and app.shown == []
     assert app.status_var.get() == "Repair Saves & Logs: Lorsieab2: nothing to repair."
+    before = tree(folder)
     checklist._vf1_start()
-    assert app.shown[-1][0] == "showinfo" and "Tick at least one" in app.shown[-1][1][1]
-    assert not (folder / sb.BACKUPS_FOLDER).exists()
+    assert app.shown[-1][0] == "showinfo" and app.shown[-1][1][1].startswith("Backup: ")
+    assert len(sb.list_backups(folder)) == 1 and sb.list_backups(folder)[0].before_repair
+    assert tree(folder) == before                                     # the backup alone
+    assert app.status_var.get() == "Repair Saves & Logs: Lorsieab2: 0 repair(s) done."
     dialog.destroy()
 
 

@@ -10581,14 +10581,6 @@
    ]
   },
   {
-   "name": "gui.tick_one_repair",
-   "english": "Tick at least one thing to repair.",
-   "room": 102,
-   "where": [
-    "patcher/vf1_patcher_gui.py"
-   ]
-  },
-  {
    "name": "gui.tick_these",
    "english": "Tick These",
    "room": 80,
