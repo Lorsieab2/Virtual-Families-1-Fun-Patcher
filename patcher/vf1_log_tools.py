@@ -40,7 +40,8 @@ repair)", listed by Restore Saves):
       form. Lines are only added; nothing in the file is changed.
     * Reset values the game cannot hold: a value outside the range the game's own setter keeps it in is set to the
       nearest end of that range (a negative to 0, as the game clamps). Only the save the game loads, slot N, is
-      written; its Children, Revive and Skin Tones files are re-matched to it (vf1_genealogy.children_rekeys).
+      written; its Children, Revive, Skin Tones, Event Mail and Time Skip files are re-matched to it
+      (vf1_genealogy.children_rekeys).
     * Restore names the Details screen cut short (the Virtual Villagers patcher's src/vv_cut_names.py; vf1_cut_names):
       a living family member's name the original game's Details screen cut ("Bartholomew Christopher" became
       "Bartholomew") gets back the whole name the Family History log keeps for the same head, body and sex, when the
@@ -1217,6 +1218,17 @@ def death_records(existing: list[Path], missing: list[MissingDeath]) -> str:
     return "".join(out)
 
 
+def _log_behind_a_link(ctx: Context, kind_id: str) -> bool:
+    """True (the kind's row says why) when the slot's Family History log has a link (a junction or a symbolic link) on
+    its way (vf1_family_history.links): records are never added to a log through a link."""
+    if not history.links(ctx.folder, ctx.slot):
+        return False
+    ctx.notes[kind_id] = T("log_tools.log_behind_a_link", "not added: the Family History log is reached through a link "
+                           "(a junction or a symbolic link) to another place, and a log is never edited through a "
+                           "link.")
+    return True
+
+
 def _kind_missing_deaths(ctx: Context) -> Repair | None:
     label = T("log_tools.file_death_records", "{folder} (Death records)",
               folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
@@ -1225,6 +1237,8 @@ def _kind_missing_deaths(ctx: Context) -> Repair | None:
         return None
     if ctx.log is None:
         ctx.notes[MISSING_DEATHS_ID] = T("log_tools.no_log_to_add_to", "there is no Family History log to add them to.")
+        return None
+    if _log_behind_a_link(ctx, MISSING_DEATHS_ID):
         return None
     book = vf1_names.Book(ctx.folder)
     missing, notes = plan_missing_deaths(ctx.save, ctx.log.entries, lambda s: book.full(ctx.slot, s))
@@ -1328,6 +1342,8 @@ def _kind_renamed(ctx: Context) -> Repair | None:
         return None
     if ctx.log is None:
         ctx.notes[RENAMED_ID] = T("log_tools.no_log_to_add_to", "there is no Family History log to add them to.")
+        return None
+    if _log_behind_a_link(ctx, RENAMED_ID):
         return None
     try:
         found, all_copies = retro.find(ctx.folder, ctx.slot, ctx.log.entries, ctx.renamed_now)
@@ -1622,6 +1638,8 @@ def _kind_lost_babies(ctx: Context) -> Repair | None:
         return None
     if ctx.log is None:
         ctx.notes[LOST_ID] = T("log_tools.no_log_to_add_to", "there is no Family History log to add them to.")
+        return None
+    if _log_behind_a_link(ctx, LOST_ID):
         return None
     paths = history.files(ctx.folder, ctx.slot)
     try:

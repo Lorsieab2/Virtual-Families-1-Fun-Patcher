@@ -740,11 +740,10 @@ def rename_log(text: str, renames: dict[tuple, str], whole, unique: dict[str, st
 
 
 def _history_files(folder: Path, slot: int) -> list[Path]:
-    try:
-        return sorted(p for p in lp.iterdir(rename.history_folder(Path(folder), slot))
-                      if lp.long_path(p).is_file() and rename._HISTORY_FILE.match(p.name))
-    except OSError:
-        return []
+    """The slot's Family History files the renames rewrite: never one reached through a link (a junction or a symbolic
+    link, vf1_family_history.every_file), so no log outside the save folder is ever edited."""
+    import vf1_family_history as family_history
+    return family_history.every_file(Path(folder), slot)
 
 
 @dataclass
@@ -839,7 +838,8 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
     def revive(data: bytes, renames: dict, whole) -> bytes:
         return rename_revive_file(data, renames, whole_renames, whole)
     for sub, fix in ((gen.CHILDREN_FOLDER, children), (gen.REVIVE_FOLDER, revive),
-                     (gen.SKIN_FOLDER, rename_skin_file)):
+                     (gen.SKIN_FOLDER, rename_skin_file), (gen.TIME_SKIP_FOLDER, None),
+                     (gen.EVENT_MAIL_FOLDER, None)):
         for extra in GENERATIONS:
             path = folder / sub / f"{save_format.SAVE_PREFIX}{slot + extra}.ldw.dat"
             try:
