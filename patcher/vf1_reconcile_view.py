@@ -35,9 +35,9 @@ from vf1_window_text import T, W
 WAITING = W("reconcile.waiting", "Reconciling this family's save, its older copies and the log (read-only)...")
 POLL_MS = 150
 _STATE = "_vf1_reconcile"           # the widget's running reconciliation: {"key", "after", "items", "var", "stop"}
-# Every report write, and the stop check right before it, is made under this gate: a run whose stop flag is set
-# before it gets here writes nothing.
-_EXPORT_GATE = threading.Lock()
+# Every report write, and the stop check right before it, is made under this gate (vf1_reconcile's own, which
+# export() also takes for the whole write): a run whose stop flag is set before it gets here writes nothing.
+_EXPORT_GATE = reconcile.EXPORT_GATE
 # Every worker still running (reading, or writing its report). A window's closing never waits for its worker (it
 # sets the run's stop flag and cancels its look); wait_for_workers joins them all at exit and in the tests'
 # teardown, so no report is cut off partway or written into a save folder after the patcher is done with it.
