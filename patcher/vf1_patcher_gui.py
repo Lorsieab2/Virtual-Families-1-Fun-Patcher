@@ -5885,6 +5885,9 @@ class VF1PatcherGUI:
                    "folder>\\Backups\\Backup <date and time> (before copy). A slot with no save file is empty, as the "
                    "game sees it. Copying into a slot that holds a family replaces that family (you are asked first); "
                    "its files are kept in Backups\\Replaced by copy <date>.")
+            + " " + T("gui.copy_intro_time_skip",
+                      "A time skip under way is not copied: it goes on in its own slot, so it is never lived or paid "
+                      "for twice, and the message after the copy says so. Move and Delete take it with the slot.")
             + "\n\n"
             + T("gui.copy_intro_move",
                 "Move instead takes the family itself, keeping its name, to the other slot with everything tied to "
@@ -6199,6 +6202,24 @@ class VF1PatcherGUI:
                                    "({count} file(s)) was left out of the copy; Save {target}'s is written again the "
                                    "next time a family window shows it.", source=result.source, target=result.target,
                                    count=len(report_left)) + "\n")
+            not_copied = ""
+            for skip in result.time_skips:                 # a time skip under way: never lived or paid for twice
+                save_name = skip.path.name[:-len(".dat")]
+                if save_name.casefold() == rename_family.save_path(where, result.source).name.casefold():
+                    not_copied += "\n\n" + T(
+                        "gui.copied_time_skip", "Not copied: the time skip under way in Save {source} (years lived: "
+                        "{done} of {years}). It goes on in Save {source}; Save {target} starts with no time skip, so "
+                        "it is never lived or paid for twice.", source=result.source, target=result.target,
+                        done=skip.done, years=skip.years)
+                else:
+                    not_copied += "\n\n" + T(
+                        "gui.copied_time_skip_older", "Not copied: the time skip under way in {save}, an older save "
+                        "of Save {source} (years lived: {done} of {years}).", save=save_name, source=result.source,
+                        done=skip.done, years=skip.years)
+                self._append_log(E("gui.copied_time_skip_log", "Copy Player Slot: Save {source}'s time skip under "
+                                   "way (years lived: {done} of {years}; price paid: {paid}) was left out of the "
+                                   "copy: {file}.", source=result.source, done=skip.done, years=skip.years,
+                                   paid="yes" if skip.paid else "no", file=skip.path) + "\n")
             if result.replaced:
                 cleared = " " + T("gui.copy_cleared_replaced", "{family}'s files were moved into {folder}.",
                                   family=result.replaced_name or T("gui.the_old_family", "The old family"),
@@ -6213,7 +6234,8 @@ class VF1PatcherGUI:
                 T("gui.copied", "\"{old}\" (Save {source}) was copied to Save {target} as \"{new}\" ({folder}).",
                   old=old_name, source=result.source, target=result.target, new=result.new_name, folder=where.name)
                 + "\n\n" + T("gui.copied_files", "{count} file(s) written and read back.", count=len(result.written))
-                + cleared + "\n\n" + T("gui.backup_line", "Backup: {folder}", folder=result.backup.backup_folder),
+                + cleared + not_copied + "\n\n" + T("gui.backup_line", "Backup: {folder}",
+                                                    folder=result.backup.backup_folder),
                 parent=dialog)
             name_var.set("")
             load_slots()

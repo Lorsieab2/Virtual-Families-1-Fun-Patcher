@@ -45,9 +45,11 @@ logs are; the summary is in the window's language.
 """
 from __future__ import annotations
 
+import itertools
 import os
 import re
 import struct
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -533,18 +535,35 @@ def report_path(folder: Path, slot: int) -> Path:
     return gen.slot_root(Path(folder), slot) / "Logs" / REPORT_FOLDER / REPORT_NAME.format(slot=slot)
 
 
+# Every report write, from its temporary file to its move into place, is made under this gate (the family pickers'
+# workers also check their stop flag under it, vf1_reconcile_view): two writes of one report never overlap.
+EXPORT_GATE = threading.RLock()
+_TEMPORARY = itertools.count(1)             # the temporary files' numbers, never one twice in a run (under the gate)
+
+
 def export(rec: Reconciliation) -> Path:
-    """Write the report, in English, through a temporary file moved into place (at any path length: lp.long_path
-    for the file calls; the path returned is the ordinary one). Refused (OSError, nothing written) when the report, or
-    a folder on the way to it from the save folder, is a link (a junction or a symbolic link): the report would land
-    in the place it names."""
+    """Write the report, in English, through a temporary file of its own moved into place, under EXPORT_GATE (at any
+    path length: lp.long_path for the file calls; the path returned is the ordinary one). A write that fails removes
+    its own temporary file, and only that one. Refused (OSError, nothing written) when the report, or a folder on the
+    way to it from the save folder, is a link (a junction or a symbolic link): the report would land in the place it
+    names."""
     target = report_path(rec.folder, rec.slot)
-    link = history.link_to(rec.folder, target)
-    if link is not None:
-        raise OSError(T("reconcile.link_in_the_way", "{link} is a link (a junction or a symbolic link) to another "
-                        "place, and nothing is ever written through a link", link=link))
-    lp.long_path(target.parent).mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(target.name + ".tmp")
-    lp.long_path(temporary).write_bytes(rec.render(E).replace("\n", "\r\n").encode("utf-8"))
-    os.replace(lp.long_path(temporary), lp.long_path(target))
+    data = rec.render(E).replace("\n", "\r\n").encode("utf-8")
+    with EXPORT_GATE:
+        link = history.link_to(rec.folder, target)
+        if link is not None:
+            raise OSError(T("reconcile.link_in_the_way", "{link} is a link (a junction or a symbolic link) to another "
+                            "place, and nothing is ever written through a link", link=link))
+        lp.long_path(target.parent).mkdir(parents=True, exist_ok=True)
+        # In the report's own folder (one volume for os.replace), named for this process, thread and write.
+        temporary = target.with_name(f"{target.name}.{os.getpid()}-{threading.get_ident()}-{next(_TEMPORARY)}.tmp")
+        try:
+            lp.long_path(temporary).write_bytes(data)
+            os.replace(lp.long_path(temporary), lp.long_path(target))
+        except BaseException:
+            try:
+                lp.long_path(temporary).unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
     return target
