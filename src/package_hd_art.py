@@ -28,6 +28,11 @@ else (docs/wip/hd-art-pipeline.md, "Repo layout").  Two steps:
         A picture the game does not have, or has changed (a mod), is left out: the game keeps its own art for it.
         Files already in <destination> are removed first.
 
+An HD art pack may come from someone else, so every name the listing gives a file is checked before anything is
+read or written (check_names): each source key a relative "/" path of plain names, and each "file", each part's
+"file", each installed name and each .dds's name one plain file name.  A listing with any other name is refused whole
+(ValueError), and every file written goes through _inside: a plain name, resolving directly in its folder.
+
 index.txt, one tab-separated line a picture:
     P  name  file  kind  logical_w  logical_h  texture_w  texture_h  cell_w  cell_h  cols  rows  gutter  fnv
 and, for glyph sheets, one line a glyph after it:  G  x0  y0  x1  y1  tx  ty; for a sheet installed as tile files
@@ -68,9 +73,15 @@ def _sha256(path: Path) -> str:
 
 
 def read_listing(art: Path) -> dict:
+    """The art's listing.json; ValueError when it is not one, or when any name in it is not safe (check_names)."""
     listing = json.loads((Path(art) / "listing.json").read_text(encoding="utf-8"))
     if listing.get("format") != FORMAT or not isinstance(listing.get("pictures"), list):
         raise ValueError(f"{art}: not an HD art listing")
+    for i, e in enumerate(listing["pictures"]):
+        try:
+            check_names(e)
+        except ValueError as error:
+            raise ValueError(f"{art}: listing refused, picture {i}: {error}") from None
     return listing
 
 
@@ -83,6 +94,55 @@ def whole_name(entry: dict) -> str:
     """The picture's file name as installed: its "file", or for a split picture (which has none) its source key's,
     the pipeline's usual name ("Images/bg.png" -> "Images__bg.png.png")."""
     return entry.get("file") or entry["source"].replace("/", "__") + ".png"
+
+
+# ---- names from the listing ---------------------------------------------------------------------------------------------
+
+_DEVICES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {f"{d}{i}" for d in ("COM", "LPT") for i in range(10)}
+
+
+def plain_name(name) -> str:
+    """`name` when it is one plain file name that Windows keeps as it is: printable ASCII (as index.txt is); no "/",
+    "\\", drive, stream or wildcard character; no ".."; not "."; no leading or trailing space, no trailing dot; not a
+    device name (CON, NUL, COM1 ...), with or without an extension.  Otherwise raises ValueError."""
+    if (not isinstance(name, str) or name in ("", ".") or ".." in name or not name.isascii() or not name.isprintable()
+            or any(c in name for c in '<>:"/\\|?*') or name != name.strip(" ") or name.endswith(".")
+            or name.split(".")[0].rstrip(" ").upper() in _DEVICES):
+        raise ValueError(f"not a plain file name: {name!r}")
+    return name
+
+
+def check_names(entry: dict) -> None:
+    """Raises ValueError unless every name the entry gives a file is safe: its source key a relative "/" path of plain
+    names ("Images/bg.png"), and its "file", each part's "file", its installed name (whole_name) and its .dds's name
+    (bc3_name) plain names."""
+    if not isinstance(entry, dict) or not isinstance(entry.get("source"), str):
+        raise ValueError("no source key")
+    for step in entry["source"].split("/"):
+        try:
+            plain_name(step)
+        except ValueError:
+            raise ValueError(f"not a relative path of plain names: source {entry['source']!r}") from None
+    if "parts" in entry:
+        if not isinstance(entry["parts"], list) or not all(isinstance(p, dict) for p in entry["parts"]):
+            raise ValueError(f"source {entry['source']!r}: parts are not a list of parts")
+        names = [p.get("file") for p in entry["parts"]]
+    else:
+        names = [entry.get("file")]
+    for name in names:
+        plain_name(name)
+    plain_name(whole_name(entry))
+    plain_name(Path(bc3_name(entry)).name)
+
+
+def _inside(folder: Path, name: str) -> Path:
+    """`folder` / `name`, checked before a file is written there: a plain name (plain_name) that resolves to a file
+    directly in `folder` (on Windows compared without regard to case).  Otherwise raises ValueError."""
+    root = Path(folder).resolve()
+    path = root / plain_name(name)
+    if path.resolve().parent != root:
+        raise ValueError(f"{path}: not a file directly in {root}")
+    return path
 
 
 def stitch_parts(art: Path, entry: dict):
@@ -258,7 +318,7 @@ def make_bc3(art: Path) -> dict:
     for e in listing["pictures"]:
         if not uses_bc3(e):
             continue
-        dds = art / bc3_name(e)
+        dds = _inside(art / BC3_FOLDER, Path(bc3_name(e)).name)
         if dds_png_sha256(dds) == picture_sha256(e):
             kept += 1
             continue
@@ -357,7 +417,7 @@ def write_tile_files(picture, entry: dict, dest: Path, file: str, k: int) -> lis
         for j in range(len(cy) - 1):
             for i in range(len(cx) - 1):
                 name = f"{stem}.tile{j:02d}_{i:02d}.png"
-                whole.crop((cx[i], cy[j], cx[i + 1], cy[j + 1])).save(dest / name, compress_level=1)
+                whole.crop((cx[i], cy[j], cx[i + 1], cy[j + 1])).save(_inside(dest, name), compress_level=1)
                 tiles.append((i, j, cx[i], cy[j], cx[i + 1], cy[j + 1], name))
         return tiles
     except MemoryError:
@@ -591,6 +651,11 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
     art, game, dest = Path(art), Path(game), Path(dest)
     listing = read_listing(art)
     extra_sources = extra_sources or {}
+    for key in derived or {}:   # the patcher's own names, checked as the listing's are before anything is written
+        try:
+            plain_name(key.replace("/", "__") + ".png")
+        except ValueError as error:
+            raise ValueError(f"derived picture {key!r}: {error}") from None
     if dest.is_dir():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
@@ -607,7 +672,7 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
         file, tiles = None, []
         if uses_bc3(e) and dds_png_sha256(art / bc3_name(e)) == picture_sha256(e):
             file = Path(bc3_name(e)).name
-            shutil.copyfile(art / bc3_name(e), dest / file)
+            shutil.copyfile(art / bc3_name(e), _inside(dest, file))
             gpu += e["texture_w"] * e["texture_h"]
         elif "parts" in e:   # split for GitHub's file size limit: checked, stitched and installed whole (or tiles)
             try:
@@ -618,13 +683,13 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
                 file = whole_name(e)
                 tiles = write_tile_files(whole, e, dest, file, int(listing["scale"])) if needs_tile_files(e) else []
                 if not tiles:
-                    whole.save(dest / file)
+                    whole.save(_inside(dest, file))
                 gpu += e["texture_w"] * e["texture_h"] * 4
         elif (art / e["file"]).is_file() and _sha256(art / e["file"]) == e["png_sha256"]:
             file = e["file"]
             tiles = write_tile_files(art / file, e, dest, file, int(listing["scale"])) if needs_tile_files(e) else []
             if not tiles:
-                shutil.copyfile(art / file, dest / file)
+                shutil.copyfile(art / file, _inside(dest, file))
             gpu += e["texture_w"] * e["texture_h"] * 4
         else:
             damaged.append(f"{art / e['file']}: missing or damaged (png_sha256 does not match the listing)")
@@ -663,7 +728,7 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
         file = key.replace("/", "__") + ".png"
         tiles = write_tile_files(made_file, e, dest, file, k) if needs_tile_files(e) else []
         if not tiles:
-            shutil.copyfile(made_file, dest / file)
+            shutil.copyfile(made_file, _inside(dest, file))
         names.add(name)
         derived_used += 1
         gpu += e["texture_w"] * e["texture_h"] * 4
@@ -677,8 +742,8 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
         for old in Path(cache).glob("*.png"):
             if old.name not in kept:
                 old.unlink()
-    shutil.copyfile(art / "listing.json", dest / "listing.json")
-    (dest / "index.txt").write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
+    shutil.copyfile(art / "listing.json", _inside(dest, "listing.json"))
+    _inside(dest, "index.txt").write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
     return {"scale": k, "pictures": used, "left_out": skipped, "damaged": damaged,
             "derived": derived_used, "derived_made": len(derived_made), "gpu_mb_all_resident": round(gpu / 2**20, 1)}
 

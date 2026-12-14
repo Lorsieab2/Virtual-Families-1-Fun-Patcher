@@ -78,7 +78,7 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Iterator, Protocol
 
 import vf1_long_paths as lp
@@ -445,21 +445,15 @@ def backup_contents(backup: Path, links: list[Path] | None = None) -> dict[Path,
     return out
 
 
-def _own_place(relative: str) -> Path | None:
-    """An index line's place in the save folder, or None when it is not one: an absolute path, a drive, "..", the
-    save folder's Backups or a backup's Long Paths folder (a forged line could otherwise send a restore outside the
-    save folder)."""
-    place = Path(relative)
-    parts = place.parts
-    if not relative or place.anchor or place.drive or not parts or ".." in parts \
-            or parts[0].casefold() in (BACKUPS_FOLDER.casefold(), LONG_PATHS.casefold()):
-        return None
-    return place
-
-
 def long_places(backup: Path, links: list[Path] | None = None) -> dict[Path, Path]:
     """Only the files a backup keeps under a short name in its Long Paths folder (its index read, the backup
     never listed): their place in the save folder -> where they are.  Every other file is at its own place.
+
+    A line is used only when both its halves are ones copy_save_folder writes: the stored name one plain name
+    in the Long Paths folder (_stored_name), and the place one inside the save folder and outside the
+    patcher's own folders (_own_place).  Any other line -- a damaged or hand-edited index -- is passed by like
+    a line with no tab, so a restore never writes anywhere it names.
+
     A Long Paths folder, or a file in it, that is a link (a junction or a symbolic link) is never read: nothing
     of the place it names is restored or deleted (each link met is added to ``links`` when given)."""
     root = Path(backup)
@@ -475,14 +469,60 @@ def long_places(backup: Path, links: list[Path] | None = None) -> dict[Path, Pat
     for line in text.splitlines():
         stored, tab, relative = line.partition("\t")
         place = _own_place(relative)
-        if tab and stored and "\\" not in stored and "/" not in stored and place is not None \
-                and lp.long_path(root / LONG_PATHS / stored).is_file():
-            if lp.is_link(root / LONG_PATHS / stored):
-                if links is not None and root / LONG_PATHS / stored not in links:
-                    links.append(root / LONG_PATHS / stored)
+        if not tab or place is None or not _stored_name(stored):
+            continue
+        at = root / LONG_PATHS / stored
+        if lp.long_path(at).is_file():
+            if lp.is_link(at):
+                if links is not None and at not in links:
+                    links.append(at)
                 continue
-            out[place] = root / LONG_PATHS / stored
+            out[place] = at
     return out
+
+
+# The patcher's own folders at the top of a save folder.  No long file's place is ever in one: files_to_back_up
+# never lists the Backups folder, and only a backup has a Long Paths folder.
+_OWN_FOLDERS = frozenset(name.casefold() for name in (BACKUPS_FOLDER, LONG_PATHS))
+
+
+def _own_place(place: str) -> Path | None:
+    """A long file's place in the save folder as a Long Paths index line names it, or None when it is not one
+    a restore may write: empty; absolute, rooted, on a drive or a network share ("C:\\...", "\\...",
+    "\\\\server\\share\\..."); with a ":" (a drive, or another stream of a file) or a NUL; with an empty, "."
+    or ".." part, or a part ending in a dot or a space (Windows drops those, so "Backups." is Backups); or
+    in the Backups or Long Paths folder, compared without case as Windows compares names."""
+    if not place or "\0" in place or ":" in place or place[0] in "\\/":
+        return None
+    windows = PureWindowsPath(place)
+    if windows.drive or windows.root or windows.anchor:
+        return None
+    parts = re.split(r"[\\/]", place)
+    if any(part in ("", ".", "..") or part != part.rstrip(" .") for part in parts):
+        return None
+    if parts[0].casefold() in _OWN_FOLDERS:
+        return None
+    return Path(*parts)
+
+
+def _stored_name(stored: str) -> bool:
+    """Is ``stored`` a name copy_save_folder gives a file in the Long Paths folder: one name in that folder,
+    never a path, a drive ("D:name") or another stream of a file ("name:stream")?"""
+    return bool(stored) and stored not in (".", "..") and not any(c in stored for c in "\\/:\0")
+
+
+def _inside(save_folder: Path, target: Path) -> bool:
+    """Does ``target`` -- its ".." parts taken out and any link or junction on its way followed -- stay inside
+    ``save_folder``, and outside its Backups folder?  Compared as Windows compares paths (without case)."""
+    def resolved(path: Path) -> Path:
+        return Path(os.path.normcase(lp.plain_path(os.path.realpath(lp.long_path(path)))))    # any length
+    try:
+        folder = resolved(save_folder)
+        place = resolved(target)
+    except (OSError, ValueError):
+        return False
+    backups = folder / os.path.normcase(BACKUPS_FOLDER)
+    return place != folder and place.is_relative_to(folder) and not place.is_relative_to(backups)
 
 
 def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str = "") -> BackupResult:
@@ -1119,6 +1159,12 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     if slot is not None and not any(file_slot(p) == slot for p in in_backup):
         raise RestoreRefused(T("save_backup.nothing_for_slot", "This backup holds nothing for Save {slot}.",
                                slot=slot))
+    # Every file the restore writes or removes stays inside the save folder and out of its Backups, wherever
+    # its place came from (the Long Paths index's places are checked in long_places): checked before any write.
+    for relative in plan.replace + plan.add + plan.remove:
+        if not _inside(save_folder, save_folder / relative):
+            raise RestoreRefused(T("save_backup.not_inside", "This backup cannot be restored: {file} is not a place "
+                                   "inside {folder}. Nothing was changed.", file=relative, folder=save_folder.name))
     return plan
 
 
