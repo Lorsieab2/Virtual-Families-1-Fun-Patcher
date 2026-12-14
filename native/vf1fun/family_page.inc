@@ -168,6 +168,34 @@ static void ReadArmed(HWND dlg) {
     gVillage.armed = m;
 }
 
+// A refused Spawn button in the Family History log (the main PC on item #12, 2026-12-13: everything is logged): one
+// "Purchase refused" record (LogPurchase, as a story purchase that could not be bought) with the button's English
+// name, the Age box as typed ("(blank)" when empty), a price of $0 (free: nothing charged) and the refusal in English.
+// `problem` is what SpawnChild / AdoptOutsideChild returned (0 when the child was put in the house: then nothing is
+// written here; vf1logs writes its "Arrived"): the refusal as shown, matched back to its English (the log's words).
+static void LogSpawnRefused(int id, const wchar_t *age, const wchar_t *problem) {
+    if (!problem) return;
+    static const wchar_t *const kRefusals[] = {
+        LOG_EN(L"There is no family yet."), LOG_EN(L"This family already has six children."),
+        LOG_EN(L"This family has no room for another child (28 at most)."), LOG_EN(L"Enter an age from 2 to 13."),
+        LOG_EN(L"A child needs at least one parent in the house."), LOG_EN(L"The house is full.") };
+    const wchar_t *english = problem;    // a refusal not listed here: as shown
+    for (const wchar_t *refusal : kRefusals)
+        if (!wcscmp(problem, Tr(refusal))) english = refusal;
+    const wchar_t *button = id == ID_FA_CHILD_BOY ? LOG_EN(L"Spawn child in house (male)")
+                          : id == ID_FA_CHILD_GIRL ? LOG_EN(L"Spawn child in house (female)")
+                          : id == ID_FA_ADOPT_BOY ? LOG_EN(L"Spawn outside child in house (male)")
+                          : LOG_EN(L"Spawn outside child in house (female)");
+    wchar_t typed[16] = L"";
+    int n = 0;
+    for (const wchar_t *s = age; s && *s && n < 15; ++s) typed[n++] = *s >= 0x20 ? *s : L'?';
+    while (n > 0 && typed[n - 1] == L' ') --n;
+    typed[n] = 0;
+    wchar_t detail[48];
+    swprintf(detail, 48, LOG_EN(L"Age typed: %ls"), n ? typed : LOG_EN(L"(blank)"));
+    LogPurchase(PURCHASE_REFUSED, button, detail, 0, english);
+}
+
 static void Report(HWND dlg, const wchar_t *problem, const wchar_t *done) {
     if (problem || done) Message(dlg, problem ? problem : done);
     RefreshFamily(dlg);
@@ -206,13 +234,17 @@ static INT_PTR CALLBACK FamilyProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         case ID_FA_CHILD_BOY: case ID_FA_CHILD_GIRL: {
             wchar_t age[8];
             GetDlgItemTextW(dlg, ID_FA_AGE, age, 8);
-            Report(dlg, SpawnChild(id == ID_FA_CHILD_GIRL ? 1 : 0, _wtoi(age), name), 0);
+            const wchar_t *problem = SpawnChild(id == ID_FA_CHILD_GIRL ? 1 : 0, _wtoi(age), name);
+            LogSpawnRefused(id, age, problem);   // logged first: the record does not wait for the box to be closed
+            Report(dlg, problem, 0);
             break;
         }
         case ID_FA_ADOPT_BOY: case ID_FA_ADOPT_GIRL: {
             wchar_t age[8];
             GetDlgItemTextW(dlg, ID_FA_AGE, age, 8);
-            Report(dlg, AdoptOutsideChild(id == ID_FA_ADOPT_GIRL ? 1 : 0, _wtoi(age), name), 0);
+            const wchar_t *problem = AdoptOutsideChild(id == ID_FA_ADOPT_GIRL ? 1 : 0, _wtoi(age), name);
+            LogSpawnRefused(id, age, problem);
+            Report(dlg, problem, 0);
             break;
         }
         case ID_FA_NEWPERSON:

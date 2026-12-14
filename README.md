@@ -77,7 +77,10 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   - **Spawn outside child in house (male / female)**: a child from outside,
     age 2-13, optional name, with no parents and the game's random look, added
     to the Family Tree as adopted; what the game's own Little Visitor event's
-    Adopt choice does, without its popup;
+    Adopt choice does, without its popup. A refused Spawn button (no family,
+    no room for another child, an age outside 2-13, no parent in the house,
+    the house is full) says why and writes a "Purchase refused" record in the
+    Family History log: the button, the age typed and the reason;
   - Adopt New Person (only after "your family has been lost"; opens the game's
     own Adoption screen), which keeps your money and the Family Tree;
   - Evict Family (everyone leaves the house): resets the Family Tree and starts
