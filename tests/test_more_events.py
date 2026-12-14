@@ -366,7 +366,7 @@ def test_the_family_event_packs_row_is_off_by_default_and_owners_defaults_and_se
     row = next(s for s in manifest["settings"] if s["id"] == "FamilyEventPacks")
     assert (row["label"], row["default"], row["category"]) == ("Family Event Packs", False, "optional")
     assert row["requires"] == ["MoreEvents"]
-    for words in ("Families of Every Kind", "Names, Coming Out and Presentation", "nobody is ever renamed",
+    for words in ("Families of Every Kind", "Names, Coming Out and Presentation", "Nobody is ever renamed",
                   "With this row off, none of them can come, and Pick an Event does not list them",
                   "Off by default; Owner's Defaults and Select All tick it.", "Not yet tested in a running game."):
         assert words in row["description"], words
