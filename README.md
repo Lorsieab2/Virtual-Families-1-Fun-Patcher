@@ -666,10 +666,21 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Virtual Villagers patcher's Log Decisions format, kind `reconcile`) and the question is not asked again: the
     reconciliation shows it as a note, "You answered: ...". **Answered questions...** lists every answer kept, newest
     first, with its date and whether it matches a question now; an answer may be changed or cleared (asked again).
-    Answering writes only that file (no backup is needed: the save, its copies and every log are left as they are;
-    an answer such as "give the name back" is kept, not carried out), and the Run Log lists every answer kept,
-    changed or cleared. The module is `patcher/vf1_answered_questions.py`, tested in
-    `tests/test_answered_questions.py`.
+    Answering writes only that file, except for one answer, carried out as the Virtual Villagers patcher carries it
+    out (the owner's answer to Q59, 2026-12-14; its `vv_log_tools.approve_repair` and `vv_reconcile.remember` /
+    `give_names_back`): "<the record's name> is right (give the name back)" to a rename question. Then the save
+    folder is backed up first ("(before last names)"), the living family member gets the name back in the save,
+    its older copies, the data files matched to them, every Family History line naming them with their looks
+    (and one "Last names given" record, How "Repair Saves & Logs (your answer: the name given back)"), the Family
+    Tree Maker's files, the Names file and the Last Names file (Family Members Have Last Names' renames,
+    `vf1_last_names.give_last_names`), and only then is every answer kept. A rename that fails (the game running,
+    the backup failing, a file that changed) changes nothing and keeps no answer: every question is asked again.
+    Every other answer leaves the save, its copies and every log as they are, with no backup. The Run Log lists
+    every name given back, every file changed, the backup and every answer kept, changed or cleared. (Until
+    2026-12-14 this said: "Answering writes only that file (no backup is needed: the save, its copies and every log
+    are left as they are; an answer such as "give the name back" is kept, not carried out)".) The module is
+    `patcher/vf1_answered_questions.py`, tested in `tests/test_answered_questions.py` and
+    `tests/test_name_answers.py`.
     Two more rows rename family members, each ticked when it finds something (the Virtual Villagers patcher's
     `vv_cut_names.py` and `vv_number_names.py`): **Restore names the Details screen cut short** gives a living family
     member whose name the original game's Details screen cut ("Bartholomew Christopher" became "Bartholomew") the

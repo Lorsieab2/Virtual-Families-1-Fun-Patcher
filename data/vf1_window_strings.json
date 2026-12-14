@@ -2,6 +2,22 @@
  "comment": "Written by tools/vf1_window_strings.py from the patcher's window modules and manifest; do not edit.",
  "strings": [
   {
+   "name": "answers.give_back_failed",
+   "english": "The name(s) could not be given back ({error}).",
+   "room": 138,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.give_back_not_living",
+   "english": "The name(s) could not be given back ({name}, head {head}, body {body}, is not one living member of the family in Save {slot}). Nothing was changed.",
+   "room": 441,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
    "name": "answers.log_answered",
    "english": "Answered: {question} -- {answer}",
    "room": 96,
@@ -6718,7 +6734,7 @@
   },
   {
    "name": "gui.answered_intro",
-   "english": "{who} (Save {slot}): every question you answered, with your answer. An answer is never asked again; only \"Don't know\" is. Change an answer, or tick Clear to be asked again. Nothing changes until you press Repair: a question still found is asked again with your new answer chosen, and the Run Log lists every change. Your answers change nothing in the save or the logs.",
+   "english": "{who} (Save {slot}): every question you answered, with your answer. An answer is never asked again; only \"Don't know\" is. Change an answer, or tick Clear to be asked again. Nothing changes until you press Repair: a question still found is asked again with your new answer chosen, and the Run Log lists every change. Only \"give the name back\" changes the save and the logs, after a backup.",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -6792,6 +6808,22 @@
    "name": "gui.answers_kept",
    "english": "The reconciliation's questions you answered: {count} (kept, and not asked again; see Answered questions; listed in the Run Log). Your answers changed nothing in the save or the logs.",
    "room": 546,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_kept_given",
+   "english": "The reconciliation's questions you answered: {count} (kept, and not asked again; see Answered questions; listed in the Run Log). Only the names given back changed the save and the logs.",
+   "room": 555,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_kept_given_log",
+   "english": "Repair Saves & Logs: {who}: the reconciliation's answers, kept in {file} (the names given back are listed above; nothing else in the save or the logs was changed):",
+   "room": 489,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -7159,6 +7191,14 @@
   {
    "name": "gui.category_sliders",
    "english": "Difficulty Sliders",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.changed_file_log",
+   "english": "  Changed: {file}",
    "room": 80,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -8157,6 +8197,14 @@
    ]
   },
   {
+   "name": "gui.giving_names_back_wait",
+   "english": "Giving the names back…\n\nThe save folder is backed up first.",
+   "room": 183,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.how_to_use.guide_title",
    "english": "How to Use",
    "room": 80,
@@ -8925,6 +8973,46 @@
    ]
   },
   {
+   "name": "gui.names_given_back",
+   "english": "Names given back, as you answered: {names}. The save and the logs were changed; the save folder was backed up first, into {backup}.",
+   "room": 393,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_given_back_log",
+   "english": "Repair Saves & Logs: {who}: names given back, as you answered, in the save and the logs ({count} file(s) changed and read back; the save folder was backed up first, into {backup}):",
+   "room": 540,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_given_back_status",
+   "english": "Repair Saves & Logs: {who}: {names} name(s) given back; {count} answer(s) kept, changed or cleared.",
+   "room": 297,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_not_given_back",
+   "english": "{error} Your answers changed nothing and none was kept; every question will be asked again.",
+   "room": 273,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_not_given_back_log",
+   "english": "Repair Saves & Logs: {who}: the names were not given back ({error}); your answers changed nothing and none was kept.",
+   "room": 348,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.new_name_label",
    "english": "New name:",
    "room": 80,
@@ -9662,8 +9750,8 @@
   },
   {
    "name": "gui.repair_answers_intro",
-   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. Your answers change nothing in the save or the logs (an answer such as \"give the name back\" is kept, not carried out).",
-   "room": 864,
+   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. \"Give the name back\" is carried out: the save folder is backed up first, then that family member gets the name back in the save and the logs. Every other answer changes nothing in the save or the logs.",
+   "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -9782,8 +9870,8 @@
   },
   {
    "name": "gui.repair_questions_heading",
-   "english": "Contradictions the read-only reconciliation found (asked; your answers are kept, and nothing in the save or the logs changes)",
-   "room": 375,
+   "english": "Contradictions the read-only reconciliation found (asked; your answers are kept; only \"give the name back\" changes the save and the logs, after a backup)",
+   "room": 459,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]

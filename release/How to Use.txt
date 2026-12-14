@@ -833,8 +833,12 @@ its windows has scroll bars, shown while it needs them.
                     (in Virtual Families 1 Patcher\Save <N>\Data\Log
                     Checks) and not asked again; Answered questions...
                     lists every answer, to change it or clear it (asked
-                    again). An answer changes nothing in the save or the
-                    logs; the Run Log lists it.
+                    again). "Give the name back" is carried out: the
+                    save folder is backed up first, then that family
+                    member gets the name back in the save and the logs.
+                    Every other answer changes nothing in the save or the
+                    logs; the Run Log lists every answer and every name
+                    given back.
   Check logs automatically
                     On by default, beside the two above. A game you patch
                     while it is ticked checks the families you played each

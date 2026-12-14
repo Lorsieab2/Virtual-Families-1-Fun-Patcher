@@ -3,8 +3,9 @@
 src/vv_answered_questions.py, its Repair Saves & Logs questions and its Answered questions section).
 
 An answer other than "Don't know" is kept in the slot's own Log Decisions file and never asked again; it may be changed
-or cleared (asked again) in Answered questions. Asking never changes the save, its copies or a log: only that file is
-written, and the Run Log lists every answer kept, changed or cleared.
+or cleared (asked again) in Answered questions. Keeping an answer never changes the save, its copies or a log: only that
+file is written, and the Run Log lists every answer kept, changed or cleared. (Repair Saves & Logs carries out one
+answer before keeping it, "give the name back": tests/test_name_answers.py.)
 
 Every save, log and folder here is synthetic, built in tmp_path; no real save, game or process is touched.
 """
@@ -92,7 +93,8 @@ def test_answering_never_changes_the_save_or_a_log(renamed):
     aq.keep(renamed, 1, rec.family, asked, {RENAME: GIVE_BACK}, now=NOW)
     after = state(renamed)
     assert after.pop(aq.path(renamed, 1)) and after == before
-    # "give the name back" is kept, not carried out: the save still says Zed
+    # keep() only keeps "give the name back": the save still says Zed (Repair Saves & Logs carries it out first,
+    # vf1_answered_questions.answer: tests/test_name_answers.py)
     assert rc.reconcile(renamed, 1).answered[0].answer == GIVE_BACK
     assert b"Zed" in (renamed / "Virtual Families1.ldw").read_bytes()
 
