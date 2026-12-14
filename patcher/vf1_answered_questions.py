@@ -21,7 +21,9 @@ UTF-8 JSON, as the Virtual Villagers patcher's Log Decisions file:
      "decisions": [
        {"kind": "reconcile", "family": "<the family's name>", "field": "<the question's id>",
         "question": "<its words>", "options": ["<its choices>"], "verdict": "<the answer>",
-        "edited": false, "date": "2026-12-13 10:20:30"}]}
+        "edited": false, "date": "2026-12-13 10:20:30"},
+       {"kind": "answered_alias", "family": "<the family's name>", "name": "<old name>", "head": 26, "body": 8,
+        "field": "<the name given back>", "verdict": "renamed", "edited": false, "date": "2026-12-14 10:00:00"}]}
 
 (the words in English, as the logs are). A later answer to the same question replaces the earlier one. Written
 through a temporary file moved into place; a file that cannot be read is taken as holding no answer, is never
@@ -35,27 +37,36 @@ is pressed (`keep`); the Run Log lists every answer kept, changed or cleared.
 CARRIED OUT (the owner's answer to Q59, 2026-12-14: "carry out name answers like VV. Back up first, then apply the
 answer to the save and the logs, matching VV's code"). One answer changes more than this file, as in the Virtual
 Villagers patcher (src/vv_log_tools.py approve_repair, src/vv_reconcile.py remember and give_names_back):
-"<the record's name> is right (give the name back)", to a "rename" question, gives that living family member the name
-back in the save and the logs (`answer`, `give_names_back`), in the Virtual Villagers patcher's order:
+"<the record's name> is right (give the name back)", to a "rename" question, gives that family member the name back
+(`answer`, `give_names_back`), in the Virtual Villagers patcher's order:
+  0. nothing is done while the game runs (GameRunningError: no answer kept);
   1. the save folder is backed up first, "(before last names)" (VV: vv_last_names.apply with its BACKUP_LABEL), the
      rename refused while the game runs;
-  2. the name is given back through Family Members Have Last Names' renames (vf1_last_names.give_last_names, VV:
-     vv_last_names.plan_renames and apply): the save and its older copies, the data files matched to them again, every
-     Family History line naming them with their looks, the Family Tree Maker's files, the Names file (a long name) and
-     the Last Names file, every file read back and all put back on a failure; one "Last names given" record, How
-     GIVE_BACK_HOW;
-  3. only then is every answer kept (`keep`). A rename that fails keeps no answer, so every question is asked again
-     (VV: "a failed rename keeps no answer").
-Every other answer changes nothing but this file, as before. (Until 2026-12-14 this said: "Answering never changes the
+  2. a living family member gets the name back through Family Members Have Last Names' renames
+     (vf1_last_names.give_last_names, VV: vv_last_names.plan_renames and apply): the save and its older copies, the
+     data files matched to them again, every Family History line naming them with their looks, the Family Tree Maker's
+     files, the Names file (a long name) and the Last Names file, every file read back and all put back on a failure;
+     one "Last names given" record, How GIVE_BACK_HOW. Anyone else gets it in the Family History log only, never a
+     Death or Left Home record, the save untouched (vf1_last_names.give_names_in_logs; VV: plan_renames with
+     dead=False renames only the living in the save, and skips Death, Disappeared and Epitaph records), How
+     GIVE_BACK_LOGS_HOW;
+  3. only then is every answer kept (`keep`), each name given back with it as an alias entry (ALIAS_KIND, VV's
+     _plan_answers), so an answer follows the family member it renamed (canon_qid). A rename that fails keeps no
+     answer, so every question is asked again (VV: "a failed rename keeps no answer");
+  4. every answer kept, changed or cleared is written in the Family History log's "Repaired" record (repaired_record:
+     the Virtual Villagers patcher's Repairs log record of its answers).
+Every other answer changes nothing in the save. (Until 2026-12-14 this said: "Answering never changes the
 save, its copies or a log: this file is the only one written. An answer such as "give the name back" is kept, not
 carried out (the Virtual Villagers patcher renames; this reconciliation only reads)." The owner's answer to Q59 changed
 that.)
 """
 from __future__ import annotations
 
+import ast
 import itertools
 import json
 import os
+import re
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -115,6 +126,56 @@ def answered(folder: Path, slot: int) -> dict[str, str]:
 def count(folder: Path, slot: int) -> int:
     """How many answers the slot's file keeps. Reads only."""
     return len(answered(folder, slot))
+
+
+# The renames the answers made ("give the name back"), kept in the same file so that every answer follows its family
+# member, as the Virtual Villagers patcher keeps its own renames in its Log Decisions file (src/vv_log_decisions.py
+# ALIAS_KIND, written by src/vv_last_names.py _plan_answers): {"kind": "answered_alias", "family": <the family>,
+# "name": <old name>, "head": h, "body": b, "field": <new name>, "verdict": "renamed", "edited": false, "date": ...}.
+# Only ever added. A reader that knows only the kind "reconcile" (load) passes over them, so every file stays readable.
+ALIAS_KIND = "answered_alias"
+_KEY_IN_ID = re.compile(r"\((?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"), (?:-?\d+|None), (?:-?\d+|None)\)")
+
+
+def _aliases_of(decisions: list[dict]) -> dict[tuple, tuple]:
+    out = {}
+    for d in decisions:
+        if d.get("kind") == ALIAS_KIND and isinstance(d.get("name"), str) and isinstance(d.get("field"), str):
+            out[(d["name"], d.get("head"), d.get("body"))] = (d["field"], d.get("head"), d.get("body"))
+    return out
+
+
+def aliases(folder: Path, slot: int) -> dict[tuple, tuple]:
+    """(old name, head, body) -> (new name, head, body), from the renames the slot's file keeps (VV's
+    vv_log_decisions.aliases). Reads only; an unreadable file keeps none."""
+    return _aliases_of(_read(path(folder, slot)) or [])
+
+
+def forward(who: tuple, renamed: dict[tuple, tuple]) -> tuple:
+    """``who`` (name, head, body) under the latest name the renames gave them, a chain followed (a loop stops where it
+    began): VV's vv_log_decisions.forward."""
+    seen = {who}
+    while who in renamed:
+        who = renamed[who]
+        if who in seen:
+            break
+        seen.add(who)
+    return who
+
+
+def canon_qid(qid: str, renamed: dict[tuple, tuple]) -> str:
+    """A question id with every family member it names ((name, head, body)) under the latest name the renames gave
+    them, so an answer follows its family member (VV's vv_reconcile._canon_qid)."""
+    if not renamed:
+        return qid
+
+    def one(m: re.Match) -> str:
+        try:
+            who = ast.literal_eval(m.group(0))
+        except (ValueError, SyntaxError):
+            return m.group(0)
+        return repr(forward(tuple(who), renamed))
+    return _KEY_IN_ID.sub(one, qid)
 
 
 # ---------------------------------------------------------------------------
@@ -182,13 +243,16 @@ class Row:
 def listing(folder: Path, slot: int, rec=None, tr=T) -> list[Row]:
     """Every answer kept for the slot, newest first; `rec` (the reconciliation now) says which match a question."""
     held = held_back(rec, tr) if rec is not None else {}
+    renamed = aliases(folder, slot)
+    if renamed:         # an answer kept under an older name matches its question under the new one (canon_qid)
+        held = {**{canon_qid(qid, renamed): q for qid, q in held.items()}, **held}
     latest: dict[str, dict] = {}
     for d in sorted(load(folder, slot), key=lambda d: str(d.get("date", ""))):
         if isinstance(d.get("verdict"), str) and not dont_know(d["verdict"]):
             latest[d["field"]] = d
     rows = []
     for qid, d in latest.items():
-        live = held.get(qid, (None, None))[0]
+        live = (held.get(qid) or held.get(canon_qid(qid, renamed)) or (None, None))[0]
         options = [o for o in d.get("options") or [] if isinstance(o, str) and not dont_know(o)]
         if live is not None:
             options = [o for o in live.options_en if not dont_know(o)]
@@ -243,18 +307,20 @@ def _short(text: str) -> str:
 
 def keep(folder: Path, slot: int, family: str | None, asked: list[Question], answers: dict[str, str],
          changed: dict[str, str] | None = None, cleared: set[str] | None = None,
-         now: datetime | None = None) -> list[str]:
+         now: datetime | None = None, renamed: dict[tuple, str] | None = None) -> list[str]:
     """Keep the player's answers (_keep, below), the file read, changed and written under _GATE."""
     with _GATE:
-        return _keep(folder, slot, family, asked, answers, changed, cleared, now)
+        return _keep(folder, slot, family, asked, answers, changed, cleared, now, renamed)
 
 
 def _keep(folder: Path, slot: int, family: str | None, asked: list[Question], answers: dict[str, str],
-          changed: dict[str, str] | None, cleared: set[str] | None, now: datetime | None) -> list[str]:
+          changed: dict[str, str] | None, cleared: set[str] | None, now: datetime | None,
+          renamed: dict[tuple, str] | None = None) -> list[str]:
     """Keep the player's answers: each question of `asked` answered (answers: qid -> the English of the choice) other
     than "Don't know"; `changed` (qid -> a new answer's English) and `cleared` (qids: asked again) from Answered
-    questions. Only this slot's answers file is written, and only when something changes. Returns the Run Log's
-    lines (English). Raises OSError when nothing could be written (no answer is then kept)."""
+    questions; and `renamed` ((old name, head, body, ...) -> the new name: the names the answers gave back) as alias
+    entries (ALIAS_KIND), each added once. Only this slot's answers file is written, and only when something changes.
+    Returns the Run Log's lines (English). Raises OSError when nothing could be written (no answer is then kept)."""
     changed, cleared = dict(changed or {}), set(cleared or ())
     target = path(folder, slot)
     found = _read(target)
@@ -300,7 +366,13 @@ def _keep(folder: Path, slot: int, family: str | None, asked: list[Question], an
         else:
             lines.append(E("answers.log_answered", "Answered: {question} -- {answer}", question=_short(q.english),
                            answer=verdict))
-    if lines:
+    known = _aliases_of(out)
+    added = [{"kind": ALIAS_KIND, "family": family, "name": key[0], "head": key[1], "body": key[2], "field": new,
+              "verdict": "renamed", "edited": False, "date": when}
+             for key, new in sorted((renamed or {}).items(), key=lambda kv: (str(kv[0]), kv[1]))
+             if new and new != key[0] and known.get(tuple(key[:3])) != (new, key[1], key[2])]
+    out += added
+    if lines or added:
         _write(target, out)
     return lines
 
@@ -332,29 +404,105 @@ def give_backs(asked: list[Question], answers: dict[str, str]) -> dict[tuple, st
     return out
 
 
+GIVE_BACK_LOGS_HOW = ("Repair Saves & Logs (your answer: the name given back, in the logs only: not a living family "
+                      "member)")
+# The "Repaired" record of the answers (the Virtual Villagers patcher's Repairs log record: "Checked: ..." then one line
+# per answer, src/vv_log_tools.py note_word_repair; its words, src/vv_log_additions.py CHECKED["reconcile"]).
+ANSWERS_CHECKED = ("the read-only reconciliation's contradictions between the save, its older copies, the Family "
+                   "History log and the patcher's files, and the player's answers")
+ANSWERS_HOW = "Repair Saves & Logs"
+
+
+class GameRunningError(OSError):
+    """The game is running: no answer is kept and nothing is written (the answers go in its Family History log)."""
+
+
+@dataclass
+class GivenBack:
+    """The names given back: the living in the save and the logs, the others in the logs only."""
+    renamed: dict                                   # (the save's whole name, head, body, sex) -> the name given back
+    logs_only: dict = field(default_factory=dict)   # the ones not a living family member: the logs only
+    changed: list = field(default_factory=list)     # every file changed
+    backups: list = field(default_factory=list)     # each backup made first (vf1_save_backup.BackupResult)
+
+    @property
+    def backup(self):
+        return self.backups[0] if self.backups else None
+
+
 def give_names_back(folder: Path, slot: int, wanted: dict[tuple, str], processes=None, now: datetime | None = None):
-    """Each living family member of `wanted` ((the save's whole name, head, body, sex) -> the record's name) gets that
-    name back everywhere, as the Virtual Villagers patcher's give_names_back does (vv_last_names.plan_renames and
-    apply, living only): through Family Members Have Last Names' renames (vf1_last_names.give_last_names), refused
-    while the game runs, the save folder backed up first ("(before last names)"), every file put back on a failure.
-    Returns its vf1_last_names.Result; GiveBackError (nothing changed) otherwise."""
+    """Each family member of `wanted` ((the save's whole name, head, body, sex) -> the record's name) gets that name
+    back, as the Virtual Villagers patcher's give_names_back does (vv_last_names.plan_renames with dead=False, and apply):
+    a living family member in the save and the logs, through Family Members Have Last Names' renames
+    (vf1_last_names.give_last_names); anyone else in the logs only, never the save (vf1_last_names.give_names_in_logs).
+    Each refused while the game runs, the save folder backed up first ("(before last names)"), every file put back on
+    a failure. Returns a GivenBack (None: nothing was changed); GiveBackError otherwise (its `given_back`: what was
+    given back before it failed, or None)."""
     import vf1_last_names as last_names
     folder = Path(folder)
     members = last_names.family_members(folder, slot)
     chosen: dict[tuple, str] = {}
+    others: dict[tuple, str] = {}
     for (name, head, body, sex), old in wanted.items():
         found = [m.key for m in members
                  if (m.name, m.head, m.body) == (name, head, body) and (sex is None or m.sex == sex)]
-        if len(found) != 1:
+        if len(found) > 1:
             raise GiveBackError(T("answers.give_back_not_living", "The name(s) could not be given back ({name}, head "
                                   "{head}, body {body}, is not one living member of the family in Save {slot}). "
                                   "Nothing was changed.", name=name, head=head, body=body, slot=slot))
-        chosen[found[0]] = old
+        if found:
+            chosen[found[0]] = old
+        else:
+            others[(name, head, body, sex)] = old
+    given = GivenBack({})
     try:
-        return last_names.give_last_names(folder, slot, chosen, processes=processes, now=now, how=GIVE_BACK_HOW)
+        for part, give in ((chosen, lambda: last_names.give_last_names(folder, slot, chosen, processes=processes,
+                                                                       now=now, how=GIVE_BACK_HOW)),
+                           (others, lambda: last_names.give_names_in_logs(folder, slot, others, processes=processes,
+                                                                          now=now, how=GIVE_BACK_LOGS_HOW))):
+            if not part:
+                continue
+            result = give()
+            given.renamed.update(result.renamed)
+            if part is others:
+                given.logs_only.update(result.renamed)
+            given.changed += [p for p in result.changed if p not in given.changed]
+            if result.backup is not None:
+                given.backups.append(result.backup)
     except last_names.LastNamesError as exc:
-        raise GiveBackError(T("answers.give_back_failed", "The name(s) could not be given back ({error}).",
-                              error=exc)) from exc
+        error = GiveBackError(T("answers.give_back_failed", "The name(s) could not be given back ({error}).",
+                                error=exc))
+        error.given_back = given if given.renamed else None
+        raise error from exc
+    return given if given.renamed else None
+
+
+def _refuse_if_running(folder: Path, processes) -> None:
+    """GameRunningError while the game runs (its Family History log is written with the answers)."""
+    import vf1_save_backup as save_backup
+    controller = processes if processes is not None else save_backup.WindowsProcesses()
+    exe = save_backup.game_exe_name(folder)
+    try:
+        running = controller.find(exe)
+    except (OSError, save_backup.BackupError) as exc:
+        raise GameRunningError(T("answers.not_checked", "Could not check whether {exe} is running, so no answer was "
+                                 "kept ({error}).", exe=exe, error=exc)) from exc
+    if running:
+        raise GameRunningError(T("answers.game_running", "{exe} is running. Close the game first (quit it normally "
+                                 "from its menu): your answers are written in its Family History log. No answer was "
+                                 "kept.", exe=exe))
+
+
+def repaired_record(folder: Path, slot: int, lines: list[str], backup: str | None, now: datetime | None = None):
+    """The answers' "Repaired" record at the end of the slot's Family History log (the Virtual Villagers patcher's
+    Repairs log record, src/vv_log_tools.py:638-641 and :660-662, note_word_repair): "Checked: ...", one line per answer
+    kept, changed or cleared, "How: Repair Saves & Logs", and "Backup: <folder>" when one was made. Returns the file
+    written (None: the slot has no log; none is started). OSError when the log cannot be written."""
+    import vf1_history_notes as notes
+    record = [f"  Checked: {ANSWERS_CHECKED}"] + [f"  {line}" for line in lines] + [f"  How: {ANSWERS_HOW}"]
+    if backup:
+        record.append(f"  Backup: {backup}")
+    return notes.append(folder, slot, "Repaired", record, now or datetime.now(), notes.save_generation(folder, slot))
 
 
 @dataclass
@@ -362,23 +510,39 @@ class Answered:
     """What Repair Saves & Logs' answers did."""
     lines: list[str]                # the Run Log's lines (English): every answer kept, changed or cleared
     renamed: dict                   # (the save's whole name, head, body, sex) -> the name given back
-    result: object | None = None    # the give-back's vf1_last_names.Result (its backup, the files changed); None: none
+    result: GivenBack | None = None     # the names given back (the backups, the files changed); None: none
+    logs_only: dict = field(default_factory=dict)   # of `renamed`, the ones given back in the logs only
+    record: Path | None = None      # the Family History file the "Repaired" record went in (None: none written)
+    record_error: str | None = None     # why the "Repaired" record could not be written
 
 
 def answer(folder: Path, slot: int, family: str | None, asked: list[Question], answers: dict[str, str],
            changed: dict[str, str] | None = None, cleared: set[str] | None = None, processes=None,
-           now: datetime | None = None) -> Answered:
+           now: datetime | None = None, backup: str | None = None) -> Answered:
     """Repair Saves & Logs' answers, carried out in the Virtual Villagers patcher's order (vv_log_tools.approve_repair,
-    vv_reconcile.remember: "THE RENAMES COME FIRST"): the names given back first (give_names_back: the backup, then the
-    save and the logs), then every answer kept (keep). A give-back that fails raises GiveBackError and keeps no answer,
-    so every question is asked again. With no "give the name back", only the answers file is written, as before. An
-    OSError from keeping the answers after the names were given back carries the give-back as its `given_back`."""
+    vv_reconcile.remember: "THE RENAMES COME FIRST"): refused while the game runs (GameRunningError, nothing kept);
+    the names given back first (give_names_back: the backup, then the save and the logs, or the logs only); then every
+    answer kept (keep), with each name given back as an alias entry; then, when any answer was kept, changed or cleared,
+    the "Repaired" record in the Family History log (repaired_record; `backup`: the backup Repair made first, when no
+    name was given back). A give-back that fails raises GiveBackError and keeps no answer, so every question is asked
+    again. An OSError from keeping the answers after the names were given back carries the give-back as its
+    `given_back`."""
+    _refuse_if_running(folder, processes)
     wanted = give_backs(asked, answers)
     result = give_names_back(folder, slot, wanted, processes, now) if wanted else None
     try:
-        lines = keep(folder, slot, family, asked, answers, changed, cleared, now)
+        lines = keep(folder, slot, family, asked, answers, changed, cleared, now,
+                     result.renamed if result is not None else None)
     except OSError as exc:
         if result is not None:
             exc.given_back = result         # the names were given back; the caller lists them in the Run Log
         raise
-    return Answered(lines, dict(result.renamed) if result is not None else {}, result)
+    record = error = None
+    if lines:
+        made = result.backup.backup_folder.name if result is not None and result.backup is not None else backup
+        try:
+            record = repaired_record(folder, slot, lines, made, now)
+        except OSError as exc:
+            error = str(exc)                # the answers are kept; the caller says the record was not written
+    return Answered(lines, dict(result.renamed) if result is not None else {}, result,
+                    dict(result.logs_only) if result is not None else {}, record, error)

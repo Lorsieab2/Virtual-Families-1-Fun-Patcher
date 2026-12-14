@@ -202,17 +202,22 @@ def test_repair_asks_the_questions_and_keeps_only_the_answers(app, folder):
     next(iter(answers._vf1_choices.values()))[1].set(question.options[0])
     answers._vf1_keep()
     checklist._vf1_start()
-    # Only the answers file: no backup, the save and every log as they were.
+    # The answers file, and the Family History log's "Repaired" record of the answers (the Virtual Villagers
+    # patcher's Repairs log record): no backup, the save and every other file as they were.
     after = tree(folder)
     assert set(after) - set(before) == {"Virtual Families 1 Patcher/Save 1/Data/Log Checks/"
                                         "Virtual Families 1 Log Decisions - Save 1.json"}
     assert all(after[name] == data for name, data in before.items()
-               if "/Logs/Reconciliation/" not in name), "only the picker's own report may be written again"
+               if "/Logs/Reconciliation/" not in name and "/Family History/" not in name), \
+        "only the picker's own report and the Repaired record may be written"
+    history = "Virtual Families 1 Patcher/Save 1/Logs/Family History/Family History 1.txt"
+    assert after[history].startswith(before[history])
+    assert b"] Repaired 1\r\n  Checked: " in after[history][len(before[history]):]
     assert not (folder / sb.BACKUPS_FOLDER).exists()
     assert aq.answered(folder, 1) == {"lost|('Zelda', 99, 98)|log": question.options_en[0]}
     assert app.shown[-1][0] == "showinfo" and "questions you answered: 1" in app.shown[-1][1][1]
-    assert app.status_var.get() == ("Repair Saves & Logs: Lorsieab2: 1 answer(s) kept, changed or cleared; nothing "
-                                    "else was changed.")
+    assert app.status_var.get() == ("Repair Saves & Logs: Lorsieab2: 1 answer(s) kept, changed or cleared; the save "
+                                    "was not changed.")
     log = app.log_text.get("1.0", "end")
     assert "the reconciliation's answers, kept in Virtual Families 1 Patcher" in log
     assert f"  Answered: {question.english[:160]} -- {question.options_en[0]}" in log
@@ -250,11 +255,16 @@ def test_answered_questions_changes_and_clears_answers_in_repair(app, folder):
     assert checklist._vf1_answers[lost.ident] == rc.DONT_KNOW
     assert str(checklist._vf1_questions_button.cget("text")) == "Answer the 1 question(s)…"
     assert checklist._vf1_questions_button.winfo_manager() == "pack"
-    before = {k: v for k, v in tree(folder).items() if "Log Decisions" not in k and "/Reconciliation/" not in k}
+    before = {k: v for k, v in tree(folder).items() if "Log Decisions" not in k and "/Reconciliation/" not in k
+              and "/Family History/" not in k}
     checklist._vf1_start()
     assert aq.answered(folder, 1) == {behind.ident: behind.answer}
     assert "Answer cleared (asked again): " in app.log_text.get("1.0", "end")
-    assert {k: v for k, v in tree(folder).items() if "Log Decisions" not in k and "/Reconciliation/" not in k} == before
+    assert {k: v for k, v in tree(folder).items() if "Log Decisions" not in k and "/Reconciliation/" not in k
+            and "/Family History/" not in k} == before
+    # The clear is in the Family History log's "Repaired" record too (VV: src/vv_log_tools.py:660-662).
+    history = folder / "Virtual Families 1 Patcher/Save 1/Logs/Family History/Family History 1.txt"
+    assert "\r\n  Answer cleared (asked again): " in history.read_bytes().decode("utf-8").split("] Repaired 1")[1]
     assert [q.qid for q in rc.reconcile(folder, 1).questions] == [lost.ident]
     dialog.destroy()
 

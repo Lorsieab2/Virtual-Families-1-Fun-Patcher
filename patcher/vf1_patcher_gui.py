@@ -5088,9 +5088,9 @@ class VF1PatcherGUI:
         held = answered_questions.held_back(reconciled) if reconciled is not None else {}
         answers: dict[str, str] = {q.qid: vf1_reconcile.DONT_KNOW for q in asked}    # each choice's English
         answered_state: dict = {"changed": {}, "cleared": set(), "asked_again": set()}
-        ttk.Label(frame, text=T("gui.repair_questions_heading", "Contradictions the read-only reconciliation found "
-                                "(asked; your answers are kept; only \"give the name back\" changes the save and the "
-                                "logs, after a backup)"),
+        ttk.Label(frame, text=T("gui.repair_questions_heading_record", "Contradictions the read-only reconciliation "
+                                "found (asked; your answers are kept and written in the Family History log; only "
+                                "\"give the name back\" renames anyone, after a backup)"),
                   font=("Segoe UI", 9, "bold"), wraplength=640, justify="left").pack(anchor="w", pady=(12, 0))
         if isinstance(rec, Exception):
             questions_note = T("gui.repair_questions_failed", "The reconciliation could not run: {error}",
@@ -5177,14 +5177,18 @@ class VF1PatcherGUI:
             if answering():
                 # The answers, carried out as the Virtual Villagers patcher's are (its vv_log_tools.approve_repair):
                 # "<the record's name> is right (give the name back)" first -- the save folder backed up first, then
-                # the save and the logs (vf1_answered_questions.answer) -- then every answer kept in the slot's
-                # answers file. Every other answer changes nothing else. Everything goes in the Run Log.
+                # the save and the logs, or the logs only for someone who is not a living family member
+                # (vf1_answered_questions.answer) -- then every answer kept in the slot's answers file, then the
+                # Family History log's "Repaired" record of them. Everything goes in the Run Log.
                 family = reconciled.family if reconciled else None
+                made = done.backup.backup_folder.name if done is not None else None
 
                 def work():
                     return answered_questions.answer(folder, info.slot, family, asked, answers,
-                                                     answered_state["changed"], answered_state["cleared"])
+                                                     answered_state["changed"], answered_state["cleared"],
+                                                     backup=made)
                 given = None
+                outcome = None
                 try:
                     outcome = (self._run_with_wait(T("gui.giving_names_back_wait", "Giving the names back…\n\nThe "
                                                      "save folder is backed up first."), work)
@@ -5192,6 +5196,7 @@ class VF1PatcherGUI:
                     lines, given = outcome.lines, outcome.result
                 except answered_questions.GiveBackError as exc:
                     failed = patcher.shown_path(exc)
+                    given = getattr(exc, "given_back", None)    # the names given back before the rest failed
                     self._append_log(E("gui.names_not_given_back_log", "Repair Saves & Logs: {who}: the names were not "
                                        "given back ({error}); your answers changed nothing and none was kept.",
                                        who=_who(info), error=failed) + "\n")
@@ -5207,46 +5212,69 @@ class VF1PatcherGUI:
                 if given is not None:
                     # Every name given back, the files changed and the backup made first, in the Run Log too (the
                     # Family History log has its "Last names given" record).
-                    pairs = [f"{key[0]} -> {new}" for key, new in given.renamed.items()]
+                    pairs = [f"{key[0]} -> {new}" + (E("gui.logs_only_mark", " (the logs only: not a living family "
+                                                        "member; the save was not changed)")
+                                                      if key in given.logs_only else "")
+                             for key, new in given.renamed.items()]
                     changed_files = [p.relative_to(folder) if p.is_relative_to(folder) else p for p in given.changed]
                     self._append_log(E("gui.names_given_back_log", "Repair Saves & Logs: {who}: names given back, as "
                                        "you answered, in the save and the logs ({count} file(s) changed and read back; "
                                        "the save folder was backed up first, into {backup}):", who=_who(info),
-                                       count=len(given.changed), backup=given.backup.backup_folder) + "\n"
+                                       count=len(given.changed),
+                                       backup="; ".join(str(b.backup_folder) for b in given.backups)) + "\n"
                                      + "".join(f"  {pair}\n" for pair in pairs)
                                      + "".join(E("gui.changed_file_log", "  Changed: {file}", file=p) + "\n"
                                                for p in changed_files))
-                    self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), given.backup.links)
+                    for made_backup in given.backups:
+                        self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), made_backup.links)
                     message.insert(len(message) - (failed is not None), T(
                         "gui.names_given_back", "Names given back, as you answered: {names}. The save and the logs "
                         "were changed; the save folder was backed up first, into {backup}.", names="; ".join(pairs),
-                        backup=given.backup.backup_folder))
+                        backup="; ".join(str(b.backup_folder) for b in given.backups)))
                 if failed is None:
                     if lines:
                         where = answered_questions.path(folder, info.slot).relative_to(folder)
                         if given is None:
-                            self._append_log(E("gui.answers_kept_log", "Repair Saves & Logs: {who}: the "
-                                               "reconciliation's answers, kept in {file} (nothing in the save or the "
-                                               "logs was changed):", who=_who(info), file=where) + "\n"
+                            self._append_log(E("gui.answers_kept_record_log", "Repair Saves & Logs: {who}: the "
+                                               "reconciliation's answers, kept in {file} (nothing in the save was "
+                                               "changed):", who=_who(info), file=where) + "\n"
                                              + "".join(f"  {line}\n" for line in lines))
                         else:
-                            self._append_log(E("gui.answers_kept_given_log", "Repair Saves & Logs: {who}: the "
-                                               "reconciliation's answers, kept in {file} (the names given back are "
-                                               "listed above; nothing else in the save or the logs was changed):",
+                            self._append_log(E("gui.answers_kept_given_record_log", "Repair Saves & Logs: {who}: "
+                                               "the reconciliation's answers, kept in {file} (the names given back are "
+                                               "listed above; nothing else in the save was changed):",
                                                who=_who(info), file=where) + "\n"
                                              + "".join(f"  {line}\n" for line in lines))
+                        # The Repairs log of the Virtual Villagers patcher: the Family History log's "Repaired" record.
+                        if outcome.record is not None:
+                            shown = (outcome.record.relative_to(folder) if outcome.record.is_relative_to(folder)
+                                     else outcome.record)
+                            self._append_log(E("gui.answers_record_log", "Repair Saves & Logs: {who}: the answers "
+                                               "are written in the Family History log's Repaired record ({file}).",
+                                               who=_who(info), file=shown) + "\n")
+                        elif outcome.record_error is not None:
+                            self._append_log(E("gui.answers_record_failed_log", "Repair Saves & Logs: {who}: the "
+                                               "Family History log's Repaired record of the answers could not be "
+                                               "written ({error}); the answers are kept.", who=_who(info),
+                                               error=outcome.record_error) + "\n")
+                        else:
+                            self._append_log(E("gui.answers_no_record_log", "Repair Saves & Logs: {who}: the slot has "
+                                               "no Family History log, so no Repaired record of the answers was "
+                                               "written (a log is never started).", who=_who(info)) + "\n")
                     if given is None:
-                        message.append(T("gui.answers_kept", "The reconciliation's questions you answered: {count} "
-                                         "(kept, and not asked again; see Answered questions; listed in the Run Log). "
-                                         "Your answers changed nothing in the save or the logs.", count=len(lines)))
-                    else:
-                        message.append(T("gui.answers_kept_given", "The reconciliation's questions you answered: "
+                        message.append(T("gui.answers_kept_record", "The reconciliation's questions you answered: "
                                          "{count} (kept, and not asked again; see Answered questions; listed in the "
-                                         "Run Log). Only the names given back changed the save and the logs.",
+                                         "Run Log and the Family History log's Repaired record). Your answers changed "
+                                         "nothing in the save.", count=len(lines)))
+                    else:
+                        message.append(T("gui.answers_kept_given_record", "The reconciliation's questions you "
+                                         "answered: {count} (kept, and not asked again; see Answered questions; listed "
+                                         "in the Run Log and the Family History log's Repaired record). Only the names "
+                                         "given back changed anything else.",
                                          count=len(lines)))
                     if done is None and given is None:
-                        self.status_var.set(T("gui.answers_kept_status", "Repair Saves & Logs: {who}: {count} "
-                                              "answer(s) kept, changed or cleared; nothing else was changed.",
+                        self.status_var.set(T("gui.answers_kept_record_status", "Repair Saves & Logs: {who}: "
+                                              "{count} answer(s) kept, changed or cleared; the save was not changed.",
                                               who=_who(info), count=len(lines)))
                     elif done is None:
                         self.status_var.set(T("gui.names_given_back_status", "Repair Saves & Logs: {who}: {names} "
@@ -5291,7 +5319,9 @@ class VF1PatcherGUI:
                                 "it)\" changes nothing and asks again next time; any other answer is kept when you "
                                 "press Repair, and not asked again. \"Give the name back\" is carried out: the save "
                                 "folder is backed up first, then that family member gets the name back in the save "
-                                "and the logs. Every other answer changes nothing in the save or the logs."),
+                                "and the logs (in the logs only for someone who is not a living family member). "
+                                "Every other answer changes nothing in the save. Every answer kept is written in the "
+                                "Family History log's Repaired record, with the game closed."),
                   wraplength=640, justify="left").pack(anchor="w")
         chosen: dict[str, tuple] = {}
         for question in asked:
@@ -5343,8 +5373,8 @@ class VF1PatcherGUI:
             "gui.answered_intro", "{who} (Save {slot}): every question you answered, with your answer. An answer is "
             "never asked again; only \"Don't know\" is. Change an answer, or tick Clear to be asked again. Nothing "
             "changes until you press Repair: a question still found is asked again with your new answer chosen, "
-            "and the Run Log lists every change. Only \"give the name back\" changes the save and the logs, after a "
-            "backup.", who=_who(info),
+            "and the Run Log and the Family History log's Repaired record list every change. Only \"give the name "
+            "back\" renames anyone, after a backup.", who=_who(info),
             slot=info.slot)).pack(anchor="w")
         if not rows:
             ttk.Label(frame, text=T("gui.answered_none", "No answer is kept for this family yet."),

@@ -868,7 +868,7 @@
         "Restore names the Details screen cut short and number duplicate names (Soda I, Soda II...), ticked when found; Give last names (off until ticked) gives one to anyone in the family tree who has none.",
         "Add renamed records: someone a backup or an older copy of the save proves was renamed (same looks, voice and parents; nobody else it could be) gets a record, marked as recorded afterwards.",
         "Add death and revive records: someone the Family Tree shows dead with no Death record gets one, marked as recorded afterwards; those who died with no Revive record get one (this family only).",
-        "Answer the questions... asks the read-only reconciliation's questions: any answer but \"Don't know\" is kept, not asked again. \"Give the name back\" renames in the save and logs, after a backup.",
+        "Answer the questions... asks the read-only reconciliation's questions: any answer but \"Don't know\" is kept, logged, not asked again. \"Give the name back\" renames in the save and logs, after a backup.",
         "Every kind is listed; one with nothing to do is grayed out; Show the list... shows a long list. Answered questions... changes or clears an answer. Backups... and Game speed... open those windows."
       ]
     },

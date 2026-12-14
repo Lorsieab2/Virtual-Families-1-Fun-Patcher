@@ -315,8 +315,14 @@ def _history_files(folder: Path, slot: int) -> tuple[list[Path], list[Path]]:
 # ---------------------------------------------------------------------------
 
 class _Builder:
-    def __init__(self, answered: dict[str, str] | None):
-        self.answered = dict(answered or {})
+    def __init__(self, answered: dict[str, str] | None, renamed: dict[tuple, tuple] | None = None):
+        # The kept answers by their id with each family member under their latest name (the names the answers gave
+        # back, vf1_answered_questions.aliases; the Virtual Villagers patcher's _Builder and _canon_qid): an answer
+        # follows its family member.
+        import vf1_answered_questions
+        self.renamed = dict(renamed or {})
+        self.answered = {vf1_answered_questions.canon_qid(qid, self.renamed): answer
+                         for qid, answer in (answered or {}).items()}
         self.findings: dict[str, Finding] = {}
 
     def ask(self, topic: str, qid: str, words: Words, options: list[Words], rename: tuple | None = None) -> None:
@@ -325,7 +331,8 @@ class _Builder:
         question's Finding.rename."""
         if qid in self.findings:
             return
-        answer = self.answered.get(qid)
+        import vf1_answered_questions
+        answer = self.answered.get(vf1_answered_questions.canon_qid(qid, self.renamed))
         if answer is not None and answer != DONT_KNOW:
             self.findings[qid] = Finding("note", topic, qid, lambda tr: tr(
                 "reconcile.answered", "{text} You answered: \"{answer}\".", text=words(tr),
@@ -374,10 +381,10 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
         raise ReconcileError(T("reconcile.unreadable", "{file} could not be read as a save.", file=save_file.name))
     book = vf1_names.Book(folder)
     family = book.full(slot, now.save.family_name) or None
+    import vf1_answered_questions
     if answered is None:
-        import vf1_answered_questions
         answered = vf1_answered_questions.answered(folder, slot)
-    b = _Builder(answered)
+    b = _Builder(answered, vf1_answered_questions.aliases(folder, slot))
     sources: list[Words] = []
 
     # The log: the family's part, its departures and the moment it began.
