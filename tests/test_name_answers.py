@@ -368,3 +368,229 @@ def test_a_failed_backup_before_a_logs_only_rename_changes_nothing(gone, monkeyp
         aq.answer(gone, 1, rec.family, asked, {DEAD: DEAD_GIVE_BACK}, processes=Processes(), now=NOW)
     assert {k: v for k, v in tree(gone).items() if "/Reconciliation/" not in k} == before
     assert not aq.path(gone, 1).exists()
+
+
+# ---------------------------------------------------------------------------
+# The owner's answer to Q59 ("Match VV (Recommended)"): someone who is not a living family member also gets the name
+# back as the parent's name in each living child's record at home, as VV's renames do (src/vv_last_names.py:1497-1506:
+# every living villager's father's and mother's names that name the renamed villager by name AND looks, written with
+# _put_name, :1364-1368); the backup first, every file put back on a failure, and the Family History and Run Log say it
+# ---------------------------------------------------------------------------
+
+import vf1_genealogy as gen  # noqa: E402
+import vf1_last_names as ln  # noqa: E402
+import vf1_names  # noqa: E402
+from test_log_tools import fixture_save, record_at, with_value  # noqa: E402
+
+MOTHER = "rename|Vestina|24|47|Vesta"
+MOTHER_GIVE_BACK = "Vestina is right (give the name back)"
+MOTHER_RECORDS = ("[2026-10-25 09:00:00] Conception 1\r\n  Mother: Vestina\r\n    Sex: Female\r\n    Head: 24\r\n"
+                  "    Body: 47\r\n  Father: Bengor\r\n    Sex: Male\r\n    Head: 29\r\n    Body: 26\r\n"
+                  "  Generation: 6\r\n\r\n"
+                  "[2026-10-26 09:00:00] Death 1\r\n  Name: Vesta\r\n  Sex: Female\r\n  Head: 24\r\n  Body: 47\r\n"
+                  "  Generation: 6\r\n\r\n")
+VESTA = ("Vesta", 24, 47, 1)
+SAVE = "Virtual Families1.ldw"
+AT_HOME = (3, 4, 5)         # Pennella, Tilde, Fabiana: living, at home; their mother's name is Vesta (head 24, body 47)
+AWAY = (1, 2)               # Input, Dico: left home
+DEAD_CHILD = 6              # Francone: dead below
+
+
+def mother_name(data: bytes, slot: int) -> str:
+    at = record_at(data, slot) + 0x56                       # bio +0x4E, char[26] (docs/vf1-save-format.md 2.4)
+    return data[at:at + 0x1A].split(b"\0", 1)[0].decode("utf-8")
+
+
+@pytest.fixture
+def orphans(folder):
+    """Vesta (female, head 24, body 47), the mother of the fixture's children, has died: she is not a living family
+    member. Francone, one of her children, has died too; Input and Dico have left home. The log calls her Vestina."""
+    data = with_value(with_value(fixture_save(), 11, 0xC, 0), DEAD_CHILD, 0xC, 0)      # health 0
+    (folder / SAVE).write_bytes(data)
+    history_file(folder).write_bytes(history_text(MOTHER_RECORDS))
+    return folder
+
+
+def test_a_name_given_back_to_someone_not_living_renames_their_living_childrens_parent_name(orphans, monkeypatch):
+    rec, asked = asked_of(orphans)
+    assert next(q for q in asked if q.qid == MOTHER).rename == (*VESTA, "Vestina")
+    before = (orphans / SAVE).read_bytes()
+    kids = gen.make_children_sidecar(before, 6, 11, 1, [])
+    kids_path = orphans / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat"
+    kids_path.parent.mkdir(parents=True)
+    kids_path.write_bytes(kids)
+    events = []
+    real_backup, real_write = sb.copy_save_folder, rename._write_atomically
+
+    def backup(folder, *args, **kwargs):
+        events.append("backup")
+        return real_backup(folder, *args, **kwargs)
+
+    def write(path, data):
+        events.append(("write", path.name))
+        real_write(path, data)
+
+    monkeypatch.setattr(sb, "copy_save_folder", backup)
+    monkeypatch.setattr(rename, "_write_atomically", write)
+    done = aq.answer(orphans, 1, rec.family, asked, {MOTHER: MOTHER_GIVE_BACK}, processes=Processes(), now=NOW)
+    # the backup first, then the save
+    assert events[0] == "backup" and ("write", SAVE) in events
+    after = (orphans / SAVE).read_bytes()
+    assert [mother_name(after, s) for s in AT_HOME] == ["Vestina"] * 3
+    # only those three fields: her own record and Family Tree entry, and everyone else's, are as they were
+    expected = bytearray(before)
+    for s in AT_HOME:
+        at = record_at(before, s) + 0x56
+        expected[at:at + 0x1A] = b"Vestina".ljust(0x1A, b"\0")
+    assert after == bytes(expected)
+    # the Up to 28 Children file follows the save's new bytes (vf1kids reads it only for the save it names)
+    assert gen.sidecar_key(kids_path.read_bytes()) == (gen.fnv1a64(after), len(after))
+    assert done.renamed == {VESTA: "Vestina"} and done.logs_only == {VESTA: "Vestina"}
+    assert done.result.parents == {VESTA: [("Pennella", "mother"), ("Tilde", "mother"), ("Fabiana", "mother")]}
+    assert ("write", SAVE) in events and kids_path in done.result.changed and orphans / SAVE in done.result.changed
+
+
+def test_a_dead_or_away_child_keeps_the_parent_name(orphans):
+    rec, asked = asked_of(orphans)
+    before = (orphans / SAVE).read_bytes()
+    aq.answer(orphans, 1, rec.family, asked, {MOTHER: MOTHER_GIVE_BACK}, processes=Processes(), now=NOW)
+    after = (orphans / SAVE).read_bytes()
+    for s in AWAY + (DEAD_CHILD,):
+        assert mother_name(before, s) == "Vesta" and mother_name(after, s) == "Vesta"
+    assert vs.parse_save(after).villagers[11].name == "Vesta", "her own record is not renamed (VV: dead=False)"
+
+
+def test_the_backup_is_made_before_a_parent_name_changes(orphans, monkeypatch):
+    rec, asked = asked_of(orphans)
+    held = []
+    real_backup = sb.copy_save_folder
+
+    def backup(folder, *args, **kwargs):
+        result = real_backup(folder, *args, **kwargs)
+        held.append(mother_name((result.backup_folder / SAVE).read_bytes(), AT_HOME[0]))
+        return result
+
+    monkeypatch.setattr(sb, "copy_save_folder", backup)
+    done = aq.answer(orphans, 1, rec.family, asked, {MOTHER: MOTHER_GIVE_BACK}, processes=Processes(), now=NOW)
+    assert held == ["Vesta"], "the backup holds the save as it was"
+    assert done.result.backup.backup_folder.name.endswith("(before last names)")
+
+
+def test_a_failure_part_way_puts_every_file_back(orphans, monkeypatch):
+    rec, asked = asked_of(orphans)
+    kids_path = orphans / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat"     # written after the save
+    kids_path.parent.mkdir(parents=True)
+    kids_path.write_bytes(gen.make_children_sidecar((orphans / SAVE).read_bytes(), 6, 11, 1, []))
+    before = {k: v for k, v in tree(orphans).items() if "/Reconciliation/" not in k}
+    real_write = rename._write_atomically
+    calls = []
+
+    def write(path, data):
+        calls.append(path.name)
+        if len(calls) == 2:                 # the save is written, then the next file fails
+            raise OSError("disk full")
+        real_write(path, data)
+
+    monkeypatch.setattr(rename, "_write_atomically", write)
+    with pytest.raises(aq.GiveBackError, match="every file was put back"):
+        aq.answer(orphans, 1, rec.family, asked, {MOTHER: MOTHER_GIVE_BACK}, processes=Processes(), now=NOW)
+    assert calls[0] == SAVE and len(calls) >= 3, "the save was written, then put back"
+    assert {k: v for k, v in tree(orphans).items() if "/Reconciliation/" not in k} == before
+    assert not aq.path(orphans, 1).exists(), "no answer kept"
+
+
+def test_the_family_history_says_which_parent_names_changed(orphans):
+    rec, asked = asked_of(orphans)
+    aq.answer(orphans, 1, rec.family, asked, {MOTHER: MOTHER_GIVE_BACK}, processes=Processes(), now=NOW)
+    text = log_text(orphans)
+    assert "  Mother: Vestina\r\n    Sex: Female\r\n    Head: 24\r\n    Body: 47\r\n" in text
+    assert "] Death 1\r\n  Name: Vesta\r\n" in text, "a Death record is never renamed (VV)"
+    record = text.split("] Last names given 1\r\n")[1].split("\r\n\r\n")[0]
+    assert record.startswith("  Family member: Vestina\r\n    Old name: Vesta\r\n")
+    for child in ("Pennella", "Tilde", "Fabiana"):
+        assert f"    In the save: mother's name in {child}'s record\r\n" in record
+    assert "Input" not in record and "Francone" not in record
+    assert f"  How: {aq.GIVE_BACK_PARENTS_HOW}" in record
+    assert "logs only" not in record
+
+
+def test_repair_lists_the_parent_names_in_the_run_log(app, orphans):
+    dialog, checklist = checklist_of(app, orphans)
+    checklist._vf1_answers[MOTHER] = MOTHER_GIVE_BACK
+    checklist._vf1_start()
+    log = app.log_text.get("1.0", "end")
+    assert ("  Vesta -> Vestina (not a living family member: the logs, and in the save the mother's name in "
+            "Pennella's, Tilde's and Fabiana's records)\n") in log
+    assert "  Changed: Virtual Families1.ldw\n" in log
+    assert "the save was not changed" not in log
+    dialog.destroy()
+
+
+@pytest.mark.parametrize("new", ["Vestina Abcdefghij", "Vestina Abcdefghijk"])
+def test_a_name_at_the_length_limit_fits_the_parent_field(orphans, new):
+    """18 bytes, the room a family member's name keeps (ROOM), are stored whole; one more byte makes the short form,
+    the whole name in the Names file (as every rename of a family member)."""
+    assert len(new.encode("utf-8")) in (ln.ROOM, ln.ROOM + 1)
+    result = ln.give_names_in_logs(orphans, 1, {VESTA: new}, processes=Processes(), now=NOW,
+                                   how=aq.GIVE_BACK_LOGS_HOW, save_how=aq.GIVE_BACK_PARENTS_HOW)
+    data = (orphans / SAVE).read_bytes()
+    stored = mother_name(data, AT_HOME[0])
+    book = vf1_names.Book(orphans)
+    if len(new.encode("utf-8")) <= ln.ROOM:
+        assert stored == new and not vf1_names.names_path(orphans, 1).exists()
+    else:
+        assert stored == vf1_names.short_form(new, ln.ROOM, {}) and stored.endswith(vf1_names.MARK)
+        assert book.full(1, stored) == new
+    assert [book.full(1, mother_name(data, s)) for s in AT_HOME] == [new] * 3
+    assert result.parents[VESTA][0] == ("Pennella", "mother")
+
+
+# ---------------------------------------------------------------------------
+# Codex on #307: two give-back answers for the same family member are refused before anything changes; and a name
+# given back after the ticked repairs renamed that member (Give last names to everyone in the family tree) follows them
+# ---------------------------------------------------------------------------
+
+NELLA = "rename|Nella|26|8|Pennella"
+NELLA_GIVE_BACK = "Nella is right (give the name back)"
+
+
+@pytest.fixture
+def two_names(folder):
+    """Two Birth records call Pennella (female, head 26, body 8) by two other names, Penny and Nella."""
+    history_file(folder).write_bytes(history_text(BIRTH.format(name="Penny") + BIRTH.format(name="Nella")))
+    return folder
+
+
+def test_two_names_given_back_to_one_member_are_refused_and_change_nothing(two_names, monkeypatch):
+    rec, asked = asked_of(two_names)
+    assert {RENAME, NELLA} <= {q.qid for q in asked}
+    before = {k: v for k, v in tree(two_names).items() if "/Reconciliation/" not in k}
+    monkeypatch.setattr(sb, "copy_save_folder", lambda *_a, **_k: pytest.fail("nothing is backed up or changed"))
+    with pytest.raises(aq.GiveBackError, match="two names") as caught:
+        aq.answer(two_names, 1, rec.family, asked, {RENAME: GIVE_BACK, NELLA: NELLA_GIVE_BACK},
+                  processes=Processes(), now=NOW)
+    assert "Penny" in str(caught.value) and "Nella" in str(caught.value)
+    assert {k: v for k, v in tree(two_names).items() if "/Reconciliation/" not in k} == before
+    assert not aq.path(two_names, 1).exists(), "no answer kept: both questions are asked again"
+
+
+def test_one_of_two_names_given_back_is_carried_out(two_names):
+    rec, asked = asked_of(two_names)
+    aq.answer(two_names, 1, rec.family, asked, {RENAME: GIVE_BACK, NELLA: rc.DONT_KNOW}, processes=Processes(),
+              now=NOW)
+    assert "Penny" in names_in_save(two_names)
+
+
+def test_a_name_given_back_after_the_ticked_last_names_follows_the_member(app, renamed):
+    dialog, checklist = checklist_of(app, renamed)
+    ticks = dict(checklist._vf1_ticks)
+    ticks["tree_last_names"].set(True)
+    checklist._vf1_answers[RENAME] = GIVE_BACK
+    checklist._vf1_start()
+    save = names_in_save(renamed)
+    assert "Penny" in save and not any(n.startswith("Pennella") for n in save)
+    assert aq.answered(renamed, 1) == {RENAME: GIVE_BACK}
+    log = app.log_text.get("1.0", "end")
+    assert "names given back, as you answered" in log and " -> Penny\n" in log
+    assert "the names were not given back" not in log
+    dialog.destroy()

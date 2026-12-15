@@ -5177,14 +5177,19 @@ class VF1PatcherGUI:
             if answering():
                 # The answers, carried out as the Virtual Villagers patcher's are (its vv_log_tools.approve_repair):
                 # "<the record's name> is right (give the name back)" first -- the save folder backed up first, then
-                # the save and the logs, or the logs only for someone who is not a living family member
+                # the save and the logs, or (someone who is not a living family member) the logs and the parent's
+                # name in each living child's record at home
                 # (vf1_answered_questions.answer) -- then every answer kept in the slot's answers file, then the
                 # Family History log's "Repaired" record of them. Everything goes in the Run Log.
                 family = reconciled.family if reconciled else None
                 made = done.backup.backup_folder.name if done is not None else None
+                # The repairs just run may have renamed a family member a question names (Give last names to everyone
+                # in the family tree...): the name is given back to them under their new name (Codex on #307).
+                targets = (answered_questions.retarget(folder, info.slot, asked, log_tools.names_given(done))
+                           if done is not None else asked)
 
                 def work():
-                    return answered_questions.answer(folder, info.slot, family, asked, answers,
+                    return answered_questions.answer(folder, info.slot, family, targets, answers,
                                                      answered_state["changed"], answered_state["cleared"],
                                                      backup=made)
                 given = None
@@ -5192,7 +5197,7 @@ class VF1PatcherGUI:
                 try:
                     outcome = (self._run_with_wait(T("gui.giving_names_back_wait", "Giving the names back…\n\nThe "
                                                      "save folder is backed up first."), work)
-                               if answered_questions.give_backs(asked, answers) else work())
+                               if answered_questions.give_backs(targets, answers) else work())
                     lines, given = outcome.lines, outcome.result
                 except answered_questions.GiveBackError as exc:
                     failed = patcher.shown_path(exc)
@@ -5212,10 +5217,16 @@ class VF1PatcherGUI:
                 if given is not None:
                     # Every name given back, the files changed and the backup made first, in the Run Log too (the
                     # Family History log has its "Last names given" record).
-                    pairs = [f"{key[0]} -> {new}" + (E("gui.logs_only_mark", " (the logs only: not a living family "
-                                                        "member; the save was not changed)")
-                                                      if key in given.logs_only else "")
-                             for key, new in given.renamed.items()]
+                    # someone not living: the logs, and the parent's name in each living child's record at home that
+                    # names them (vf1_last_names.give_names_in_logs)
+                    import vf1_last_names
+                    pairs = [f"{key[0]} -> {new}" + (
+                        E("gui.logs_and_parents_mark", " (not a living family member: the logs, and in the save "
+                          "{fields})", fields=vf1_last_names.parent_field_words(given.parents[key]))
+                        if given.parents.get(key) else
+                        E("gui.logs_only_mark", " (the logs only: not a living family member; the save was not "
+                          "changed)") if key in given.logs_only else "")
+                        for key, new in given.renamed.items()]
                     changed_files = [p.relative_to(folder) if p.is_relative_to(folder) else p for p in given.changed]
                     self._append_log(E("gui.names_given_back_log", "Repair Saves & Logs: {who}: names given back, as "
                                        "you answered, in the save and the logs ({count} file(s) changed and read back; "
@@ -5319,7 +5330,8 @@ class VF1PatcherGUI:
                                 "it)\" changes nothing and asks again next time; any other answer is kept when you "
                                 "press Repair, and not asked again. \"Give the name back\" is carried out: the save "
                                 "folder is backed up first, then that family member gets the name back in the save "
-                                "and the logs (in the logs only for someone who is not a living family member). "
+                                "and the logs (someone who is not a living family member: in the logs, and as the "
+                                "parent's name in each living child's record at home). "
                                 "Every other answer changes nothing in the save. Every answer kept is written in the "
                                 "Family History log's Repaired record, with the game closed."),
                   wraplength=640, justify="left").pack(anchor="w")

@@ -46,10 +46,13 @@ Villagers patcher (src/vv_log_tools.py approve_repair, src/vv_reconcile.py remem
      (vf1_last_names.give_last_names, VV: vv_last_names.plan_renames and apply): the save and its older copies, the
      data files matched to them again, every Family History line naming them with their looks, the Family Tree Maker's
      files, the Names file (a long name) and the Last Names file, every file read back and all put back on a failure;
-     one "Last names given" record, How GIVE_BACK_HOW. Anyone else gets it in the Family History log only, never a
-     Death or Left Home record, the save untouched (vf1_last_names.give_names_in_logs; VV: plan_renames with
-     dead=False renames only the living in the save, and skips Death, Disappeared and Epitaph records), How
-     GIVE_BACK_LOGS_HOW;
+     one "Last names given" record, How GIVE_BACK_HOW. Anyone else gets it in the Family History log, never a Death or
+     Left Home record, and in the save only as the father's or mother's name in each living child's record at home
+     that names them by name and looks; their own records are untouched (vf1_last_names.give_names_in_logs; VV:
+     plan_renames with dead=False renames only the living in the save, but every living villager's parent names that
+     name the renamed person, and skips Death, Disappeared and Epitaph records; the owner's answer to Q59, "Match
+     VV"), How GIVE_BACK_PARENTS_HOW with an "In the save" line per field changed, or GIVE_BACK_LOGS_HOW when no field
+     named them;
   3. only then is every answer kept (`keep`), each name given back with it as an alias entry (ALIAS_KIND, VV's
      _plan_answers), so an answer follows the family member it renamed (canon_qid). A rename that fails keeps no
      answer, so every question is asked again (VV: "a failed rename keeps no answer");
@@ -393,19 +396,67 @@ class GiveBackError(Exception):
 def give_backs(asked: list[Question], answers: dict[str, str]) -> dict[tuple, str]:
     """The answers carried out: each asked "rename" question answered "<the record's name> is right (give the name
     back)" -> {(the save's whole name, head, body, sex): the record's name} (the Virtual Villagers patcher's
-    vv_reconcile.remember: `rename and answer.endswith("(give the name back)")`). Reads only."""
+    vv_reconcile.remember: `rename and answer.endswith("(give the name back)")`). Reads only.
+
+    Two such answers that give one family member two different names are refused (GiveBackError) before anything
+    changes, so the player chooses one: the Virtual Villagers patcher keeps the later one by question order
+    (src/vv_reconcile.py remember, `renames[tuple(rename[0])] = rename[1]`), which wrote one name and kept both
+    answers (Codex on #307)."""
     out: dict[tuple, str] = {}
     for q in asked:
         verdict = answers.get(q.qid)
         if q.rename is None or dont_know(verdict) or verdict not in q.options_en or not verdict.endswith(GIVE_BACK):
             continue
         name, head, body, sex, old = q.rename
-        out[(name, head, body, sex)] = old
+        key = (name, head, body, sex)
+        if out.get(key, old) != old:
+            raise GiveBackError(T("answers.give_back_two_names", "The name(s) could not be given back: your answers "
+                                  "give {name} (head {head}, body {body}) two names, {first} and {second}. Choose one "
+                                  "of them and answer the other \"Don't know (leave it)\". Nothing was changed.",
+                                  name=name, head=head, body=body, first=out[key], second=old))
+        out[key] = old
+    return out
+
+
+def retarget(folder: Path, slot: int, asked: list[Question], given: set[tuple[str, str]]) -> list[Question]:
+    """``asked`` with each "rename" question's family member under the name the repairs just run gave them (``given``:
+    (old, new) of each name given, vf1_log_tools.names_given), so "give the name back" still finds them after Give
+    last names to everyone in the family tree, Restore cut names or Number duplicate names renamed them (Codex on #307).
+    A member is followed only to the one living family member now with a name the renames lead to and the same head,
+    body and sex; anyone else keeps the question's target. A member whose new name is already the record's name needs
+    no rename: the question is kept as an answer only. Reads only."""
+    if not given:
+        return list(asked)
+    import dataclasses
+    import vf1_last_names as last_names
+    members = last_names.family_members(Path(folder), slot)
+    out = []
+    for q in asked:
+        if q.rename is None:
+            out.append(q)
+            continue
+        name, head, body, sex, old = q.rename
+        reach, todo = set(), [name]
+        while todo:
+            was = todo.pop()
+            for a, b in given:
+                if a == was and b not in reach:
+                    reach.add(b)
+                    todo.append(b)
+        if reach and not any((m.name, m.head, m.body, m.sex) == (name, head, body, sex) for m in members):
+            found = [m for m in members if m.name in reach and (m.head, m.body) == (head, body)
+                     and (sex is None or m.sex == sex)]
+            if len(found) == 1:
+                now = found[0].name
+                q = dataclasses.replace(q, rename=None if now == old else (now, head, body, sex, old))
+        out.append(q)
     return out
 
 
 GIVE_BACK_LOGS_HOW = ("Repair Saves & Logs (your answer: the name given back, in the logs only: not a living family "
                       "member)")
+GIVE_BACK_PARENTS_HOW = ("Repair Saves & Logs (your answer: the name given back, in the logs and as a parent's name in "
+                         "the save: not a living family member)")
 # The "Repaired" record of the answers (the Virtual Villagers patcher's Repairs log record: "Checked: ..." then one line
 # per answer, src/vv_log_tools.py note_word_repair; its words, src/vv_log_additions.py CHECKED["reconcile"]).
 ANSWERS_CHECKED = ("the read-only reconciliation's contradictions between the save, its older copies, the Family "
@@ -419,9 +470,11 @@ class GameRunningError(OSError):
 
 @dataclass
 class GivenBack:
-    """The names given back: the living in the save and the logs, the others in the logs only."""
+    """The names given back: the living in the save and the logs, the others in the logs (and as the parent's name in
+    each living child's record at home)."""
     renamed: dict                                   # (the save's whole name, head, body, sex) -> the name given back
-    logs_only: dict = field(default_factory=dict)   # the ones not a living family member: the logs only
+    logs_only: dict = field(default_factory=dict)   # the ones not a living family member: never their own records
+    parents: dict = field(default_factory=dict)     # of `logs_only`: key -> [(child, "father" / "mother")] in the save
     changed: list = field(default_factory=list)     # every file changed
     backups: list = field(default_factory=list)     # each backup made first (vf1_save_backup.BackupResult)
 
@@ -434,7 +487,8 @@ def give_names_back(folder: Path, slot: int, wanted: dict[tuple, str], processes
     """Each family member of `wanted` ((the save's whole name, head, body, sex) -> the record's name) gets that name
     back, as the Virtual Villagers patcher's give_names_back does (vv_last_names.plan_renames with dead=False, and apply):
     a living family member in the save and the logs, through Family Members Have Last Names' renames
-    (vf1_last_names.give_last_names); anyone else in the logs only, never the save (vf1_last_names.give_names_in_logs).
+    (vf1_last_names.give_last_names); anyone else in the logs and as the parent's name in each living child's record
+    at home, never their own records (vf1_last_names.give_names_in_logs).
     Each refused while the game runs, the save folder backed up first ("(before last names)"), every file put back on
     a failure. Returns a GivenBack (None: nothing was changed); GiveBackError otherwise (its `given_back`: what was
     given back before it failed, or None)."""
@@ -459,13 +513,15 @@ def give_names_back(folder: Path, slot: int, wanted: dict[tuple, str], processes
         for part, give in ((chosen, lambda: last_names.give_last_names(folder, slot, chosen, processes=processes,
                                                                        now=now, how=GIVE_BACK_HOW)),
                            (others, lambda: last_names.give_names_in_logs(folder, slot, others, processes=processes,
-                                                                          now=now, how=GIVE_BACK_LOGS_HOW))):
+                                                                          now=now, how=GIVE_BACK_LOGS_HOW,
+                                                                          save_how=GIVE_BACK_PARENTS_HOW))):
             if not part:
                 continue
             result = give()
             given.renamed.update(result.renamed)
             if part is others:
                 given.logs_only.update(result.renamed)
+                given.parents.update(result.parents)
             given.changed += [p for p in result.changed if p not in given.changed]
             if result.backup is not None:
                 given.backups.append(result.backup)

@@ -169,7 +169,7 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     # answer carried out (matched against the English answer kept) and the Family History records' words (the logs
     # stay English)
     "vf1_answered_questions.py": ("KIND", "FOLDER", "NAME", "GIVE_BACK", "GIVE_BACK_HOW", "GIVE_BACK_LOGS_HOW",
-                                  "ALIAS_KIND", "ANSWERS_CHECKED", "ANSWERS_HOW"),
+                                  "GIVE_BACK_PARENTS_HOW", "ALIAS_KIND", "ANSWERS_CHECKED", "ANSWERS_HOW"),
     "vf1_revive_backfill.py": ("FOLDER", "FIELDS", "ROLE_WORDS"),
     # the game folder's files Picture Studio copies for its Everything tab
     "vf1_picture_maker.py": ("EVERYTHING_ROOT_FILES",),

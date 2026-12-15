@@ -26,6 +26,14 @@
    ]
   },
   {
+   "name": "answers.give_back_two_names",
+   "english": "The name(s) could not be given back: your answers give {name} (head {head}, body {body}) two names, {first} and {second}. Choose one of them and answer the other \"Don't know (leave it)\". Nothing was changed.",
+   "room": 621,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
    "name": "answers.log_answered",
    "english": "Answered: {question} -- {answer}",
    "room": 96,
@@ -8773,6 +8781,14 @@
    ]
   },
   {
+   "name": "gui.logs_and_parents_mark",
+   "english": " (not a living family member: the logs, and in the save {fields})",
+   "room": 195,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.logs_only_mark",
    "english": " (the logs only: not a living family member; the save was not changed)",
    "room": 210,
@@ -9806,7 +9822,7 @@
   },
   {
    "name": "gui.repair_answers_intro",
-   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. \"Give the name back\" is carried out: the save folder is backed up first, then that family member gets the name back in the save and the logs (in the logs only for someone who is not a living family member). Every other answer changes nothing in the save. Every answer kept is written in the Family History log's Repaired record, with the game closed.",
+   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. \"Give the name back\" is carried out: the save folder is backed up first, then that family member gets the name back in the save and the logs (someone who is not a living family member: in the logs, and as the parent's name in each living child's record at home). Every other answer changes nothing in the save. Every answer kept is written in the Family History log's Repaired record, with the game closed.",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
