@@ -30,6 +30,7 @@ import vf1_long_paths as lp
 import vf1_reconcile as rc
 import vf1_rename_family as rf
 import vf1_skin_tones as st
+from vf1_window_text import E
 from test_last_names import HISTORY, NOW as LN_NOW, Processes as LnProcesses, folder, key  # noqa: F401
 from test_reconcile import family  # noqa: F401
 from test_rename_family import NOW as RF_NOW, Processes as RfProcesses, add_history, save  # noqa: F401
@@ -173,6 +174,45 @@ def test_repair_plans_no_change_to_a_log_through_a_junction(save, outside, junct
     assert snapshot(outside) == before
 
 
+def test_check_says_a_log_folder_that_is_a_link_is_unchecked_not_missing(save, outside, junction):
+    """A Family History folder that is itself a junction is still refused (never followed, as a link below it would
+    be), and Check Saves & Logs gives the player that reason, not "there is no Family History log"."""
+    before = snapshot(outside)
+    link = junction(history(save), outside)
+    checked = log_tools.check(save, 1)
+    assert "there is no Family History log" not in checked.text
+    lines = [(f, v, t) for f, v, t in _report_lines(checked) if "reached through a link" in t]
+    assert lines == [(log_tools._rel(save, link), "UNCHECKED", lines[0][2])], checked.text
+    notes_ = {row.id: row.note for row in checked.rows}
+    for kind in (log_tools.MISSING_DEATHS_ID, log_tools.RENAMED_ID, log_tools.LOST_ID):
+        assert "reached through a link" in notes_[kind], (kind, notes_[kind])
+        assert "there is no Family History log" not in notes_[kind]
+    import vf1_cut_names
+    assert "reached through a link" in notes_[vf1_cut_names.KIND_ID], notes_[vf1_cut_names.KIND_ID]
+    assert snapshot(outside) == before
+
+
+def test_check_names_a_log_file_that_is_a_link_and_checks_the_rest(save, monkeypatch):
+    first, second = add_history(save, 1, 1, 2)
+    real = lp.is_link
+    monkeypatch.setattr(lp, "is_link", lambda path: Path(path) == second or real(path))
+    checked = log_tools.check(save, 1)
+    assert (log_tools._rel(save, second), "UNCHECKED") in [(f, v) for f, v, t in _report_lines(checked)
+                                                          if "reached through a link" in t], checked.text
+    assert "there is no Family History log" not in checked.text
+
+
+def _report_lines(checked) -> list[tuple[str, str, str]]:
+    """(file, verdict, text) of each report line, from the rendered report's tagged lines."""
+    out, current = [], None
+    for line, tag in checked.tagged:
+        if tag == "file":
+            current = line[3:]
+        elif tag:
+            out.append((current, tag, line))
+    return out
+
+
 def test_repair_adds_no_record_to_a_log_with_a_link_on_its_way(save, monkeypatch):
     first, second = add_history(save, 1, 1, 2)
     ctx = type("Context", (), {"folder": save, "slot": 1, "notes": {}})()
@@ -191,6 +231,43 @@ def test_the_reconciliation_report_is_never_written_through_a_junction(family, o
     assert snapshot(outside) == before
     os.rmdir(link)
     assert rc.export(rc.reconcile(family, 1)).is_file(), "with no link it is written as before"
+
+
+def test_a_single_linked_log_file_is_named_as_skipped_not_the_whole_log(save, monkeypatch):
+    import vf1_patcher_gui
+    first, second, third = add_history(save, 1, 1, 2, 3)
+    real = lp.is_link
+    monkeypatch.setattr(lp, "is_link", lambda path: Path(path) == second or real(path))
+    written: list[str] = []
+    fake = type("Window", (), {"_append_log": lambda self, text: written.append(text)})()
+    vf1_patcher_gui.VF1PatcherGUI._log_history_links(fake, "Last Names", save, [1])
+    assert written == [f"Last Names: Family History 2.txt of Save 1 was skipped: {second} is a link (a junction or a "
+                       "symbolic link) to another place, and a log is never edited through a link. The log's other "
+                       "files were handled; a new record is never added while one of its files is a link (it would "
+                       "be numbered without the records behind the link).\n"]
+
+
+def test_a_log_after_linked_logs_is_read_and_not_called_lost(family, outside, junction):
+    """Family History 1 and 2 are links (left out), 3 is a real file: 3 is read, so it is no file after a gap."""
+    base = fh.history_folder(family, 1)
+    third = base / "Family History 3.txt"
+    os.replace(base / "Family History 1.txt", third)
+    junction(base / "Family History 1.txt", outside)
+    junction(base / "Family History 2.txt", outside)
+    assert fh.files(family, 1) == [third]
+    assert not [q.qid for q in rc.reconcile(family, 1).questions if q.qid.startswith("missing|")]
+
+
+def test_a_gap_after_linked_logs_names_the_number_really_missing(family, outside, junction):
+    """Links 1 and 2, real files 3 and 5: Family History 4 is the one missing, and only 5 is never read."""
+    base = fh.history_folder(family, 1)
+    os.replace(base / "Family History 1.txt", base / "Family History 3.txt")
+    (base / "Family History 5.txt").write_bytes(b"Family: Testfamily (Save 1)\r\n")
+    junction(base / "Family History 1.txt", outside)
+    junction(base / "Family History 2.txt", outside)
+    [q] = [q for q in rc.reconcile(family, 1).questions if q.qid.startswith("missing|")]
+    assert q.qid == "missing|Family History 5.txt"
+    assert "Family History 4.txt is not" in q.text(E)
 
 
 def test_each_skipped_log_gets_a_run_log_line(save, outside, junction):

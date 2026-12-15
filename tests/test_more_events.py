@@ -603,6 +603,8 @@ TAKEN_FOR_GRANTED = {
     "their child 5+": re.compile(r"(?i)\byour child\b|\bthe kids\b"),
     "a job": re.compile(r"(?i)\bat work\b|\byour manager\b|\bthe office\b|\bbreak room\b"),
     "a spouse at home": re.compile(r"(?i)\banniversary\b"),
+    # a same-sex couple at home (plan step 5): never a guess from "two moms" in a story about someone else's family
+    "a same-sex spouse at home": re.compile(r"(?i)\btwo moms\b|\btwo dads\b|\bvows\b"),
 }
 
 
@@ -615,6 +617,7 @@ def _native_needs() -> dict[str, int]:
 def test_an_event_needs_what_its_words_take_for_granted():
     by_id = {ev.more.id: ev for ev in me.all_events()}
     assert {eid: by_id[eid].more.needs for eid in PERSON_NEEDS} == PERSON_NEEDS
+    assert set(TAKEN_FOR_GRANTED) <= set(me.NEEDS)
     for ev in me.all_events():
         page = ev.pages[0]
         words = " ".join([ev.title, page.text] + [c.label for c in page.choices])
@@ -633,7 +636,7 @@ def test_an_event_needs_what_its_words_take_for_granted():
     skip, age = fits.index("if (MeRelaxed()) return true;"), fits.index("MeAge(i)")
     for check in ("(e.needs & (1u << ME_NEED_JOB)) && !HasCareer(i)",
                   "(e.needs & (1u << ME_NEED_CHILD)) && !MeHasOwnChild(i)",
-                  "(e.needs & (1u << ME_NEED_SPOUSE)) && !MeMarriedAtHome(i)"):
+                  "(e.needs & (1u << ME_NEED_SPOUSE)) && MeSpouseAtHome(i) < 0"):
         assert skip < age < fits.index(check), check
     child = _body(src, "static bool MeHasOwnChild(")
     assert "age >= 100 && age < 380 && MeChildOf(c, p)" in child and "MeAtHome(c)" in child
@@ -645,8 +648,8 @@ def test_an_event_needs_what_its_words_take_for_granted():
     record = _body(src, "static bool MeInParentsRecord(")
     assert "p != FounderSlot() && p != SpouseSlot()" in record and "r + 0x1B8 + k * 0xD8" in record
     assert "peep[0x1A] && *(const int *)(peep + 0x28) == c" in record
-    married = _body(src, "static bool MeMarriedAtHome(")
-    assert "(i == a || i == b) && MeAtHome(a) && MeAtHome(b)" in married
+    married = _body(src, "static int MeSpouseAtHome(")   # the couple of any generation (test_more_events_couples)
+    assert "int s = MeSpouseOf(i);" in married and "MeAtHome(i) && MeAtHome(s)" in married
 
 
 def test_work_news_needs_a_job():

@@ -146,6 +146,11 @@ def remember(folder: Path, slot: int, save: vf1_save.VF1Save, village: gen.Villa
     & Logs: a memory of another family is then only left out)."""
     path = tree_file(folder, slot)
     notes: list[str] = []
+    link = lp.link_in_the_way(folder, [path])
+    if link is not None:
+        village.notes.append(f"{lp.shown_path(link)} is a link (a junction or a symbolic link) to another place, so "
+                             "the tree file is neither read nor written there: no earlier members are added.")
+        return []
     try:
         data = read_tree_file(path)
     except ValueError as exc:
