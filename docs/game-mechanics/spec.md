@@ -435,8 +435,9 @@ plus floor(money) / 10 (none at $0 or less), never less than the game's own, its
 choice A's result text (jump at 0x41B14A) for 55's prize, 58 and 70's bill. 44's rand(30) + 1 is scaled at its
 MoneyAdjust call 0x41863F. Named prices (55's ticket, 56, 59, 60-62, 65's training, 66, 71) and the career pay of 7, 8
 and 65 (0x48F657) are not. More Events' money is scaled while one plays (`custom_events.inc` CeLinesFor), except a
-price its choice's button names (`more_events.inc` MeNamesItsPrice: P01's $15, P20's $20, P27's dollar) and The
-Family Trip's price. VERIFIED-C (the sites and awards read in the vanilla code); not yet seen in a running game.
+price its choice's button names (`more_events.inc` MeKeepsItsAmount: P01's $15, P20's $20, P27's dollar), a small
+amount its words name (`vf1_more_events.names_a_small_amount`: P19's coin, E02's small thank-you, E04's loose change,
+E07's late fee) and The Family Trip's price. VERIFIED-C (the sites and awards read in the vanilla code); not yet seen in a running game.
 
 ## 12. Weather
 

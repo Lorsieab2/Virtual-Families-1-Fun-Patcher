@@ -165,9 +165,12 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   ticket, the $100 C.O.D., the cleaning services and the like) stays as its
   words say, and so does the pay a career brings after Professional Network,
   Professional Association Award or Professional Career Training. More
-  Events grow the same way, but not a price their button names (The Ice Cream
-  Truck's $15, Fix-It Afternoon's $20 call, The Lost Tooth's dollar) or The
-  Family Trip's price; Custom Events keep their own amounts. Nothing is saved, so it can be ticked or unticked at any
+  Events grow the same way, but not an amount their words fix: a price their
+  button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The
+  Lost Tooth's dollar), a small amount their words name (Lost Tooth's coin
+  under the pillow, Lost Cat Found's small thank-you, the Yard Sale's loose
+  change, the library's forgiven late fee) or The Family Trip's price; Custom
+  Events keep their own amounts. Nothing is saved, so it can be ticked or unticked at any
   time.
 - **Custom Events** (patch Custom Events, on by default): events you write
   yourself in plain text files in the patcher's **Custom Events** folder

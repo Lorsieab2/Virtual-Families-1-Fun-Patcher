@@ -155,25 +155,47 @@ def test_a_price_a_more_events_button_names_stays_what_it_says():
     named = {(ev.more.id, c.label) for ev in me.all_events() for page in ev.pages for c in page.choices
              if me.names_its_price(c)}
     assert named == QUOTED
-    # a choice that takes or gives money and whose words name a dollar amount is one of them; no event's own text
-    # names a price before its choices (the Yard Sale's $40 lamp is last year's, not a price)
-    for ev in me.all_events():
-        for page in ev.pages:
-            assert not re.search(r"\$\s*\d|\bdollars?\b", page.text, re.I) or ev.more.id == "E04", ev.more.id
-    # the table marks them: bit k of the row's last value is choice k
-    rows = dict(_more_rows())
-    events = {ev.more.id: ev for ev in me.all_events()}
-    for eid, row in rows.items():
-        mask = int(re.search(r", (0x[0-9A-F]+)u \}$", row).group(1), 16)
-        want = sum(1 << k for k, c in enumerate(events[eid].pages[0].choices) if (eid, c.label) in QUOTED)
-        assert mask == want, eid
-    assert "unsigned quoted;" in MORE.split("struct MeInfo {", 1)[1].split("};", 1)[0]
     # MeTell (the result page MeAnswer shows and makes) and what an event may take (MeCostNow) both leave them
     tell = code_only(MORE.split("static bool MeTell(", 1)[1].split("\n}\n", 1)[0])
-    assert tell.index("gMsUnscaled = MeNamesItsPrice(e, out);") < tell.index("CeResultText(") < \
+    assert tell.index("gMsUnscaled = MeKeepsItsAmount(e, out);") < tell.index("CeResultText(") < \
         tell.index("gMsUnscaled = false;")
     cost = code_only(MORE.split("static int MeCostNow(", 1)[1].split("\n}\n", 1)[0])
-    assert "MeNamesItsPrice(" in cost
+    assert "MeKeepsItsAmount(" in cost
+
+
+# The main PC's answer on #318 (2026-12-15): an outcome whose WORDS imply a fixed small amount (a coin, a tip, pocket
+# change, a few dollars...) keeps it too, whether the words are the event's text, its button or its result, and an
+# event with no choice counts. Each (event, choice, outcome) that keeps its amount, and the words that say so.
+KEPT = {("P01", 0, 0), ("P20", 1, 0), ("P27", 0, 0),          # the button names the price
+        ("P19", 0, 0), ("E02", 0, 0), ("E04", 0, 0), ("E07", 0, 0)}
+SMALL = {"P19": "a coin under the pillow", "E02": "a small thank-you", "E04": "your loose change",
+         "E07": "we forgive every late fee"}
+
+
+def test_an_amount_the_words_name_or_call_small_stays_what_they_say():
+    sys.path.insert(0, str(ROOT / "patcher"))
+    import vf1_more_events as me
+    events = {ev.more.id: ev for ev in me.all_events()}
+    kept = {(ev.more.id, c_i, o_i) for ev in events.values() for c_i, c in enumerate(ev.pages[0].choices)
+            for o_i, o in enumerate(c.outcomes) if me.keeps_its_amount(ev.pages[0], c, o)}
+    assert kept == KEPT
+    for eid, words in SMALL.items():
+        assert words in events[eid].pages[0].text, eid
+        assert me.names_a_small_amount(events[eid].pages[0].text), eid
+    for words in ("a tip", "some pocket change", "a few dollars", "two coins", "$5"):
+        assert me.names_a_small_amount(words), words
+    for words in ("Help Set It Up", "Go Out to Dinner", "Tidy Town Award", "Enjoy the Free Watering"):
+        assert not me.names_a_small_amount(words), words
+    # only money is kept: a choice with no money (The Lost Tooth's "Leave a Shiny Coin") marks nothing
+    assert not any(eid == "P27" and c == 1 for eid, c, _ in kept)
+    # the table marks them: bit k of the row's last value is outcome k, in choice order (as outcomeFilters)
+    for eid, row in _more_rows():
+        mask = int(re.search(r", (0x[0-9A-F]+)u \}$", row).group(1), 16)
+        outs = [(c_i, o_i) for c_i, c in enumerate(events[eid].pages[0].choices) for o_i in range(len(c.outcomes))]
+        want = sum(1 << k for k, (c_i, o_i) in enumerate(outs) if (eid, c_i, o_i) in KEPT)
+        assert mask == want, eid
+    assert "unsigned kept;" in MORE.split("struct MeInfo {", 1)[1].split("};", 1)[0]
+
 
 def test_no_named_price_and_not_the_money_routine():
     code = code_only(MONEY).upper()
@@ -558,3 +580,26 @@ def test_emulated_a_price_a_more_events_button_names_is_not_scaled(emu):
     # an amount no button names is still scaled: Anniversary Dinner's "Go Out to Dinner" ($40), a gift ($50)
     assert emu.call(cost, [k["P33"]]) == 540 and "The family loses $540." in tell("P33", 0)
     assert "The family gains $550." in tell("E19", 0)
+
+
+def test_emulated_an_amount_the_words_call_small_is_not_scaled(emu):
+    # the main PC on #318: Lost Tooth's "a coin under the pillow" gave $501 with $5,000
+    emu.imports.update({"QueryPerformanceCounter": lambda e: (e.w32(e.arg(0), 12345) or 1, 4),
+                        "GetTickCount": lambda e: (777, 0),
+                        "HeapAlloc": lambda e: (e.alloc(max(e.arg(2), 4)), 12), "HeapFree": lambda e: (1, 12),
+                        "GetProcessHeap": lambda e: (0x5000, 0)})
+    villager = 0x5B8898 + 0x14640                                # family member 0, at home
+    emu.w32(villager + 0x2B6C, 0xFFFFFFFF)
+    emu.write(villager + 0x13574, b"\x01")
+    emu.w32(villager + 0x2AE0, 1)
+    emu.write(villager + 0x13578, b"\x00")
+    k = {eid: i for i, (eid, _) in enumerate(_more_rows())}
+    _money(emu, 5000.0)
+    _install(emu)
+    tell = lambda eid, pick: emu.wstr(emu.call(emu.dll_export("T_MoreTell"), (k[eid], pick, 0)))   # noqa: E731
+    assert "The family gains $1." in tell("P19", 0)            # a coin under the pillow
+    assert "The family gains $40." in tell("E02", 0)           # a small thank-you (its largest: nothing drawn)
+    assert "The family gains $60." in tell("E04", 0)           # the yard sale's loose change
+    assert "The family gains $25." in tell("E07", 0)           # the forgiven late fee
+    assert "The family gains $550." in tell("E19", 0)          # the Tidy Town Award still grows
+    assert "The family gains $530." in tell("P11", 0)          # and the lemonade stand ($30, its largest)
