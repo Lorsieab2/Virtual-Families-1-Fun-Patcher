@@ -20,11 +20,13 @@ import vf1_family_roster as roster
 import vf1_genealogy as gen
 import vf1_long_paths as lp
 import vf1_skin_tones as sk
+import vf1_tree_memory as tree_memory
 from test_vf1_save import FIXTURES
 
 GOLDEN = Path(__file__).resolve().parent / "fixtures" / "family_roster" / "vf1_generation6_left_home.txt"
 WHEN = datetime(2026, 12, 14, 9, 30, 0)
 FOLDER = "Virtual Families - Modded"
+SLOT = 1
 
 
 def six_generations() -> bytes:
@@ -234,6 +236,71 @@ def test_a_write_that_fails_part_way_publishes_nothing(tmp_path, monkeypatch):
     assert [re.sub(r"\.[0-9]+-[0-9]+-[0-9]+\.tmp$", ".tmp", name) for name in calls] == \
         ["Family Roster.txt.tmp", "Family Roster 2.txt.tmp"]
     assert {p.name: p.read_bytes() for p in folder.iterdir()} == before
+
+
+def test_a_replace_that_fails_part_way_puts_the_earlier_files_back(tmp_path, monkeypatch):
+    """File 2 open in another program: file 1, already replaced, gets its old text back."""
+    roster.write_roster(tmp_path, 1, when=WHEN, village=synthetic(300))
+    folder = roster.roster_folder(tmp_path, 1)
+    before = {p.name: p.read_bytes() for p in folder.iterdir()}
+    real = os.replace
+    replaced = []
+
+    def second_locked(source, destination):
+        replaced.append(os.path.basename(destination))
+        if len(replaced) == 2:
+            raise PermissionError(13, "The file is open in another program")
+        return real(source, destination)
+    monkeypatch.setattr(roster.os, "replace", second_locked)
+    with pytest.raises(PermissionError):
+        roster.write_roster(tmp_path, 1, when=datetime(2026, 12, 15, 8, 0, 0), village=synthetic(400))
+    monkeypatch.undo()
+    assert replaced[:2] == ["Family Roster.txt", "Family Roster 2.txt"]
+    assert {p.name: p.read_bytes() for p in folder.iterdir()} == before
+
+
+def test_a_first_roster_that_fails_part_way_leaves_no_file(tmp_path, monkeypatch):
+    real = os.replace
+    replaced = []
+
+    def second_locked(source, destination):
+        replaced.append(os.path.basename(destination))
+        if len(replaced) == 2:
+            raise PermissionError(13, "The file is open in another program")
+        return real(source, destination)
+    monkeypatch.setattr(roster.os, "replace", second_locked)
+    with pytest.raises(PermissionError):
+        roster.write_roster(tmp_path, 1, when=WHEN, village=synthetic(300))
+    monkeypatch.undo()
+    assert list(roster.roster_folder(tmp_path, 1).iterdir()) == []
+
+
+def test_a_spouse_only_the_family_tree_remembers_is_named_but_never_listed(tmp_path):
+    """A childless spouse who died and whose record a new spouse took: the Family Tree Maker's tree file remembers
+    them, so the living partner's block names them as the tree does; the dead are still not listed, and the tree
+    file is only read."""
+    folder = make_save_folder(tmp_path)
+    village = gen.load_village(folder, gen.GAME, SLOT, remember=True)      # the tree opened once: its file
+    people = village.people
+    g = next(g for g in sorted(village.couples, reverse=True) if roster.at_home(people[village.couples[g][0]]))
+    head = people[village.couples[g][0]]
+    path = tree_memory.tree_file(folder, SLOT)
+    data = tree_memory.read_tree_file(path)
+    members = data["members"]
+    seen = members["list"][0]["first_seen"]
+    members["list"].append({
+        "mid": members["next"], "seat": f"g{g}.p2#1", "displaced": True, "state": "died", "name": "Bob",
+        "head": 3, "body": 4, "sex": "Male" if head.sex == "Female" else "Female", "first_seen": seen,
+        "last_seen": seen, "left": "Died (the game takes a parent who dies with no children out of its Family Tree).",
+        "left_seen": seen})
+    members["next"] += 1
+    tree_memory.write_tree_file(path, data)
+    kept = lp.long_path(path).read_bytes()
+    text = text_of(roster.write_roster(folder, SLOT, when=WHEN).paths[0])
+    block = next(b for b in blocks(text) if f"\n  Name: {head.name}\n" in b + "\n")
+    assert "  Spouse: Bob\n" in block + "\n", block
+    assert "  Name: Bob\n" not in text
+    assert lp.long_path(path).read_bytes() == kept
 
 
 def test_an_unreadable_save_writes_nothing(tmp_path):

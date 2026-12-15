@@ -10,13 +10,15 @@ Where
     Villagers roster, a file holds at most 256 people: a larger family goes on in "Family Roster 2.txt",
     "Family Roster 3.txt" ... and any higher-numbered file a larger family left there is deleted, so every file in the
     folder describes the family as it is now. The family is read from the save as the Family Tree Maker reads it
-    (vf1_genealogy.load_village); the save and the other logs are only read.
+    (vf1_genealogy.load_village, with the members its tree file remembers); the save, the tree file and the other
+    logs are only read.
 
 How
     Each file is written to a temporary file of the write's own ("<its name>.<pid>-<thread>-<n>.tmp", under one gate:
     two writes never meet), flushed to the disk, then moved over the old one (os.replace), as the
-    Virtual Villagers roster's publish_file (MoveFileExW): a write that fails removes the temporary files and leaves
-    the old roster exactly as it was, never a half-written one. Every file call goes through vf1_long_paths, so a save
+    Virtual Villagers roster's publish_file (MoveFileExW): a write that fails puts back the files it had already
+    replaced (their old text, kept in memory), removes the temporary files and leaves the old roster exactly as it
+    was, never a half-written one nor one half old and half new. Every file call goes through vf1_long_paths, so a save
     folder of any length works. The text is English, as the logs are, in UTF-8 with Windows line ends.
 
 What each family member's block says (the Virtual Villagers roster's fields, mapped to Virtual Families 1)
@@ -240,11 +242,45 @@ def roster_texts(village: gen.Village, revived: set[int], when: datetime) -> lis
 
 
 # ---------------------------------------------------------------------------------------------- the files
-def _write_file(path: Path, text: str) -> None:
+def _write_bytes(path: Path, data: bytes) -> None:
     with open(lp.long_path(path), "wb") as f:
-        f.write(text.encode("utf-8"))
+        f.write(data)
         f.flush()
         os.fsync(f.fileno())
+
+
+def _write_file(path: Path, text: str) -> None:
+    _write_bytes(path, text.encode("utf-8"))
+
+
+def _temporary(path: Path) -> Path:
+    return path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}-{next(_TEMPORARY)}.tmp")
+
+
+def _old_bytes(path: Path) -> bytes | None:
+    """The file's text now (a roster file is small), None when there is no file; OSError when it cannot be read."""
+    try:
+        return lp.long_path(path).read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _put_back(replaced: list[tuple[Path, bytes | None]]) -> None:
+    """After a failed write: each file this write had already replaced, last first, back as it was -- its old text,
+    through a temporary file moved over it, or no file where there was none."""
+    for path, old in reversed(replaced):
+        try:
+            if old is None:
+                lp.long_path(path).unlink(missing_ok=True)
+                continue
+            temporary = _temporary(path)
+            try:
+                _write_bytes(temporary, old)
+                os.replace(lp.long_path(temporary), lp.long_path(path))
+            finally:
+                lp.long_path(temporary).unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 # Every roster write, from its temporary files to the removal of the files a larger family left, is made under this
@@ -255,16 +291,21 @@ _TEMPORARY = itertools.count(1)             # the temporary files' numbers, neve
 
 def publish(paths: list[Path], texts: list[str]) -> None:
     """Every file written to a temporary file of this write's own first (in its folder, named for the process, the
-    thread and the write: "<name>.<pid>-<thread>-<n>.tmp"), then each moved over its old one. Any failure removes
-    every temporary file of this write, and only those, and raises: nothing half-written is ever left in the folder."""
-    temporaries = [path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}-{next(_TEMPORARY)}.tmp")
-                   for path in paths]
+    thread and the write: "<name>.<pid>-<thread>-<n>.tmp"), the old files read, then each moved over its old one. Any
+    failure puts back every file this write had already replaced (a later file open in another program: the earlier
+    ones get their old text again, and a file that was not there is removed), removes every temporary file of this
+    write, and only those, and raises: the old roster is left as it was, never half old and half new."""
+    temporaries = [_temporary(path) for path in paths]
+    replaced: list[tuple[Path, bytes | None]] = []
     try:
         for temporary, text in zip(temporaries, texts):
             _write_file(temporary, text)
-        for temporary, path in zip(temporaries, paths):
+        olds = [_old_bytes(path) for path in paths]
+        for temporary, path, old in zip(temporaries, paths, olds):
             os.replace(lp.long_path(temporary), lp.long_path(path))
+            replaced.append((path, old))
     except BaseException:
+        _put_back(replaced)
         for temporary in temporaries:
             try:
                 lp.long_path(temporary).unlink(missing_ok=True)
@@ -280,7 +321,9 @@ def write_roster(folder: Path, slot: int, when: datetime | None = None,
     a file cannot be written; then the roster already there is left as it was."""
     folder = Path(folder)
     if village is None:
-        village = gen.load_village(folder, gen.GAME, slot)
+        # As the Family Tree Maker reads the family: with the members its tree file remembers (a spouse whose record
+        # the save gave to another spouse), only read (write_memory False).
+        village = gen.load_village(folder, gen.GAME, slot, remember=True, write_memory=False)
     texts = roster_texts(village, revived_ids(folder, slot, village), when or datetime.now())
     target = roster_folder(folder, slot)
     with _GATE:
