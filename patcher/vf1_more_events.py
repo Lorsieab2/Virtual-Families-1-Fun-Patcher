@@ -1700,6 +1700,278 @@ Happiness: +10 everyone
 Choice: Go to Family Day Together
 Result: (Name) and (Spouse) both come to school for Family Day, and their child beams when the whole class says hello.
 Happiness: +10 everyone
+
+Event: The Clothes That Felt Right
+Id: P59
+Games: VF1, VF2
+Kind: Popup
+Who: teen or adult
+Pack: names
+Text: (Name) has found that clothes in the other style, the kind usually worn by the other sex, feel more
+    comfortable. It doesn't change who (Name) is. It just feels right.
+Choice: Try the New Look
+Outcome: 1
+If: presentation available
+Result: (Name) smiles at the new look in the mirror.
+Presentation: other
+Happiness: +10 person
+Outcome: 1
+Result: (Name) experiments for a while, then happily goes back to familiar clothes.
+
+    (no effect)
+Choice: Change Only the Clothing Color
+Outcome: 1
+Result: (Name) finds a favorite shade.
+
+    (no effect)
+Outcome: 1
+Result: (Name) decides a bigger change can wait for another day.
+
+    (no effect)
+Choice: Talk to a Trusted Friend
+Outcome: 1
+Result: The friend offers warm support.
+
+    (no effect)
+Outcome: 1
+Result: The friend listens without needing a label for any of it.
+
+    (no effect)
+Choice: Make No Change Yet
+Outcome: 1
+Result: (Name) feels comfortable waiting.
+
+    (no effect)
+Outcome: 1
+Result: Later, (Name) tries a few outfits in private.
+
+    (no effect)
+
+Event: A New Beginning at Seventeen
+Id: P60
+Games: VF1, VF2
+Kind: Popup
+Who: teen 17+
+Pack: names
+Text: (Name) is almost grown up and wants a new beginning: to be known by a new name, and to try a look in the
+    other style, the kind usually worn by the other sex.
+Choice: Listen and Use the New Name
+Outcome: 1
+Result: (Name) feels relieved and more at ease with friends.
+Happiness: +10 person
+Outcome: 1
+Result: A relative needs practice, but makes a sincere effort.
+
+    (no effect)
+Choice: Try a Look That Can Be Changed Back
+Outcome: 1
+If: presentation available
+Result: (Name) enjoys trying the new look, knowing it can be changed back at any time.
+Presentation: other
+Outcome: 1
+Result: (Name) experiments, then decides to wait before changing looks.
+
+    (no effect)
+Choice: Talk with a Trusted Adult
+Outcome: 1
+Result: The trusted adult listens without asking for an explanation.
+
+    (no effect)
+Outcome: 1
+Result: The trusted adult asks what support (Name) would like at home.
+
+    (no effect)
+Choice: Keep the Conversation Private
+Outcome: 1
+Result: (Name) feels safe choosing when to tell others.
+
+    (no effect)
+Outcome: 1
+Result: Later, (Name) decides to share the news with a close friend.
+
+    (no effect)
+
+Event: A Different Look After All These Years
+Id: P61
+Games: VF1, VF2
+Kind: Popup
+Who: elder
+Pack: names
+Text: After many years, (Name) tells the family that it's time for a different look: clothes in the other style,
+    the kind usually worn by the other sex. It's never too late to feel at home in what you wear.
+Choice: Help Choose a New Look
+Outcome: 1
+If: presentation available
+Result: (Name) loves seeing the new look in the mirror at last.
+Presentation: other
+Happiness: +10 person
+Outcome: 1
+If: presentation available
+Result: (Name) tries a few outfits and settles on a quieter version of the new look.
+Presentation: other
+Happiness: +10 person
+Outcome: 1
+Result: (Name) spends the afternoon trying on outfits and decides to think it over a little longer.
+
+    (no effect)
+Choice: Listen to the Story Behind It
+Outcome: 1
+Result: (Name) shares old memories and feels understood.
+
+    (no effect)
+Outcome: 1
+Result: (Name) keeps the past private and feels respected.
+
+    (no effect)
+Choice: Invite a Trusted Friend Over
+Outcome: 1
+Result: The friend responds with love and curiosity.
+
+    (no effect)
+Outcome: 1
+Result: The friend takes time to understand, and stays just as fond of (Name).
+
+    (no effect)
+Choice: Make No Assumptions
+Result: (Name) explains that clothes alone don't define anyone, and the family agrees.
+
+    (no effect)
+
+Event: The Person They Have Always Been
+Id: P62
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Needs: two people
+Pack: names
+Text: (Name) gathers the family to share something important: (Name)'s gender is not the one everyone assumed.
+Choice: Ask What Name and Words to Use
+Outcome: 1
+Result: The family starts using the new name and words, with affection.
+
+    (no effect)
+Outcome: 1
+Result: The family asks a few respectful questions and practices.
+
+    (no effect)
+Choice: Offer to Help with a New Look
+Outcome: 1
+If: presentation available
+Result: (Name) feels more comfortable with the new look.
+Presentation: other
+Happiness: +10 person
+Outcome: 1
+Result: (Name) would rather wait before changing looks.
+
+    (no effect)
+Choice: Celebrate Privately
+Outcome: 1
+Result: The family shares a quiet, happy moment with (Name).
+Happiness: +10 person
+Happiness: +10 others
+Outcome: 1
+Result: (Name) would rather skip the fuss, and feels supported anyway.
+
+    (no effect)
+Choice: Let Them Set the Pace
+Outcome: 1
+Result: (Name) makes changes gradually and confidently.
+
+    (no effect)
+Outcome: 1
+Result: (Name) decides that some things about the way (Name) dresses don't need to change.
+
+    (no effect)
+
+Event: Changing Together
+Id: P63
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Needs: a spouse at home
+Pack: names
+Text: Over the years, (Name) and (Spouse) have both noticed that their taste in clothes has changed. Maybe it's
+    time to try something new.
+Choice: Try New Looks Together
+Outcome: 1
+If: presentation available
+Result: (Name) and (Spouse) enjoy a playful afternoon of experimenting, and (Name) decides to keep one of the new
+    looks for now.
+Presentation: other
+Outcome: 1
+Result: One of them prefers familiar clothes, and the other feels supported.
+
+    (no effect)
+Choice: Ask What Each Person Wants
+Outcome: 1
+Result: They learn not to make assumptions about each other.
+
+    (no effect)
+Outcome: 1
+Result: They discover they want different amounts of attention when they go out.
+
+    (no effect)
+Choice: Choose a Quiet Change
+Outcome: 1
+Result: They enjoy a comfortable new routine.
+Happiness: +10 person
+Happiness: +10 others
+Outcome: 1
+Result: They decide not to change anything yet.
+
+    (no effect)
+Choice: Invite Friends to Celebrate
+Outcome: 1
+Result: Their friends respond with affection and curiosity.
+
+    (no effect)
+Outcome: 1
+Result: The couple would rather keep it private, and skips the get-together.
+
+    (no effect)
+
+Event: New to the Family, New Name
+Id: P64
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Needs: a spouse at home
+Pack: names
+Text: Since marrying (Spouse), (Name) has felt more at home in the (Family) family every day. Now (Name) asks
+    everyone to use a name different from the one (he/she) arrived with.
+Choice: Use the New Name
+Outcome: 1
+Result: (Name) feels welcomed without needing to explain.
+Happiness: +10 person
+Outcome: 1
+Result: A few relatives ask how to say it, and practice.
+
+    (no effect)
+Choice: Offer a Quiet Introduction
+Outcome: 1
+Result: (Name) meets the neighbors at a comfortable pace.
+
+    (no effect)
+Outcome: 1
+Result: (Name) would rather not be introduced to everyone just yet.
+
+    (no effect)
+Choice: Ask If the Old Name Should Stay Private
+Outcome: 1
+Result: (Name) appreciates the discretion.
+Happiness: +10 person
+Outcome: 1
+Result: (Name) says either name is fine in some places.
+
+    (no effect)
+Choice: Let Them Decide When to Share
+Outcome: 1
+Result: (Name) feels in control of (his/her) own story.
+Happiness: +10 person
+Outcome: 1
+Result: Later, (Name) chooses to explain what the new name means.
+
+    (no effect)
 """
 
 # Who: "child or teen" (E06, "a child or teen") is every family member younger than an adult.
