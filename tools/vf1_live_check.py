@@ -27,10 +27,12 @@ vf1fun.dll starts the companion; the companion is there (or --companion gives th
 back after it is written.
 
 WATCHED while it runs, and stopped at once: when the companion is not loaded in the game's process within
---proof-seconds; when the companion logs (it writes its log only when it could not redirect, and then shows a box
-before the game's WinMain, so the game is stopped before it can save); when the real Documents\\LDW or the real
-<Documents>\\LDW\\<name> changes.  After the game exits the real <Documents>\\LDW\\<name> is compared with its state
-before the run (names, sizes and times only: nothing in Documents is opened, written or removed).
+--proof-seconds; when the companion's log changes in any way, longer, shorter or gone (it writes its log only when
+it could not redirect, and then shows a box before the game's WinMain, so the game is stopped before it can save; past
+256 KiB it empties the log before it writes, so a shorter log is a failure too); when the real Documents\\LDW, the
+real <Documents>\\LDW\\<name> or any file or folder under it changes (each poll compares every name, size and time
+there with its state before the run: overwriting a file changes no folder's time).  After the game exits the same
+comparison is made once more (names, sizes and times only: nothing in Documents is opened, written or removed).
 
     python tools/vf1_live_check.py --game <patched game folder> --scratch <scratch folder> --plan
     python tools/vf1_live_check.py --game <patched game folder> --scratch <scratch folder> [--companion <built DLL>]
@@ -235,8 +237,8 @@ def plan_lines(plan: Plan) -> list[str]:
         "Launch:",
         f"  {' '.join(plan.command)}",
         f"  in {plan.cwd}, TEMP={plan.env['TEMP']}, TMP={plan.env['TMP']}",
-        f"Stopped at once if {sf.COMPANION} is not loaded within the proof time, if it logs, or if",
-        f"  {plan.real_documents / sf.LDW} or {plan.real_save_folder} changes.",
+        f"Stopped at once if {sf.COMPANION} is not loaded within the proof time, if its log changes, or if",
+        f"  {plan.real_documents / sf.LDW} or {plan.real_save_folder} or any file under it changes.",
     ]
 
 
@@ -305,11 +307,14 @@ def snapshot(folder: Path) -> dict[str, tuple[int, int]] | None:
     return found
 
 
-def _log_size(path: Path) -> int:
+def _log_state(path: Path) -> tuple[int, int] | None:
+    """The companion's log: (size, modified time), None when there is none.  Any change is a failure to redirect:
+    the companion writes its log only then, and past 256 KiB it empties it first (a shorter log)."""
     try:
-        return path.stat().st_size
+        st = os.stat(path)
     except OSError:
-        return 0
+        return None
+    return st.st_size, st.st_mtime_ns
 
 
 def _last_line(path: Path) -> str:
@@ -361,7 +366,7 @@ def run(plan: Plan, popen=subprocess.Popen, modules=loaded_modules, clock=time.m
         raise LiveCheckRefused("The copy is not prepared (no companion, or its save folder is not the scratch "
                                "Documents): run prepare first.")
     log = plan.companion.with_name(sf.LOG_FILE)
-    log_before = _log_size(log)
+    log_before = _log_state(log)
     ldw_before = _stat(plan.real_documents / sf.LDW)
     folder_before = _stat(plan.real_save_folder)
     files_before = snapshot(plan.real_save_folder)
@@ -382,10 +387,12 @@ def run(plan: Plan, popen=subprocess.Popen, modules=loaded_modules, clock=time.m
         return Result(False, lines)
 
     while True:
-        if _log_size(log) > log_before:
+        if _log_state(log) != log_before:
             return stop(f"the save folder companion logged: {_last_line(log)}")
         if _stat(plan.real_documents / sf.LDW) != ldw_before or _stat(plan.real_save_folder) != folder_before:
             return stop(f"the real {plan.real_documents / sf.LDW} changed during the run")
+        if snapshot(plan.real_save_folder) != files_before:       # a file overwritten: no folder's time changes
+            return stop(f"a file in the real {plan.real_save_folder} changed during the run")
         if not proven:
             if any(_key(Path(m)) == _key(plan.companion) for m in modules(game.pid)):
                 proven = True
@@ -398,7 +405,7 @@ def run(plan: Plan, popen=subprocess.Popen, modules=loaded_modules, clock=time.m
     if not proven:
         lines.append("FAILED: the game exited before the redirect was proved.")
         return Result(False, lines)
-    if _log_size(log) > log_before:
+    if _log_state(log) != log_before:
         lines.append(f"FAILED: the save folder companion logged: {_last_line(log)}")
         return Result(False, lines)
     if snapshot(plan.real_save_folder) != files_before:

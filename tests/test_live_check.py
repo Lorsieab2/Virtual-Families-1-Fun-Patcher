@@ -336,6 +336,58 @@ def test_a_run_is_stopped_when_the_real_documents_ldw_changes(prepared):
     assert not result.ok and game.killed
 
 
+def test_a_run_is_stopped_when_an_existing_file_in_the_real_save_folder_changes(prepared):
+    """Overwriting a file does not change its folders' times: the files themselves are watched during the run."""
+    nested = prepared.real_save_folder / "Patcher Data"
+    nested.mkdir()
+    owner_file = nested / "state.txt"
+    owner_file.write_bytes(b"the owner's state")
+    folder_times = {p: os.stat(p).st_mtime_ns for p in (nested, prepared.real_save_folder,
+                                                         prepared.real_documents / sf.LDW)}
+
+    def overwrites(n):
+        if n == 3:
+            owner_file.write_bytes(b"a game's overwrite, longer")
+            for path, mtime in folder_times.items():
+                os.utime(path, ns=(mtime, mtime))
+
+    game = Game(steps=10_000, on_poll=overwrites)
+    result = run(prepared, game, modules=lambda pid: [str(prepared.companion)])
+    assert not result.ok and game.killed
+    assert game.polls < 10, game.polls
+
+
+def test_a_run_is_stopped_when_the_companion_starts_a_full_log_again(prepared):
+    """Past 256 KiB the companion empties its log before it writes the next failure: smaller is a change too."""
+    log = prepared.companion.with_name(sf.LOG_FILE)
+    log.write_bytes(b"an earlier failure\r\n" * 14_000)          # over 256 KiB
+    assert log.stat().st_size > 256 * 1024
+
+    def starts_again(n):
+        if n == 3:
+            log.write_text("2026-12-14 10:00:00  Your chosen save folder couldn't be used; ...\r\n", encoding="utf-8")
+
+    game = Game(steps=10_000, on_poll=starts_again)
+    result = run(prepared, game, modules=lambda pid: [str(prepared.companion)])
+    assert not result.ok and game.killed
+    assert any("couldn't be used" in line for line in result.lines)
+
+
+def test_a_full_log_started_again_after_the_game_exits_fails_the_run(prepared):
+    log = prepared.companion.with_name(sf.LOG_FILE)
+    log.write_bytes(b"an earlier failure\r\n" * 14_000)
+    game = Game(steps=5)
+
+    def exits(n):
+        if n == 6:
+            log.write_text("2026-12-14 10:00:00  Your chosen save folder couldn't be used; ...\r\n", encoding="utf-8")
+
+    game.on_poll = exits
+    result = run(prepared, game, modules=lambda pid: [str(prepared.companion)])
+    assert not result.ok
+    assert any("couldn't be used" in line for line in result.lines)
+
+
 def test_a_run_refuses_to_launch_an_unprepared_copy(setup):
     docs, game, scratch = setup
     plan = lc.make_plan(game, scratch, documents=docs)

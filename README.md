@@ -1117,9 +1117,11 @@ Documents found, a scratch folder that is or overlaps Documents or the game fold
 a save root the companion could not use, an executable without this patcher's WinMain loader, a `vf1fun.dll` that
 does not start the companion, or no `VF1 Save Folder.dll` (`--companion` copies a built one into the scratch copy).
 While the game runs it **stops it at once** (exit 3) if the companion is not loaded within `--proof-seconds`, if the
-companion logs (it logs only when it cannot redirect), or if the real `Documents\LDW` changes; after the run it
-compares the real `Documents\LDW\<game name>` with its state before (read only). `tests/test_live_check.py` checks
-all of it without launching the game.
+companion's log changes at all (it logs only when it cannot redirect; a log past 256 KiB is emptied first, so a
+shorter log counts), or if the real `Documents\LDW` or any file or folder in the real `Documents\LDW\<game name>`
+changes (every name, size and time there is compared at each check: an overwritten file changes no folder's time);
+after the run it makes the same comparison once more (read only). `tests/test_live_check.py` checks all of it without
+launching the game.
 
 ### Running the tests in parallel
 
