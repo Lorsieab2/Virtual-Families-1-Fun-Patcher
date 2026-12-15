@@ -30,7 +30,8 @@ UTF-8: `VF1 NUMBER NAMES v1`, then `auto<TAB>on` or `auto<TAB>off`, then `used<T
 lines. It lives in the save's own folder, so Copy, Move and Delete Player Slot and Back Up Saves carry it with the
 slot's other files (Copy renames its "- Save <N>"). A file whose first line is not the header is never replaced. A new
 family in the slot moves the earlier family's file aside as `<name>.earlier-<k>.dat`, as vf1last.dll does with the
-Last Names file.
+Last Names file, even while the setting is off (turned on again later, the new family starts with no used numbers and
+the default `auto<TAB>on`).
 
 ## The DLLs
 
