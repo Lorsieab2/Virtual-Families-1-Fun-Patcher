@@ -1152,6 +1152,7 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
             plan.add.append(relative)
         else:
             plan.remove.append(relative)
+    _replace_for_the_router(plan)
     if slot is not None and not any(file_slot(p) == slot for p in in_backup):
         raise RestoreRefused(T("save_backup.nothing_for_slot", "This backup holds nothing for Save {slot}.",
                                slot=slot))
@@ -1172,6 +1173,40 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
             raise RestoreRefused(T("save_backup.not_inside", "This backup cannot be restored: {file} is not a place "
                                    "inside {folder}. Nothing was changed.", file=relative, folder=save_folder.name))
     return plan
+
+
+def _replace_for_the_router(plan: RestorePlan) -> None:
+    """A file of a kind that moves (vf1_save_layout) that the backup holds in both of its places: the router reads the
+    one written last (route; a tie: the save's own). The restore gives each copy it writes the backup's time (_place),
+    but a copy it would leave unchanged keeps its live time, which may be newer than the backup's (written again with
+    the same bytes), and the router would then read a different copy from the one it read when the backup was made.
+    Such a copy (one whose time is not the backup's) is replaced from the backup (the same bytes, the backup's time),
+    so the router chooses as it did then, also when no file's bytes changed (the plan counts it: a restore is never
+    "nothing to restore" while the router would read another copy)."""
+    unchanged = {relative: relative for relative in plan.unchanged}     # its name as the save folder spells it
+    restored = set(unchanged) | set(plan.replace) | set(plan.add)
+
+    def written(relative: Path, live: bool) -> int:
+        source = plan.save_folder / relative if live else plan.sources.get(relative, plan.backup / relative)
+        return os.stat(lp.long_path(source)).st_mtime_ns
+
+    for relative in list(plan.sources):
+        kind = layout.data_kind(relative)
+        if kind is None or not layout.is_older_layout(relative) or not re.fullmatch(
+                r"Virtual Families\d+\.ldw" + re.escape(layout.KINDS[kind]), relative.name, re.IGNORECASE):
+            continue                       # each save file's pair once, from its older place (a helper file follows)
+        pair = layout.relative_places(kind, relative.name)
+        if len(pair) < 2 or not all(p in restored for p in pair) or not any(p in unchanged for p in pair):
+            continue
+        older, own = pair
+        then = written(older, False) > written(own, False)
+        if (written(older, older in unchanged) > written(own, own in unchanged)) == then:
+            continue
+        for copy in pair:
+            if copy in unchanged and written(copy, True) != written(copy, False):
+                plan.unchanged.remove(unchanged[copy])
+                plan.replace.append(unchanged[copy])
+    plan.replace.sort(key=lambda p: str(p).casefold())
 
 
 def _place(source: Path, target: Path) -> None:
@@ -1268,7 +1303,6 @@ def restore_backup(
                 raise BackupError(started)
             done.append(relative)
             lp.long_path(save_folder / relative).unlink()
-        _keep_router_times(plan)
     except (OSError, BackupError) as exc:
         problems = _roll_back(save_folder, before, done)
         if problems:
@@ -1299,20 +1333,6 @@ def restored_slots(plan: RestorePlan) -> list[int]:
     changed = plan.replace + plan.add + plan.remove
     return [plan.slot] if plan.slot is not None else sorted(
         {owner for owner in (file_slot(p) for p in changed) if isinstance(owner, int) and 1 <= owner <= 5})
-
-
-def _keep_router_times(plan: RestorePlan) -> None:
-    """A file of a kind that moves (vf1_save_layout) left as it was by the restore keeps its live time, which may be
-    newer than the backup's (written again with the same bytes): where both of its places hold it after the restore,
-    the router reads the one written last, so each such file gets the backup's time back, and the router chooses as
-    it did when the backup was made."""
-    for relative in plan.unchanged:
-        kind = layout.data_kind(relative)
-        if kind is None or len(layout.places(plan.save_folder, kind, relative.name)) < 2:
-            continue
-        source = plan.sources.get(relative, plan.backup / relative)
-        found = os.stat(lp.long_path(source))
-        _keep_times(plan.save_folder / relative, (found.st_atime_ns, found.st_mtime_ns))
 
 
 def note_restore(plan: RestorePlan, before: BackupResult | None, when: datetime) -> list[Path]:

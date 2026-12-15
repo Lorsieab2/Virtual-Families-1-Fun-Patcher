@@ -229,6 +229,27 @@ def test_a_writer_with_a_link_on_the_way_writes_the_older_place_and_logs_it(tmp_
     assert line == expected and caplog.messages == [expected]
 
 
+def test_a_helper_file_that_is_a_link_is_never_used(tmp_path, junction, caplog):
+    """Codex (Virtual Families 2 #761, the same router here): the file itself is ordinary and routed to the save's own
+    place, but its helper file there (".tmp") is a link: the helper's own place is checked for links too, so a writer
+    never writes through it. It writes the helper in the older place instead and logs it (log_written); the file
+    itself still routes to the new place."""
+    save = tmp_path / "save"
+    new = put(new_children(save))
+    old = old_children(save)
+    helper = new.with_name(new.name + ".tmp")
+    junction(helper, tmp_path / "Outside")
+    assert layout.route(old) == new
+    older_helper = old.with_name(old.name + ".tmp")
+    with caplog.at_level(logging.WARNING, logger=layout.LOG.name):
+        assert layout.route(older_helper) == older_helper
+        line = layout.log_written(older_helper)
+    assert layout.link_in_the_way(helper) == helper
+    expected = LINK_LINE.format(link=helper.relative_to(save), file=older_helper.name, older=Path(DATA) / "Children")
+    assert line == expected and caplog.messages == [expected]
+    assert layout.log_written(old) is None                  # the file's own place has no link on the way
+
+
 def test_a_writer_logs_nothing_when_no_link_is_in_the_way(tmp_path, caplog):
     save = tmp_path / "save"
     old = old_children(save, 3)
