@@ -2,6 +2,14 @@
  "comment": "Written by tools/vf1_window_strings.py from the patcher's window modules and manifest; do not edit.",
  "strings": [
   {
+   "name": "answers.link_in_the_way",
+   "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link, so no answer was kept.",
+   "room": 399,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
    "name": "answers.log_answered",
    "english": "Answered: {question} -- {answer}",
    "room": 96,
@@ -8677,6 +8685,14 @@
    ]
   },
   {
+   "name": "gui.log_file_link_skipped_log",
+   "english": "{tool}: {file} of Save {slot} was skipped: {path} is a link (a junction or a symbolic link) to another place, and a log is never edited through a link. The log's other files were handled; a new record is never added while one of its files is a link (it would be numbered without the records behind the link).",
+   "room": 924,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.log_link_skipped_log",
    "english": "{tool}: the Family History log of Save {slot} was not edited: {path} is a link (a junction or a symbolic link) to another place, and a log is never edited through a link.",
    "room": 510,
@@ -11800,6 +11816,14 @@
    "name": "log_tools.game_log_older",
    "english": "{size}, and {count} older file(s) kept beside it.",
    "room": 147,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.history_behind_a_link",
+   "english": "not checked: the Family History log is reached through a link (a junction or a symbolic link) to another place, and a log is never read or edited through a link.",
+   "room": 483,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -25257,6 +25281,14 @@
    ]
   },
   {
+   "name": "reconcile.log_link_refused",
+   "english": "Reconciliation: the report of Save {slot} was not written: {link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link.",
+   "room": 507,
+   "where": [
+    "patcher/vf1_reconcile_view.py"
+   ]
+  },
+  {
    "name": "reconcile.looks",
    "english": "{name} (head {head}, body {body})",
    "room": 99,
@@ -26948,6 +26980,14 @@
    "name": "save_backup.link_in_the_way",
    "english": "This backup cannot be restored: {file} would be written through {link}, a link (a junction or a symbolic link) to another place. Nothing was changed.",
    "room": 447,
+   "where": [
+    "patcher/vf1_save_backup.py"
+   ]
+  },
+  {
+   "name": "save_backup.link_refusal",
+   "english": "{link} is a link (a junction or a symbolic link) to another place. Nothing is ever written through a link, so nothing was changed.",
+   "room": 390,
    "where": [
     "patcher/vf1_save_backup.py"
    ]

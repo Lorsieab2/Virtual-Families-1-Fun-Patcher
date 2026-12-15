@@ -1465,6 +1465,7 @@ def _has_save(folder: Path, info) -> bool:
 class VF1PatcherGUI:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
+        self.root._vf1_run_log = self._append_log      # reconcile_view.RUN_LOG: a report refused for a link
         install_window_behaviour(root)
         self.root.title(T(APP_DISPLAY_NAME))
         # 960 tall: at 820 the patch list was squeezed to about one row (the page asks for more than it had)
@@ -2908,9 +2909,20 @@ class VF1PatcherGUI:
 
     def _log_history_links(self, tool: str, folder, slots) -> None:
         """One Run Log line for each link (a junction or a symbolic link) on the way to a slot's Family History log:
-        a log edit never goes through one, so that log got no record and no rename (vf1_family_history.links)."""
+        a log edit never goes through one (vf1_family_history.links). A link that is one of the log's own numbered
+        files is named as that file, skipped (the other files were handled, though no record is added); any other
+        link (the log folder, or a folder on its way) means the whole log was not edited."""
         for slot in slots:
+            base = family_history.history_folder(Path(folder), slot)
             for link in family_history.links(Path(folder), slot):
+                if Path(link).parent == base and family_history.HISTORY_FILE.match(Path(link).name):
+                    self._append_log(E("gui.log_file_link_skipped_log", "{tool}: {file} of Save {slot} was skipped: "
+                                       "{path} is a link (a junction or a symbolic link) to another place, and a log "
+                                       "is never edited through a link. The log's other files were handled; a new "
+                                       "record is never added while one of its files is a link (it would be "
+                                       "numbered without the records behind the link).", tool=tool,
+                                       file=Path(link).name, slot=slot, path=link) + "\n")
+                    continue
                 self._append_log(E("gui.log_link_skipped_log", "{tool}: the Family History log of Save {slot} was "
                                    "not edited: {path} is a link (a junction or a symbolic link) to another place, "
                                    "and a log is never edited through a link.", tool=tool, slot=slot, path=link)

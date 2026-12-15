@@ -3205,6 +3205,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                             "picture, text box and page -- and start again from the save?  (Exported pictures, and "
                             "the family members the tree remembers, are kept.)")):
             return
+        if self._link_refused([vf1_tree_memory.tree_file(self.folder, self.slot),    # before any folder is made
+                               ft.Edits.path(self.folder, self.game, self.slot)]):
+            return
         tree = self._tree_file()
         try:
             data = vf1_tree_memory.read_tree_file(tree) if tree is not None else {}
@@ -6123,8 +6126,11 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
     def _trees_folder(self) -> Path | None:
         """The patcher's own folder for this save's tree, Virtual Families 1 Patcher\\Save <N>\\Data\\Family Tree
-        beside the save (made when first needed)."""
+        beside the save (made when first needed); None when it cannot be made, or a link is on the way to it (no
+        folder is ever made through one: vf1_long_paths.link_in_the_way)."""
         folder = ft.data_folder(self.folder, self.slot)
+        if lp.link_in_the_way(self.folder, [folder]) is not None:
+            return None
         try:
             lp.long_path(folder).mkdir(parents=True, exist_ok=True)
         except OSError:
@@ -6141,9 +6147,21 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         folder = self._trees_folder()
         return vf1_tree_memory.tree_file(self.folder, self.slot) if folder else None
 
+    def _link_refused(self, paths: list[Path | None]) -> bool:
+        """True (and the player told) when a link is on the way to the tree file or the edits file: neither is written
+        or deleted through one (vf1_long_paths.link_in_the_way), so they never part."""
+        link = lp.link_in_the_way(self.folder, [p for p in paths if p is not None])
+        if link is None:
+            return False
+        messagebox.showerror(T(TITLE), save_backup.link_refusal(link), parent=self)
+        return True
+
     def _save_tree(self) -> bool:
         """The tree saved to be worked on later (the owner: "Save to Save Folder - should save the
         family tree as an editable file"): its tree file, and the edits file the tool opens it from."""
+        if self._link_refused([vf1_tree_memory.tree_file(self.folder, self.slot),    # before any folder is made
+                               ft.Edits.path(self.folder, self.game, self.slot)]):
+            return False
         path = self._tree_file()
         if path is None:
             messagebox.showerror(T(TITLE), T("tree.folder_not_made", "The folder {folder} could not be made.",
