@@ -171,7 +171,7 @@ def test_f27_drops_a_presentation_outcome():
     # an event written in the game: refused while F27 is ticked, and kept out when it is ticked after
     valid = INC.split("static bool CeEffectValid(", 1)[1].split("\n}\n", 1)[0]
     assert "case CE_PRESENTATION:\n        if (filters & kCeLastingFilter) {" in valid
-    kept_out = INC.split("static bool CeKeptOut(const CeEvent &ev) {", 1)[1].split("\n}\n", 1)[0]
+    kept_out = INC.split("static unsigned CeKeptOutBy(const CeEvent &ev) {", 1)[1].split("\n}\n", 1)[0]
     assert "(gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_PRESENTATION)" in kept_out
 
 
@@ -200,6 +200,35 @@ def _body(name: str) -> str:
 def _joined(code: str) -> str:
     """C source with its string literals' line continuations joined ("..." L"..." becomes one literal)."""
     return re.sub(r'"\s*\n\s*L"', "", code)
+
+
+def test_a_written_event_kept_out_says_which_filter_keeps_it_out():
+    """As Codex found in the Virtual Families 2 patcher (#765, "Report F27 in the shared event-filter refusal
+    messages"): a written event the Content Filters keep out only for its gender presentation (F27) was described,
+    listed under "Not offered:", refused and logged as sickness ("It can make someone sick ... (F08)", "untick F08"),
+    and a draft refused for F27 was logged as F08. Each now names the filter that keeps it out (CeKeptOutBy): F08,
+    F27 or both."""
+    by = _body("static unsigned CeKeptOutBy(const CeEvent &ev) {")
+    assert "(gContentFilters & kCeSickFilter) && CeEventSickens(ev)" in by
+    assert "(gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_PRESENTATION)" in by
+    assert "return CeKeptOutBy(ev) != 0;" in _body("static bool CeKeptOut(const CeEvent &ev) {")
+    lasting = "change a gender presentation"
+    describe = _joined(_body("static void CeDescribe(const CeEvent &ev, CeBuf &b) {"))
+    assert "kept & kCeSickFilter" in describe and "kept & kCeLastingFilter" in describe
+    assert f'TR(L"It can {lasting}, which your Content Filters keep out (F27), so it is not played.")' in describe
+    note = _joined(_body("static wchar_t *CeNotOfferedNote() {"))
+    assert f'TR(L"%.80ls: it can {lasting}, which your Content Filters keep out (F27).")' in note
+    buy = _joined(_body("static bool CeBuy(HWND owner, int index, int who) {"))
+    assert "CeKeptOutBy(ev)" in buy
+    for words in (f'This event can {lasting}, and your Content Filters keep lasting changes to a family member out '
+                  '(F27). Edit the event to take the change out, or untick F27 in the patcher.',
+                  'Your Content Filters keep lasting changes to a family member out (F27).',
+                  'Your Content Filters keep serious illness and lasting changes to a family member out (F08, F27).'):
+        assert words in buy, words
+    queue = _joined(_body("static int CeQueueDraft(HWND dlg) {"))
+    assert "CeDraftProblem(title, text, d, gContentFilters & kCeLastingFilter)" in queue
+    assert 'LOG_EN(L"Your Content Filters keep lasting changes to a family member out (F27).")' in queue
+    assert 'LOG_EN(L"Your Content Filters keep serious illness out (F08).")' in queue
 
 
 def test_the_outcome_window_offers_the_presentation_as_vvs_editor_does():
