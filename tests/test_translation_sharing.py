@@ -97,7 +97,9 @@ def test_no_email_address_anywhere_in_the_feature():
     files += [WORKFLOW, TEMPLATE, ROOT / "scripts" / "accept_translation.py", ROOT / "docs" / "translations.md"]
     files += [ROOT / "patcher" / "vf1_translations_github.py", ROOT / "scripts" / "virustotal_scan.py",
               ROOT / "scripts" / "translation_pr_check.py", ROOT / "translations" / "README.md",
+              ROOT / "scripts" / "translation_pr_comment.py",
               ROOT / ".github" / "workflows" / "translations-check.yml",
+              ROOT / ".github" / "workflows" / "translations-check-comment.yml",
               ROOT / ".github" / "workflows" / "translations-rescan.yml"]
     for path in files:
         text = path.read_text(encoding="utf-8")
@@ -201,6 +203,8 @@ def test_the_virustotal_key_is_only_a_secret_in_the_scanning_steps_environment()
     # Three scanning steps: the attachment, the file written from it (exactly the bytes kept), and the record's
     # rescan for the manifest kept with it.
     assert text.count("secrets.VT_API_KEY") == 3
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    assert not re.search(r"\bsecrets\b(?!\.[A-Za-z_])", body)        # no secrets['X'] form the count would miss
     scan = next(s for s in f["jobs"]["scan"]["steps"] if s.get("id") == "scan")
     final = next(s for s in f["jobs"]["accept"]["steps"] if s.get("id") == "final")
     record = next(s for s in f["jobs"]["accept"]["steps"] if s.get("name") == "Scan again and regenerate the manifest")
@@ -234,8 +238,9 @@ def test_checks_as_data_and_pushes_nothing():
     rescan_yml = (ROOT / ".github" / "workflows" / "translations-rescan.yml").read_text(encoding="utf-8")
     for action, other in (("actions/checkout", tests_yml), ("actions/setup-python", tests_yml),
                           ("actions/upload-artifact", rescan_yml)):
-        ours = re.search(re.escape(action) + r"@(\S+)", text).group(1)
-        theirs = re.search(re.escape(action) + r"@(\S+)", other).group(1)
+        # The same major version: "@v4", or "@<commit SHA> # v4.2.2" where the action is pinned.
+        found = [re.search(re.escape(action) + r"@(\S+)(?:[ \t]+#[ \t]*(v\S+))?", flow) for flow in (text, other)]
+        ours, theirs = ((m.group(2) or m.group(1)).split(".")[0] for m in found)
         assert ours == theirs, action
 
 

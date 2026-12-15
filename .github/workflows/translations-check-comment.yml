@@ -1,0 +1,71 @@
+name: Translation check comment
+
+# Comments translations-check.yml's result on the pull request. translations-check.yml runs on the plain
+# pull_request event (read-only token, no secrets), so it cannot comment itself; it keeps its result as the run's
+# "translation-check-result" download. When that run completes, GitHub starts this workflow (workflow_run), always
+# as it is on the DEFAULT branch, and scripts/translation_pr_comment.py posts or updates one comment. This is the
+# Virtual Villagers Fun Patcher's translation-pr-comment.yml (its #1034).
+#
+# SAFETY RULES (this run may write pull request comments; the result it reads was made by a run the pull request
+# controls, because GitHub runs a pull_request workflow as the pull request has it):
+# 1. Nothing of the pull request is checked out, installed or run: the one checkout is the default branch
+#    (ref: the repository's default_branch, never workflow_run.head_sha or head_branch), without credentials, and
+#    only the default branch's own script runs.
+# 2. The result is DATA: downloaded into the runner's temp folder (never into the checkout, so it cannot replace a
+#    script), read as one small JSON file and checked field by field; the pull request number must be one GitHub
+#    lists for the run or one whose head commit (read from the API) is the run's head commit. The comment is one of
+#    a fixed set of templates; the report text is shown only inside a code block, cleaned and capped. A pull request
+#    that changes anything outside translations/ gets no result at all (its run may have run its own code).
+# 3. Permissions: write only pull-requests (the comment); read actions (the other run's download) and contents (the
+#    checkout). No secret but the workflow's own token. No ${{ }} inside a run: script; event fields reach the
+#    script through env: only.
+on:
+  workflow_run:
+    workflows: ["Translation check"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+# One comment run per checked commit at a time (a re-run waits), so two runs never add two comments.
+concurrency:
+  group: translation-check-comment-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Download the check's result (data only, outside the checkout)
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: translation-check-result
+          path: ${{ runner.temp }}/translation-check-result
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Comment the result on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
+          RESULT: ${{ runner.temp }}/translation-check-result/result.json
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_HEAD: ${{ github.event.workflow_run.head_sha }}
+          RUN_PRS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: python -I scripts/translation_pr_comment.py
