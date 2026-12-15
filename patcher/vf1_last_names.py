@@ -1231,6 +1231,12 @@ def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
             changes.append(rename.FileChange(path, data, updated.encode("utf-8")))
     if not changes:
         return Result(folder, slot, {}, None, [])
+    # as give_last_names: every file to be written (the save, the data files re-matched to it, the Names file of a
+    # long name) is looked at before the backup, and one with a link on its way changes nothing (link_refusal)
+    link = lp.link_in_the_way(folder, [c.path for c in changes]
+                              + ([vf1_names.names_path(folder, slot)] if names_entries else []))
+    if link is not None:
+        raise LastNamesError(save_backup.link_refusal(link))
     when = now or datetime.now()
     try:
         backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)

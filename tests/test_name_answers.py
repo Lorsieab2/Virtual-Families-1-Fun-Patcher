@@ -19,6 +19,8 @@ list; no real save, game or process is touched.
 from __future__ import annotations
 
 import json
+import os
+import re
 import struct
 from datetime import datetime
 
@@ -760,3 +762,32 @@ def test_an_answer_kept_under_an_older_name_is_cleared(app, renamed):
     lines = aq.keep(renamed, 1, rec.family, asked, answers, state["changed"], state["cleared"], now=LATER)
     assert lines == [f"Answer cleared (asked again): Which sex? -- was: {SEX_KEEP}"]
     assert aq.answered(renamed, 1) == {} and aq.listing(renamed, 1, rec) == []
+
+
+# ---------------------------------------------------------------------------
+# Codex on #307 (vf1_last_names.py:1249): a logs-only rename never writes through a link (a junction or a symbolic
+# link). As give_last_names does (vf1_long_paths.link_in_the_way, vf1_save_backup.link_refusal), every file it would
+# write -- the save, the re-matched data files and the Names file of a long name -- is looked at before the backup,
+# and one with a link on its way changes nothing at all.
+# ---------------------------------------------------------------------------
+
+from test_link_safe_tree_names_sidecars import LINKED, junction, move_out, snapshot  # noqa: E402,F401
+
+
+@pytest.mark.skipif(os.name != "nt", reason="directory junctions are Windows'")
+@pytest.mark.parametrize("linked, new", [
+    (vf1_names.PATCHER_DATA + "\\" + vf1_names.FOLDER, "Vestina Abcdefghijk"),     # a long name: its Names file
+    (gen.CHILDREN_FOLDER, "Vestina"),                                               # a data file re-matched
+])
+def test_a_logs_only_rename_never_writes_through_a_link(orphans, tmp_path, junction, linked, new):  # noqa: F811
+    before_save = (orphans / SAVE).read_bytes()
+    kids = orphans / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat"
+    kids.parent.mkdir(parents=True, exist_ok=True)
+    kids.write_bytes(gen.make_children_sidecar(before_save, 6, 11, 1, []))
+    move_out(orphans / linked, tmp_path / "Outside", junction)
+    before, outside = snapshot(orphans), snapshot(tmp_path / "Outside")
+    with pytest.raises(ln.LastNamesError, match=re.escape(LINKED)):
+        ln.give_names_in_logs(orphans, 1, {VESTA: new}, processes=Processes(), now=NOW,
+                              how=aq.GIVE_BACK_LOGS_HOW, save_how=aq.GIVE_BACK_PARENTS_HOW)
+    assert snapshot(orphans) == before and snapshot(tmp_path / "Outside") == outside
+    assert sb.list_backups(orphans) == [], "refused before the backup"
