@@ -1733,7 +1733,8 @@ def _events() -> list[Fact]:
         "but not an amount their words fix: a price their button names (The Ice Cream Truck's $15, Fix-It "
         "Afternoon's $20 call, The Lost Tooth's dollar), a small amount their words name (Lost Tooth's coin under "
         "the pillow, Lost Cat Found's small thank-you, the Yard Sale's loose change, the library's forgiven late "
-        "fee) or The Family Trip's price; Custom Events keep their own amounts.", money=money(5000), gain=money(50),
+        "fee, The Big Game's ice cream after a loss) or The Family Trip's price; Custom Events keep their own "
+        "amounts.", money=money(5000), gain=money(50),
         scaled=money(money_scaled(50, 5000)))), C))
     facts += _more_events()
     return facts

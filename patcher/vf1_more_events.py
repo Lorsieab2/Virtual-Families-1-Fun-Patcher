@@ -1940,11 +1940,13 @@ def money_needed(ev: ce.CustomEvent) -> int:
 # amount: a price its button names ("Buy Ice Cream for Everyone ($15)", "Leave a Dollar Under the Pillow"), which the
 # player agrees to before choosing, and a small amount its text, button or result names (the main PC, 2026-12-15: "a
 # coin, a tip, pocket change, a few dollars"; Lost Tooth's "a coin under the pillow", Lost Cat Found's "a small
-# thank-you", the Yard Sale's "loose change", the library's "late fee"). The native MeInfo.kept, MeKeepsItsAmount.
+# thank-you", the Yard Sale's "loose change", the library's "late fee"; and The Big Game's "went out for ice cream
+# anyway", the main PC on #318: ice cream is a small amount, a dinner out is not). The native MeInfo.kept,
+# MeKeepsItsAmount.
 _NAMES_A_PRICE = re.compile(r"\$\s*\d|\bdollars?\b", re.I)
 _NAMES_A_SMALL_AMOUNT = re.compile(
     r"\$\s*\d|\bdollars?\b|\bcoins?\b|\btips?\b|\b(?:loose|pocket|spare) change\b|\bbucks?\b|\bpenn(?:y|ies)\b|"
-    r"\bnickels?\b|\bdimes?\b|\bsmall thank-you\b|\blate fees?\b", re.I)
+    r"\bnickels?\b|\bdimes?\b|\bsmall thank-you\b|\blate fees?\b|\bice[- ]cream\b", re.I)
 
 
 def names_its_price(choice) -> bool:
@@ -1954,7 +1956,8 @@ def names_its_price(choice) -> bool:
 
 
 def names_a_small_amount(words: str) -> bool:
-    """The words name a dollar amount or call the money small (a coin, a tip, pocket change, a few dollars...)."""
+    """The words name a dollar amount or call the money small (a coin, a tip, pocket change, a few dollars, ice
+    cream...)."""
     return bool(_NAMES_A_SMALL_AMOUNT.search(words or ""))
 
 

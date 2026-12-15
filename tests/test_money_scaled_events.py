@@ -167,7 +167,8 @@ def test_a_price_a_more_events_button_names_stays_what_it_says():
 # change, a few dollars...) keeps it too, whether the words are the event's text, its button or its result, and an
 # event with no choice counts. Each (event, choice, outcome) that keeps its amount, and the words that say so.
 KEPT = {("P01", 0, 0), ("P20", 1, 0), ("P27", 0, 0),          # the button names the price
-        ("P19", 0, 0), ("E02", 0, 0), ("E04", 0, 0), ("E07", 0, 0)}
+        ("P19", 0, 0), ("E02", 0, 0), ("E04", 0, 0), ("E07", 0, 0),
+        ("P36", 0, 1)}                                         # its result: "went out for ice cream anyway"
 SMALL = {"P19": "a coin under the pillow", "E02": "a small thank-you", "E04": "your loose change",
          "E07": "we forgive every late fee"}
 
@@ -182,10 +183,17 @@ def test_an_amount_the_words_name_or_call_small_stays_what_they_say():
     for eid, words in SMALL.items():
         assert words in events[eid].pages[0].text, eid
         assert me.names_a_small_amount(events[eid].pages[0].text), eid
-    for words in ("a tip", "some pocket change", "a few dollars", "two coins", "$5"):
+    for words in ("a tip", "some pocket change", "a few dollars", "two coins", "$5", "went out for ice cream anyway",
+                  "an ice-cream cone"):
         assert me.names_a_small_amount(words), words
     for words in ("Help Set It Up", "Go Out to Dinner", "Tidy Town Award", "Enjoy the Free Watering"):
         assert not me.names_a_small_amount(words), words
+    # The Big Game's loss is its result's ice cream (the main PC, 2026-12-15); Anniversary Dinner's dinner out stays
+    # scaled: neither its text nor its button names a small amount
+    big = events["P36"].pages[0].choices[0].outcomes[1]
+    assert "ice cream" in big.result and me.names_a_small_amount(big.result)
+    dinner = events["P33"].pages[0]
+    assert not any(me.names_a_small_amount(w) for w in [dinner.text] + [c.label for c in dinner.choices])
     # only money is kept: a choice with no money (The Lost Tooth's "Leave a Shiny Coin") marks nothing
     assert not any(eid == "P27" and c == 1 for eid, c, _ in kept)
     # the table marks them: bit k of the row's last value is outcome k, in choice order (as outcomeFilters)
@@ -369,18 +377,21 @@ extern "C" __declspec(dllexport) int __cdecl T_MoreHeld(int amount, int held) { 
 // More Events' event `k`: what it may take now (MeCostNow), and choice `pick`'s first outcome as MeAnswer tells it
 // (MeTell, nothing made): the popup's text.
 extern "C" __declspec(dllexport) int __cdecl T_MoreCostNow(int k) { return MeCostNow(gMoreEvents[k]); }
-extern "C" __declspec(dllexport) const wchar_t *__cdecl T_MoreTell(int k, int pick, int person) {
+extern "C" __declspec(dllexport) const wchar_t *__cdecl T_MoreTellAt(int k, int pick, int o, int person) {
     static wchar_t buf[4096];
     const MeInfo &e = gMoreEvents[k];
     buf[0] = 0;
     gCeMore = true;
     CePopup p;
-    if (MeTell(e, e.page->choices[pick].outcomes[0], person, false, p)) {
+    if (MeTell(e, e.page->choices[pick].outcomes[o], person, false, p)) {
         wcsncpy_s(buf, 4096, p.text, _TRUNCATE);
         CeComposeFree(p);
     }
     gCeMore = false;
     return buf;
+}
+extern "C" __declspec(dllexport) const wchar_t *__cdecl T_MoreTell(int k, int pick, int person) {
+    return T_MoreTellAt(k, pick, 0, person);
 }
 '''
 MONEY_VA, EVENT_LIST, OPERATOR_NEW = 0x50C60C, 0x502090, 0x497B14
@@ -603,3 +614,8 @@ def test_emulated_an_amount_the_words_call_small_is_not_scaled(emu):
     assert "The family gains $25." in tell("E07", 0)           # the forgiven late fee
     assert "The family gains $550." in tell("E19", 0)          # the Tidy Town Award still grows
     assert "The family gains $530." in tell("P11", 0)          # and the lemonade stand ($30, its largest)
+    # The Big Game's ice cream after the loss (its second outcome); Anniversary Dinner's dinner out still grows
+    lost = emu.wstr(emu.call(emu.dll_export("T_MoreTellAt"), (k["P36"], 0, 1, 0)))
+    assert "The family loses $10." in lost
+    cost = emu.dll_export("T_MoreCostNow")
+    assert emu.call(cost, [k["P36"]]) == 10 and emu.call(cost, [k["P33"]]) == 540

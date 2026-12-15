@@ -33,8 +33,8 @@
 // say, as the game's own: The Family Trip's price (MxTrip), a choice whose button names its price (more_events.inc
 // MeKeepsItsAmount: The Ice Cream Truck's "($15)", Fix-It Afternoon's "Call Somebody ($20)", The Lost Tooth's "Leave
 // a Dollar Under the Pillow") and money whose words call it small (the main PC, 2026-12-15: Lost Tooth's "a coin under
-// the pillow", Lost Cat Found's "a small thank-you", the Yard Sale's "loose change", the library's "late fee"). Custom
-// Events (the player's own, gCeMore false) keep their own amounts.
+// the pillow", Lost Cat Found's "a small thank-you", the Yard Sale's "loose change", the library's "late fee", The Big
+// Game's "went out for ice cream anyway"). Custom Events (the player's own, gCeMore false) keep their own amounts.
 //
 // HOW. The game's code is checked first and changed only at three call sites, all of them or none: two jumps in the
 // event dialog (0x41AE21, right after the CalcAward call, and 0x41B14A, right after the click-time result text: the

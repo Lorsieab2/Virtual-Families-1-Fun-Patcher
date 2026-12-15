@@ -150,8 +150,9 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    call, The Lost Tooth's dollar), a small amount their
                    words name (Lost Tooth's coin under the pillow, Lost
                    Cat Found's small thank-you, the Yard Sale's loose
-                   change, the library's forgiven late fee) or The Family
-                   Trip's price; Custom Events keep their own amounts.
+                   change, the library's forgiven late fee, The Big
+                   Game's ice cream after a loss) or The Family Trip's
+                   price; Custom Events keep their own amounts.
   Content Filters  (patch Content Filters, off everywhere, Owner's Defaults
                    and Select All Patches too; tick the filters
                    in its Settings... window) keep the ticked kinds of

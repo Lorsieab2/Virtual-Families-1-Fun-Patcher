@@ -437,7 +437,7 @@ MoneyAdjust call 0x41863F. Named prices (55's ticket, 56, 59, 60-62, 65's traini
 and 65 (0x48F657) are not. More Events' money is scaled while one plays (`custom_events.inc` CeLinesFor), except a
 price its choice's button names (`more_events.inc` MeKeepsItsAmount: P01's $15, P20's $20, P27's dollar), a small
 amount its words name (`vf1_more_events.names_a_small_amount`: P19's coin, E02's small thank-you, E04's loose change,
-E07's late fee) and The Family Trip's price. VERIFIED-C (the sites and awards read in the vanilla code); not yet seen in a running game.
+E07's late fee, P36's ice cream after a loss) and The Family Trip's price. VERIFIED-C (the sites and awards read in the vanilla code); not yet seen in a running game.
 
 ## 12. Weather
 

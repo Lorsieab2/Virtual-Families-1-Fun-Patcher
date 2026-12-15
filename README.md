@@ -169,8 +169,8 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The
   Lost Tooth's dollar), a small amount their words name (Lost Tooth's coin
   under the pillow, Lost Cat Found's small thank-you, the Yard Sale's loose
-  change, the library's forgiven late fee) or The Family Trip's price; Custom
-  Events keep their own amounts. Nothing is saved, so it can be ticked or unticked at any
+  change, the library's forgiven late fee, The Big Game's ice cream after a
+  loss) or The Family Trip's price; Custom Events keep their own amounts. Nothing is saved, so it can be ticked or unticked at any
   time.
 - **Custom Events** (patch Custom Events, on by default): events you write
   yourself in plain text files in the patcher's **Custom Events** folder
