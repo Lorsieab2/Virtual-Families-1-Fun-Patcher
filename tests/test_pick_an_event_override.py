@@ -396,6 +396,9 @@ def emu(harness_dll):
         "InvalidateRect": lambda emu: (1, 12),
         "EndDialog": lambda emu: (1, 8),
         "GetLastError": lambda emu: (0, 0),
+        # the DLL's own random numbers (CeRandom) seed from these: a pack event's person is drawn (MePickPerson)
+        "QueryPerformanceCounter": lambda emu: (emu.w32(emu.arg(0), 1) or 1, 4),
+        "GetTickCount": lambda emu: (777, 0),
     })
     e.call(e.dll_export("T_Logs"))
     e.call(e.dll_export("T_Ready"))

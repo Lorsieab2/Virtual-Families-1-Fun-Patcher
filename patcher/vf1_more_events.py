@@ -1997,6 +1997,14 @@ def native_table(game: str = GAME) -> str:
     lines.append("static const MeInfo gMoreEvents[ME_COUNT] = {")
     lines.extend(infos)
     lines.append("};")
+    ids = [ev.more.id for ev in events]
+    assert len(set(ids)) == len(ids) and all(re.fullmatch(r"[EP]\d\d", i) for i in ids), ids
+    lines.append("// Each event's Id ('E' or 'P' << 8 | its number: E21, P41), the name a waiting e-mail's file keeps for it")
+    lines.append("// (event_mail.inc EvMailStored), never its place in this list, which an added event moves.")
+    lines.append("static const unsigned short kMeIds[ME_COUNT] = {")
+    codes = [f"0x{ord(i[0]) << 8 | int(i[1:]):04X}" for i in ids]
+    lines.extend("    " + ", ".join(codes[k:k + 12]) + "," for k in range(0, len(codes), 12))
+    lines.append("};")
     lines.append("// The pronouns these events use (MeToken): the man's word and the woman's, each translated where it is")
     lines.append("// put in. Only the ones used, so every word here is shown; the list ends with an empty row.")
     lines.append("static const MeWord gMeWords[] = {")
