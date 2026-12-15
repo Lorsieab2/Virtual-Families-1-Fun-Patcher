@@ -8757,6 +8757,38 @@
    ]
   },
   {
+   "name": "gui.lost_answers_kept",
+   "english": "Your answers about babies lost with their mother: {count} (kept, and not asked again; see Answered questions; listed in the Run Log).",
+   "room": 399,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.lost_answers_kept_log",
+   "english": "Repair Saves & Logs: {who}: your answers about babies lost with their mother, kept in {file} (what they added is in the repair above):",
+   "room": 402,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.lost_answers_not_kept",
+   "english": "Your answers about babies lost with their mother could not be kept ({error}); what they added stays added.",
+   "room": 318,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.lost_answers_not_kept_log",
+   "english": "Repair Saves & Logs: {who}: your answers about babies lost with their mother were not kept ({error}); what they added is in the repair above.",
+   "room": 423,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.male",
    "english": "male",
    "room": 80,
@@ -9749,6 +9781,14 @@
    ]
   },
   {
+   "name": "gui.repair_answers_rows",
+   "english": "A \"Yes\" to a row's question (Babies lost with their mother) is different: Repair adds what it says to the Family History log, the save folder backed up first, and then keeps your answer.",
+   "room": 558,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.repair_answers_title",
    "english": "Repair Saves & Logs: your answers",
    "room": 99,
@@ -9853,6 +9893,14 @@
    ]
   },
   {
+   "name": "gui.repair_question_kind",
+   "english": "{kind}: {question}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.repair_questions_failed",
    "english": "The reconciliation could not run: {error}",
    "room": 123,
@@ -9869,6 +9917,14 @@
    ]
   },
   {
+   "name": "gui.repair_questions_no_contradiction",
+   "english": "No contradiction waits for your answer.",
+   "room": 117,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.repair_questions_none",
    "english": "No question waits for your answer.",
    "room": 102,
@@ -9880,6 +9936,14 @@
    "name": "gui.repair_questions_note",
    "english": "{count} contradiction(s) between the save, its older copies and the Family History log. Answer them with the button below; \"Don't know (leave it)\" changes nothing and asks again next time.",
    "room": 564,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_row_questions",
+   "english": "The rows above ask {count} question(s) too, with the same button: only \"Yes\" adds anything, when you press Repair (the save folder is backed up first).",
+   "room": 453,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -12061,6 +12125,38 @@
    ]
   },
   {
+   "name": "log_tools.lost_answered_missing",
+   "english": "{count} mother(s) your answers say lost babies with them lack them in the log: {names}. Repair Saves & Logs can add them.",
+   "room": 363,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_ask_n",
+   "english": "{count} babies",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_ask_one",
+   "english": "1 baby",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_asked",
+   "english": "{question} Repair Saves & Logs asks you; nothing is added until you answer.",
+   "room": 225,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.lost_babies",
    "english": "{name} (head {head}, body {body}): died expecting {babies}; {what}",
    "room": 198,
@@ -12077,17 +12173,25 @@
    ]
   },
   {
-   "name": "log_tools.lost_line_only",
-   "english": "Death {number} gets its Nursing line",
-   "room": 108,
+   "name": "log_tools.lost_by_answer",
+   "english": "{what} (your answer)",
+   "room": 80,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
   },
   {
-   "name": "log_tools.lost_log_only",
-   "english": "{name} (head {head}, body {body}) may have been expecting when she died (a Conception has no Birth after it); this can't be proved from the logs, so nothing is added",
-   "room": 495,
+   "name": "log_tools.lost_dont_know",
+   "english": "Don't know (add nothing)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_line_only",
+   "english": "Death {number} gets its Nursing line",
+   "room": 108,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -12104,14 +12208,6 @@
    "name": "log_tools.lost_n_babies",
    "english": "{count} babies",
    "room": 80,
-   "where": [
-    "patcher/vf1_log_tools.py"
-   ]
-  },
-  {
-   "name": "log_tools.lost_namesakes",
-   "english": "{name} (head {head}, body {body}) died expecting, and the log has {count} Death records of that name and looks; which one is hers cannot be told, so nothing is added",
-   "room": 495,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -12141,6 +12237,22 @@
    ]
   },
   {
+   "name": "log_tools.lost_question",
+   "english": "{name} (head {head}, body {body}) was expecting {babies}, and no Birth follows; {why}. Were the babies lost with her, never born?",
+   "room": 387,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_questions_note",
+   "english": "nothing is added unless you answer \"Yes\" (Answer the questions... below); \"Don't know\" adds nothing and asks again.",
+   "room": 345,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.lost_record_only",
    "english": "a Lost before birth record goes after Death {number}",
    "room": 156,
@@ -12149,9 +12261,57 @@
    ]
   },
   {
-   "name": "log_tools.lost_too_late",
-   "english": "{name} (head {head}, body {body}): a Conception has no Birth after it, but her Death record does not show she died before the babies were due (they may have been born with no Birth record), so nothing is added",
-   "room": 627,
+   "name": "log_tools.lost_why_late",
+   "english": "she died {years} year(s) after it, after the baby was due (its Birth may be missing)",
+   "room": 252,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_why_log_only",
+   "english": "she died before they were due, but the save no longer holds her record to prove it",
+   "room": 246,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_why_namesakes",
+   "english": "more than one record with her name and looks says she died",
+   "room": 174,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_why_no_age",
+   "english": "her records do not say how old she was",
+   "room": 114,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_yes",
+   "english": "Yes: her Death record",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_yes_age",
+   "english": "Yes: her Death record, age {age}",
+   "room": 96,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_yes_another",
+   "english": "{choice} (another)",
+   "room": 80,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -12664,6 +12824,14 @@
    "name": "log_tools.row_found",
    "english": "{label}: {count} found",
    "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.row_questions",
+   "english": ", {count} question(s) for you",
+   "room": 87,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -15848,6 +16016,30 @@
    "name": "mechanics.events.row_kind",
    "english": "{title} ({kind}): {effect}.",
    "room": 81,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.events.scale_with_money.1",
+   "english": "A Random Event's money gain or loss becomes its own amount plus a tenth of the family's money at that moment, rounded down, and never less than its own amount (with {money}, a {gain} gift becomes {scaled}).",
+   "room": 618,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.events.scale_with_money.2",
+   "english": "It scales the events above that show their amount, the Scratch-Off Lottery Ticket's prize, The Rare Bird's bill and The Broken Window, and their popups show the scaled amount; a price an event names before the choice (the lottery ticket, the C.O.D., the contest, the cleaning services, the career training, the trainer, the popcorn) stays as its words say, and so does the pay a career brings after Professional Network, Professional Association Award or Professional Career Training.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.events.scale_with_money.3",
+   "english": "More Events grow the same way, but not an amount their words fix: a price their button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The Lost Tooth's dollar), a small amount their words name (Lost Tooth's coin under the pillow, Lost Cat Found's small thank-you, the Yard Sale's loose change, the library's forgiven late fee, The Big Game's ice cream after a loss) or The Family Trip's price; Custom Events keep their own amounts.",
+   "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -28357,6 +28549,54 @@
    "name": "setting.EventFrequencyMultiplier.label",
    "english": "0.1-10x Event Frequency",
    "room": 80,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.1",
+   "english": "Random Events' money gains and losses grow with what the family has: each amount becomes the game's own amount plus a tenth of the family's money at that moment, rounded down, and never less than the game's own amount. For example, with $5,000 a gain of $50 becomes $550, and a loss of $50 becomes a loss of $550.",
+   "room": 939,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.2",
+   "english": "The money of 29 of the game's events is scaled: every Random Event whose words show its amount (the bills, fees, gifts and prizes of the e-mails, The Neighborhood Children's Association, The Neighborhood Aesthetic Society, The Birdwatcher Society, The Photo Contest, The Community Association, The Talent Scout's advance, The Mysterious Collector's offer, the Scratch-Off Lottery Ticket's prize and The Rare Bird's bill) and The Broken Window. Their popups show the scaled amount (they print the amount the game set).",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.3",
+   "english": "A price an event's words name before you choose (the $20 lottery ticket, the $100 C.O.D., the $10 contest entry and its $100 prize, the cleaning services, the career training, the trainer and the popcorn) stays the game's own, as its words say, and so does the pay a career brings after Professional Network, Professional Association Award or Professional Career Training (the Salary slider's).",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.4",
+   "english": "More Events' money gains and losses grow the same way, and their lines show the scaled amount; an amount their words fix stays what they say: a price a button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The Lost Tooth's dollar), a small amount the words name (Lost Tooth's coin under the pillow, Lost Cat Found's small thank-you, the Yard Sale's loose change, the library's forgiven late fee, The Big Game's ice cream after a loss) and The Family Trip's price. Custom Events keep their own amounts.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.5",
+   "english": "A loss still never takes the money below $0, and the Family History log writes the money each event gave or took. Nothing is saved, so the patch can be ticked or unticked at any time. Off by default and in Owner's Defaults, as the Virtual Villagers Fun Patcher's; Select All Patches ticks it. Not yet tested in a running game. **Needs no other patch.**",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.label",
+   "english": "Random Events Scale With Money",
+   "room": 90,
    "where": [
     "patcher/manifest.json"
    ]

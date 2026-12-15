@@ -152,6 +152,26 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Software is installed). Its text and effect (nothing) are the game's own.
   With More Events on too, the added events skip their age limits and needs
   (anyone at home, day or night), except TV Night, which still needs a TV.
+- **Random Events Scale With Money** (off by default and in Owner's Defaults,
+  as Virtual Villagers'; Select All Patches ticks it), the Virtual Villagers Fun Patcher's Island
+  Events Scale With Stored Food and Tech Points, with the family's money as
+  what is stored: a Random Event's money gain or loss becomes the game's own
+  amount plus a tenth of the family's money at that moment, rounded down, and
+  never less than the game's own amount (with $5,000, a $50 gift becomes $550
+  and a $50 fee becomes $550). It scales the events whose words show their
+  amount, the Scratch-Off Lottery Ticket's prize, The Rare Bird's bill and The
+  Broken Window; the popups show the scaled amount and the Family History log
+  writes it. A price an event names before you choose (the $20 lottery
+  ticket, the $100 C.O.D., the cleaning services and the like) stays as its
+  words say, and so does the pay a career brings after Professional Network,
+  Professional Association Award or Professional Career Training. More
+  Events grow the same way, but not an amount their words fix: a price their
+  button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The
+  Lost Tooth's dollar), a small amount their words name (Lost Tooth's coin
+  under the pillow, Lost Cat Found's small thank-you, the Yard Sale's loose
+  change, the library's forgiven late fee, The Big Game's ice cream after a
+  loss) or The Family Trip's price; Custom Events keep their own amounts. Nothing is saved, so it can be ticked or unticked at any
+  time.
 - **Custom Events** (patch Custom Events, on by default): events you write
   yourself in plain text files in the patcher's **Custom Events** folder
   (beside How to Use.txt; the example file there is off and only shows the
@@ -244,13 +264,13 @@ Difficulty Sliders other than 0.1-10x Sickness Speed and 0.1-10x Food Eaten
 Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones,
 Change Sex and Gender Presentation, Revive a Family Member, All Children Collect
 Together, All Three Pets at Once, Sharp Full Screen Picture (AI 4K Filter), Use Unicode
-Font, Up to 28 Children, Every Random Event Can Happen, More Events, Content Filters,
-Content Notes and the eleven Difficulty Sliders: of the 54 settings, 27 are on and 27
-off) and sets
+Font, Up to 28 Children, Every Random Event Can Happen, Random Events Scale With Money,
+More Events, Content Filters, Content Notes and the eleven Difficulty Sliders: of the 55
+settings, 27 are on and 28 off) and sets
 every Difficulty Slider back to 1x (the bank to the game's 10%); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
 with In-Game Fonts is ticked instead), Content Filters, Learning Skills Never
-Fails, and ticks Sharp Full Screen Picture (AI 4K Filter) with the AI 4K Filter style at Strength 50 and black bars (Big Game Window
+Fails and Random Events Scale With Money, and ticks Sharp Full Screen Picture (AI 4K Filter) with the AI 4K Filter style at Strength 50 and black bars (Big Game Window
 stays ticked), and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
@@ -682,6 +702,13 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     an answer such as "give the name back" is kept, not carried out), and the Run Log lists every answer kept,
     changed or cleared. The module is `patcher/vf1_answered_questions.py`, tested in
     `tests/test_answered_questions.py`.
+    The checklist's **Babies lost with their mother** row asks one question of its own beside them, as the Virtual
+    Villagers patcher's `plan_lost` does (the owner's answer to Q47, 2026-12-14: "Ask like VV"): when only the Family
+    History log hints that a mother died expecting (her Conception with no Birth, then her Death, and no record of
+    her in the save), or when more than one Death record has her name and looks (one "Yes" per record, as VV asks),
+    "Yes: her Death record" adds the Nursing line and the Lost before birth record (backup first,
+    noted as your answer) and then keeps the answer in the same file, so it is not asked again; "Don't know (add
+    nothing)" adds nothing and asks again (`vf1_log_tools.LostQuestion`; tests: `tests/test_repair_backfills.py`).
     Two more rows rename family members, each ticked when it finds something (the Virtual Villagers patcher's
     `vv_cut_names.py` and `vv_number_names.py`): **Restore names the Details screen cut short** gives a living family
     member whose name the original game's Details screen cut ("Bartholomew Christopher" became "Bartholomew") the
