@@ -176,6 +176,21 @@ def test_twins_are_each_asked(built):
     assert born(w, names=("Cid", "Dee"), rolls=(0, 99)) == ["Cid Hunter II", "Dee Hunter"]
 
 
+def test_twins_named_alike_are_numbered_though_neither_is_delivered_yet(built):
+    """Impregnate spawns every baby at the conception not present (+0x13574 = 0, its slot in gs+0x1B120..28); the
+    delivery makes it present (docs/vf1-save-format.md). The conception's hook numbers them after Impregnate, so the
+    second of twins named like the first is a namesake all the same; a slot that is merely not present (a stale name
+    there) is still none."""
+    from last_names_scenarios import L
+    numbers = stand_in()
+    w = family(built, numbers)
+    w.set_villager(29, "Cid Hunter", 0, present=0)      # not in the game: never a namesake
+    assert born(w, names=("Cid", "Cid"), rolls=(0, 99)) == ["Cid Hunter", "Cid Hunter II"]
+    assert [w.e.read(w.villager(s) + L.VILLAGER_PRESENT, 1)[0] for s in w.spawned] == [0, 0], "not delivered yet"
+    assert [c for c in numbers.calls if c[0] == "given"] == [("given", numbers.calls[-1][1], "Cid Hunter", 2)]
+    assert w.status()["numbered"] == 1
+
+
 def test_a_numbered_name_with_no_room_is_kept(built):
     numbers = stand_in()
     w = family(built, numbers, father="Bob Huntington")
