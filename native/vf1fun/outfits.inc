@@ -326,17 +326,21 @@ static void OutfitsAfterSave(void *state, int slot) {
     char *cut = strrchr(parent, '\\');
     if (cut) { *cut = 0; CreateDirectoryA(parent, 0); }
     CreateDirectoryA(folder, 0);
-    snprintf(temp, sizeof temp, "%s.tmp", path);
+    // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
+    char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    if (!vf1_route_temp(path, link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) return;
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return;
     DWORD written = 0;
     BOOL ok = WriteFile(h, file, kOutfitFileSize, &written, 0) && written == kOutfitFileSize;
     if (ok) ok = FlushFileBuffers(h);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING))
+    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING)) {
         DeleteFileA(temp);
-    else
+    } else {
         vf1_route_note_at(link, path);   // a link on the way to the save's own folder: written at the older place
+        vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
+    }
 }
 
 // theGameState::Init (a new family): the tray is reset (0x497580), so nothing is known.

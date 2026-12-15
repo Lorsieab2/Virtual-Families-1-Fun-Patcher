@@ -666,7 +666,8 @@ static int ReadSidecar(const char *path, Sidecar *out) {
     return 1;
 }
 
-static bool WriteSidecar(const char *path, const char *folder, unsigned long long saveHash, unsigned saveSize) {
+static bool WriteSidecar(const char *path, const char *folder, const char *link, unsigned long long saveHash,
+                         unsigned saveSize) {
     unsigned char *rec = CurrentFamily();
     unsigned size = kHeader + ExtraCount * kEntry + 8;
     Zero(FileBuffer, size);
@@ -696,11 +697,9 @@ static bool WriteSidecar(const char *path, const char *folder, unsigned long lon
     Put32(FileBuffer + size - 8, (unsigned)sum);
     Put32(FileBuffer + size - 4, (unsigned)(sum >> 32));
     EnsureFolders(folder);
-    char temp[kSidecarPathCap + 8];
-    unsigned n = Length(path);
-    if (n + 5 > sizeof(temp)) return false;
-    Copy(temp, path, n);
-    Copy(temp + n, ".tmp", 5);
+    // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
+    char temp[kSidecarPathCap + 8], helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    if (!vf1_route_temp(path, link, ".tmp", temp, sizeof(temp), helperLink, sizeof(helperLink))) return false;
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD written = 0;
@@ -709,6 +708,7 @@ static bool WriteSidecar(const char *path, const char *folder, unsigned long lon
     CloseHandle(h);
     if (!ok) { DeleteFileA(temp); return false; }
     if (!MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING)) { DeleteFileA(temp); return false; }
+    vf1_route_note_at(helperLink, temp);     // its temporary file written in the older place because of a link
     return true;
 }
 
@@ -899,7 +899,7 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
     if (!ExtraCount) { VF1Kids_Status.lastSave = 2; return saved; }
     unsigned long long hash = 0;
     unsigned size = 0;
-    if (HashFile(save, &hash, &size) == FILE_OK && WriteSidecar(path, folder, hash, size)) {
+    if (HashFile(save, &hash, &size) == FILE_OK && WriteSidecar(path, folder, link, hash, size)) {
         VF1Kids_Status.lastSave = 1;
         vf1_route_note_at(link, path);       // a link on the way to the save's own folder: written at the older place
     } else {

@@ -37,10 +37,12 @@ and vf1skin (`SidecarPath`), vf1fun's `outfits.inc` (`OutfitPaths`), `event_mail
 `time_skip.inc` (`TimeSkipPaths`), vf1slots (`Paths`), vf1last (`LastNamesPath`) and vf1text's `names.inc`
 (`NamesPath`). Each caller puts its helper files (`.tmp`, `.unreadable-<k>.dat`) beside the answer; an earlier family's
 `.earlier-<k>.dat` (vf1slots, vf1last) is set aside in the older layout's folder whatever the answer (section 3).
-`vf1_route_helper` is the native twin of the helper check (`_link_at`, section 5 rule 1): a helper file's place
-(`.tmp`, `.new`) is beside its file, except when the helper's own place in the save's own folder is itself a link: then
-its older place, with the link for its writer's line (`vf1_route_note_at`, the line `log_written` gives for the
-helper); the DLLs' writers do not ask it yet (their change waits for the main PC's OK). A
+Each writer asks the router for its temporary file too (`vf1_route_temp`, the native twin of the helper check,
+`_link_at`, section 5 rule 1; `vf1_route_helper` gives the same answer from a whole route): beside its file, except
+when the temporary file's own place in the save's own folder is itself a link: then it is written in the older place
+(its folders made), moved over the file, and the writer logs the line `log_written` gives for that helper
+(`vf1_route_note_at`). A save's own place that is too long to use still has its links looked at, so a writer logs a
+link there as `log_written` does. A
 native writer that the router kept in the older place because of a link logs the same line as `log_written`, in the
 same words and with its paths relative to the save folder (`vf1_route_note`), in its own log (`<the DLL's name>.log`
 beside it: the one vf1kids, vf1revive and vf1skin already keep; vf1fun, vf1slots, vf1last and vf1text start one

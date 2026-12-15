@@ -558,6 +558,27 @@ def test_a_link_at_the_saves_own_folder_keeps_the_older_place(built):
     assert seams.notes == [link_line(link, SIDECAR.format(n=1, rest=""))]
 
 
+def test_a_helper_file_that_is_a_link_is_never_written_through(built):
+    """The list's ".tmp" in the save's own Item Slots folder is a junction (vf1_route_helper): the list is still
+    written in the save's own place, its temporary file in the older place, never opened through the link, and
+    logged in the Python writer's words."""
+    from route_seams import helper_line, helper_link
+    w = world(built)
+    folder = OWN_FOLDER.format(n=1)
+    w.fs.mkdirs(folder)
+    seams = w.route_seams()
+    own_file = folder + "\\Virtual Families1.ldw.dat"
+    own_tmp, created = helper_link(seams, w.fs.mkdirs, own_file)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    assert w.save_game(1) == 1 and w.status()["lastSave"] == 1
+    older = SIDECAR.format(n=1, rest="")
+    assert w.fs.read(own_file) is not None and w.fs.read(older) is None
+    assert w.fs.key(own_tmp) not in {w.fs.key(p) for p in created} and w.fs.read(older + ".tmp") is None
+    assert seams.notes == [helper_line(own_tmp, older)]
+
+
 def test_a_damaged_file_is_moved_aside(built):
     w = world(built)
     w.new_family()

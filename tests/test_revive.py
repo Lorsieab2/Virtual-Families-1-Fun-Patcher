@@ -290,6 +290,24 @@ def test_a_link_at_the_saves_own_data_folder_keeps_the_older_place(built):
     assert seams.note_logs and seams.note_logs[0].endswith(".log")
 
 
+def test_a_helper_file_that_is_a_link_is_never_written_through(built):
+    """The sidecar's ".tmp" in the save's own Revive folder is a junction (vf1_route_helper): the sidecar is still
+    written in the save's own place, its temporary file in the older place, never opened through the link, and logged
+    in the Python writer's words."""
+    from route_seams import helper_line, helper_link
+    w = family(built)
+    folder = w.own_folder("Revive", w.slot)
+    seams = w.route_seams()
+    own_file = f"{folder}\\Virtual Families{w.slot}.ldw.dat"
+    own_tmp, created = helper_link(seams, w.fs.mkdirs, own_file)
+    w.die(2)
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    path = f"{rb_save_dir()}\\Virtual Families 1 Patcher Data\\Revive\\Virtual Families{w.slot}.ldw.dat"
+    assert rb.read_sidecar(w.fs.read(own_file)) is not None and w.fs.read(path) is None
+    assert w.fs.key(own_tmp) not in {w.fs.key(p) for p in created} and w.fs.read(path + ".tmp") is None
+    assert seams.notes == [helper_line(own_tmp, path)]
+
+
 # ---------------------------------------------------------------- reviving
 def test_a_child_comes_back_as_who_they_were_at_the_age_they_died(built):
     w = family(built)

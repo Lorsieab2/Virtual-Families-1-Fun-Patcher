@@ -577,8 +577,12 @@ static void AfterSave(void *state, int slot) {
     Encode(file);
     CreateDirectoryA(data, 0);
     CreateDirectoryA(folder, 0);
-    unsigned t = Append(temp, 0, path);
-    Append(temp, t, ".tmp");
+    // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
+    char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    if (!vf1_route_temp(path, gRoute.link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) {
+        VF1Slots_Status.lastSave = 3;
+        return;
+    }
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) { VF1Slots_Status.lastSave = 3; return; }
     DWORD written = 0;
@@ -594,6 +598,7 @@ static void AfterSave(void *state, int slot) {
     gListHasFile = true;
     VF1Slots_Status.lastSave = 1;
     vf1_route_note(&gRoute);             // a link on the way to the save's own folder: written at the older place
+    vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
 }
 
 static bool __fastcall GameStateLoad(void *state, void *, int slot) {

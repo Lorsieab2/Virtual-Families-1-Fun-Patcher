@@ -1047,8 +1047,24 @@ def scenario_a_link_on_the_way_keeps_the_older_place(w: KidsWorld):
     assert w.load(1) == 1 and w.status()["lastLoad"] == 1 and len(w.extras()) == 2
 
 
+def scenario_a_helper_file_that_is_a_link_is_never_written_through(w: KidsWorld):
+    """The sidecar's ".tmp" in Save 1\\Data\\Children is a junction (vf1_route_helper): the sidecar still goes to the
+    save's own place, but its temporary file is written in the older place, never opened through the link, and the
+    DLL's log says so in the Python writer's words (vf1_save_layout.log_written of that helper)."""
+    from route_seams import helper_line, helper_link
+    moved(w)
+    own_tmp, created = helper_link(w.route, w.fs.mkdirs, own_sidecar_path(w, 1))
+    w.start_family()
+    w.have_children(8)
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1
+    assert w.fs.exists(own_sidecar_path(w, 1)) and not w.fs.exists(w.sidecar_path(1))
+    assert w.fs.key(own_tmp) not in {w.fs.key(p) for p in created} and not w.fs.exists(w.sidecar_path(1) + ".tmp")
+    assert w.route.notes == [helper_line(own_tmp, w.sidecar_path(1))]
+
+
 ROUTED = [scenario_sidecar_in_the_saves_own_folder, scenario_no_saves_own_kind_folder_keeps_the_older_place,
-          scenario_both_places_the_one_written_last_is_used, scenario_a_link_on_the_way_keeps_the_older_place]
+          scenario_both_places_the_one_written_last_is_used, scenario_a_link_on_the_way_keeps_the_older_place,
+          scenario_a_helper_file_that_is_a_link_is_never_written_through]
 
 ALL = [
     scenario_six_stock_then_extras, scenario_free_slots_cap, scenario_deaths_count_toward_28,

@@ -605,6 +605,25 @@ def test_a_link_at_the_saves_own_kind_folder_keeps_the_older_place(built):
                            link_line(folder, f"{SKIN_DIR}\\Virtual Families21.ldw.dat")]
 
 
+def test_a_helper_file_that_is_a_link_is_never_written_through(built):
+    """The file's ".tmp" in the save's own Skin Tones folder is a junction (vf1_route_helper): the file is still
+    written in the save's own place, its temporary file in the older place, never opened through the link, and logged
+    in the Python writer's words."""
+    from route_seams import helper_line, helper_link
+    from skin_scenarios import SKIN_DIR
+    w = family(built)
+    folder = w.own_folder("Skin Tones", 1)
+    seams = w.route_seams()
+    own_tmp, created = helper_link(seams, w.fs.mkdirs, f"{folder}\\Virtual Families1.ldw.dat")
+    w.load()
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.fs.read(f"{folder}\\Virtual Families1.ldw.dat") is not None
+    assert w.fs.read(f"{SKIN_DIR}\\Virtual Families1.ldw.dat") is None
+    assert w.fs.key(own_tmp) not in {w.fs.key(p) for p in created}
+    assert w.fs.read(f"{SKIN_DIR}\\Virtual Families1.ldw.dat.tmp") is None
+    assert seams.notes == [helper_line(own_tmp, f"{SKIN_DIR}\\Virtual Families1.ldw.dat")]
+
+
 def test_another_familys_file_is_not_used(built):
     w = family(built)
     w.load()

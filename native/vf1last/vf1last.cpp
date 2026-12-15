@@ -534,10 +534,9 @@ static void WriteOut(int slot, const char *out, unsigned m) {
     if (!LastNamesPath(slot, path, sizeof path, data, folder)) return;
     EnsureFolder(data);
     EnsureFolder(folder);
-    char temp[MAX_PATH + 72];
-    unsigned pn = Len(path);
-    Copy(temp, path, pn);
-    Copy(temp + pn, ".tmp", 5);
+    // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
+    char temp[MAX_PATH + 72], helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    if (!vf1_route_temp(path, Route.link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) return;
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return;
     DWORD written = 0;
@@ -547,6 +546,7 @@ static void WriteOut(int slot, const char *out, unsigned m) {
     if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileA(temp); return; }
     ++VF1Last_Status.writes;
     vf1_route_note(&Route);              // a link on the way to the save's own folder: written at the older place
+    vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
 }
 
 // ---------------------------------------------------------------- giving a name

@@ -994,6 +994,36 @@ def test_a_link_on_the_way_keeps_the_skip_in_the_older_place(emu, disk):
     assert disk.route.notes == [link_line(OWN_DATA, SKIP_FILE)]
 
 
+def test_a_helper_file_that_is_a_link_is_never_written_through(emu, disk):
+    """The skip file's ".tmp" in the save's own Time Skip folder is a junction (vf1_route_helper): the file is still
+    written in the save's own place, its temporary file in the older place, never opened through the link, and
+    vf1fun's log says so in the Python writer's words."""
+    from route_seams import helper_line, helper_link
+    disk.dirs.add(OWN_DATA + "\\Time Skip")
+    own_file = OWN_DATA + "\\Time Skip\\Virtual Families1.ldw.dat"
+    own_tmp, created = helper_link(disk.route, disk.dirs.add, own_file)
+    set_money(emu, 9000)
+    assert start(emu, 9) is None
+    frames(emu, 6)
+    save(emu)
+    assert own_file in disk.disk and SKIP_FILE not in disk.disk
+    assert own_tmp not in created and SKIP_FILE + ".tmp" not in disk.disk
+    assert disk.route.notes == [helper_line(own_tmp, SKIP_FILE)]
+
+
+def test_an_event_mail_helper_file_that_is_a_link_is_never_written_through(emu, disk):
+    """The same for event_mail.inc's file in the save's own Event Mail folder."""
+    from route_seams import helper_line, helper_link
+    disk.dirs.add(OWN_DATA + "\\Event Mail")
+    older = "C:\\Saves\\VF1\\Virtual Families 1 Patcher Data\\Event Mail\\Virtual Families1.ldw.dat"
+    own_file = OWN_DATA + "\\Event Mail\\Virtual Families1.ldw.dat"
+    own_tmp, created = helper_link(disk.route, disk.dirs.add, own_file)
+    emu.call(emu.dll_export("T_MailSave"), (emu.state, 1))
+    assert disk.disk[own_file][:8] == b"VF1EMAIL" and older not in disk.disk
+    assert own_tmp not in created and older + ".tmp" not in disk.disk
+    assert disk.route.notes == [helper_line(own_tmp, older)]
+
+
 @pytest.mark.parametrize("moved", [False, True], ids=["older-layout", "saves-own-folder"])
 def test_the_event_mail_file_goes_where_the_router_says(emu, disk, moved):
     """event_mail.inc asks the same router: the older layout until Save 1\\Data\\Event Mail is there."""

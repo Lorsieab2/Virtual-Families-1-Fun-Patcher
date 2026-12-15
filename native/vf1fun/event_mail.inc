@@ -421,7 +421,9 @@ static bool EvMailWrite(const char *folder, const char *path, unsigned long long
     char *cut = strrchr(parent, '\\');
     if (cut) { *cut = 0; CreateDirectoryA(parent, 0); }
     CreateDirectoryA(folder, 0);
-    snprintf(temp, sizeof temp, "%s.tmp", path);
+    // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
+    char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    if (!vf1_route_temp(path, gEvMailLink, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) return false;
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD written = 0;
@@ -433,6 +435,7 @@ static bool EvMailWrite(const char *folder, const char *path, unsigned long long
         return false;
     }
     vf1_route_note_at(gEvMailLink, path);   // a link on the way to the save's own folder: written at the older place
+    vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
     return true;
 }
 

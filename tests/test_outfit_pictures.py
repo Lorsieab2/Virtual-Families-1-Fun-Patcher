@@ -532,6 +532,22 @@ def test_a_link_on_the_way_keeps_the_older_place(emu):
     assert emu.route.notes == [link_line("C:\\Saves\\VF1\\Virtual Families 1 Patcher", SIDECAR)]
 
 
+def test_a_helper_file_that_is_a_link_is_never_written_through(emu):
+    """The sidecar's ".tmp" in the save's own Outfits folder is a junction (vf1_route_helper): the sidecar is still
+    written in the save's own place, its temporary file in the older place, never opened through the link, and
+    vf1fun's log says so in the Python writer's words."""
+    from route_seams import helper_line, helper_link
+    emu.files.dirs.add(OWN_FOLDER)
+    own_file = OWN_FOLDER + "\\Virtual Families1.ldw.dat"
+    own_tmp, created = helper_link(emu.route, emu.files.dirs.add, own_file)
+    emu.call(emu.dll_export("T_Install"))
+    scenario(emu)
+    emu.call(emu.dll_export("T_AfterSave"), (fake_state(emu), 1))
+    assert own_file in emu.files.disk and SIDECAR not in emu.files.disk
+    assert own_tmp not in created and SIDECAR + ".tmp" not in emu.files.disk
+    assert emu.route.notes == [helper_line(own_tmp, SIDECAR)]
+
+
 def test_a_new_family_forgets_the_pictures(emu):
     emu.call(emu.dll_export("T_Install"))
     scenario(emu)

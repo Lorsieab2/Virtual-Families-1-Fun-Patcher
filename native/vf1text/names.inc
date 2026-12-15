@@ -271,11 +271,11 @@ static bool WriteBook(int slot) {
     }
     CreateDirectoryA(data, 0);
     CreateDirectoryA(names, 0);
-    unsigned pl = Len(path);
-    Copy(temp, path, pl);
-    Copy(temp + pl, ".tmp", 5);
+    // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
+    char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
     bool ok = false;
-    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE h = vf1_route_temp(path, NamesRoute.link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)
+        ? CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0) : INVALID_HANDLE_VALUE;
     if (h != INVALID_HANDLE_VALUE) {
         DWORD put = 0;
         BOOL w = WriteFile(h, buf, n, &put, 0);
@@ -285,6 +285,7 @@ static bool WriteBook(int slot) {
     }
     Free(buf);
     if (ok) vf1_route_note(&NamesRoute);   // a link on the way to the save's own folder: written at the older place
+    if (ok) vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
     if (ok) { ++VF1Text_NamesWritten; Books[slot].dirty = false; } else { ++VF1Text_NamesFailed; RetryStarted = true; RetryAt = GetTickCount(); }
     return ok;
 }

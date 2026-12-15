@@ -47,8 +47,21 @@ class RouteSeams:
         """`path` (a folder or a file the world has) becomes a link: a junction."""
         self.links.add(key(path))
 
+    def watch_created(self) -> list[str]:
+        """Every path CreateFileA is asked to open from now on (the world's own CreateFileA still answers): a test sees
+        that nothing was opened at a link, a helper file's own place among them. Returns the list, kept up to date."""
+        previous = self._emu.imports["CreateFileA"]
+        created: list[str] = []
+
+        def create(e):
+            created.append(e.cstr(e.arg(0)))
+            return previous(e)
+        self._emu.imports["CreateFileA"] = create
+        return created
+
     def _bind(self, emu):
         seams = self
+        self._emu = emu
         previous = {name: emu.imports.get(name) for name in ("FindFirstFileA", "FindClose", "CreateFileW", "WriteFile",
                                                              "CloseHandle")}
 
@@ -136,6 +149,21 @@ def over_history_files(emu, fs, dll_path=None) -> RouteSeams:
     return RouteSeams(emu, kind_of, lambda code: setattr(fs, "last_error", code),
                       written=lambda path: fs.files.times.get(fs.key(path), 0),
                       size=lambda path: len(fs.files[fs.key(path)]), dll_path=dll_path)
+
+
+def helper_link(seams: RouteSeams, mkdir, file: str) -> tuple[str, list[str]]:
+    """`file`'s helper file in the save's own folder ("<file>.tmp") made a junction (`mkdir` makes it a folder of the
+    world), and CreateFileA watched from now on: (that helper's place, the paths CreateFileA is asked to open)."""
+    helper = file + ".tmp"
+    mkdir(helper)
+    seams.link(helper)
+    return helper, seams.watch_created()
+
+
+def helper_line(own_helper: str, older_file: str) -> str:
+    """The line a native writer logs after writing `older_file`'s helper ("<file>.tmp") in the older place because
+    its own place in the save's own folder (`own_helper`) is a link: vf1_save_layout.log_written of that helper."""
+    return link_line(own_helper, older_file + ".tmp")
 
 
 def link_line(link: str, path: str) -> str:

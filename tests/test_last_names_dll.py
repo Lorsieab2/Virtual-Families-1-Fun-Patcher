@@ -360,6 +360,21 @@ def test_a_link_at_the_saves_own_folder_keeps_the_older_place(built):
     assert seams.notes == [link_line(link, w.file_path())]
 
 
+def test_a_helper_file_that_is_a_link_is_never_written_through(built):
+    """The file's ".tmp" in the save's own Last Names folder is a junction (vf1_route_helper): the file is still
+    written in the save's own place, its temporary file in the older place, never opened through the link, and
+    logged in the Python writer's words."""
+    from route_seams import helper_line, helper_link
+    w = family(built)
+    own = own_file(w)
+    seams = w.route_seams()
+    own_tmp, created = helper_link(seams, w.fs.mkdirs, own)
+    born(w)
+    assert w.fs.read(own) == b"VF1 LAST NAMES v1\nused\tHunter\n" and w.rules_text() is None
+    assert w.fs.key(own_tmp) not in {w.fs.key(p) for p in created} and w.fs.read(w.file_path() + ".tmp") is None
+    assert seams.notes == [helper_line(own_tmp, w.file_path())]
+
+
 def test_adopt_new_person_keeps_the_familys_file(built):
     w = family(built, rules="VF1 LAST NAMES v1\nrule\tmother\n")
     w.set_villager(5, "Ola", 1, years=26)

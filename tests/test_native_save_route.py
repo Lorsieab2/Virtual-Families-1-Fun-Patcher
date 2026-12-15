@@ -144,6 +144,22 @@ def test_every_writer_logs_a_link(relative, function):
     assert re.search(r"vf1_route_note(?:_at)?\(", body(relative, function))
 
 
+# Each routed writer's source (the file that holds its write).
+WRITER_SOURCES = ["vf1kids/vf1kids.cpp", "vf1revive/vf1revive.cpp", "vf1skin/vf1skin.cpp", "vf1fun/outfits.inc",
+                  "vf1fun/event_mail.inc", "vf1fun/time_skip.inc", "vf1slots/vf1slots.cpp", "vf1last/vf1last.cpp",
+                  "vf1text/names.inc"]
+
+
+@pytest.mark.parametrize("relative", WRITER_SOURCES)
+def test_every_writer_asks_the_router_for_its_temporary_file(relative):
+    """A writer's ".tmp" is never built beside the answer by hand (a ".tmp" there that is a link would be written
+    through): it asks vf1_route_temp, with the file's own link, and logs the helper's line after the move."""
+    lines = [line for _n, line in code_lines(text(relative))]
+    tmp = [line for line in lines if '".tmp"' in line]
+    assert tmp and all(re.search(r'vf1_route_temp\(path, [\w.]+, ".tmp", temp,', line) for line in tmp), tmp
+    assert sum("vf1_route_note_at(helperLink, temp)" in line for line in lines) == len(tmp)
+
+
 def test_an_earlier_familys_file_is_set_aside_in_the_older_layout():
     """An earlier family's ".earlier-<k>.dat" never moves (docs/per-save-folders.md section 3): set aside beside the
     older layout's place, its folders made when the file was in the save's own folder."""
@@ -428,6 +444,36 @@ def test_a_link_on_the_files_way_is_the_helpers_too(harness, tmp_path, junction)
     olders = older(save, "Children", 1)
     assert found["helperLink"] == found["link"] == str(link)
     assert line == layout.log_written(olders.with_name(olders.name + ".tmp")) + "\r\n"
+
+
+
+@pytest.mark.parametrize("where", ["at-save-1", "at-the-helper"])
+def test_a_link_on_the_way_to_a_place_too_long_is_still_logged(harness, tmp_path, junction, where):
+    """The save's own place is too long by one (never used: the older place), but a link is on the way to it, at
+    Save 1 or at the helper file's own place: Python's log_written looks at links only, whatever the length, so the
+    native router still finds the link and its writer logs the very same line, for the file and for its helper."""
+    room = layout.MAX_PATH - layout.HELPER_ROOM - len(str(own(tmp_path, "Children", 1))) - 1
+    save = tmp_path / ("d" * room)
+    file = own(save, "Children", 1)
+    assert not layout._fits(file)
+    if where == "at-save-1":
+        link = junction(save / SAVES / "Save 1", tmp_path / "Outside")
+        (link / "Data" / "Children").mkdir(parents=True)
+    else:
+        put(file, T3)
+        link = junction(file.with_name(file.name + ".tmp"), tmp_path / "Outside")
+    olders = older(save, "Children", 1)
+    log = harness.with_suffix(".log")
+    before = log.read_bytes() if log.exists() else b""
+    answer = ask(harness, save / "Virtual Families1.ldw", "Children", ".dat", mode="note")
+    assert answer["own"] == "0" and answer["path"] == str(layout.route(olders)) == str(olders)
+    line = log.read_bytes()[len(before):].decode("mbcs")
+    expected = layout.log_written(olders)
+    assert line == ("" if expected is None else expected + "\r\n")
+    assert answer["link"] == ("" if where == "at-the-helper" else str(link))
+    found, helper_line = helper_answer(harness, save, ".tmp")
+    assert found["helperLink"] == str(link)
+    assert helper_line == layout.log_written(olders.with_name(olders.name + ".tmp")) + "\r\n"
 
 
 def test_a_non_ascii_save_folder(harness, tmp_path):

@@ -7,21 +7,23 @@
 
    <save file> is "Virtual Families<n>.ldw" (n = S, S + 20 or S + 40: S's own save and its two older copies). A
    helper file (".tmp", ".new", ".unreadable-<k>.dat") goes where its file goes: each caller routes the file and puts
-   its helpers beside the answer (vf1_route_helper), except a helper whose own place in the save's own folder is
-   itself a link (rule 2). An earlier family's ".earlier-<k>.dat" file never moves: it is set aside in the older
+   its helpers beside the answer (a writer's temporary file: vf1_route_temp), except a helper whose own place in the
+   save's own folder is itself a link (rule 2). An earlier family's ".earlier-<k>.dat" file never moves: it is set aside in the older
    layout's folder (`older`, `olderFolder`), whatever the answer.
 
-   NOTHING IS MOVED HERE, and no folder is made. The answer is decided only by what is already there (never a clock,
+   NOTHING IS MOVED HERE, and no folder is made (but by a writer's own calls: vf1_route_make_older_folders and
+   vf1_route_temp's older place). The answer is decided only by what is already there (never a clock,
    never a guess), so every DLL and the patcher read and write the same file:
 
      1. a save's own place that does not fit the path limit is never used: its length (the ANSI bytes of the path the
-        DLLs build; a UTF-16 count is never longer) plus 32 (the longest helper name) must be below 260;
+        DLLs build; a UTF-16 count is never longer) plus 32 (the longest helper name) must be below 260. A link on the
+        way to it (rule 2) is still found and logged, as the Python writer's log_written looks at links only;
      2. nor is one with a link (a junction or a symbolic link) on the way from the save folder down to it: "Virtual
         Families 1 Patcher", "Save <S>", "Data", "<Kind>" or the file itself. The older place is used, never anything
         through the link, and a writer logs it in the Python router's words (vf1_route_note). A helper file's own
-        place there that is a link counts too, for that helper (vf1_save_layout._link_at): vf1_route_helper gives
-        its older place, even when its file is ordinary and stays in the save's own place, and its writer logs it
-        (vf1_route_note_at);
+        place there that is a link counts too, for that helper (vf1_save_layout._link_at): vf1_route_temp (a writer)
+        and vf1_route_helper give its older place, even when its file is ordinary and stays in the save's own place,
+        and its writer logs it (vf1_route_note_at);
      3. only the older place has the file: the older place;
      4. only the save's own place has it: that place;
      5. both have it: the one written last (a tie: the save's own);
@@ -59,7 +61,6 @@ typedef struct Vf1Route {
     char olderFolder[VF1_ROUTE_CAP];  /* its folder */
     char olderParent[VF1_ROUTE_CAP];  /* "...\Virtual Families 1 Patcher Data" */
     char link[VF1_ROUTE_CAP];         /* the link found on the way to the save's own place, or "": `path` is then the older */
-    char ownPlace[VF1_ROUTE_CAP];     /* the save's own place, whatever the answer; "" when it never moves or does not fit */
     int own;                          /* 1: `path` is in the save's own folder */
 } Vf1Route;
 
@@ -154,12 +155,11 @@ static __inline int vf1_route_sidecar(Vf1Route *r, const char *save, const char 
     static const char sep[] = "\\";
     char fresh[VF1_ROUTE_CAP], slot[2];
     unsigned n, cut, m = 0, f = 0, ends[5], i;
-    int s, states[5], number;
+    int s, states[5], number, fits;
     DWORD attributes = 0;
     FILETIME newTime = { 0, 0 }, oldTime = { 0, 0 };
     if (!r || !save || !kind || !ext) return 0;
     r->path[0] = r->folder[0] = r->parent[0] = r->older[0] = r->olderFolder[0] = r->olderParent[0] = r->link[0] = 0;
-    r->ownPlace[0] = 0;
     r->own = 0;
     n = vf1_route_len(save);
     cut = n;
@@ -196,9 +196,9 @@ static __inline int vf1_route_sidecar(Vf1Route *r, const char *save, const char 
         || !vf1_route_puts(fresh, &f, VF1_ROUTE_CAP, ext))
         return 1;
     ends[4] = f;
-    if (f + VF1_ROUTE_HELPER_ROOM >= VF1_ROUTE_MAX_PATH) return 1;   /* 1. it does not fit: the older place */
-    vf1_route_copy(r->ownPlace, fresh, f);
-    /* 2. every part from "Virtual Families 1 Patcher" down to the file: a link on the way, the older place */
+    fits = f + VF1_ROUTE_HELPER_ROOM < VF1_ROUTE_MAX_PATH;
+    /* 2. every part from "Virtual Families 1 Patcher" down to the file: a link on the way, the older place (also when
+       it does not fit: the link is found, and a writer logs it, as Python's log_written does whatever the length) */
     for (i = 0; i < 5; ++i) states[i] = VF1_ROUTE_ABSENT;
     for (i = 0; i < 5; ++i) {
         char kept = fresh[ends[i]];
@@ -212,6 +212,7 @@ static __inline int vf1_route_sidecar(Vf1Route *r, const char *save, const char 
         states[i] = s;
         if (s == VF1_ROUTE_ABSENT) break;                    /* nothing further down is there either */
     }
+    if (!fits) return 1;                                     /* 1. it does not fit: the older place */
     if (states[4] == VF1_ROUTE_ABSENT) {
         if (states[3] != VF1_ROUTE_DIR) return 1;            /* 3, or 6 before the move: the older place */
         if (vf1_route_probe(r->older, &attributes, 0) != VF1_ROUTE_ABSENT) return 1;   /* 3 */
@@ -230,35 +231,124 @@ static __inline int vf1_route_sidecar(Vf1Route *r, const char *save, const char 
     return 1;
 }
 
-/* The place of a helper file of `r`'s file (as vf1_route_sidecar answered it): its name plus `suffix` (".tmp",
-   ".new"), into `out` (`cap`, the nul included), the Python router's route of the helper's older place. Beside the
-   file, except when the helper's own place in the save's own folder is itself a link (a junction or a symbolic link,
-   rule 2: it would be written through even when its file is ordinary): then its older place, never anything through
-   the link. `link` (`linkCap`) gets the link found on the way (the file's first, else the helper's own place), or "":
-   a writer that wrote the helper logs it with vf1_route_note_at(link, out), the Python writer's line for the helper
-   (vf1_save_layout.log_written). 0 when a path does not fit; `out` and `link` must not be used then. */
-static __inline int vf1_route_helper(const Vf1Route *r, const char *suffix, char *out, unsigned cap, char *link,
-                                     unsigned linkCap) {
-    char own[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
-    const char *beside;
-    unsigned m = 0, k = 0;
+/* Whether the `n` characters at `a` are `b` (all of it), whatever their case. */
+static __inline int vf1_route_is(const char *a, unsigned n, const char *b) {
+    unsigned i;
+    for (i = 0; i < n; ++i)
+        if (!b[i] || vf1_route_lower(a[i]) != vf1_route_lower(b[i])) return 0;
+    return b[n] == 0;
+}
+
+/* The helper file (its name plus `suffix`) of the file at `path`, a place vf1_route_sidecar gave (either one), into
+   `out` (`cap`, the nul included): beside the file, except when the helper's own place in the save's own folder is
+   itself a link (a junction or a symbolic link): then its older place, that link into `link` (`linkCap`; else ""),
+   and with `make` the older layout's two folders made for it. Only `path`'s names are used (never a new answer of
+   the router: the file may have moved since), and one question is asked: what is at the helper's own place. */
+static __inline int vf1_route_helper_at(const char *path, const char *suffix, char *out, unsigned cap, char *link,
+                                        unsigned linkCap, int make) {
+    char own[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM], older[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM], stem[VF1_ROUTE_CAP];
+    char slot[2];
+    unsigned n, cut[5] = { 0, 0, 0, 0, 0 }, k = 0, i, save, name, m = 0, o = 0, made[2];
+    int number, s;
     DWORD attributes = 0;
-    int s;
-    if (!r || !suffix || !out || !link || !cap || !linkCap) return 0;
+    const char *beside = path;
+    if (!path || !suffix || !out || !link || !cap || !linkCap) return 0;
     out[0] = link[0] = 0;
-    if (!vf1_route_puts(link, &k, linkCap, r->link)) return 0;
-    beside = r->path;
-    if (!r->link[0] && r->ownPlace[0]) {
-        if (!vf1_route_puts(own, &m, sizeof own, r->ownPlace) || !vf1_route_puts(own, &m, sizeof own, suffix)) return 0;
+    n = vf1_route_len(path);
+    for (i = n; i > 0 && k < 5; --i)
+        if (path[i - 1] == '\\' || path[i - 1] == '/') cut[k++] = i - 1;
+    /* "<save>\<older layout>\<Kind>\<file>" or "<save>\<saves>\Save <S>\Data\<Kind>\<file>": `save` ends the save folder */
+    if (k >= 3 && vf1_route_is(path + cut[2] + 1, cut[1] - cut[2] - 1, VF1_ROUTE_DATA)) {
+        save = cut[2];
+    } else if (k == 5 && vf1_route_is(path + cut[2] + 1, cut[1] - cut[2] - 1, "Data")
+               && cut[2] - cut[3] == 7 && vf1_route_is(path + cut[3] + 1, 5, "Save ")
+               && vf1_route_is(path + cut[4] + 1, cut[3] - cut[4] - 1, VF1_ROUTE_SAVES)) {
+        save = cut[4];
+    } else {
+        save = 0;
+    }
+    name = cut[0] + 1;
+    number = 0;
+    if (k >= 3 && save) {
+        /* the save file's own name: the file's, up to and with its ".ldw" */
+        for (i = name; i < n && path[i] != '.'; ++i) {}
+        if (i + 4 <= n && i + 4 - name < sizeof stem) {
+            vf1_route_copy(stem, path + name, i + 4 - name);
+            number = vf1_route_slot(stem);
+        }
+    }
+    if (number) {
+        slot[0] = (char)('0' + number);
+        slot[1] = 0;
+        /* both places of the helper: the save's own and the older one, "\<Kind>\<file>" being `path`'s own */
+        if (!vf1_route_put(own, &m, sizeof own, path, save) || !vf1_route_puts(own, &m, sizeof own, "\\")
+            || !vf1_route_puts(own, &m, sizeof own, VF1_ROUTE_SAVES) || !vf1_route_puts(own, &m, sizeof own, "\\Save ")
+            || !vf1_route_puts(own, &m, sizeof own, slot) || !vf1_route_puts(own, &m, sizeof own, "\\")
+            || !vf1_route_puts(own, &m, sizeof own, "Data")
+            || !vf1_route_put(own, &m, sizeof own, path + cut[1], n - cut[1]) || !vf1_route_puts(own, &m, sizeof own, suffix))
+            return 0;
+        if (!vf1_route_put(older, &o, sizeof older, path, save) || !vf1_route_puts(older, &o, sizeof older, "\\"))
+            return 0;
+        made[0] = o + vf1_route_len(VF1_ROUTE_DATA);
+        made[1] = made[0] + cut[0] - cut[1];
+        if (!vf1_route_puts(older, &o, sizeof older, VF1_ROUTE_DATA)
+            || !vf1_route_put(older, &o, sizeof older, path + cut[1], n - cut[1])
+            || !vf1_route_puts(older, &o, sizeof older, suffix))
+            return 0;
         s = vf1_route_probe(own, &attributes, 0);
         if ((s == VF1_ROUTE_FILE || s == VF1_ROUTE_DIR) && vf1_route_is_link(own, attributes)) {
-            k = 0;
-            if (!vf1_route_puts(link, &k, linkCap, own)) return 0;
-            beside = r->older;                               /* 2. the helper's own place is a link: the older place */
+            m = 0;
+            if (!vf1_route_puts(link, &m, linkCap, own)) return 0;
+            if (make)                                        /* the older layout's folder, then its kind's */
+                for (i = 0; i < 2; ++i) {
+                    char kept = older[made[i]];
+                    older[made[i]] = 0;
+                    CreateDirectoryA(older, 0);
+                    older[made[i]] = kept;
+                }
+            m = 0;
+            return vf1_route_puts(out, &m, cap, older);      /* 2. the helper's own place is a link: the older place */
         }
     }
     m = 0;
     return vf1_route_puts(out, &m, cap, beside) && vf1_route_puts(out, &m, cap, suffix);
+}
+
+/* A writer's temporary file (its name plus `suffix`: ".tmp", ".new") of the file at `path` (where the writer writes
+   it, as vf1_route_sidecar gave it; `fileLink` the link the router found for the file, or ""), into `out` (`cap`, the
+   nul included): beside the file, or in the older place when the temporary file's own place in the save's own
+   folder is itself a link (it would be written through, even with its file ordinary): then the older layout's two
+   folders are made, and `link` (`linkCap`) gets that link, else "". After writing it and moving it over `path`, the
+   writer logs vf1_route_note_at(link, out): the Python writer's line for the helper (log_written), nothing without a
+   link. With `fileLink` (the file itself is in the older place because of it, and the writer logs that) the
+   temporary file is beside it and `link` is "". 0 when a path does not fit; `out` must not be used then. */
+static __inline int vf1_route_temp(const char *path, const char *fileLink, const char *suffix, char *out, unsigned cap,
+                                   char *link, unsigned linkCap) {
+    unsigned m = 0;
+    if (!path || !suffix || !out || !link || !cap || !linkCap) return 0;
+    if (fileLink && fileLink[0]) {
+        out[0] = link[0] = 0;
+        return vf1_route_puts(out, &m, cap, path) && vf1_route_puts(out, &m, cap, suffix);
+    }
+    return vf1_route_helper_at(path, suffix, out, cap, link, linkCap, 1);
+}
+
+/* The place of a helper file of `r`'s file (as vf1_route_sidecar answered it): its name plus `suffix` (".tmp",
+   ".new"), into `out` (`cap`, the nul included), the Python router's route of the helper's older place: beside the
+   file, except when the helper's own place in the save's own folder is itself a link (rule 2): then its older place.
+   `link` (`linkCap`) gets the link found on the way, the file's first (as _link_at gives it), or "": the line for the
+   helper is vf1_route_note_at(link, out), the Python writer's (log_written). Nothing is made. 0 when a path does not
+   fit; `out` and `link` must not be used then. */
+static __inline int vf1_route_helper(const Vf1Route *r, const char *suffix, char *out, unsigned cap, char *link,
+                                     unsigned linkCap) {
+    unsigned m = 0, k = 0;
+    if (!r || !suffix || !out || !link || !cap || !linkCap) return 0;
+    if (r->link[0]) {
+        out[0] = link[0] = 0;
+        return vf1_route_puts(link, &k, linkCap, r->link) && vf1_route_puts(out, &m, cap, r->path)
+            && vf1_route_puts(out, &m, cap, suffix);
+    }
+    return vf1_route_helper_at(r->path, suffix, out, cap, link, linkCap, 0);
 }
 
 /* The older layout's two folders, made: where an earlier family's file is set aside (it never moves). */
