@@ -2255,3 +2255,155 @@ def test_the_close_check_needs_the_log_installed(built):
     w = HistoryWorld(built["exe"], built["dll"], setting=0,
                      before_install=lambda w: w.e.imports.update({"CreateProcessW": lambda e: started.append(1)}))
     assert w.installed == 0 and not started
+
+
+# ===================================================================== an event's couple pregnancy (owner items #8, #9)
+# vf1fun.dll's coming "Pregnant: couple" effect (plan step 3) tells the partner through VF1Logs_ConceptionPartner, then
+# makes the carrier pregnant through the step's Impregnate call (0x48EBB2: the head of the companions' chain), with the
+# step's own arguments: 1, the constant "Joey", the partner's head and body, 0. The game keeps "Joey" in the baby's
+# field; the log names the real partner, says who carries (the Virtual Villagers patcher's notes, word for word), and
+# names the Birth's parents by their sex (its parents_follow_sex).
+JOEY = 0x4B7060                                    # the step's own "Joey" (0x48EBA9)
+
+
+def event_conception(w, carrier, partner, partner_carries=0, names=("Cid",), head=None, body=None):
+    w.export("VF1Logs_ConceptionPartner", partner, partner_carries)
+    w.rolls, w.baby_names, w.spawned = [99, 99], list(names), []
+    for s in (carrier, partner):
+        w.e.w32(w.villager(s) + 0x2B20, 0)                   # no twin bonus
+    p = w.villager(partner)
+    head = s32(w.e.r32(p + L.VILLAGER_HEAD)) if head is None else head
+    body = s32(w.e.r32(p + L.VILLAGER_BODY)) if body is None else body
+    chain = 0x48EBB7 + s32(w.e.r32(0x48EBB3))                # this DLL's hook, as vf1fun's effect will find it
+    return w.e.call(chain, (1, JOEY, head & 0xFFFFFFFF, body & 0xFFFFFFFF, 0), ecx=w.villager(carrier)) & 0xFF
+
+
+def conception_lines(mother, mother_years, mother_sex, mother_looks, father, father_years, father_sex, father_looks):
+    return ["  Mother: " + mother, f"    Age at conception: {mother_years}", "    Sex: " + mother_sex,
+            f"    Head: {mother_looks[0]}", f"    Body: {mother_looks[1]}", "  Father: " + father,
+            f"    Age at conception: {father_years}", "    Sex: " + father_sex, f"    Head: {father_looks[0]}",
+            f"    Body: {father_looks[1]}", "  Babies Nursing: 1", "  Generation: 1"]
+
+
+def test_a_man_who_carries_is_the_conceptions_mother_and_the_births_father(built):
+    """Bob carries Ann's baby: his Conception names him as its Mother and Ann as its Father, with VV's note; the Birth
+    names the parents by their sex (Ann the Mother, Bob the Father, each with their own head and body) and says who
+    carried. The game's own field keeps "Joey"."""
+    w = family(built)
+    assert event_conception(w, carrier=1, partner=0) == 1
+    assert find(w, "Conception 1") == body(STAMP + "Conception 1", *conception_lines(
+        "Bob", 27, "Male", (7, 8), "Ann", 26, "Female", (3, 4)),
+        "  Note: Carried by Bob, who is male (named as the Mother; Ann is named as the Father)")
+    baby = s32(w.e.r32(w.state + L.GAME_STATE_RESERVED_BABY))
+    assert baby >= 0 and w.e.cstr(w.villager(baby) + L.VILLAGER_AGE + 0x34) == "Joey"
+    assert w.conception_father(1) == 0, "the partner, for vf1skin.dll and vf1last.dll"
+    w.physiology()
+    assert find(w, "Birth 1").endswith(body(
+        "  Mother: Ann", "    Head: 3", "    Body: 4", "  Father: Bob", "    Head: 7", "    Body: 8",
+        "  Born as: Single birth", "  Generation: 1",
+        "  Note: Carried by Bob, who is male (named as the Father; Ann is named as the Mother)"))
+
+
+@pytest.mark.parametrize("named,carrier,notes", [
+    (1, 0, ["  Note: The partner carries (Ann carries the babies instead of Bob; Ann is named as the Mother)"]),
+    (0, 1, ["  Note: The partner carries (Bob carries the babies instead of Ann; Bob is named as the Mother)",
+            "  Note: Bob, who carries, is male"]),
+], ids=["the woman carries instead of the man", "the man carries instead of the woman"])
+def test_the_partner_carries_note(built, named, carrier, notes):
+    """The carry roll gave the babies to the couple's partner instead of the villager the event named: the note says so
+    (and that the carrier is male, when he is), and the carrier is still the Conception's Mother."""
+    w = family(built)
+    assert event_conception(w, carrier=carrier, partner=named, partner_carries=1) == 1
+    record = find(w, "Conception 1")
+    assert record.endswith(body("  Generation: 1", *notes)), record
+    assert record.split("\n")[1] == "  Mother: " + ("Ann" if carrier == 0 else "Bob")
+    w.physiology()
+    birth = find(w, "Birth 1")
+    assert "  Mother: Ann\n    Head: 3\n    Body: 4\n  Father: Bob\n    Head: 7\n    Body: 8\n" in birth
+    assert ("Note:" in birth) == (carrier == 1)
+
+
+@pytest.mark.parametrize("partner_sex,carrier_note", [
+    (0, "  Note: Carried by Bob, who is male (named as the Mother; Dan is named as the Father)"),
+    (1, None),
+], ids=["two men", "a woman's partner is a woman"])
+def test_a_same_sex_couple_keeps_the_carrier_as_the_mother(built, partner_sex, carrier_note):
+    """Two of one sex: the carrier stays the Birth's Mother (as the game recorded it), with no Birth note."""
+    w = family(built)
+    w.set_villager(2, "Dan", partner_sex, years=28, head=9, body=10)
+    carrier = 1 if partner_sex == 0 else 0
+    assert event_conception(w, carrier=carrier, partner=2) == 1
+    record = find(w, "Conception 1")
+    assert "  Father: Dan\n" in record
+    assert ("Note:" in record) == (carrier_note is not None)
+    if carrier_note:
+        assert record.endswith(carrier_note)
+    w.physiology()
+    birth = find(w, "Birth 1")
+    mother = "  Mother: Bob\n    Head: 7\n    Body: 8\n" if carrier == 1 else "  Mother: Ann\n    Head: 3\n    Body: 4\n"
+    assert mother + "  Father: Dan\n    Head: 9\n    Body: 10\n" in birth and "Note:" not in birth
+
+
+def test_a_partner_the_call_does_not_pass_is_not_used(built):
+    """The partner must be the villager whose head and body the call passes; otherwise the call is not the conception
+    the partner was told for, and the step's father is found as before (here no one: the Father is not known)."""
+    w = family(built)
+    assert event_conception(w, carrier=1, partner=0, partner_carries=1, head=99, body=98) == 1
+    assert "  Father: (unknown)\n" in find(w, "Conception 1")
+    assert "Note:" not in find(w, "Conception 1")
+
+
+@pytest.mark.parametrize("partner,carries,pass_first", [
+    (2, 1, False), (1, 1, True),
+], ids=["another partner, then the step's conception", "the patriarch as partner, then a physiology pass"])
+def test_a_partner_told_for_a_conception_that_never_ran_is_forgotten(built, partner, carries, pass_first):
+    """vf1fun's effect told a partner, but its Impregnate call never ran: the next ordinary conception (the step's own:
+    Ann, with the patriarch Bob's head and body) is as before. Bob is its Father in the record and for vf1last.dll, and
+    it has no note."""
+    w = family(built)
+    w.set_villager(2, "Dan", 0, years=28, head=9, body=10)
+    w.export("VF1Logs_ConceptionPartner", partner, carries)
+    if pass_first:
+        w.physiology()
+    assert w.conceive(rolls=[99, 99], names=["Dee"]) == 1
+    assert find(w, "Conception 1") == body(STAMP + "Conception 1", *conception_lines(
+        "Ann", 26, "Female", (3, 4), "Bob", 27, "Male", (7, 8)))
+    assert w.conception_father(0) == 1
+
+
+def test_a_man_who_carries_with_no_told_partner_gets_no_note(built):
+    """The carrier notes are for an event's couple pregnancy only: an Impregnate call with no told partner, on a man,
+    is recorded with no note."""
+    w = family(built)
+    w.rolls, w.baby_names, w.spawned = [99, 99], ["Cid"], []
+    for s in (0, 1):
+        w.e.w32(w.villager(s) + 0x2B20, 0)                   # no twin bonus
+    chain = 0x48EBB7 + s32(w.e.r32(0x48EBB3))
+    assert w.e.call(chain, (1, JOEY, 3, 4, 0), ecx=w.villager(1)) & 0xFF == 1
+    record = find(w, "Conception 1")
+    assert record.split("\n")[1] == "  Mother: Bob" and "Note:" not in record, record
+
+
+def test_the_partner_is_told_for_one_conception_only(built):
+    """After the event's conception (and its birth), the step's own conception is as before: the patriarch is the
+    father and there is no note."""
+    w = family(built)
+    assert event_conception(w, carrier=1, partner=0, partner_carries=1) == 1
+    w.physiology()
+    w.conceive(rolls=[99, 99], names=["Dee"])
+    assert find(w, "Conception 2") == body(STAMP + "Conception 2", *conception_lines(
+        "Ann", 26, "Female", (3, 4), "Bob", 27, "Male", (7, 8)))
+    w.physiology()
+    assert "Note:" not in find(w, "Birth 2")
+
+
+def test_the_carrier_notes_are_the_virtual_villagers_patchers_words():
+    """Without the game: the note texts in vf1logs.cpp, word for word as the Virtual Villagers patcher writes them
+    (its parentage_export.c carried_note and CARRIED_BY_FATHER_FORMAT)."""
+    src = (ROOT / "native" / "vf1logs" / "vf1logs.cpp").read_text(encoding="utf-8")
+    for words in ('"  Note: The partner carries ("', '" carries the babies instead of "',
+                  '" is named as the Mother)"', '"  Note: Carried by "', '", who is male (named as the Mother; "',
+                  '" is named as the Father)"', '", who carries, is male"', '", who is male (named as the Father; "',
+                  'extern "C" __declspec(dllexport) void __cdecl VF1Logs_ConceptionPartner(int partner, '
+                  'int partnerCarries)'):
+        assert words in src, words
