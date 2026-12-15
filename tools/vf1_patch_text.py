@@ -29,6 +29,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "patcher"))
 import translation_format as tfmt  # noqa: E402
+import vf1_more_events  # noqa: E402
 
 NATIVE = ROOT / "native"
 OUTPUT = ROOT / "data" / "vf1_patch_strings.json"
@@ -126,7 +127,7 @@ NOT_SHOWN_IN = {
     "custom_events.inc": {"VF1CE", "{name}", "%ls\\Written Custom Events.dat", "%ls.before delete %d.bak"},
     # More Events' placeholders (the words that replace them are marked) and its companions' exports
     # and the mixers' slots, filled with marked lines ({name}: the person's name, put in by CeWithName)
-    "more_events.inc": {"{family}", "{spouse}", "VF1Logs_RandomEvent", "VF1Logs_RandomEventEx",
+    "more_events.inc": {"{family}", "{spouse}", "{chosen}", "VF1Logs_RandomEvent", "VF1Logs_RandomEventEx",
                         "VF1Logs_IsParentOf", "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}", " {name}"},
     # the picked e-mails' file: its folder and its first word (event_mail.inc)
     "event_mail.inc": {"Virtual Families 1 Patcher Data\\Event Mail", "VF1EMAIL"},
@@ -134,7 +135,9 @@ NOT_SHOWN_IN = {
     "resizable.inc": {"VF1FunResize"},
     # the time skip's file: its folder and its first word (time_skip.inc)
     "time_skip.inc": {"Virtual Families 1 Patcher Data\\Time Skip", "VF1TSKIP"},
-    "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},
+    # More Events' pronouns, and the game's own first names {chosen} is drawn from (names: never translated)
+    "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}",
+                             *(",".join(names) + "," for names in vf1_more_events.FIRST_NAMES)},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",
                      "PatcherAchievements", "BankInterestPercent", "MaidNextVisit", "GardenerNextVisit"},

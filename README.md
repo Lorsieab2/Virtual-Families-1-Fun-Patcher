@@ -226,7 +226,9 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Virtual Villagers patcher's Isola Grand Event Collection row): 27 events (2
   Email Events, 25 Popup Events) about families of every kind, chosen names,
   coming out and presentation, adapted from the owner's anthology. Nobody is
-  ever renamed by them. Three are for a same-sex couple at home and two for a
+  ever renamed by them: eight show a new name (`Chosen:`) drawn once from the
+  game's own first names, one no family member has, the same on every line.
+  Three are for a same-sex couple at home and two for a
   single adult only; Every Random Event Can Happen never changes who they are
   about. Five can dress their family member in the other sex's style
   (`Presentation: other`; the recorded sex never changes), only while Change

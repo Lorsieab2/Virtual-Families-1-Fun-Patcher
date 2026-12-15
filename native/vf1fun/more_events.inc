@@ -48,6 +48,7 @@ struct MeInfo {
     unsigned outcomeFilters[8];     // each outcome's filters, in choice order
     int conditions[8];              // each outcome's If: (ME_IF_*), in choice order
     const wchar_t *note;            // its Content Notes line, or 0
+    int chosen;                     // {chosen}'s list (vf1_more_events.CHOSEN, ME_CHOSEN_*): 0 none
     CePage *page;
     int pack;                       // 1: a pack event (vf1_more_events.PACKS), only with Family Event Packs
 };
@@ -176,9 +177,13 @@ static const wchar_t *MeFamily(int person, wchar_t *buf, int cap) {
 
 static const wchar_t *MeSpouseName(int person);
 
+// {chosen}: the new name the event shows (MeDrawChosen, below), drawn once as it starts; empty between events.
+static wchar_t gMeChosen[ME_CHOSEN_ROOM + 1];
+
 static const wchar_t *MeToken(const wchar_t *p, int person, size_t *used, wchar_t *buf, int cap) {
     if (wcsncmp(p, L"{family}", 8) == 0) { *used = 8; return MeFamily(person, buf, cap); }
     if (wcsncmp(p, L"{spouse}", 8) == 0) { *used = 8; return MeSpouseName(person); }
+    if (wcsncmp(p, L"{chosen}", 8) == 0) { *used = 8; return gMeChosen[0] ? gMeChosen : TR(L"someone"); }
     bool female = person >= 0 && *(int *)(Villager(person) + 0x2A38) == 1;
     for (const MeWord *w = gMeWords; w->token; ++w) {   // more_events_data.inc: the pronouns the events use
         size_t n = wcslen(w->token);
@@ -304,8 +309,11 @@ static const wchar_t *MeSpouseName(int person) {
     return s >= 0 ? NameW((const char *)(Villager(s) + 0x2A44), 0x19) : TR(L"someone");
 }
 
-// The event names the person's spouse: {spouse} in its text, a choice or a result.
+// The event names the person's spouse: {spouse} in its text, a choice or a result, or its new name is of the spouse's
+// sex (the spouse chooses it: Chosen: the spouse's sex).
+enum { ME_CHOSEN_SAME = 1, ME_CHOSEN_OTHER, ME_CHOSEN_SPOUSE, ME_CHOSEN_EITHER };
 static bool MeUsesSpouse(const MeInfo &e) {
+    if (e.chosen == ME_CHOSEN_SPOUSE) return true;
     const CePage *pg = e.page;
     if (!pg) return false;
     if (pg->text && wcsstr(pg->text, L"{spouse}")) return true;
@@ -317,6 +325,95 @@ static bool MeUsesSpouse(const MeInfo &e) {
         }
     }
     return false;
+}
+
+// ---- {chosen}: the new name a name event shows (plan step 8; the owner's answer to Q2, 2026-12-14: "Show a name,
+// like VV"). The Virtual Villagers patcher's new-name role (VVFP-ref origin/main docs/event-collection/
+// cie-v6-binary.md 28; native/vvfp_story_upgrades/story_graph.inc cg_new_name, cg_stranger_name, cg_name_taken): the
+// sex of the list first, then a first name no family member has, ignoring case, else any of the list. Drawn once
+// when the event starts (MePlay), so every line of it shows the same name; nobody is renamed. The name is text only:
+// it is kept in gMeChosen alone, never in the save, the Names file or any other file (the Family History record has
+// it only where the event's own words do).
+
+// The game's own first names of one sex: the comma lists its new-person routine names from (SetRandomName 0x4896F0:
+// the male at 0x4D6FC8, the female at 0x4D73C8), read where the game keeps them when they are letters and commas
+// ending in one, else the same lists built in (more_events_data.inc kMeNames), as VV's cg_names_list.
+static const char *MeNamesList(int female) {
+    const char *list = (const char *)(size_t)(female ? 0x4D73C8 : 0x4D6FC8);
+    int n = 0;
+    for (; n < 2048 && list[n]; ++n) {
+        char c = list[n];
+        if (!(c == ',' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) return kMeNames[female ? 1 : 0];
+    }
+    bool ok = n > 0 && n < 2048 && list[0] != ',' && list[n - 1] == ',';
+    return ok ? list : kMeNames[female ? 1 : 0];
+}
+
+static wchar_t MeFold(wchar_t c) { return c >= L'a' && c <= L'z' ? (wchar_t)(c - L'a' + L'A') : c; }
+
+// Whether `name` (n letters) is a family member's first name: the word before any space of the whole name the Names
+// file keeps (NameW), ignoring case. Every family member, at home or away (VV: every living villager).
+static bool MeNameTaken(const char *name, int n) {
+    for (int i = 0; i < VillagerSlots; ++i) {
+        if (!VillagerPresent(i)) continue;
+        const wchar_t *whole = NameW((const char *)(Villager(i) + 0x2A44), 0x19);
+        if (!whole) continue;
+        int k = 0;
+        while (k < n && whole[k] && whole[k] != L' ' && MeFold(whole[k]) == MeFold((wchar_t)(unsigned char)name[k])) ++k;
+        if (k == n && (!whole[k] || whole[k] == L' ')) return true;
+    }
+    return false;
+}
+
+// One name of the comma list into gMeChosen, each equally likely (CeRandom): first among those no family member has,
+// else among them all (VV's two passes). A name longer than ME_CHOSEN_ROOM is never taken.
+static void MeChosenFrom(const char *list) {
+    gMeChosen[0] = 0;
+    for (int pass = 0; pass < 2; ++pass) {
+        int count = 0;
+        for (const char *s = list; *s;) {
+            const char *e = s;
+            while (*e && *e != ',') ++e;
+            int n = (int)(e - s);
+            if (n > 0 && n <= ME_CHOSEN_ROOM && (pass == 1 || !MeNameTaken(s, n))) ++count;
+            s = *e ? e + 1 : e;
+        }
+        if (!count) continue;
+        int pick = (int)CeRandom((unsigned)count), k = 0;
+        for (const char *s = list; *s;) {
+            const char *e = s;
+            while (*e && *e != ',') ++e;
+            int n = (int)(e - s);
+            if (n > 0 && n <= ME_CHOSEN_ROOM && (pass == 1 || !MeNameTaken(s, n)) && k++ == pick) {
+                for (int j = 0; j < n; ++j) gMeChosen[j] = (wchar_t)(unsigned char)s[j];
+                gMeChosen[n] = 0;
+                return;
+            }
+            s = *e ? e + 1 : e;
+        }
+    }
+}
+
+static bool MeFemale(int i) { return i >= 0 && *(int *)(Villager(i) + 0x2A38) == 1; }   // the recorded sex
+
+// The event's new name for `person` (-1: no one is cast yet, Pick an Event's description): from the list of the sex
+// its Chosen: line says (the person's, the other one, the spouse's, or either by a coin), recorded sexes (+0x2A38),
+// as the pronouns follow; a sex it cannot know (nobody cast, no spouse at home) is a coin too.
+static void MeDrawChosen(const MeInfo &e, int person) {
+    gMeChosen[0] = 0;
+    if (!e.chosen) return;
+    int female;
+    switch (e.chosen) {
+    case ME_CHOSEN_SAME: female = person >= 0 ? MeFemale(person) : (int)CeRandom(2); break;
+    case ME_CHOSEN_OTHER: female = person >= 0 ? !MeFemale(person) : (int)CeRandom(2); break;
+    case ME_CHOSEN_SPOUSE: {
+        int s = person >= 0 ? MeSpouseAtHome(person) : -1;
+        female = s >= 0 ? MeFemale(s) : (int)CeRandom(2);
+        break;
+    }
+    default: female = (int)CeRandom(2); break;
+    }
+    MeChosenFrom(MeNamesList(female));
 }
 
 // The person needs that are never skipped (Every Random Event Can Happen, Pick an Event's override): "single", "a
@@ -512,6 +609,7 @@ static bool MePlay(int k, int person, void *scene) {
     gMePlay.k = k;
     gMePlay.person = person;
     gMePlay.pick = 0;
+    MeDrawChosen(e, person);          // {chosen}: once, before its first line, so every line shows the same name
     CePopup p;
     MeAsk(e, person, p);
     CeContent(p, &gMeFirst);
@@ -520,6 +618,7 @@ static bool MePlay(int k, int person, void *scene) {
     CeLogBegin();
     bool shown = IgRun(scene, gMeTitle, &gMeFirst, person, e.kind == ME_EMAIL, MeAnswer);
     gCeMore = false;
+    gMeChosen[0] = 0;                 // text only: forgotten once the event ends
     if (!shown) return false;
     MeLog(e.kind, e.title, e.page->choices[gMePlay.pick].label[0] ? gMePlay.pick : -1, person);
     return true;
@@ -930,7 +1029,7 @@ static void MeLabel(int k, wchar_t *out, int cap) {   // the title first, as Eve
 static bool MeIsEmailPick(int k) { return MeKind(k) == ME_EMAIL; }
 
 // Pick an Event's description of event k: its first page's words, the names as "someone" and the family's (no one is
-// picked yet); a mixer's words are put together only when it happens.
+// picked yet), a new name ({chosen}) as one of its list; a mixer's words are put together only when it happens.
 static void MeDescribe(int k, wchar_t *out, int cap) {
     out[0] = 0;
     if (MeIsMixer(k)) {
@@ -940,7 +1039,9 @@ static void MeDescribe(int k, wchar_t *out, int cap) {
     if (k < 0 || k >= ME_COUNT || !gMoreEvents[k].page || !gMoreEvents[k].page->text) return;
     bool was = gCeMore;
     gCeMore = true;                                        // its own names ({family}, {he}...) and line breaks
+    MeDrawChosen(gMoreEvents[k], -1);                      // {chosen}: a name of its list, as it may come
     wchar_t *words = CeWithName(Tr(gMoreEvents[k].page->text), -1);
+    gMeChosen[0] = 0;
     gCeMore = was;
     if (words) wcsncpy_s(out, cap, words, _TRUNCATE);
     free(words);

@@ -32,7 +32,8 @@ THE PACKS (the owner's items #10 and #27, 2026-12-14).  The family-friendly even
 patcher's anthology "Love by Choice, Coming Out, Names and Presentation" are in packs: each one's "Pack:" line names
 its pack, and PACKS answers every pack question in one place (its name, the setting row that turns it on, and
 draw_slots, which counts a pack as ONE slot of the natural draw, as the Virtual Villagers patcher counts a series).
-Nobody is ever renamed by them: a new name stays in the story.  The packs have a row of their own, Family Event Packs
+Nobody is ever renamed by them: a name event shows a first name drawn for it ((Chosen), CHOSEN), text only.  The
+packs have a row of their own, Family Event Packs
 (the owner, Q62 of 2026-12-14: "the packs get their own row like VV's: off by default, and Owner's Defaults and Select
 All tick it", the Virtual Villagers patcher's Isola Grand Event Collection row): it needs More Events, and settings.ini
 holds its [Patches] value FamilyEventPacks (PACKS_SETTING). The table marks each pack event (native_table) and
@@ -148,6 +149,59 @@ PACKS = {
     "names": ("Names, Coming Out and Presentation", PACKS_SETTING),
 }
 
+# The new name a name event shows, (Chosen) in the draft and {chosen} in the table (plan step 8; the owner's answer to
+# Q2, 2026-12-14: "Show a name, like VV", the Virtual Villagers patcher's new-name role: its cie-v6-binary.md 28,
+# story_graph.inc cg_new_name). Its "Chosen:" line says the sex of the list the name comes from: the person's, the
+# other one, the spouse's (the spouse chooses it; the event needs the spouse at home) or either (a coworker or a
+# teacher the game does not know). vf1fun.dll draws it once when the event starts (more_events.inc MeDrawChosen), a first name no
+# family member has (ignoring case; any of the list when every one is taken), so every line of the event shows the
+# same name. Nobody is renamed: the name is text only, never written to the save, the Names file or any other file.
+CHOSEN = {"same sex": 1, "other sex": 2, "the spouse's sex": 3, "either sex": 4}
+# The game's own first names, male then female: the two comma lists its new-person routine names from
+# (SetRandomName 0x4896F0 reads the male list at 0x4D6FC8, the female at 0x4D73C8). vf1fun.dll reads them where
+# the game keeps them (more_events.inc MeNamesList), and keeps this copy built in (native_table) for when it
+# cannot; tests/test_more_events_chosen.py pins it to the stock executable.
+FIRST_NAMES_VA = (0x4D6FC8, 0x4D73C8)
+FIRST_NAMES = (
+    (
+        "Ajax", "Alex", "Amaretto", "Apollo", "Archie", "Arrow", "Astro", "Atom", "Beamer", "Bin", "Bistro",
+        "Bit", "Bluff", "Boeing", "Bonzo", "Bono", "Bosh", "Bot", "Buck", "Bug", "Buzz", "Camino", "Chad",
+        "Chip", "Click", "Cirrus", "Colonel", "Comet", "Cosmo", "Cooper", "Crimson", "Cursor", "Cyber", "Dante",
+        "Doc", "Droopy", "Duke", "Dynamite", "Epsilon", "Excel", "Flicker", "Floppy", "Font", "Friday",
+        "Fulcrum", "Garry", "Gemini", "Gigo", "Glitch", "Greco", "Habit", "Hacker", "Hal", "Harry", "Havoc",
+        "Hippo", "Hiro", "Hobbit", "Hobo", "Homer", "Hoot", "Hopi", "Hub", "Hubby", "Humph", "Ice", "Idol",
+        "Inch", "Ink", "Input", "Jerry", "Jester", "Jet", "Jumbo", "Junior", "Kel", "Kita", "Lagos", "Legend",
+        "Leo", "Lex", "Limbo", "Link", "Logic", "Login", "Logo", "Load", "Loot", "Loyal", "Lucky", "Lux", "Kin",
+        "Kudos", "Linux", "Maestro", "Metro", "Micro", "Macro", "Mago", "Malibu", "Master", "Max", "Merlino",
+        "Moss", "Nap", "Nero", "Nobel", "Nomad", "Nugget", "Oslo", "Omicron", "Opus", "Orbit", "Otto", "Peanut",
+        "Phantom", "Piccolo", "Ping", "Pismo", "Pod", "Ponto", "Pop", "Rialto", "Rio", "Rudi", "Sam", "Saffron",
+        "Seven", "Snap", "Spider", "Spot", "Unix", "Tech", "Tiny", "Toby", "Token", "Tom", "Tonic", "Tux",
+        "Typo", "Uolle", "Vector", "Vulcano", "Yodo", "Yogi", "Yuri", "Wired", "Zak", "Zest", "Ziggy", "Zip",
+        "Zif", "Zulu"
+    ),
+    (
+        "Ada", "Adware", "Ata", "Atlas", "Adope", "Alfa", "Alina", "Aspen", "Asta", "Atara", "Aurora", "Eudora",
+        "Eva", "Babette", "Baci", "Basilia", "Becky", "Bib", "Bitmap", "Beta", "Betty", "Bijou", "Bliss",
+        "Blondie", "Bonny", "Boots", "Bubbles", "Burca", "Callie", "Camden", "Candy", "Capadocia", "Carrera",
+        "Chaka", "City", "Cocoa", "Cookie", "Corona", "Dakota", "Decibel", "Decimal", "Deb", "Diskette",
+        "Dollar", "Dora", "Electra", "Elsa", "Emma", "Etna", "Evita", "Fabula", "Fate", "Flash", "Frau",
+        "Freckles", "Gaga", "Galatia", "Gallia", "Gemma", "Geometry", "Giga", "Gipsi", "Global", "Happi",
+        "Icona", "Inky", "Iota", "Java", "Jet", "Jpeg", "Jura", "Kaiser", "Kara", "Karma", "Laila", "Libra",
+        "Logica", "Lola", "Luna", "Luce", "Lutetia", "Magica", "Mafalda", "Meteora", "Mime", "Montana", "Mysti",
+        "Nappa", "Odessa", "Omega", "Opali", "Oriona", "Pacifica", "Pam", "Pan", "Papiri", "Paprika", "Pasha",
+        "Peni", "Pepper", "Peta", "Pinki", "Pixel", "Pixie", "Portal", "Primary", "Prisma", "Proxy", "Puma",
+        "Purple", "Ribbons", "Ro", "Roxy", "Rubella", "Rupee", "Rusty", "Samba", "Sampi", "Siberia", "Sigma",
+        "Skye", "Smiley", "Sonoma", "Sprite", "Spell", "Stella", "Star", "Sumatra", "Sunny", "Taffy", "Tilde",
+        "Tiny", "Twinkle", "Utopia", "Vanilla", "Vegas", "Verona", "Veronica", "Vesta", "Vista", "Viva",
+        "Webby", "Wifi", "Wiki", "Wizzy", "Yotta", "Zappa", "Zebi", "Zebra", "Zest", "Zia", "Zodiac", "Zoe"
+    ),
+)
+
+
+def chosen_room() -> int:
+    """The longest name of the two lists: {chosen}'s worst case (VV's role_name_room)."""
+    return max(len(n) for n in FIRST_NAMES[0] + FIRST_NAMES[1])
+
 MORE_CODES = {"collectible": 15, "tray_item": 16, "remove_sock": 17, "group": 18, "weather": 19}
 EFFECT_CODES = {**ce.EFFECT_CODES, **MORE_CODES}
 
@@ -160,12 +214,13 @@ class More:
     who: str = "anyone"
     needs: tuple[str, ...] = ()
     pack: str = ""
+    chosen: str = ""         # CHOSEN: the sex of the list the new name comes from
 
 
 class MoreSyntax:
     """The lines only the More Events list may use (vf1_custom_events.parse(..., more=MoreSyntax))."""
 
-    EVENT_KEYS = ("id", "games", "kind", "who", "needs", "pack")
+    EVENT_KEYS = ("id", "games", "kind", "who", "needs", "pack", "chosen")
     OUTCOME_KEYS = ("if", "collectible", "tray item", "remove sock", "group", "weather", "weeds", "happiness",
                     "energy")
     KEYWORDS = EVENT_KEYS + OUTCOME_KEYS
@@ -201,6 +256,10 @@ class MoreSyntax:
             if low not in PACKS:
                 return "Pack: write " + ", ".join(PACKS)
             more.pack = low
+        elif key == "chosen":
+            if low not in CHOSEN:
+                return "Chosen: write " + ", ".join(list(CHOSEN)[:-1]) + " or " + list(CHOSEN)[-1]
+            more.chosen = low
         return ""
 
     @staticmethod
@@ -1083,7 +1142,8 @@ Happiness: +15 person
 # ================================================================ THE PACKS (the owner's items #10 and #27)
 # Family-friendly events from the Virtual Villagers patcher's anthology "Love by Choice, Coming Out, Names and
 # Presentation" (its REL, CHILD and BLF events; Lorsieab2, expansion ChatGPT), adapted for Virtual Families. Each one
-# carries its pack (PACKS). Nobody is ever renamed: a new name stays in the story.
+# carries its pack (PACKS). Nobody is ever renamed: a name event shows a new name drawn for it ((Chosen), CHOSEN),
+# text only.
 
 Event: Why Do People Fall in Love?
 Id: P40
@@ -1168,8 +1228,9 @@ Games: VF1, VF2
 Kind: Popup
 Who: teen or adult
 Pack: names
-Text: (Name) has been thinking about a new name, one that feels more like (his/her) own, and asks the family to try
-    it out.
+Chosen: same sex
+Text: (Name) has been thinking about a new name, (Chosen), one that feels more like (his/her) own, and asks the
+    family to try it out.
 Choice: Tell Friends the New Name
 Outcome: 1
 Result: Friends start using it right away, and it sounds just right.
@@ -1181,7 +1242,7 @@ Result: A few friends need reminders, but everyone makes a sincere effort.
     (no effect)
 Choice: Ask for a Small Celebration
 Outcome: 1
-Result: The family bakes a cake with the new name written on top in icing.
+Result: The family bakes a cake with (Chosen) written on top in icing.
 Happiness: +10 everyone
 Outcome: 1
 Result: (Name) decides a quiet "congratulations" at dinner feels better.
@@ -1189,7 +1250,7 @@ Result: (Name) decides a quiet "congratulations" at dinner feels better.
     (no effect)
 Choice: Try the Name at Home First
 Outcome: 1
-Result: (Name) smiles every time someone at home says the new name out loud.
+Result: (Name) smiles every time someone at home says (Chosen) out loud.
 Happiness: +10 person
 Outcome: 1
 Result: (Name) tries out one more name before deciding.
@@ -1371,10 +1432,11 @@ Games: VF1, VF2
 Kind: Popup
 Who: elder
 Pack: names
+Chosen: same sex
 Text: (Name) tells the family that (he/she) has never liked (his/her) first name, and that it's never too late to
-    go by a new name.
+    go by a new name: (Chosen).
 Choice: Throw a Little Party
-Result: The family makes a banner with the new name on it, and (Name) laughs harder than anyone.
+Result: The family makes a banner with (Chosen) on it, and (Name) laughs harder than anyone.
 Happiness: +10 person
 Choice: Ask Why Now
 Result: (Name) says life is too short to answer to a name that never fit.
@@ -1392,8 +1454,9 @@ Kind: Popup
 Who: adult
 Needs: a job
 Pack: names
-Text: A coworker of (Name)'s has started going by a new name and asked everyone at work to use it. (Name) wants to
-    get it right.
+Chosen: either sex
+Text: A coworker of (Name)'s has started going by a new name, (Chosen), and asked everyone at work to use it.
+    (Name) wants to get it right.
 Choice: Practice It Out Loud
 Result: (Name) practices on the way in and gets it right on the first try.
 Happiness: +5 person
@@ -1402,7 +1465,7 @@ Result: The coworker is glad (Name) asked, and shows how to say it.
 
     (no effect)
 Choice: Correct Others Kindly
-Result: When someone slips up, (Name) quietly says the new name, and the coworker gives a grateful nod.
+Result: When someone slips up, (Name) quietly says (Chosen), and the coworker gives a grateful nod.
 Happiness: +5 person
 
 Event: Coming Out After All These Years
@@ -1435,17 +1498,19 @@ Games: VF1, VF2
 Kind: Popup
 Who: child 5 to 10
 Pack: names
-Text: (Name)'s teacher came back after the break with a new name, and (Name) has a lot of questions about it.
+Chosen: either sex
+Text: (Name)'s teacher came back after the break with a new name, (Chosen), and (Name) has a lot of questions about
+    it.
 Choice: Explain Simply
 Result: (Name) hears that sometimes people choose a name that fits them better, and that using it is a way to be
     kind.
 
     (no effect)
 Choice: Practice the New Name
-Result: (Name) practices the teacher's new name until it's easy.
+Result: (Name) practices saying (Chosen) until it's easy.
 Happiness: +5 person
 Choice: Draw a Welcome Back Card
-Result: (Name) draws a card with the teacher's new name in big, bright letters.
+Result: (Name) draws a card with (Chosen) in big, bright letters.
 Happiness: +5 person
 
 Event: The Couple and the New Name
@@ -1455,16 +1520,17 @@ Kind: Popup
 Who: adult
 Needs: a spouse at home
 Pack: names
-Text: (Spouse) has been thinking about going by a new name and asks what (Name) thinks.
+Chosen: the spouse's sex
+Text: (Spouse) has been thinking about going by a new name, (Chosen), and asks what (Name) thinks.
 Choice: Say It Sounds Right
-Result: Hearing it from (Name) first makes the new name feel real to (Spouse).
+Result: Hearing it from (Name) first makes (Chosen) feel real to (Spouse).
 Happiness: +5 everyone
 Choice: Help Choose the Spelling
 Result: They spend the evening trying out spellings on sticky notes.
 
     (no effect)
 Choice: Ask What Would Help
-Result: (Spouse)'s only wish is for (Name) to use the new name at home first.
+Result: (Spouse)'s only wish is for (Name) to use (Chosen) at home first.
 
     (no effect)
 
@@ -1753,14 +1819,15 @@ Games: VF1, VF2
 Kind: Popup
 Who: teen 17+
 Pack: names
-Text: (Name) is almost grown up and wants a new beginning: to be known by a new name, and to try a look in the
-    other style, the kind usually worn by the other sex.
+Chosen: other sex
+Text: (Name) is almost grown up and wants a new beginning: to be known by a new name, (Chosen), and to try a look in
+    the other style, the kind usually worn by the other sex.
 Choice: Listen and Use the New Name
 Outcome: 1
 Result: (Name) feels relieved and more at ease with friends.
 Happiness: +10 person
 Outcome: 1
-Result: A relative needs practice, but makes a sincere effort.
+Result: A relative needs practice saying (Chosen), but makes a sincere effort.
 
     (no effect)
 Choice: Try a Look That Can Be Changed Back
@@ -1844,10 +1911,11 @@ Kind: Popup
 Who: adult
 Needs: two people
 Pack: names
+Chosen: other sex
 Text: (Name) gathers the family to share something important: (Name)'s gender is not the one everyone assumed.
 Choice: Ask What Name and Words to Use
 Outcome: 1
-Result: The family starts using the new name and words, with affection.
+Result: The family starts using the new name, (Chosen), and words, with affection.
 
     (no effect)
 Outcome: 1
@@ -1937,14 +2005,15 @@ Kind: Popup
 Who: adult
 Needs: a spouse at home
 Pack: names
+Chosen: same sex
 Text: Since marrying (Spouse), (Name) has felt more at home in the (Family) family every day. Now (Name) asks
-    everyone to use a name different from the one (he/she) arrived with.
+    everyone to use a name different from the one (he/she) arrived with: (Chosen).
 Choice: Use the New Name
 Outcome: 1
 Result: (Name) feels welcomed without needing to explain.
 Happiness: +10 person
 Outcome: 1
-Result: A few relatives ask how to say it, and practice.
+Result: A few relatives ask how to say (Chosen), and practice.
 
     (no effect)
 Choice: Offer a Quiet Introduction
@@ -1969,7 +2038,7 @@ Outcome: 1
 Result: (Name) feels in control of (his/her) own story.
 Happiness: +10 person
 Outcome: 1
-Result: Later, (Name) chooses to explain what the new name means.
+Result: Later, (Name) chooses to explain what (Chosen) means.
 
     (no effect)
 """
@@ -2457,7 +2526,7 @@ def describe_mixer(m: Mixer) -> str:
 # The draft's names, in the game's own {name} form (custom_events.inc CeWithName fills them). (Spouse) is the person's
 # spouse at home, by the whole name as {name} (more_events.inc MeSpouseName); only in an event that needs one.
 PLACEHOLDERS = {
-    "(Name)": "{name}", "(Family)": "{family}", "(Spouse)": "{spouse}",
+    "(Name)": "{name}", "(Family)": "{family}", "(Spouse)": "{spouse}", "(Chosen)": "{chosen}",
     "(he/she)": "{he}", "(He/She)": "{He}", "(his/her)": "{his}", "(His/Her)": "{His}",
     "(him/her)": "{him}", "(Him/Her)": "{Him}", "(himself/herself)": "{himself}",
 }
@@ -2490,6 +2559,39 @@ def check_spouse_needs(ev: ce.CustomEvent) -> None:
     assert not spouse_problem(ev), (ev.title, spouse_problem(ev))
 
 
+def uses_chosen(ev: ce.CustomEvent) -> bool:
+    """The event shows a new name ((Chosen) / {chosen}) somewhere in its words."""
+    return any("(Chosen)" in w or "{chosen}" in w for w in _event_words(ev))
+
+
+def chosen_problem(ev: ce.CustomEvent) -> str:
+    """Why the new name could not be drawn ("" when it can): (Chosen) needs its Chosen: line (whose list), the line
+    needs (Chosen) in the words, and the spouse's sex needs the spouse at home."""
+    if ev.more is None:
+        return ""
+    if uses_chosen(ev) and not ev.more.chosen:
+        return "(Chosen) needs a Chosen: line (" + ", ".join(list(CHOSEN)[:-1]) + " or " + list(CHOSEN)[-1] + ")"
+    if ev.more.chosen and not uses_chosen(ev):
+        return "Chosen: but no (Chosen) in the words"
+    if ev.more.chosen == "the spouse's sex" and not set(ev.more.needs) & set(SPOUSE_NEEDS):
+        return "Chosen: the spouse's sex needs Needs: a spouse at home or Needs: a same-sex spouse at home"
+    return ""
+
+
+def check_chosen(ev: ce.CustomEvent) -> None:
+    assert not chosen_problem(ev), (ev.title, chosen_problem(ev))
+
+
+def token_problem(ev: ce.CustomEvent) -> str:
+    """A {...} name the DLL does not fill would show as written ("" when there is none)."""
+    known = set(PLACEHOLDERS.values())
+    for w in _event_words(ev):
+        for token in re.findall(r"\{[^{}]*\}", w):
+            if token not in known:
+                return f"{token} is not a name the game fills (write " + ", ".join(PLACEHOLDERS) + ")"
+    return ""
+
+
 def title_problem(ev: ce.CustomEvent) -> str:
     """Why the title can not be used ("" when it can): a title is shown as it is written, so a name in it would show
     as "(Spouse)"."""
@@ -2511,17 +2613,18 @@ def needs_problem(ev: ce.CustomEvent) -> str:
 
 def checked(events: list[ce.CustomEvent]) -> list[ce.CustomEvent]:
     """The parsed events, each with the More Events rules the parser does not know (title_problem, needs_problem,
-    spouse_problem) added."""
+    spouse_problem, chosen_problem, token_problem) added."""
     for ev in events:
-        for why in (title_problem(ev), needs_problem(ev), spouse_problem(ev)):
+        for why in (title_problem(ev), needs_problem(ev), spouse_problem(ev), chosen_problem(ev), token_problem(ev)):
             if why:
                 ev.problems.append(why)
     return events
 
 
 def mixer_problems() -> list[str]:
-    """The mixers' lines that name the spouse: a mixer has no needs, so (Spouse) in one could name nobody."""
-    return [line for line in mixer_lines() if "(Spouse)" in line or "{spouse}" in line]
+    """The mixers' lines that name the spouse or show a new name: a mixer has no needs, so (Spouse) in one could name
+    nobody, and no Chosen: line, so (Chosen) would show no name."""
+    return [line for line in mixer_lines() if any(w in line for w in ("(Spouse)", "{spouse}", "(Chosen)", "{chosen}"))]
 
 
 def all_events() -> list[ce.CustomEvent]:
@@ -2602,6 +2705,10 @@ def describe(ev: ce.CustomEvent, game: str = GAME) -> str:
     parts = [f"for {who}"] + [f"needs {needs[n]}" for n in needs_for(ev, game)]
     if ev.more.pack:
         parts.append("only with Family Event Packs")
+    if ev.more.chosen:
+        sex = {"same sex": "the person's sex", "other sex": "the other sex", "the spouse's sex": "the spouse's sex",
+               "either sex": "either sex"}[ev.more.chosen]
+        parts.append(f"shows a new name of {sex} (from the game's own first names; nobody is renamed)")
     if money_needed(ev):
         parts.append(f"needs ${money_needed(ev)} to pay for it")
     choices = []
@@ -2654,7 +2761,7 @@ def native_table(game: str = GAME) -> str:
     lines = [
         "// more_events_data.inc -- WRITTEN BY tools/gen_more_events.py FROM patcher/vf1_more_events.py: do not edit.",
         "// More Events' events, as Custom Events' own structures (custom_events.inc). Every text is marked (TR_N) for",
-        "// the patch-strings list and translated where it is shown. Placeholders: {name} {family} {spouse} and the",
+        "// the patch-strings list and translated where it is shown. Placeholders: {name} {family} {spouse} {chosen} and the",
         "// pronouns these events use (gMeWords, at the end).",
         f"enum {{ ME_COUNT = {len(events)}, ME_REPLACE_DEFAULT = {REPLACE_PERCENT_DEFAULT} }};",
     ]
@@ -2663,6 +2770,7 @@ def native_table(game: str = GAME) -> str:
         assert ev.ok, (ev.title, ev.problems)
         assert len(ev.pages) == 1, ev.title
         check_spouse_needs(ev)
+        check_chosen(ev)
         page = ev.pages[0]
         for c_i, c in enumerate(page.choices):
             for o_i, o in enumerate(c.outcomes):
@@ -2693,13 +2801,21 @@ def native_table(game: str = GAME) -> str:
         infos.append(
             f"    {{ {_c(ev.title)}, {KINDS[ev.more.kind]}, {-1 if low is None else low * 20}, "
             f"{-1 if high is None else high * 20}, 0x{needs:X}u, 0x{ce.filters_mask(set(ev.content)):08X}u, "
-            f"{{ {', '.join(masks)} }}, {{ {', '.join(conds)} }}, {note}, gMeP{e_i}, {1 if ev.more.pack else 0} }},"
+            f"{{ {', '.join(masks)} }}, {{ {', '.join(conds)} }}, {note}, {CHOSEN.get(ev.more.chosen, 0)}, gMeP{e_i}, "
+            f"{1 if ev.more.pack else 0} }},"
             f"   // {ev.more.id}")
     lines.append("// title, kind (1 Email Event, 2 Popup Event), the person's age [low, high) in age units (-1: none),")
     lines.append("// needs (bit k: NEEDS k), the event's own filters, each outcome's filters and If: (in choice order),")
-    lines.append("// its content note, its page, 1 for a pack event (only with Family Event Packs).")
+    lines.append("// its content note, its new name's list (CHOSEN: 0 none, 1 the person's sex, 2 the other, 3 the spouse's,")
+    lines.append("// 4 either), its page, 1 for a pack event (only with Family Event Packs).")
     lines.append("static const MeInfo gMoreEvents[ME_COUNT] = {")
     lines.extend(infos)
+    lines.append("};")
+    lines.append("// {chosen}: the game's own first names (FIRST_NAMES), male then female, one comma list each as the game keeps")
+    lines.append("// them, and the longest one's letters.")
+    lines.append(f"enum {{ ME_CHOSEN_ROOM = {chosen_room()} }};")
+    lines.append("static const char *const kMeNames[2] = {")
+    lines.extend(f'    "{",".join(names)},",' for names in FIRST_NAMES)
     lines.append("};")
     lines.append("// The pronouns these events use (MeToken): the man's word and the woman's, each translated where it is")
     lines.append("// put in. Only the ones used, so every word here is shown; the list ends with an empty row.")
@@ -2729,7 +2845,7 @@ def mixer_table(game: str = GAME) -> list[str]:
     """More Events 2's mixers (Part B) as more_events.inc's MxInfo / MxLine / MxPlace tables."""
     mixers = mixers_for(game)
     assert [m.id for m in mixers] == ["M01", "M02", "M03"], mixers   # more_events.inc MX_TRIP, MX_MILESTONE, MX_NEWS
-    assert not mixer_problems(), ("(Spouse) in a mixer line", mixer_problems())
+    assert not mixer_problems(), ("(Spouse) or (Chosen) in a mixer line", mixer_problems())
     lines = [
         "// ---- More Events 2's mixers (the draft's Part B): each one's text is put together from these pools.",
         f"enum {{ MX_COUNT = {len(mixers)}, MX_TRIP = 0, MX_MILESTONE = 1, MX_NEWS = 2, "
