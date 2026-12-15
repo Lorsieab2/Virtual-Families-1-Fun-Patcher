@@ -243,3 +243,37 @@ def test_a_link_to_a_place_that_is_not_there_is_refused(tmp_path, game, junction
     gone.rmdir()
     message = refused(game, tmp_path / "Modded", run_log[1])
     assert str(link) in message and "is not there" in message and "Nothing was copied" in message
+
+
+# ------------------------------------------------------------------ the backups are never looked at
+
+
+def test_a_broken_link_in_the_backup_folder_neither_refuses_nor_is_copied(tmp_path, game, junction, run_log):
+    """The game folder's own .vf1_patch_backups is never copied, so a link there (here one to a place that is not
+    there) is neither checked nor followed: the copy goes ahead without it."""
+    gone = tmp_path / "Gone"
+    gone.mkdir()
+    junction(game / vp.DEFAULT_BACKUP_ROOT / "run" / "gone", gone)
+    gone.rmdir()
+    output = copy(game, tmp_path / "Modded", run_log[1])
+    assert (output / "Images" / "picture.png").read_bytes() == b"picture"
+    assert not (output / vp.DEFAULT_BACKUP_ROOT / "run").exists()
+    assert followed(run_log[0]) == []
+    assert not [rel for rel in vp.vanilla_rel_files(game, tmp_path / "Other") if rel.startswith(vp.DEFAULT_BACKUP_ROOT)]
+
+
+def test_a_looping_link_in_the_backup_folder_neither_refuses_nor_is_followed(tmp_path, game, junction, run_log):
+    junction(game / vp.DEFAULT_BACKUP_ROOT / "loop", game)
+    output = copy(game, tmp_path / "Modded", run_log[1])
+    assert (output / "Images" / "picture.png").read_bytes() == b"picture"
+    assert not (output / vp.DEFAULT_BACKUP_ROOT / "loop").exists()
+
+
+def test_a_backup_folder_that_is_itself_a_link_is_neither_checked_nor_followed(tmp_path, game, junction, run_log):
+    gone = tmp_path / "Gone"
+    gone.mkdir()
+    junction(game / vp.DEFAULT_BACKUP_ROOT, gone)
+    gone.rmdir()
+    output = copy(game, tmp_path / "Modded", run_log[1])
+    assert (output / "Images" / "picture.png").read_bytes() == b"picture"
+    assert followed(run_log[0]) == []

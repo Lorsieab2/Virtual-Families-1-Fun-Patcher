@@ -73,6 +73,16 @@ static int RecordSlot(unsigned char *peep) {
     int slot = *(int *)(peep + 0x28);
     return slot >= 0 && slot < VillagerSlots && VillagerPresent(slot) ? slot : -1;
 }
+// Generation g's record (1 the first .. the current one; the count at tree +0, as GetCurrentFamily reads it), or 0
+// when it is not used.
+static unsigned char *FamilyRecord(int g) {
+    unsigned char *tree = (unsigned char *)FamilyTree;
+    int count = *(int *)tree;
+    if (g < 1 || g > count || count > 30) return 0;
+    unsigned char *r = tree + g * 0x6C8 - 0x6C4;
+    return r[0] ? r : 0;
+}
+static int FamilyGenerations() { int count = *(int *)FamilyTree; return count < 0 ? 0 : count > 30 ? 30 : count; }
 static int FounderSlot() { unsigned char *r = CurrentFamily(); return r ? RecordSlot(r + 4) : -1; }
 static int SpouseSlot() { unsigned char *r = CurrentFamily(); return r ? RecordSlot(r + 0xDC) : -1; }
 static bool GameOver() { return Population(VillagerManager) == 0 && *(int *)0x50C560 != 0; }

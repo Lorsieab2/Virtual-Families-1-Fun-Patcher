@@ -30,7 +30,7 @@ from pathlib import Path
 
 import vf1_long_paths as lp
 import vf1_reconcile as reconcile
-from vf1_window_text import T, W
+from vf1_window_text import E, T, W
 
 WAITING = W("reconcile.waiting", "Reconciling this family's save, its older copies and the log (read-only)...")
 POLL_MS = 150
@@ -58,6 +58,18 @@ def slot_of(folder: Path | None, chosen) -> int | None:
     if not lp.long_path(Path(folder) / f"{reconcile.save_format.SAVE_PREFIX}{slot}.ldw").is_file():
         return None
     return slot
+
+
+# The patcher's window puts its Run Log here, on the Tk root (vf1_patcher_gui): every picker that shows a summary is
+# under that root, so a report refused for a link is in the Run Log as well as on the picker's line.
+RUN_LOG = "_vf1_run_log"
+
+
+def _run_log(widget, line: str) -> None:
+    """One line (English) in the Run Log of the window ``widget`` is under, when it has one (the window's thread)."""
+    log = getattr(widget._root(), RUN_LOG, None)
+    if callable(log):
+        log(line + "\n")
 
 
 def show(widget, var, folder: Path | None, slot: int | None, export: bool = True, on_done=None) -> None:
@@ -107,6 +119,8 @@ def watch(widget, var, folder: Path, slot: int, export: bool = True, on_done=Non
                     return
                 try:
                     box["path"] = reconcile.export(rec)
+                except reconcile.LinkRefused as exc:
+                    box["export_error"], box["link"] = str(exc), exc.link
                 except OSError as exc:
                     box["export_error"] = str(exc)
         box["result"] = rec
@@ -137,6 +151,11 @@ def watch(widget, var, folder: Path, slot: int, export: bool = True, on_done=Non
         elif "export_error" in value:
             text += T("reconcile.report_not_written", " (The report could not be written: {error}.)",
                       error=lp.shown_path(value["export_error"]))
+            if "link" in value:
+                _run_log(widget, E("reconcile.log_link_refused", "Reconciliation: the report of Save {slot} was not "
+                                   "written: {link} is a link (a junction or a symbolic link) to another place, and "
+                                   "nothing is ever written through a link.", slot=number,
+                                   link=lp.shown_path(value["link"])))
         var.set(text)
         if on_done is not None:
             on_done(rec)
