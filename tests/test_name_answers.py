@@ -776,15 +776,15 @@ from test_link_safe_tree_names_sidecars import LINKED, junction, move_out, snaps
 
 @pytest.mark.skipif(os.name != "nt", reason="directory junctions are Windows'")
 @pytest.mark.parametrize("linked, new", [
-    (vf1_names.PATCHER_DATA + "\\" + vf1_names.FOLDER, "Vestina Abcdefghijk"),     # a long name: its Names file
-    (gen.CHILDREN_FOLDER, "Vestina"),                                               # a data file re-matched
+    (vf1_names.names_path, "Vestina Abcdefghijk"),                  # a long name: its Names file's folder
+    (gen.children_sidecar_path, "Vestina"),                          # a data file re-matched: its folder
 ])
 def test_a_logs_only_rename_never_writes_through_a_link(orphans, tmp_path, junction, linked, new):  # noqa: F811
     before_save = (orphans / SAVE).read_bytes()
-    kids = orphans / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat"
+    kids = gen.children_sidecar_path(orphans, 1)
     kids.parent.mkdir(parents=True, exist_ok=True)
     kids.write_bytes(gen.make_children_sidecar(before_save, 6, 11, 1, []))
-    move_out(orphans / linked, tmp_path / "Outside", junction)
+    move_out(linked(orphans, 1).parent, tmp_path / "Outside", junction)
     before, outside = snapshot(orphans), snapshot(tmp_path / "Outside")
     with pytest.raises(ln.LastNamesError, match=re.escape(LINKED)):
         ln.give_names_in_logs(orphans, 1, {VESTA: new}, processes=Processes(), now=NOW,
