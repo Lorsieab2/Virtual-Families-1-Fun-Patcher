@@ -214,10 +214,11 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 - **Family Event Packs** (patch Family Event Packs, off by default; Owner's
   Defaults and Select All tick it; needs More Events): a row of its own
   for More Events' two family-friendly packs (owner items #10 and #27, the
-  Virtual Villagers patcher's Isola Grand Event Collection row): 17 events (2
-  Email Events, 15 Popup Events) about families of every kind, chosen names
+  Virtual Villagers patcher's Isola Grand Event Collection row): 21 events (2
+  Email Events, 19 Popup Events) about families of every kind, chosen names
   and coming out, adapted from the owner's anthology. Nobody is ever renamed
-  by them. The table marks each pack event and vf1fun.dll reads the
+  by them. Three are for a same-sex couple at home and two for a single adult
+  only; Every Random Event Can Happen never changes who they are about. The table marks each pack event and vf1fun.dll reads the
   `FamilyEventPacks` value: without it none of them is drawn, listed by Pick
   an Event or played from a waiting pick.
 - **Content Filters** (off by default, in Owner's Defaults and in Select All Patches; its **Settings...** window holds the

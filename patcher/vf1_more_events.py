@@ -1454,16 +1454,16 @@ Kind: Popup
 Who: adult
 Needs: a spouse at home
 Pack: names
-Text: (Name)'s spouse has been thinking about going by a new name and asks what (Name) thinks.
+Text: (Spouse) has been thinking about going by a new name and asks what (Name) thinks.
 Choice: Say It Sounds Right
-Result: Hearing it from (Name) first makes the new name feel real.
+Result: Hearing it from (Name) first makes the new name feel real to (Spouse).
 Happiness: +5 everyone
 Choice: Help Choose the Spelling
 Result: They spend the evening trying out spellings on sticky notes.
 
     (no effect)
 Choice: Ask What Would Help
-Result: The only wish is for (Name) to use the new name at home first.
+Result: (Spouse)'s only wish is for (Name) to use the new name at home first.
 
     (no effect)
 
@@ -1472,6 +1472,7 @@ Id: P51
 Games: VF1, VF2
 Kind: Popup
 Who: adult
+Needs: single
 Pack: families
 Text: A nosy relative calls to ask when (Name) will settle down. (Name) explains that (he/she) isn't looking for
     romance, and is perfectly happy with friends, family and a good book.
@@ -1564,6 +1565,140 @@ Happiness: +5 everyone
 Choice: Keep It Simple
 Result: The friend smiles and says no title is needed: they have been family all along.
 Happiness: +5 person
+
+Event: A Close Friend
+Id: P55
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Needs: single
+Pack: families
+Text: (Name) has realized that (he/she) has romantic feelings for a close friend of the same sex, someone from
+    across town whom (he/she) has known for years.
+Choice: Tell the Friend
+Outcome: 1
+Result: The friend feels the same way, and the two of them begin courting.
+
+    (no effect)
+Outcome: 1
+Result: The friend doesn't share the feelings, but answers warmly, and the friendship stays as close as ever.
+
+    (no effect)
+Choice: Spend More Time Together
+Outcome: 1
+Result: Over long walks and late talks, their connection grows into romance.
+
+    (no effect)
+Outcome: 1
+Result: They discover their bond feels more like family.
+Happiness: +10 person
+Choice: Speak with a Trusted Relative
+Outcome: 1
+Result: (Name) calls a trusted relative, who offers encouragement without making assumptions.
+
+    (no effect)
+Outcome: 1
+Result: The relative listens thoughtfully and asks what support would help.
+
+    (no effect)
+Choice: Reflect Before Acting
+Outcome: 1
+Result: (Name) becomes more certain of (his/her) feelings.
+
+    (no effect)
+Outcome: 1
+Result: (Name) decides no confession is needed to value the friendship.
+
+    (no effect)
+
+Event: Still Sweethearts
+Id: P56
+Games: VF1, VF2
+Kind: Popup
+Who: elder
+Needs: a same-sex spouse at home
+Pack: families
+Text: (Name) and (Spouse) have been married for many years, and they still spend long afternoons together. Today
+    (Name) wonders whether they are still sweethearts after all this time.
+Choice: Speak Openly
+Outcome: 1
+Result: (Name) says so out loud, and (Spouse) says the same. They hold hands all the way home.
+Happiness: +10 person
+Happiness: +10 others
+Outcome: 1
+Result: (Spouse) laughs and says some things don't need saying, and (Name) is glad to agree.
+
+    (no effect)
+Choice: Share a Favorite Memory
+Outcome: 1
+Result: They grow closer through the stories of their lives together.
+Happiness: +10 person
+Happiness: +10 others
+Outcome: 1
+Result: They enjoy remembering the past, and nothing needs to change.
+
+    (no effect)
+Choice: Go to the Neighborhood Dance Together
+Outcome: 1
+Result: (Name) and (Spouse) dance every slow song and come home happy.
+Happiness: +10 person
+Happiness: +10 others
+Outcome: 1
+Result: They decide a quiet afternoon on the porch suits them better.
+
+    (no effect)
+Choice: Give It Time
+Outcome: 1
+Result: Their afternoons grow a little longer and a little sweeter.
+
+    (no effect)
+Outcome: 1
+Result: They cherish each other's company without needing a label for it.
+
+    (no effect)
+
+Event: Renewing Their Vows
+Id: P57
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Needs: a same-sex spouse at home
+Pack: families
+Text: (Name) and (Spouse) have been together for a while, and they'd like to renew their vows in the backyard, led
+    by a family friend. They're both a bit nervous asking. The friend listens to them, then smiles.
+Choice: The Friend Says Yes at Once
+Result: "Of course," says the friend. "I'd be honored." The ceremony is small and simple, in the backyard at sunset,
+    with a few friends and a lot of flowers. The friend says the old words. (Name) and (Spouse) hold hands the whole
+    time, trying not to cry and both failing. Afterward, everyone eats far too much cake. It's a very good evening.
+Happiness: +15 everyone
+Food: -10
+Choice: The Friend Asks What They'd Like
+Result: "What sort of ceremony would you like?" asks the friend. "Big? Small? Old words or new ones?" The two of them
+    look at each other, relieved. "Small," says (Name). "Old words," says (Spouse). "With cake," they both add. The
+    friend laughs. It's small, with old words and a great deal of cake, and exactly what they wanted.
+Happiness: +15 everyone
+Food: -10
+
+Event: Family Day at School
+Id: P58
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Needs: their child 5+
+Needs: a same-sex spouse at home
+Pack: families
+Text: It's Family Day at school, and the kids in class are each making a poster about their family. (Name),
+    (Spouse) and their child spread out markers and glitter on the kitchen table.
+Choice: Draw the Whole Family
+Result: Their child draws (Name), (Spouse) and everyone else holding hands in front of the house. The teacher hangs
+    it right by the classroom door.
+Happiness: +10 everyone
+Choice: Add Family Photos
+Result: They glue in photos from birthdays and holidays, and their child proudly tells the class about each one.
+Happiness: +10 everyone
+Choice: Go to Family Day Together
+Result: (Name) and (Spouse) both come to school for Family Day, and their child beams when the whole class says hello.
+Happiness: +10 everyone
 """
 
 # Who: "child or teen" (E06, "a child or teen") is every family member younger than an adult.
