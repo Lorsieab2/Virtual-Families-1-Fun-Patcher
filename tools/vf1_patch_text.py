@@ -125,8 +125,8 @@ NOT_SHOWN_IN = {
     "custom_events.inc": {"VF1CE", "{name}", "%ls\\Written Custom Events.dat", "%ls.before delete %d.bak"},
     # More Events' placeholders (the words that replace them are marked) and its companions' exports
     # and the mixers' slots, filled with marked lines ({name}: the person's name, put in by CeWithName)
-    "more_events.inc": {"{family}", "VF1Logs_RandomEvent", "VF1Logs_RandomEventEx", "VF1Logs_IsParentOf",
-                        "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}", " {name}"},
+    "more_events.inc": {"{family}", "{spouse}", "VF1Logs_RandomEvent", "VF1Logs_RandomEventEx",
+                        "VF1Logs_IsParentOf", "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}", " {name}"},
     # the picked e-mails' file: its folder and its first word (event_mail.inc)
     "event_mail.inc": {"Virtual Families 1 Patcher Data\\Event Mail", "VF1EMAIL"},
     # the resizable dialogs' window property name (resizable.inc)

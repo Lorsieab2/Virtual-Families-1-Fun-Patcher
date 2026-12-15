@@ -350,9 +350,56 @@ def test_a_restore_puts_back_the_times_of_both_places(save):
     assert gen.children_sidecar_path(save, 21) == other
     (save / "Virtual Families1.ldw").write_bytes(b"changed")                 # something for the restore to put back
     plan = sb.plan_restore(save, backup, slot=1)
-    assert other.relative_to(save) in plan.unchanged
+    assert other.relative_to(save) in plan.replace                         # the same bytes, the backup's time
     sb.restore_backup(save, backup, slot=1, processes=Processes(), now=LATER)
     assert gen.children_sidecar_path(save, 21) == older(save, "Children", name)
+
+
+def restored_as_backed_up(folder: Path) -> Path:
+    """A backup, restored once: the save folder then holds exactly its bytes (the backup pauses the family in its own
+    copy), so a plan against it counts only what changes afterwards. The Family History logs go first (a restore adds
+    its note to a slot's log)."""
+    for log in list((folder / OWN).rglob("Family History *.txt")):
+        log.unlink()
+    backup = sb.copy_save_folder(folder, NOW).backup_folder
+    sb.restore_backup(folder, backup, processes=Processes(), now=LATER)
+    assert sb.plan_restore(folder, backup).changes == 0
+    return backup
+
+
+@pytest.mark.parametrize("slot", [1, None])
+def test_a_restore_with_no_other_change_still_puts_back_the_routers_choice(save, slot):
+    """Codex (#314): both places hold the Names file, the older one routed (written last). After the backup the other
+    copy is written again with the same bytes and nothing else changes: the restore is not "nothing to restore" (the
+    plan's count is what Restore Saves asks about), it replaces that copy with the backup's (the same bytes, the
+    backup's time), and the router reads what it read when the backup was made."""
+    name = "Virtual Families1.ldw.txt"
+    entry = vf1_names.Book(save).store(1, "Smithington-Fortescue-Long", vf1_names.FAMILY_ROOM)[1]
+    vf1_names.write(vf1_names.names_path(save, 1), [entry])
+    other = put(own(save, "Names", name), older(save, "Names", name).read_bytes())
+    os.utime(other, (1_000_000_000, 1_000_000_000))
+    assert vf1_names.names_path(save, 1) == older(save, "Names", name)
+    backup = restored_as_backed_up(save)
+    other.write_bytes(other.read_bytes())                                    # the same bytes, written now
+    assert vf1_names.names_path(save, 1) == other
+    plan = sb.plan_restore(save, backup, slot=slot)
+    assert plan.changes == 1 and plan.replace == [other.relative_to(save)]
+    result = sb.restore_backup(save, backup, slot=slot, processes=Processes(), now=LATER)
+    assert result.before_restore is not None
+    assert vf1_names.names_path(save, 1) == older(save, "Names", name)
+
+
+def test_a_copy_written_again_that_keeps_the_routers_choice_is_nothing_to_restore(save):
+    """The routed copy written again with the same bytes (still the one written last): the router reads what it read
+    when the backup was made, so there is nothing to restore."""
+    name = "Virtual Families21.ldw.dat"
+    other = put(own(save, "Children", name), b"the other copy")
+    os.utime(other, (1_000_000_000, 1_000_000_000))
+    routed = older(save, "Children", name)
+    backup = restored_as_backed_up(save)
+    routed.write_bytes(routed.read_bytes())
+    assert gen.children_sidecar_path(save, 21) == routed
+    assert sb.plan_restore(save, backup, slot=1).changes == 0
 
 
 

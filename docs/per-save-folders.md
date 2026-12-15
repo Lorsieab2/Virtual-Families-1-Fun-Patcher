@@ -117,7 +117,9 @@ or None when it does not move (section 3, or not a save's file). `route(old)` is
 
 1. A new place that does not fit MAX_PATH is never used: the older one stays (see "Fits"). Nor is one with a link
    (a junction or a symbolic link) on the way from the save folder down to it, the file itself included
-   (`link_in_the_way`): it is outside the save folder. A reader uses the older place; a writer that builds a path in
+   (`link_in_the_way`): it is outside the save folder. A helper file's own place that is a link counts too, even
+   when its file is ordinary: that helper is then written in the older place (and logged, below), while its file
+   stays where it is. A reader uses the older place; a writer that builds a path in
    the save's own folder by hand asks `link_in_the_way` first, and refuses and logs it.
    A writer that asked `route` writes the older place, never through the link, and logs it (main PC, 2026-12-15):
    right after each write it calls `log_written(path)`, which logs one line when a link is why the file is in the

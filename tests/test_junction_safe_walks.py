@@ -14,10 +14,12 @@ from __future__ import annotations
 import ctypes
 import os
 import shutil
+import stat
 import subprocess
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -158,6 +160,59 @@ def test_is_link_on_symbolic_links(tmp_path, outside):
         lp.unlink_link(tmp_path / "folder link")
         lp.unlink_link(tmp_path / "file link")
     assert (outside / "sentinel.txt").read_bytes() == b"not a save file"
+
+
+# Ported from the Virtual Villagers patcher's tests/test_junction_safe_links.py (IsLinkTests: a long junction, a cloud
+# placeholder and a stat without Windows' fields), so a change to the name-surrogate rule is caught here too.
+ONEDRIVE_TAG = 0x9000701A          # IO_REPARSE_TAG_CLOUD_7: a OneDrive placeholder, not a name surrogate
+_real_lstat = os.lstat
+
+
+def placeholder_lstat(tag: int, marked: str):
+    """os.lstat as Windows reports a reparse point with ``tag`` for every path whose text contains ``marked``."""
+    def fake(path, *args, **kwargs):
+        found = _real_lstat(path, *args, **kwargs)
+        if marked not in os.fspath(path):
+            return found
+        return SimpleNamespace(st_mode=found.st_mode, st_size=found.st_size, st_mtime=found.st_mtime,
+                               st_file_attributes=getattr(found, "st_file_attributes", 0)
+                               | lp.FILE_ATTRIBUTE_REPARSE_POINT, st_reparse_tag=tag)
+    return fake
+
+
+def test_is_link_sees_a_junction_past_max_path(tmp_path, outside):
+    deep = tmp_path / ("d" * 120) / ("e" * 120)
+    lp.long_path(deep).mkdir(parents=True)
+    link = deep / ("junction " + "j" * 40)
+    assert lp.too_long(link)
+    made = subprocess.run(["cmd", "/c", "mklink", "/J", str(lp.long_path(link)), str(outside)], capture_output=True,
+                          text=True)
+    if made.returncode != 0:
+        pytest.skip(f"mklink /J does not take a long path here: {made.stdout}{made.stderr}".strip())
+    try:
+        assert lp.is_link(link) and lp.is_link(str(link)) and lp.is_link(lp.long_path(link))
+    finally:
+        os.rmdir(lp.long_path(link))                 # the link itself, never what it points at
+    assert (outside / "sentinel.txt").read_bytes() == b"not a save file"
+
+
+def test_a_cloud_placeholder_is_not_a_link(outside, monkeypatch):
+    with monkeypatch.context() as patched:
+        patched.setattr(os, "lstat", placeholder_lstat(ONEDRIVE_TAG, "outside"))
+        assert not lp.is_link(outside) and not lp.is_link(outside / "sentinel.txt")
+    # The same stand-in with the name-surrogate bit is a link: the stand-in is what is read.
+    with monkeypatch.context() as patched:
+        patched.setattr(os, "lstat", placeholder_lstat(ONEDRIVE_TAG | lp.NAME_SURROGATE_BIT, "outside"))
+        assert lp.is_link(outside) and lp.is_link(outside / "sentinel.txt")
+
+
+def test_without_windows_fields_is_link_is_islinks_answer(tmp_path, monkeypatch):
+    plain = SimpleNamespace(st_mode=stat.S_IFDIR | 0o755)
+    symlink = SimpleNamespace(st_mode=stat.S_IFLNK | 0o777)
+    monkeypatch.setattr(os, "lstat", lambda *args, **kwargs: plain)
+    assert not lp.is_link(tmp_path)
+    monkeypatch.setattr(os, "lstat", lambda *args, **kwargs: symlink)
+    assert lp.is_link(tmp_path)
 
 
 def test_a_walk_never_enters_a_link_and_a_loop_ends(linked, outside):

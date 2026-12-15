@@ -148,12 +148,20 @@ def link_in_the_way(path: str | os.PathLike[str]) -> Path | None:
     return None
 
 
+def _link_at(new: Path, new_unit: Path) -> Path | None:
+    """The first link on the way to the save's own place of a file (`new_unit`) or of its helper file (`new`, its
+    own name: a helper that is itself a link would be written through even when its file is ordinary)."""
+    link = link_in_the_way(new_unit)
+    return link if link is not None or new == new_unit else link_in_the_way(new)
+
+
 def route(old_path: str | os.PathLike[str]) -> Path:
     """The one place to read AND write a file of the older layout (docs/per-save-folders.md section 5):
     a new place that does not fit MAX_PATH, or that a link is on the way to (link_in_the_way), is never used; only one
     place has the file: that one; both: the one written last (a tie: the new); neither: the new place once the save's
     own folder of that kind exists, else the older one. A helper file goes where its file goes: the length checked is
-    the file's own (HELPER_ROOM is the helper names' room). A file that does not move: its own path."""
+    the file's own (HELPER_ROOM is the helper names' room); but a helper's own new place that is a link is never used
+    either (_link_at). A file that does not move: its own path."""
     old = Path(old_path)
     new = per_save_place(old)
     if new is None:
@@ -161,7 +169,7 @@ def route(old_path: str | os.PathLike[str]) -> Path:
     kind = KINDS[_KIND_NAMES[new.parent.name.casefold()]]
     unit = _unit_name(old.name, kind)
     old_unit, new_unit = old.with_name(unit), new.with_name(unit)
-    if not _fits(new_unit) or link_in_the_way(new_unit) is not None:
+    if not _fits(new_unit) or _link_at(new, new_unit) is not None:
         return old
     old_there, new_there = _there(old_unit), _there(new_unit)
     if old_there is False and new_there is False:
@@ -185,7 +193,7 @@ def log_written(path: str | os.PathLike[str]) -> str | None:
     if new is None:
         return None
     unit = _unit_name(old.name, KINDS[_KIND_NAMES[new.parent.name.casefold()]])
-    link = link_in_the_way(new.with_name(unit))
+    link = _link_at(new, new.with_name(unit))
     if link is None:
         return None
     save = old.parents[2]
