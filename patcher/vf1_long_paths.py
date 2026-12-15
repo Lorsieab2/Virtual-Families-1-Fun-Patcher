@@ -27,7 +27,7 @@ import os
 import shutil
 import stat
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Callable, Iterable, Iterator
 
 LIMIT = 259                       # the longest path Windows takes without long paths turned on
 LONG_PREFIX = "\\\\?\\"
@@ -263,6 +263,23 @@ def link_on_the_way(root: "str | os.PathLike[str]", relative: "str | os.PathLike
         current = current / part
         if is_link(current):
             return current
+    return None
+
+
+def link_in_the_way(root: "str | os.PathLike[str]", paths: "Iterable[str | os.PathLike[str]]") -> Path | None:
+    """The first link (link_on_the_way) on the way from ``root`` down to any of ``paths`` (each file itself
+    included); None when there is none. A path outside ``root`` is not looked at, and ``root`` itself is the caller's.
+    A tool that rewrites several files bound to one save looks before it writes any: one written through a link
+    would land outside ``root``, and one skipped would leave the others disagreeing with it."""
+    base = Path(root)
+    for path in paths:
+        try:
+            relative = Path(path).relative_to(base)
+        except ValueError:
+            continue
+        link = link_on_the_way(base, relative)
+        if link is not None:
+            return link
     return None
 
 

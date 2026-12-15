@@ -448,6 +448,9 @@ def set_speed(
     updated = changed_bytes(original, target, unix_now)
     before = read_state(original)
     children = gen.children_rekeys(folder, slot, [(original, updated)])
+    link = lp.link_in_the_way(folder, [path] + [sidecar for sidecar, _old, _new in children])
+    if link is not None:
+        raise SpeedError(save_backup.link_refusal(link))
     try:
         backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
     except save_backup.BackupError as exc:
