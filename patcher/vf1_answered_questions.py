@@ -6,9 +6,11 @@ The Virtual Villagers patcher's owner (v1.35.80): "once I answer a question it s
 answered questions section where I can change the answer)".
 
 ASKED. Repair Saves & Logs asks every question the reconciliation (vf1_reconcile) finds, with its choices and "Don't
-know (leave it)", which stays chosen until the player picks another. "Don't know" -- any answer that begins "Don't
-know" -- is never kept: it is the only answer that is asked again. Any other answer is kept when Repair is pressed,
-and the question is not asked again: the reconciliation shows it as a note, "You answered: ...".
+know (leave it)", which stays chosen until the player picks another; and, beside them, the question its checklist's
+"Babies lost with their mother" row asks (vf1_log_tools LostQuestion, `log_questions`; the Virtual Villagers patcher's
+plan_lost question, with its "Don't know (add nothing)"), kept here the same way. "Don't know" -- any answer that
+begins "Don't know" -- is never kept: it is the only answer that is asked again. Any other answer is kept when Repair
+is pressed, and the question is not asked again: the reconciliation shows it as a note, "You answered: ...".
 
 THE FILE. One per save slot, the patcher's own (the game never reads it):
 
@@ -62,6 +64,8 @@ Every other answer changes nothing in the save. (Until 2026-12-14 this said: "An
 save, its copies or a log: this file is the only one written. An answer such as "give the name back" is kept, not
 carried out (the Virtual Villagers patcher renames; this reconciliation only reads)." The owner's answer to Q59 changed
 that.)
+The babies lost with their mother are added by the Repair the answer was given in
+(vf1_log_tools.repair with the answers), before the answer is kept.
 """
 from __future__ import annotations
 
@@ -193,7 +197,13 @@ class Question:
     options: list[str]
     english: str
     options_en: list[str]
+    label: str | None = None        # the checklist row that asks it (None: the reconciliation)
     rename: tuple | None = None     # a "rename" question's vf1_reconcile.Finding.rename: whom give_names_back renames
+
+    @property
+    def default(self) -> str:
+        """The answer chosen until the player picks another: its "Don't know"."""
+        return next((o for o in self.options_en if dont_know(o)), "Don't know (leave it)")
 
     def english_of(self, shown: str) -> str:
         """The English of the choice shown (a choice that is not one: as it is)."""
@@ -204,12 +214,22 @@ class Question:
 
 
 def _question(f, text, tr=T) -> Question:
-    return Question(f.qid, text, f.choices(tr), f.question(E), f.choices(E), getattr(f, "rename", None))
+    return Question(f.qid, text, f.choices(tr), f.question(E), f.choices(E), rename=getattr(f, "rename", None))
 
 
 def questions(rec, tr=T) -> list[Question]:
     """The reconciliation's questions not answered yet, numbered as its report numbers them."""
     return [_question(f, f"{n}. {f.text(tr)}", tr) for n, f in enumerate(rec.questions, 1)]
+
+
+def log_questions(result, tr=T) -> list[Question]:
+    """The questions Repair Saves & Logs' checklist rows ask (vf1_log_tools.CheckResult.questions, not answered yet),
+    each with its row's label, as the Virtual Villagers patcher asks its kinds' questions ("<kind label>:
+    <question>")."""
+    import vf1_log_tools
+    label = tr(vf1_log_tools.LOST_LABEL)
+    return [Question(q.qid, q.question(tr), q.choices(tr), q.question(E), q.choices(E), label)
+            for q in getattr(result, "questions", None) or []]
 
 
 def held_back(rec, tr=T) -> dict[str, tuple[Question, str]]:
