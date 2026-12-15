@@ -1937,6 +1937,39 @@ def money_needed(ev: ce.CustomEvent) -> int:
     return max(costs, default=0)
 
 
+# Random Events Scale With Money (the owner's Q55) scales a More Event's money, except where its WORDS fix the
+# amount: a price its button names ("Buy Ice Cream for Everyone ($15)", "Leave a Dollar Under the Pillow"), which the
+# player agrees to before choosing, and a small amount its text, button or result names (the main PC, 2026-12-15: "a
+# coin, a tip, pocket change, a few dollars"; Lost Tooth's "a coin under the pillow", Lost Cat Found's "a small
+# thank-you", the Yard Sale's "loose change", the library's "late fee"; and The Big Game's "went out for ice cream
+# anyway", the main PC on #318: ice cream is a small amount, a dinner out is not). The native MeInfo.kept,
+# MeKeepsItsAmount.
+_NAMES_A_PRICE = re.compile(r"\$\s*\d|\bdollars?\b", re.I)
+_NAMES_A_SMALL_AMOUNT = re.compile(
+    r"\$\s*\d|\bdollars?\b|\bcoins?\b|\btips?\b|\b(?:loose|pocket|spare) change\b|\bbucks?\b|\bpenn(?:y|ies)\b|"
+    r"\bnickels?\b|\bdimes?\b|\bsmall thank-you\b|\blate fees?\b|\bice[- ]cream\b", re.I)
+
+
+def names_its_price(choice) -> bool:
+    """The choice's button names the money it takes or gives: that money is never scaled (MeKeepsItsAmount)."""
+    return bool(_NAMES_A_PRICE.search(choice.label)) and any(
+        x.kind == "money" for o in choice.outcomes for x in o.effects)
+
+
+def names_a_small_amount(words: str) -> bool:
+    """The words name a dollar amount or call the money small (a coin, a tip, pocket change, a few dollars, ice
+    cream...)."""
+    return bool(_NAMES_A_SMALL_AMOUNT.search(words or ""))
+
+
+def keeps_its_amount(page, choice, outcome) -> bool:
+    """The outcome's money stays what the words say (never scaled): its button names its price, or the event's text,
+    the button or the outcome's result names a small amount. False for an outcome with no money."""
+    if not any(x.kind == "money" for x in outcome.effects):
+        return False
+    return names_its_price(choice) or any(names_a_small_amount(w) for w in (page.text, choice.label, outcome.result))
+
+
 def age_bounds(who: str, teen_years: int = 14, adult_years: int = 19) -> tuple[int | None, int | None]:
     """Who:'s ages as [low, high) in years (None: no bound)."""
     low, high = WHO[who]
@@ -2052,16 +2085,21 @@ def native_table(game: str = GAME) -> str:
             for o in c.outcomes:
                 conds.append(str(CONDITIONS[o.conditions[0]] if o.conditions else 0))
                 masks.append(f"0x{ce.filters_mask(ce.outcome_tags(o)):08X}u")
+        outcomes = [(c, o) for c in page.choices for o in c.outcomes]
+        assert len(outcomes) <= 32, ev.title
+        kept = sum(1 << k for k, (c, o) in enumerate(outcomes) if keeps_its_amount(page, c, o))
         notes = ", ".join(ce.note_labels(ev))
         note = _c(ce.NOTE_PREFIX + notes) if notes else "0"
         infos.append(
             f"    {{ {_c(ev.title)}, {KINDS[ev.more.kind]}, {-1 if low is None else low * 20}, "
             f"{-1 if high is None else high * 20}, 0x{needs:X}u, 0x{ce.filters_mask(set(ev.content)):08X}u, "
-            f"{{ {', '.join(masks)} }}, {{ {', '.join(conds)} }}, {note}, gMeP{e_i}, {1 if ev.more.pack else 0} }},"
+            f"{{ {', '.join(masks)} }}, {{ {', '.join(conds)} }}, {note}, gMeP{e_i}, {1 if ev.more.pack else 0}, "
+            f"0x{kept:X}u }},"
             f"   // {ev.more.id}")
     lines.append("// title, kind (1 Email Event, 2 Popup Event), the person's age [low, high) in age units (-1: none),")
     lines.append("// needs (bit k: NEEDS k), the event's own filters, each outcome's filters and If: (in choice order),")
-    lines.append("// its content note, its page, 1 for a pack event (only with Family Event Packs).")
+    lines.append("// its content note, its page, 1 for a pack event (only with Family Event Packs), and the outcomes whose")
+    lines.append("// words fix their money (bit k: outcome k in choice order; never scaled by Random Events Scale With Money).")
     lines.append("static const MeInfo gMoreEvents[ME_COUNT] = {")
     lines.extend(infos)
     lines.append("};")
