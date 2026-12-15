@@ -357,17 +357,27 @@ def _keep(folder: Path, slot: int, family: str | None, asked: list[Question], an
                for d in out]
         lines.append(E("answers.log_changed", "Answer changed: {question} -- {answer} (was: {old})",
                        question=_short(str(old.get("question") or qid)), answer=verdict, old=old.get("verdict")))
+    # An answer kept under a family member's older name is the same question as one asked under the name the renames
+    # gave them (canon_qid; listing matches it through the alias): an answer to it replaces that entry (Codex on #307).
+    renames = _aliases_of(found)
     for q in asked:
         verdict = answers.get(q.qid)
         if dont_know(verdict) or verdict not in q.options_en:
             continue                    # "Don't know": nothing kept, asked again
+        same = canon_qid(q.qid, renames)
+        older = {d.get("field") for d in out if d.get("kind") == KIND and d.get("field") != q.qid
+                 and isinstance(d.get("field"), str) and d["field"] not in cleared
+                 and canon_qid(d["field"], renames) == same}
         old = before.get(q.qid)
+        if old is None and older:
+            old = max((before[f] for f in older if f in before), key=lambda d: str(d.get("date", "")), default=None)
         if old is not None and old.get("verdict") == verdict and q.qid not in cleared:
             continue
         entry = {"kind": KIND, "family": family, "field": q.qid, "question": q.english,
                  "options": [o for o in q.options_en if not dont_know(o)], "verdict": verdict, "edited": False,
                  "date": when}
-        out = [d for d in out if not (d.get("kind") == KIND and d.get("field") == q.qid)] + [entry]
+        out = [d for d in out if not (d.get("kind") == KIND and (d.get("field") == q.qid or d.get("field") in older))
+               ] + [entry]
         if old is not None and q.qid not in cleared:
             lines.append(E("answers.log_changed", "Answer changed: {question} -- {answer} (was: {old})",
                            question=_short(q.english), answer=verdict, old=old.get("verdict")))

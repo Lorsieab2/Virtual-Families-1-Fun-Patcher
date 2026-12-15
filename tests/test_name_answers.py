@@ -698,3 +698,65 @@ def test_a_failure_after_the_expecting_father_is_written_puts_every_file_back(wi
         aq.answer(widow, 1, rec.family, asked, {FATHER: FATHER_GIVE_BACK}, processes=Processes(), now=NOW)
     assert calls[0] == SAVE
     assert {k: v for k, v in tree(widow).items() if "/Reconciliation/" not in k} == before
+
+
+# ---------------------------------------------------------------------------
+# An answer kept under a family member's older name (an alias: the name given back) and matched to the question now
+# through it (listing: Row.ident the old id, Row.live.qid the new one) is changed and cleared under the question now,
+# and replaces the old entry (Codex on #307)
+# ---------------------------------------------------------------------------
+
+SEX_OLD = "sex|('Pennella', 26, 8)"
+SEX_NOW = "sex|('Penny', 26, 8)"
+SEX_KEEP = "Keep as is: Penny is right"
+SEX_RECORD = "Penny was right"
+LATER = datetime(2026, 12, 15, 10, 0, 0)
+
+
+def aliased_sex_answer(folder):
+    """A sex answer kept under Pennella's id, the alias the give-back kept (Pennella -> Penny), and a reconciliation
+    holding the same question back now under Penny's id (its answer found through the alias)."""
+    import types
+    options = [SEX_KEEP, SEX_RECORD, rc.DONT_KNOW]
+    aq.keep(folder, 1, "Lorsieab2", [aq.Question(SEX_OLD, "Which sex?", options, "Which sex?", options)],
+            {SEX_OLD: SEX_KEEP}, now=NOW, renamed={("Pennella", 26, 8, 1): "Penny"})
+    note = rc.Finding("note", "sex", SEX_NOW, lambda tr: "Which sex? You answered.",
+                      [lambda tr: SEX_KEEP, lambda tr: SEX_RECORD], SEX_KEEP, lambda tr: "Which sex?")
+    return types.SimpleNamespace(answered=[note], family="Lorsieab2")
+
+
+def edit_aliased_answer(app, folder, rec, clear: bool):
+    import types
+    asked, answers, state = [], {}, {"changed": {}, "cleared": set()}
+    window = app._answered_questions_dialog(app.root, folder, types.SimpleNamespace(slot=1, name="Lorsieab2"), rec,
+                                            asked, answers, state)
+    [row] = window._vf1_rows
+    assert (row.ident, row.live.qid, row.answer) == (SEX_OLD, SEX_NOW, SEX_KEEP)
+    if clear:
+        window._vf1_clears[row.ident].set(True)
+    else:
+        window._vf1_choices[row.ident].set(row.shown(SEX_RECORD))
+    window._vf1_keep()
+    return asked, answers, state
+
+
+def test_an_answer_kept_under_an_older_name_is_changed_under_the_question_now(app, renamed):
+    rec = aliased_sex_answer(renamed)
+    asked, answers, state = edit_aliased_answer(app, renamed, rec, clear=False)
+    # Asked again under the question's id now, with the new answer chosen, as a first answer is.
+    assert [q.qid for q in asked] == [SEX_NOW] and answers == {SEX_NOW: SEX_RECORD}
+    lines = aq.keep(renamed, 1, rec.family, asked, answers, state["changed"], state["cleared"], now=LATER)
+    assert lines == [f"Answer changed: Which sex? -- {SEX_RECORD} (was: {SEX_KEEP})"]
+    # The new answer replaces the one kept under the older name: one answer, used for the question now.
+    assert aq.answered(renamed, 1) == {SEX_NOW: SEX_RECORD}
+    assert [(r.ident, r.answer, r.matches) for r in aq.listing(renamed, 1, rec)] == [(SEX_NOW, SEX_RECORD, True)]
+    assert aq.aliases(renamed, 1) == {("Pennella", 26, 8): ("Penny", 26, 8)}
+
+
+def test_an_answer_kept_under_an_older_name_is_cleared(app, renamed):
+    rec = aliased_sex_answer(renamed)
+    asked, answers, state = edit_aliased_answer(app, renamed, rec, clear=True)
+    assert [q.qid for q in asked] == [SEX_NOW] and answers == {SEX_NOW: rc.DONT_KNOW}
+    lines = aq.keep(renamed, 1, rec.family, asked, answers, state["changed"], state["cleared"], now=LATER)
+    assert lines == [f"Answer cleared (asked again): Which sex? -- was: {SEX_KEEP}"]
+    assert aq.answered(renamed, 1) == {} and aq.listing(renamed, 1, rec) == []
