@@ -17,7 +17,8 @@ public translations/ folder (translations/README.md), listed and downloaded with
 * Installing: each file is checked as DATA (at most MAX_FILE bytes, its git blob SHA must be the listed one and its
   SHA-256 the recorded clean one, read by translation_format; a file it cannot use or one with an email address is
   refused) before it is written into
-  the patcher's translations\\vf1 folder under its GitHub name. Nothing in it is ever run. A file already there
+  the patcher's translations\\vf1 folder under its GitHub name (file_name_ok: the whole name, never a name Windows
+  keeps for a device such as con.tsv). Nothing in it is ever run. A file already there
   under that name is replaced only by its own update (the same language, @code and @translator; the old one goes
   to the Recycle Bin, never a plain delete); anyone else's is kept and the download gets a name of its own
   (kept_name, checked against every name in the folders).
@@ -51,7 +52,11 @@ ALLOWED_HOSTS = ("api.github.com", "raw.githubusercontent.com")
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 200
 USER_AGENT = "Virtual-Families-1-Fun-Patcher-translations"
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(tsv|txt)$")
+NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(tsv|txt)")   # the whole name: file_name_ok (fullmatch)
+# Names Windows keeps for devices and characters it refuses in a file name (os.path.isreserved, Python 3.13+).
+RESERVED_STEMS = frozenset({"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+                           | {f"{device}{n}" for device in ("COM", "LPT") for n in "123456789\u00b9\u00b2\u00b3"})
+RESERVED_CHARACTERS = frozenset('"*:<>?|/\\' + "".join(chr(n) for n in range(32)))
 MANIFEST = "manifest.json"                 # the workflow's record of the scanned files, in translations/
 CLEAN = "clean"
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -230,13 +235,31 @@ def not_offered(entry) -> str:
     return ""
 
 
+def reserved_name(name: str) -> bool:
+    """os.path.isreserved's rule for one file name on Windows (ntpath.isreserved, Python 3.13+), written out so it
+    applies on every Python: a name ending in a dot or a space, holding a character Windows refuses, or whose part
+    before the first dot (trailing spaces dropped) is a device name, in any case ("con.tsv", "NUL", "com1.x.tsv";
+    not "aux-x.tsv" or "com0.tsv")."""
+    if name[-1:] in (".", " "):
+        return name not in (".", "..")
+    if RESERVED_CHARACTERS.intersection(name):
+        return True
+    return name.partition(".")[0].rstrip(" ").upper() in RESERVED_STEMS
+
+
+def file_name_ok(name: str) -> bool:
+    """A name a translation file from GitHub may have and be saved under: all of it matches NAME_RE (fullmatch, so
+    "fr.tsv\\n" does not), and it is not a name Windows keeps for a device (con.tsv would open the device)."""
+    return bool(NAME_RE.fullmatch(name)) and not reserved_name(name)
+
+
 def installed_copy(name: str, sha: str, folder: Path, game: str = "vf1") -> Path | None:
     """The local file that IS this GitHub file (the same git blob SHA), wherever it was saved: under its own
     name, or under a name of its own when another translator's file already had that name."""
     place = folder / game
     exact = place / name
     try:
-        others = sorted(p for p in place.iterdir() if p != exact and NAME_RE.match(p.name))
+        others = sorted(p for p in place.iterdir() if p != exact and file_name_ok(p.name))
     except OSError:
         others = []
     for path in [exact, *others]:
@@ -294,7 +317,7 @@ def list_remote(folder: Path | None = None, http=fetch, game: str = "vf1", hidde
             continue
         name = str(item.get("name") or "")
         sha = str(item.get("sha") or "")
-        if not NAME_RE.match(name) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        if not file_name_ok(name) or not re.fullmatch(r"[0-9a-f]{40}", sha):
             continue
         size = int(item.get("size") or 0)
         url = RAW + f"{branch}/{FOLDER}/{urllib.parse.quote(name)}"
@@ -341,6 +364,10 @@ def _too_large() -> str:
     return T("translations_github.too_large", "too large to be a translation")
 
 
+def _bad_name() -> str:
+    return T("translations_github.bad_name", "its name is not a translation file's")
+
+
 def read_remote(name: str, data: bytes, sha: str, game: str = "vf1", sha256: str | None = None) \
         -> tuple[str, str, str]:
     """(language, code, credit) of a downloaded file, checked as data; GitHubError when it cannot be used. With
@@ -380,8 +407,8 @@ def install(remotes: list[Remote], folder: Path | None = None, http=fetch, game:
     out = []
     for remote in remotes:
         try:
-            if not NAME_RE.match(remote.name):
-                raise GitHubError(T("translations_github.bad_name", "its name is not a translation file's"))
+            if not file_name_ok(remote.name):
+                raise GitHubError(_bad_name())
             data = remote.data if remote.data is not None else http(remote.url, remote.branch, MAX_FILE)
             # Only the bytes the workflow recorded clean: any other SHA-256 is refused before anything is written.
             language, code, translator = read_remote(remote.name, data, remote.sha, game, remote.sha256)
@@ -400,6 +427,8 @@ def install(remotes: list[Remote], folder: Path | None = None, http=fetch, game:
                     replacing = True
                 else:
                     target = target.parent / kept_name(remote.name, translator, tr.taken_names(folder))
+                    if not file_name_ok(target.name):
+                        raise GitHubError(_bad_name())
             target.parent.mkdir(parents=True, exist_ok=True)
             temp = target.with_name(target.name + ".download")
             temp.write_bytes(data)
