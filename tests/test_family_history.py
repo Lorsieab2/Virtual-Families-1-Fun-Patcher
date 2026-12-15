@@ -2260,10 +2260,15 @@ def test_the_close_check_needs_the_log_installed(built):
 # ===================================================================== an event's couple pregnancy (owner items #8, #9)
 # vf1fun.dll's coming "Pregnant: couple" effect (plan step 3) tells the partner through VF1Logs_ConceptionPartner, then
 # makes the carrier pregnant through the step's Impregnate call (0x48EBB2: the head of the companions' chain), with the
-# step's own arguments: 1, the constant "Joey", the partner's head and body, 0. The game keeps "Joey" in the baby's
-# field; the log names the real partner, says who carries (the Virtual Villagers patcher's notes, word for word), and
+# step's own arguments: 1, the constant "Joey", the partner's head and body, 0. The game keeps "Joey" as the father's
+# name; the log names the real partner, says who carries (the Virtual Villagers patcher's notes, word for word), and
 # names the Birth's parents by their sex (its parents_follow_sex).
 JOEY = 0x4B7060                                    # the step's own "Joey" (0x48EBA9)
+# Impregnate copies the name it is given to the carrier's pending father name (bio+0x7C, strncpy at 0x48655F) and
+# passes that to the baby's spawn (0x48661D), whose Init copies it to the baby's parent-1 name (bio+0x34, 0x485226).
+# The harness replaces that spawn (history_scenarios SPAWN_FULL), so the baby's own copy is not emulated: the carrier's
+# field is the game's own "Joey" here.
+PENDING_FATHER_NAME = L.VILLAGER_AGE + 0x7C
 
 
 def event_conception(w, carrier, partner, partner_carries=0, names=("Cid",), head=None, body=None):
@@ -2295,7 +2300,7 @@ def test_a_man_who_carries_is_the_conceptions_mother_and_the_births_father(built
         "Bob", 27, "Male", (7, 8), "Ann", 26, "Female", (3, 4)),
         "  Note: Carried by Bob, who is male (named as the Mother; Ann is named as the Father)")
     baby = s32(w.e.r32(w.state + L.GAME_STATE_RESERVED_BABY))
-    assert baby >= 0 and w.e.cstr(w.villager(baby) + L.VILLAGER_AGE + 0x34) == "Joey"
+    assert baby >= 0 and w.e.cstr(w.villager(1) + PENDING_FATHER_NAME) == "Joey"
     assert w.conception_father(1) == 0, "the partner, for vf1skin.dll and vf1last.dll"
     w.physiology()
     assert find(w, "Birth 1").endswith(body(
