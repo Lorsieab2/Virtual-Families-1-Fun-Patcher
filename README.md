@@ -868,8 +868,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     VirusTotal (`scripts/virustotal_scan.py`, failing closed), then checks it as data only
     (`scripts/accept_translation.py`) and keeps `translations/<code>.tsv`, with the regenerated manifest, as the
     run's download (it pushes nothing; the owner opens the pull request from that download). Pull
-    requests that add files to `translations/` directly are scanned and validated by
-    `.github/workflows/translations-check.yml`; releases ship every accepted file except "(TEST)" ones. Every patch's own text (the Upgrades menu and its pages, messages, captions; `native/vf1fun/translate.inc`, `tools/vf1_patch_text.py`, `data/vf1_patch_strings.json`) is in the template too, with its room; the Family History log stays in English. Modules `patcher/vf1_translations*.py`,
+    requests that add files to `translations/` directly are checked and validated by
+    `.github/workflows/translations-check.yml` (read-only; `translations-check-comment.yml` comments the result)
+    and scanned with VirusTotal after the merge (`translations-rescan.yml`); releases ship every accepted file except "(TEST)" ones. Every patch's own text (the Upgrades menu and its pages, messages, captions; `native/vf1fun/translate.inc`, `tools/vf1_patch_text.py`, `data/vf1_patch_strings.json`) is in the template too, with its room; the Family History log stays in English. Modules `patcher/vf1_translations*.py`,
     `patcher/translation_format.py`, `patcher/vf1_translation_strings.py`; see `docs/translations.md`.
   - **Picture Studio...:** the Fish and Plant Tycoon patcher's Picture Studio for Virtual Families 1, laid out as the
     Virtual Villagers patcher's: one top row (Save folder, Family as "Save N: <family>", Game folder with *Find

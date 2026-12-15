@@ -115,13 +115,75 @@ class History:
     files: list[Path] = field(default_factory=list)
 
 
+HISTORY_FILE = re.compile(r"^Family History (\d+)\.txt$", re.IGNORECASE)
+
+
+def history_folder(folder: Path, slot: int) -> Path:
+    """<save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family History."""
+    return gen.slot_root(Path(folder), slot) / "Logs" / "Family History"
+
+
+def link_to(folder: Path, path: Path) -> Path | None:
+    """The first link (a junction or a symbolic link: vf1_long_paths.is_link) on the way from the save folder
+    ``folder`` down to ``path``, ``path`` itself included; None when there is none, or ``path`` is not in ``folder``.
+    A log reached through one is outside the save folder, or another file than it looks."""
+    try:
+        relative = Path(path).relative_to(Path(folder))
+    except ValueError:
+        return None
+    return lp.link_on_the_way(Path(folder), relative)
+
+
+def links(folder: Path, slot: int) -> list[Path]:
+    """The links no log edit of the slot ever goes through (the Virtual Villagers patcher's rule, its #1039): a link
+    on the way from the save folder down to the Family History folder (that folder itself included), else each Family
+    History file that is itself one. Nothing in the place a link names is read, and no record is written or added
+    through one; the Run Log names each (vf1_patcher_gui._log_history_links)."""
+    base = history_folder(folder, slot)
+    link = link_to(folder, base)
+    if link is not None:
+        return [link]
+    try:
+        return sorted(p for p in lp.iterdir(base) if HISTORY_FILE.match(p.name) and lp.is_link(p))
+    except OSError:
+        return []
+
+
 def files(folder: Path, slot: int) -> list[Path]:
-    base = gen.slot_root(folder, slot) / "Logs" / "Family History"
+    """The slot's Family History files, oldest first (Family History 1.txt, 2.txt ... up to the first number missing),
+    never one reached through a link (links): a link on the way to the folder leaves every file out, and a file that
+    is one is left out, so no tool reads it or edits it."""
+    base = history_folder(folder, slot)
+    if link_to(folder, base) is not None:
+        return []
     out, k = [], 1
-    while lp.long_path(base / f"Family History {k}.txt").is_file():
-        out.append(base / f"Family History {k}.txt")
+    while True:
+        path = base / f"Family History {k}.txt"
+        if not lp.is_link(path):
+            if not lp.long_path(path).is_file():
+                return out
+            out.append(path)
         k += 1
-    return out
+
+
+def every_file(folder: Path, slot: int) -> list[Path]:
+    """Every Family History file of the slot, numbers missing or not, by name; never one reached through a link
+    (links), as files."""
+    base = history_folder(folder, slot)
+    if link_to(folder, base) is not None:
+        return []
+    try:
+        return sorted(p for p in lp.iterdir(base)
+                      if HISTORY_FILE.match(p.name) and not lp.is_link(p) and lp.long_path(p).is_file())
+    except OSError:
+        return []
+
+
+def appendable(folder: Path, slot: int) -> list[Path]:
+    """files, for a tool that adds a record at the end of the newest file, numbered after every earlier one: none (no
+    record is added) when the log has a link on its way (links), so a record is never written through one, never goes
+    into an older file in place of the newest, and is never numbered without the records behind the link."""
+    return [] if links(folder, slot) else files(folder, slot)
 
 
 def _years(text: str | None) -> int | None:

@@ -206,6 +206,47 @@ def test_the_precheck_refuses_before_anything_is_sent():
     assert vt.check_path("translations/fr.tsv") is None and vt.check_path("translations/pt-BR-ann-2.tsv") is None
 
 
+@pytest.mark.parametrize("bad", ["translations/fr.tsv\n", "translations/fr.tsv\r\n", "translations/con.tsv",
+                                 "translations/CON.tsv", "translations/nul.tsv", "translations/aux.tsv",
+                                 "translations/prn.tsv", "translations/com1.tsv", "translations/LPT9.tsv",
+                                 "translations/con.fr.tsv", "translations/Nul.x.tsv"])
+def test_a_trailing_newline_or_a_windows_device_name_is_refused(bad):
+    assert vt.check_path(bad), repr(bad)
+
+
+def test_device_names_follow_windows_own_rule():
+    """os.path.isreserved's rule (Python 3.13+ on Windows), written out so Linux CI applies it too: the part before
+    the first dot, without trailing spaces, is a device name; "aux-x.tsv" or "com0.tsv" is not one."""
+    names = ["con.tsv", "CON", "con .tsv", "nul", "aux.x.tsv", "prn.tsv", "com1.tsv", "LPT9.tsv", "com¹.tsv",
+             "conin$.tsv", "CONOUT$", "x.", "x ", "a*b.tsv", "a\x01.tsv", "aux-x.tsv", "com0.tsv", "lpt10.tsv",
+             "fr.tsv", "console.tsv", "nuller.tsv", "pt-BR-ann-2.tsv", ".", ".."]
+    ntpath = pytest.importorskip("ntpath")
+    if hasattr(ntpath, "isreserved"):
+        for name in names:
+            assert vt.reserved_name(name) == ntpath.isreserved(name), name
+    assert [n for n in names if vt.reserved_name(n)] == names[:15]
+    assert vt.check_path("translations/aux-x.tsv") is None and vt.check_path("translations/com0.tsv") is None
+
+
+def test_a_lookup_asks_only_for_the_hash_and_never_uploads():
+    """The record's check of a file it already lists clean: GET /files/{sha256}, nothing sent. A file VirusTotal does
+    not know, or flags, or any error, is not a pass."""
+    fake = FakeVT({("GET", f"/files/{SHA}"): [known(results(A="harmless", B="undetected"))]})
+    verdict = scanner(fake)[0].lookup("translations/fr.tsv", SHA)
+    assert verdict.clean and verdict.sha256 == SHA
+    assert [(m, p, b) for m, p, _h, b in fake.requests] == [("GET", f"/files/{SHA}", None)]
+    fake = FakeVT({("GET", f"/files/{SHA}"): [known(results(A="harmless", Bad="malicious"))]})
+    assert scanner(fake)[0].lookup("translations/fr.tsv", SHA).status == "flagged"
+    for status in (404, 401, 500):
+        fake = FakeVT({("GET", f"/files/{SHA}"): [(status, {"error": {}})]})
+        verdict = scanner(fake)[0].lookup("translations/fr.tsv", SHA)
+        assert verdict.status == "not scanned" and [m for m, *_r in fake.requests] == ["GET"], status
+    fake = FakeVT({})
+    assert vt.Scanner(None, http=fake).lookup("translations/fr.tsv", SHA).detail == vt.MISSING_KEY
+    assert scanner(fake)[0].lookup("translations/fr.tsv", "../x").status == "not scanned"
+    assert fake.requests == []
+
+
 def test_the_key_never_appears_in_a_report_or_the_output(monkeypatch, capsys, tmp_path):
     fake = FakeVT({("GET", "*"): [known(results(A="malicious"))]})
     clock = Clock()
