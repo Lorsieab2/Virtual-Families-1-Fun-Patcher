@@ -145,9 +145,11 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_unicode_font.py": ("SECTION", "FONT_FOLDER", "DEFAULT_FACE", "SAMPLE", "FONT_FILES"),
     # codes, folder and file names, and the English kept for the logs and records
     "vf1_log_tools.py": ("VERDICTS", "STATISTICS_HEADER", "NAME_LABELS", "BACKFILLED", "DEATH_NOTE", "REPAIRED",
-                         "ROLES", "LOGS", "LOST_KIND", "LOST_WHAT", "LOST_NOTE"),
+                         "ROLES", "LOGS", "LOST_KIND", "LOST_WHAT", "LOST_NOTE",
+                         "LOST_NOTE_ANSWERED"),
     "vf1_save_backup.py": ("BACKUPS_FOLDER", "BACKUP_PREFIX", "GAME_NAME", "PATCHER_SAVE_FOLDER", "IN_PROGRESS",
-                           "INCOMPLETE", "BEFORE_RESTORE", "BEFORE_RENAME", "BEFORE_SPEED_CHANGE", "BEFORE_COPY", "BEFORE_MOVE", "BEFORE_LAST_NAMES",
+                           "INCOMPLETE", "BEFORE_RESTORE", "BEFORE_RENAME", "BEFORE_SPEED_CHANGE", "BEFORE_COPY",
+                           "BEFORE_MOVE", "BEFORE_LAST_NAMES",
                            "BEFORE_SKIN_TONES", "BEFORE_REPAIR", "DELETING", "ENGINE_LOG", "PATCHER_SLOT_ROOT",
                            "SHARED", "RESTORED", "LONG_PATHS", "LONG_PATHS_INDEX"),
     "vf1_copy_slot.py": ("NOT_COPIED", "REGENERATED", "REPLACED", "LOGS_ROOT", "EVENT_MAIL", "LAST_NAMES",
