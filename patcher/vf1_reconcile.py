@@ -300,15 +300,22 @@ def _tree(save, book: vf1_names.Book, slot: int) -> list[Seen]:
     return out
 
 
-def _history_files(folder: Path, slot: int) -> tuple[list[Path], list[Path]]:
-    """(the numbered Family History files the log is read from, those after a gap in the numbers, never read)."""
+def _history_files(folder: Path, slot: int) -> tuple[list[Path], list[Path], int]:
+    """(the numbered Family History files the log is read from, those after a gap in the numbers, never read, and the
+    first number missing). A file that is a link is left out of the log (history.files) but is no gap: the files after
+    it are still read, so the gap is the first number with neither a file nor a link."""
     read = history.files(folder, slot)
+    base = history.history_folder(folder, slot)
+    missing = 1
+    while lp.is_link(base / f"Family History {missing}.txt") or lp.long_path(
+            base / f"Family History {missing}.txt").is_file():
+        missing += 1
     stranded = []
     for p in history.every_file(folder, slot):         # never through a link, as history.files
         m = re.fullmatch(r"Family History (\d+)\.txt", p.name)
-        if m and int(m.group(1)) > len(read) + 1:
+        if m and int(m.group(1)) > missing and p not in read:
             stranded.append(p)
-    return read, sorted(stranded, key=lambda p: int(re.search(r"\d+", p.name).group(0)))
+    return read, sorted(stranded, key=lambda p: int(re.search(r"\d+", p.name).group(0))), missing
 
 
 # ---------------------------------------------------------------------------
@@ -381,7 +388,7 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
     sources: list[Words] = []
 
     # The log: the family's part, its departures and the moment it began.
-    read_files, stranded = _history_files(folder, slot)
+    read_files, stranded, missing = _history_files(folder, slot)
     h = history.read(folder, slot) if read_files else None
     part = family_part(h.entries) if h is not None else []
     departures = [d for e in part for d in departed(e)]
@@ -395,7 +402,7 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
         sources.append(lambda tr: tr("reconcile.source_no_log", "the Family History log: none (the Family History Log "
                                      "patch was off, or the family has not been played with it)"))
     for p in stranded:
-        b.ask("file", f"missing|{p.name}", lambda tr, p=p, n=len(read_files) + 1: tr(
+        b.ask("file", f"missing|{p.name}", lambda tr, p=p, n=missing: tr(
             "reconcile.history_gap", "{file} is there but Family History {missing}.txt is not, so {file} and the files "
             "after it are never read: what they hold is lost to every reader.", file=p.name, missing=n),
             [lambda tr: tr("reconcile.keep_removed", "Keep as is (I removed it)")])

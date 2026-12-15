@@ -196,6 +196,29 @@ def test_the_tree_maker_never_saves_or_deletes_the_tree_through_a_link(folder, t
     assert snapshot(tmp_path / "Outside") == outside
 
 
+def test_the_tree_maker_makes_no_folder_through_a_link_higher_up(folder, tmp_path, junction,  # noqa: F811
+                                                                 monkeypatch):
+    """A link above the tree's folder (the save's Data folder), the tree's folder not made yet: Save and Delete
+    refuse before any folder is made, so nothing appears in the place the link names."""
+    import vf1_family_tree_window as ftw
+    data = tm.tree_file(folder, 1).parent.parent
+    shutil.rmtree(data)                                # no tree yet (the fixture's own folder: no link in it)
+    move_out(data, tmp_path / "Outside", junction)
+    before = sorted(p.relative_to(tmp_path / "Outside").as_posix() for p in (tmp_path / "Outside").rglob("*"))
+    assert before == ["sentinel.txt"]
+    shown: list[str] = []
+    monkeypatch.setattr(ftw.messagebox, "showerror", lambda title, text, **kw: shown.append(text))
+    me = types.SimpleNamespace(folder=folder, slot=1, game=1, _sure=lambda question: True)
+    me._trees_folder = lambda: ftw.TreeEditor._trees_folder(me)
+    me._tree_file = lambda: ftw.TreeEditor._tree_file(me)
+    me._link_refused = lambda paths: ftw.TreeEditor._link_refused(me, paths)
+    assert ftw.TreeEditor._save_tree(me) is False
+    ftw.TreeEditor._delete_tree(me)
+    assert len(shown) == 2 and all(LINKED in text for text in shown), shown
+    after = sorted(p.relative_to(tmp_path / "Outside").as_posix() for p in (tmp_path / "Outside").rglob("*"))
+    assert after == before, "no folder made through the link"
+
+
 # ------------------------------------------------------------------ skipped with a word
 
 
