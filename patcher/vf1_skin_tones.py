@@ -630,6 +630,9 @@ def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
     if not changes:
         raise SkinToneError("Nothing to change: every family member already has the tone chosen.")
     expected = read(new_bytes)
+    link = lp.link_in_the_way(folder, [family.path])
+    if link is not None:
+        raise SkinToneError(save_backup.link_refusal(link))
     try:
         backup = save_backup.copy_save_folder(folder, when, suffix=save_backup.BEFORE_SKIN_TONES)
     except save_backup.BackupError as exc:

@@ -1633,15 +1633,19 @@ def refuse_looping_links(source_folder: Path, output_folder: Path | None = None)
     one to the modded output folder (``output_folder``), a folder holding it or one inside it, whose copy would read
     what it writes, nor through one to a place that is not there, whose files would be missing from the copy.  The
     links are found without following any (vf1_long_paths.walk), and each linked folder is checked the same way
-    before it is counted on, so this check cannot loop itself.  Returns each link the copy goes through, with the
-    place it points to, for the Run Log."""
+    before it is counted on, so this check cannot loop itself.  The game folder's own .vf1_patch_backups is never
+    copied, so nothing in it (nor the folder itself, if it is a link) is checked or followed.  Returns each link the
+    copy goes through, with the place it points to, for the Run Log."""
     output = None if output_folder is None else _real_folder(Path(output_folder))
     followed: list[tuple[Path, Path]] = []
 
-    def check(folder: Path, inside: list[str]) -> None:
+    def check(folder: Path, inside: list[str], top: bool = False) -> None:
         found: list[Path] = []
-        for _here, _folders, _files in lp.walk(folder, found):
-            pass
+        for here, folders, _files in lp.walk(folder, found):
+            if top and here == folder:
+                folders[:] = [name for name in folders if name != DEFAULT_BACKUP_ROOT]
+        if top:                                 # the backups are never copied (vanilla_rel_files): never looked at
+            found = [link for link in found if link != folder / DEFAULT_BACKUP_ROOT]
         for link in sorted(found, key=lambda path: str(path).casefold()):
             target = _real_path(link)
             real = _real_folder(link)
@@ -1668,16 +1672,20 @@ def refuse_looping_links(source_folder: Path, output_folder: Path | None = None)
             followed.append((lp.plain_path(link), target))
             check(target, inside + [real])
 
-    check(Path(source_folder), [_real_folder(Path(source_folder))])
+    check(Path(source_folder), [_real_folder(Path(source_folder))], top=True)
     return followed
 
 
 def game_folder_entries(source_folder: Path) -> list[Path]:
     """Every folder and file under the game folder (``source_folder``, a long path), THROUGH its links: a linked
     folder's files are listed as the game folder's own, under the link's name, and a link to a file as the file.
-    refuse_looping_links must have passed first, so none of them loops."""
+    refuse_looping_links must have passed first, so none of them loops.  The game folder's own .vf1_patch_backups is
+    never copied, so it is not entered (nor any link in it followed)."""
     found: list[Path] = []
     for here, folders, files in os.walk(source_folder, followlinks=True):
+        if Path(here) == Path(source_folder):
+            folders[:] = [name for name in folders if name != DEFAULT_BACKUP_ROOT]
+            files = [name for name in files if name != DEFAULT_BACKUP_ROOT]
         found.extend(Path(here) / name for name in folders + files)
     return found
 
@@ -2551,6 +2559,17 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  game ran, and only if Repair Saves & Logs can put something right it asks Repair or Not now. Repair does",
         "  what Repair Saves & Logs does (the backup first); Not now writes nothing. Unticked: Automatic=0, and",
         "  nothing is started. Nothing is sent anywhere.",
+        "",
+        "Write Family Roster (Tools tab and the Family Tree Maker's Tools menu, only when you use it)",
+        "--------------------------------------------------------------------------------------------",
+        "- Writes one text file listing the family members living at home in one save (only the living, as the",
+        "  Virtual Villagers Fun Patcher's Village Population roster; the dead, those who left home or the house and",
+        "  babies not yet born stay in the logs and on the family tree):",
+        "  Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster\\Family Roster.txt,",
+        "  256 people a file (Family Roster 2.txt and so on; higher-numbered files a larger family left are deleted).",
+        "- Reads the save, the Names, Skin Tones and Revive files and the Family History log, and writes nothing else.",
+        "- Each file goes to a .tmp file first and is moved over the old one, so a failed write leaves the old roster",
+        "  as it was. Each write is a Run Log line. Nothing is sent anywhere.",
         "",
         "Copy Player Slot (Tools tab, only when you use it)",
         "--------------------------------------------------",

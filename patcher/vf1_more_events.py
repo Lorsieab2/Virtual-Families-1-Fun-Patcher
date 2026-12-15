@@ -103,8 +103,15 @@ NEEDS = {
     # Happen skips these, as it skips the ages):
     "their child 5+": 7,   # a child of the person's own (5 or more, under 19) at home: "a card your child made you"
     "a job": 8,            # the person has a career: "at work", "your manager"
-    "a spouse at home": 9,  # the person is married and the spouse is at home: "It's an anniversary!"
+    "a spouse at home": 9,  # the person and their spouse (any generation's couple) at home: "It's an anniversary!"
+    # Who the event is about (Every Random Event Can Happen and Pick an Event's override never skip these: a couple's
+    # or a single adult's event never happens to someone it is not true of):
+    "single": 10,          # an adult (19+) with no current spouse: never someone who is married
+    "a same-sex spouse at home": 11,  # married, the spouse at home, and both recorded sexes the same (not the look)
 }
+# The needs that may name the spouse: an event with (Spouse) needs one of them (and Every Random Event Can Happen
+# then never skips it, so {spouse} always has someone to name).
+SPOUSE_NEEDS = ("a spouse at home", "a same-sex spouse at home")
 # An event whose choice or outcome takes money is offered only when the family can pay the dearest of them, as a
 # trip is (money_needed; the native MeCost). Every Random Event Can Happen never skips the price.
 WEATHER_NEEDS = {4, 5, 6}
@@ -1527,9 +1534,10 @@ def describe_mixer(m: Mixer) -> str:
             f"for the person, money +${WORK_MONEY[0]} to +${WORK_MONEY[1]}; “got a raise” also promotes the person "
             f"(someone with a career) 1 time in {PROMOTE_ONE_IN}")
 
-# The draft's names, in the game's own {name} form (custom_events.inc CeWithName fills them).
+# The draft's names, in the game's own {name} form (custom_events.inc CeWithName fills them). (Spouse) is the person's
+# spouse at home, by the whole name as {name} (more_events.inc MeSpouseName); only in an event that needs one.
 PLACEHOLDERS = {
-    "(Name)": "{name}", "(Family)": "{family}",
+    "(Name)": "{name}", "(Family)": "{family}", "(Spouse)": "{spouse}",
     "(he/she)": "{he}", "(He/She)": "{He}", "(his/her)": "{his}", "(His/Her)": "{His}",
     "(him/her)": "{him}", "(Him/Her)": "{Him}", "(himself/herself)": "{himself}",
 }
@@ -1541,9 +1549,64 @@ def with_placeholders(text: str) -> str:
     return text
 
 
+def _event_words(ev: ce.CustomEvent) -> list[str]:
+    return [ev.title] + [w for page in ev.pages for w in [page.text] + [c.label for c in page.choices]
+                         + [o.result for c in page.choices for o in c.outcomes]]
+
+
+def uses_spouse(ev: ce.CustomEvent) -> bool:
+    """The event names the person's spouse ((Spouse) / {spouse}) somewhere in its words."""
+    return any("(Spouse)" in w or "{spouse}" in w for w in _event_words(ev))
+
+
+def spouse_problem(ev: ce.CustomEvent) -> str:
+    """Why an event that names the spouse could not be cast ("" when it can): it needs a spouse at home."""
+    if ev.more is not None and uses_spouse(ev) and not set(ev.more.needs) & set(SPOUSE_NEEDS):
+        return "(Spouse) needs Needs: a spouse at home or Needs: a same-sex spouse at home"
+    return ""
+
+
+def check_spouse_needs(ev: ce.CustomEvent) -> None:
+    assert not spouse_problem(ev), (ev.title, spouse_problem(ev))
+
+
+def title_problem(ev: ce.CustomEvent) -> str:
+    """Why the title can not be used ("" when it can): a title is shown as it is written, so a name in it would show
+    as "(Spouse)"."""
+    for draft, token in PLACEHOLDERS.items():
+        if draft in ev.title or token in ev.title:
+            used = draft if draft in ev.title else token
+            return f"Event: the title is shown as written, so it can't hold {used}; put names in the text"
+    return ""
+
+
+def needs_problem(ev: ce.CustomEvent) -> str:
+    """Why the needs can never all hold ("" when they can): "single" with a spouse at home."""
+    needs = ev.more.needs if ev.more is not None else ()
+    for other in SPOUSE_NEEDS:
+        if "single" in needs and other in needs:
+            return f"Needs: single can't go with Needs: {other} (nobody is both)"
+    return ""
+
+
+def checked(events: list[ce.CustomEvent]) -> list[ce.CustomEvent]:
+    """The parsed events, each with the More Events rules the parser does not know (title_problem, needs_problem,
+    spouse_problem) added."""
+    for ev in events:
+        for why in (title_problem(ev), needs_problem(ev), spouse_problem(ev)):
+            if why:
+                ev.problems.append(why)
+    return events
+
+
+def mixer_problems() -> list[str]:
+    """The mixers' lines that name the spouse: a mixer has no needs, so (Spouse) in one could name nobody."""
+    return [line for line in mixer_lines() if "(Spouse)" in line or "{spouse}" in line]
+
+
 def all_events() -> list[ce.CustomEvent]:
     """Every event of the list (both games), parsed and checked by the Custom Events parser."""
-    return ce.parse(EVENTS_TEXT, "More Events", more=MoreSyntax)
+    return checked(ce.parse(EVENTS_TEXT, "More Events", more=MoreSyntax))
 
 
 def events_for(game: str = GAME) -> list[ce.CustomEvent]:
@@ -1589,7 +1652,8 @@ def describe(ev: ce.CustomEvent, game: str = GAME) -> str:
     needs = {"tv": "a TV in the house", "night": "night", "two people": "two or more at home",
              "rain or storm": "rain or a storm", "snow": "snow", "normal or sunny": "Normal or Sunny weather",
              "their child 5+": "a child of theirs of 5 or more at home", "a job": "a job",
-             "a spouse at home": "their spouse at home"}
+             "a spouse at home": "their spouse at home", "single": "no spouse (an adult)",
+             "a same-sex spouse at home": "their same-sex spouse at home"}
     parts = [f"for {who}"] + [f"needs {needs[n]}" for n in needs_for(ev, game)]
     if money_needed(ev):
         parts.append(f"needs ${money_needed(ev)} to pay for it")
@@ -1641,14 +1705,15 @@ def native_table(game: str = GAME) -> str:
     lines = [
         "// more_events_data.inc -- WRITTEN BY tools/gen_more_events.py FROM patcher/vf1_more_events.py: do not edit.",
         "// More Events' events, as Custom Events' own structures (custom_events.inc). Every text is marked (TR_N) for",
-        "// the patch-strings list and translated where it is shown. Placeholders: {name} {family} and the pronouns",
-        "// these events use (gMeWords, at the end).",
+        "// the patch-strings list and translated where it is shown. Placeholders: {name} {family} {spouse} and the",
+        "// pronouns these events use (gMeWords, at the end).",
         f"enum {{ ME_COUNT = {len(events)}, ME_REPLACE_DEFAULT = {REPLACE_PERCENT_DEFAULT} }};",
     ]
     infos = []
     for e_i, ev in enumerate(events):
         assert ev.ok, (ev.title, ev.problems)
         assert len(ev.pages) == 1, ev.title
+        check_spouse_needs(ev)
         page = ev.pages[0]
         for c_i, c in enumerate(page.choices):
             for o_i, o in enumerate(c.outcomes):
@@ -1714,6 +1779,7 @@ def mixer_table(game: str = GAME) -> list[str]:
     """More Events 2's mixers (Part B) as more_events.inc's MxInfo / MxLine / MxPlace tables."""
     mixers = mixers_for(game)
     assert [m.id for m in mixers] == ["M01", "M02", "M03"], mixers   # more_events.inc MX_TRIP, MX_MILESTONE, MX_NEWS
+    assert not mixer_problems(), ("(Spouse) in a mixer line", mixer_problems())
     lines = [
         "// ---- More Events 2's mixers (the draft's Part B): each one's text is put together from these pools.",
         f"enum {{ MX_COUNT = {len(mixers)}, MX_TRIP = 0, MX_MILESTONE = 1, MX_NEWS = 2, "
