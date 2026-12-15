@@ -384,7 +384,8 @@ def rekey_children_sidecar(data: bytes, saves) -> bytes | None:
 
 
 def children_rekeys(folder: Path, slot: int, saves, prefix: str = vf1_save.SAVE_PREFIX,
-                    places: dict[Path, Path] | None = None) -> list[tuple[Path, bytes, bytes]]:
+                    places: dict[Path, Path] | None = None,
+                    live: Path | None = None) -> list[tuple[Path, bytes, bytes]]:
     """(path, bytes now, re-matched bytes) for each of ``slot``'s Children, Revive, Skin Tones, Event Mail and Time
     Skip files (save numbers N, N+20, N+40: vf1kids, vf1revive and vf1skin also read the N+20 file for save N) that
     described one of
@@ -394,12 +395,13 @@ def children_rekeys(folder: Path, slot: int, saves, prefix: str = vf1_save.SAVE_
     where a file is when it is not at its own place in ``folder`` (a backup's long file kept under a short name in
     its Long Paths folder, vf1_save_backup.backup_contents). A file in both places is re-matched only where the
     router reads it (vf1_save_layout.place): re-matching the other copy too would write it last, and the router would
-    then read that stale one."""
+    then read that stale one. ``live``: for a backup, the save folder it belongs to, whose length rule chooses the copy
+    the DLLs read there (vf1_save_layout.place)."""
     saves = list(saves)
     out: list[tuple[Path, bytes, bytes]] = []
     for kind in (CHILDREN_KIND, REVIVE_KIND, SKIN_KIND, EVENT_MAIL_KIND, TIME_SKIP_KIND):
         for number in (slot, slot + 20, slot + 40):
-            for path in [layout.place(folder, kind, f"{prefix}{number}.ldw.dat", places)]:
+            for path in [layout.place(folder, kind, f"{prefix}{number}.ldw.dat", places, live)]:
                 try:
                     data = lp.long_path(path).read_bytes()
                 except OSError:

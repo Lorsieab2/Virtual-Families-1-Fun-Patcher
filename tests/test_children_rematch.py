@@ -9,6 +9,7 @@ Every test works on a save folder built in tmp_path from the real-save fixtures,
 save, game or process is touched.
 """
 import json
+import os
 import struct
 from datetime import datetime
 from pathlib import Path
@@ -215,6 +216,29 @@ def test_the_backups_children_file_matches_its_paused_copy(folder):
     # The backup's own check of every copied file still holds.
     for copied in result.files:
         assert sb._hash_file(at(backup, copied.relative)) == (copied.size, copied.sha256)
+
+
+def test_a_backup_rematches_the_copy_a_too_long_save_folder_reads(folder, monkeypatch):
+    """Codex on #314 (vf1_save_layout.py:240): both places hold slot 1's Children file and the save's own copy was
+    written last, but the save's own place is too long for MAX_PATH, so the DLLs read the older copy. The backup
+    re-matches that one to its paused save, so a restore keeps every child."""
+    own = layout.per_save_place(folder / CHILDREN / "Virtual Families1.ldw.dat")
+    own.parent.mkdir(parents=True)
+    own.write_bytes(sidecar((folder / "Virtual Families1.ldw").read_bytes()))
+    older = folder / CHILDREN / "Virtual Families1.ldw.dat"
+    os.utime(older, ns=(1_000_000_000_000_000_000,) * 2)
+    os.utime(own, ns=(2_000_000_000_000_000_000,) * 2)                  # the unused copy written last
+    monkeypatch.setattr(layout, "_fits", lambda path: layout.SAVES.casefold() not in str(path).casefold())
+    assert layout.route(older) == older                                      # the live folder reads the older copy
+    backup = sb.back_up_save_folder(folder, processes=Processes(), now=NOW).backup_folder
+    assert matches(backup, 1)                                                # the copy the DLLs will read
+    live = folder / "Virtual Families1.ldw"
+    newer = live.read_bytes()[:-2] + b"\x01\x02"
+    live.write_bytes(newer)
+    older.write_bytes(sidecar(newer))
+    sb.restore_backup(folder, backup, None, processes=Processes(), now=datetime(2026, 10, 31, 11, 0, 0))
+    assert layout.route(older) == older
+    assert matches(folder, 1) and simulated_load(folder, 1) == EVERYONE
 
 
 def test_a_backup_leaves_a_children_file_that_did_not_match(folder):
