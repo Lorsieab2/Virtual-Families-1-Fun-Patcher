@@ -23,8 +23,9 @@ REFUSES to run -- nothing is copied or launched -- unless the redirect is proved
 is found (asked of Windows at run time, never a fixed path) and the scratch folder neither is nor overlaps it; the
 save root is one the companion can use (at most ROOT_LIMIT characters, spelled in the ANSI code page, no LDW folder in
 it); the executable carries this patcher's loader (vf1_patcher.executable_patch_state "current": the WinMain stub);
-vf1fun.dll starts the companion; the companion is there (or --companion gives the built one).  The choice file is read
-back after it is written.
+vf1fun.dll starts the companion; the companion is there (or --companion gives the built one); nothing in a reused
+scratch folder is a link, a junction or a hard-linked file (the copy, which merges into it, would write through it).
+The choice file is read back after it is written.
 
 WATCHED while it runs, and stopped at once: when the companion is not loaded in the game's process within
 --proof-seconds; when the companion's log changes in any way, longer, shorter or gone (it writes its log only when
@@ -58,6 +59,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "patcher"))
 import vf1_patcher  # noqa: E402
+import vf1_long_paths as lp  # noqa: E402
 import vf1_save_folder as sf  # noqa: E402
 
 MARKER = "VF1 Live Check.json"
@@ -167,6 +169,27 @@ def _check_scratch(scratch: Path) -> None:
             raise LiveCheckRefused(f"{scratch} holds files this harness did not make: pick a new or empty folder.")
 
 
+def _check_no_links(scratch: Path) -> None:
+    """Nothing in a reused scratch folder leads out of it, or LiveCheckRefused.  The copy merges into the folder of
+    the earlier run (copytree follows a link or junction already there and writes into an existing file), and the game
+    writes there too: a link or junction (vf1_long_paths.is_link) would carry those writes to the place it names, the
+    real Documents among them, and a hard-linked file would carry them into its other name.  Only read."""
+    for top, dirs, files in os.walk(scratch, followlinks=False):
+        for name in dirs + files:
+            path = Path(top, name)
+            if lp.is_link(path):
+                raise LiveCheckRefused(f"{path} is a link (a junction or a symbolic link) to another place: the copy "
+                                       f"would write through it. Pick a new or empty scratch folder.")
+            if name in files:
+                try:
+                    names = os.lstat(path).st_nlink
+                except OSError:
+                    names = 1
+                if names > 1:
+                    raise LiveCheckRefused(f"{path} is a hard link: the copy would write into its other names too. "
+                                           f"Pick a new or empty scratch folder.")
+
+
 def _check_save_root(root: Path) -> Path:
     try:
         root = sf.normalize_root(root)
@@ -262,6 +285,7 @@ def prepare(plan: Plan) -> None:
     scratch folder; LiveCheckRefused when the choice does not read back."""
     plan.scratch.mkdir(parents=True, exist_ok=True)
     _check_scratch(plan.scratch)
+    _check_no_links(plan.scratch)
     _write_marker(plan)
     _guard(plan, plan.game_dir)
     shutil.copytree(plan.source, plan.game_dir, dirs_exist_ok=True)

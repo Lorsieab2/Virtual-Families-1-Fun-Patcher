@@ -235,6 +235,48 @@ def test_a_scratch_folder_from_an_earlier_run_can_be_used_again(setup):
     assert sf.read_choice(plan.exe).root == plan.documents_root
 
 
+def _owner_pictures(docs: Path) -> Path:
+    pictures = docs / "Pictures"
+    pictures.mkdir()
+    (pictures / "a.png").write_bytes(b"the owner's picture")
+    return pictures
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a directory junction is Windows-only")
+@pytest.mark.parametrize("where", ["Game/Images", "Documents/LDW"])
+def test_a_reused_scratch_folder_with_a_junction_inside_is_refused_before_anything_is_written(setup, where):
+    """copytree(dirs_exist_ok=True) follows a junction already in the destination: the copy would land in the place
+    it names (the real Documents here), so a reused scratch folder holding one is refused before anything is written."""
+    import _winapi
+    docs, game, scratch = setup
+    lc.prepare(lc.make_plan(game, scratch, documents=docs))
+    pictures = _owner_pictures(docs)
+    link = scratch.joinpath(*where.split("/"))
+    if link.is_dir():
+        for child in link.iterdir():
+            child.unlink()
+        link.rmdir()
+    link.parent.mkdir(parents=True, exist_ok=True)
+    _winapi.CreateJunction(str(pictures), str(link))
+    with pytest.raises(lc.LiveCheckRefused, match="link"):
+        lc.prepare(lc.make_plan(game, scratch, documents=docs))
+    assert sorted(p.name for p in pictures.iterdir()) == ["a.png"]
+    assert (pictures / "a.png").read_bytes() == b"the owner's picture"
+
+
+def test_a_reused_scratch_folder_with_a_hard_linked_file_inside_is_refused_before_anything_is_written(setup):
+    """Copying onto a file hard-linked to another place writes into that place's file too."""
+    docs, game, scratch = setup
+    lc.prepare(lc.make_plan(game, scratch, documents=docs))
+    pictures = _owner_pictures(docs)
+    copied = scratch / lc.GAME / "Images" / "a.png"
+    copied.unlink()
+    os.link(pictures / "a.png", copied)
+    with pytest.raises(lc.LiveCheckRefused, match="hard link"):
+        lc.prepare(lc.make_plan(game, scratch, documents=docs))
+    assert (pictures / "a.png").read_bytes() == b"the owner's picture"
+
+
 # ---------------------------------------------------------------------------
 # The run: watched, stopped at once when the redirect is not in effect
 # ---------------------------------------------------------------------------

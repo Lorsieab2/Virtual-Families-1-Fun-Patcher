@@ -1113,8 +1113,8 @@ game resolves Documents from the user's shell folders, so the harness could not 
 
 `--plan` prints every path it would write and the launch, and writes nothing. The harness asks Windows where the real
 Documents is at run time and **refuses** (exit 2, nothing copied or launched) when it cannot prove the redirect: no
-Documents found, a scratch folder that is or overlaps Documents or the game folder (or holds files it did not make),
-a save root the companion could not use, an executable without this patcher's WinMain loader, a `vf1fun.dll` that
+Documents found, a scratch folder that is or overlaps Documents or the game folder (or holds files it did not make,
+or, reused, holds a link, a junction or a hard-linked file the copy would write through), a save root the companion could not use, an executable without this patcher's WinMain loader, a `vf1fun.dll` that
 does not start the companion, or no `VF1 Save Folder.dll` (`--companion` copies a built one into the scratch copy).
 While the game runs it **stops it at once** (exit 3) if the companion is not loaded within `--proof-seconds`, if the
 companion's log changes at all (it logs only when it cannot redirect; a log past 256 KiB is emptied first, so a
