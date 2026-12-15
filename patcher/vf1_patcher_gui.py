@@ -5182,15 +5182,24 @@ class VF1PatcherGUI:
             window.destroy()
             self._regrab(parent)
 
+        # The setting as the save keeps it, read again at each Repair: a change kept by an earlier Repair (or elsewhere)
+        # is not reported again.
+        numbering_now = {"on": auto_on}
+
         def keep_auto() -> str | None:
-            """The numbering setting, when it was changed: its line for the report, or None (unchanged or refused)."""
-            if auto_var.get() == auto_on:
+            """The numbering setting, when it was changed: its line for the report and the Run Log (also when it could
+            not be kept: why), or None (unchanged)."""
+            if auto_var.get() == numbering_now["on"]:
                 return None
             try:
-                log_tools.save_number_auto(folder, info.slot, auto_var.get())
+                changed = log_tools.save_number_auto(folder, info.slot, auto_var.get())
             except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
-                messagebox.showerror(title, T("gui.number_auto_not_kept", "The numbering setting was not kept. {error}",
-                                              error=patcher.shown_path(exc)), parent=window)
+                not_kept = T("gui.number_auto_not_kept", "The numbering setting was not kept. {error}",
+                             error=patcher.shown_path(exc))
+                messagebox.showerror(title, not_kept, parent=window)
+                return not_kept
+            numbering_now["on"] = auto_var.get()
+            if not changed:
                 return None
             return (T("gui.number_auto_on", "Number family members who share a name automatically: on.")
                     if auto_var.get() else
@@ -5202,7 +5211,8 @@ class VF1PatcherGUI:
 
         def start() -> None:
             ids = [fix_id for fix_id, var in ticks if var.get()]
-            if not ids and not answering() and auto_var.get() == auto_on:
+            numbering_now["on"] = vf1_number_names.read_auto(folder, info.slot)
+            if not ids and not answering() and auto_var.get() == numbering_now["on"]:
                 messagebox.showinfo(title, T("gui.tick_one_repair_or_answer", "Tick at least one thing to repair, or "
                                              "answer a question."), parent=window)
                 return
@@ -5231,7 +5241,7 @@ class VF1PatcherGUI:
                 self._log_history_links(E("gui.repair_logs", "Repair Saves & Logs"), folder, [info.slot])
                 message.append(report)
                 ran = True
-            elif auto_var.get() != auto_on:
+            elif auto_var.get() != numbering_now["on"]:
                 # Only the setting changed (and perhaps answers): a Repair as the Virtual Villagers patcher's (its
                 # Repair runs whatever is ticked): the save folder backed up first, then the setting kept, and both
                 # reported.

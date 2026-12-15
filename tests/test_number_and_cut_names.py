@@ -580,3 +580,73 @@ def test_the_checklist_holds_the_numbering_while_automatic_and_keeps_the_setting
     assert nn.read_auto(folder, 1) is False and nn.setting_path(folder, 1).read_bytes() == \
         b"VF1 NUMBER NAMES v1\nauto\toff\n"
     assert "Number family members who share a name automatically: off." in app.log_text.get("1.0", "end")
+
+
+# ---------------------------------------------------------------- a link in the way, a setting not kept, read again
+def junction(link, target) -> None:
+    """A directory junction (mklink /J) at ``link`` naming ``target``; skips the test where none can be made."""
+    import subprocess
+    made = subprocess.run(["cmd.exe", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True)
+    if made.returncode != 0:
+        pytest.skip("mklink /J is not available here: " + made.stdout + made.stderr)
+
+
+def test_the_setting_is_never_written_through_a_link(twins, tmp_path):
+    # As every other writer of the save folder: a junction on the way would put the file outside the save.
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    data = nn.setting_path(twins, 1).parent
+    data.parent.mkdir(parents=True)
+    junction(data, elsewhere)
+    with pytest.raises(lt.LogToolError, match="is a link"):
+        lt.save_number_auto(twins, 1, False, processes=Processes())
+    assert list(elsewhere.iterdir()) == [], "nothing written where the link points"
+    fix = next(f for f in lt.check(twins, 1).repairs if f.id == nn.KIND_ID)
+    assert nn.setting_path(twins, 1) not in [c.path for c in fix.changes], "nor by the numbering"
+
+
+def checklist_for(tk_root, tmp_path, monkeypatch, folder):
+    import vf1_patcher_gui as gui
+    monkeypatch.setattr(gui, "local_settings_path", lambda base_dir=None: tmp_path / "local.json")
+    monkeypatch.setattr(gui, "guess_game_dir", lambda: "")
+    monkeypatch.setattr(sb, "documents_folder", lambda: folder.parents[1])
+    monkeypatch.setattr(sb, "WindowsProcesses", Processes)
+    shown = []
+    for name in ("showinfo", "showerror"):
+        monkeypatch.setattr(gui.messagebox, name, lambda *a, _n=name, **k: shown.append((_n, a)))
+    app = gui.VF1PatcherGUI(tk_root)
+    app._open_work_wait = lambda label: None
+    app.repair_saves_and_logs()._vf1_start()
+    checklist = next(w for w in walk(tk_root) if hasattr(w, "_vf1_ticks"))
+    for _fix_id, var in checklist._vf1_ticks:
+        var.set(False)
+    return app, checklist, shown
+
+
+def test_a_setting_not_kept_is_said_in_the_summary_and_the_run_log(tk_root, tmp_path, monkeypatch):
+    history = birth(1, "Cid", "Male", 11, 12) + birth(2, "Cid", "Female", 13, 14)
+    folder = make_folder(tmp_path, family(dee=("Cid", 1, 13, 14)), history)
+    app, checklist, shown = checklist_for(tk_root, tmp_path, monkeypatch, folder)
+    checklist._vf1_number_auto.set(False)
+
+    def refused(*args, **kwargs):
+        raise lt.LogToolError("the disk is full")
+
+    monkeypatch.setattr(lt, "save_number_auto", refused)
+    checklist._vf1_start()
+    not_kept = "The numbering setting was not kept. the disk is full"
+    assert shown[-1][0] == "showinfo" and not_kept in shown[-1][1][1], shown
+    assert not_kept in app.log_text.get("1.0", "end")
+    assert nn.read_auto(folder, 1) is True
+
+
+def test_the_setting_is_read_again_at_each_repair(tk_root, tmp_path, monkeypatch):
+    # The setting kept meanwhile (another Repair, or the Family Tree Maker's): this Repair has no change to report.
+    history = birth(1, "Cid", "Male", 11, 12) + birth(2, "Cid", "Female", 13, 14)
+    folder = make_folder(tmp_path, family(dee=("Cid", 1, 13, 14)), history)
+    app, checklist, shown = checklist_for(tk_root, tmp_path, monkeypatch, folder)
+    checklist._vf1_number_auto.set(False)
+    lt.save_number_auto(folder, 1, False, processes=Processes())
+    checklist._vf1_start()
+    assert not any("automatically: off." in str(args) for _kind, args in shown), shown
+    assert "automatically: off." not in app.log_text.get("1.0", "end")

@@ -1809,6 +1809,11 @@ def save_number_auto(folder: Path, slot: int, on: bool,
     if on == vf1_number_names.read_auto(folder, slot):
         return False
     path = vf1_number_names.setting_path(folder, slot)
+    link = vf1_number_names.link_to(folder, slot)
+    if link is not None:
+        raise LogToolError(T("log_tools.number_auto_link", "{link} is a link (a junction or a symbolic link) to another "
+                             "place, and nothing is ever written through a link, so the setting was not kept.",
+                             link=link))
     if lp.long_path(path).exists() and vf1_number_names.read_lines(folder, slot) is None:
         raise LogToolError(T("log_tools.number_auto_not_ours", "{file} is not this patcher's file, so it was not "
                              "changed.", file=path.name))

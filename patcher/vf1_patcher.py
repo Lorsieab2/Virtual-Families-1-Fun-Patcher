@@ -2462,7 +2462,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Family History log, and the same lines in the patcher's Run Log. Its tick Number family members who share a",
         "  name automatically, when changed, rewrites only the \"auto\" line of that same Number Names file, after the",
         "  backup (made even when that tick is the only change, as every Repair; the numbers it keeps are kept; refused",
-        "  while the game runs; a file that is not the patcher's is never replaced).",
+        "  while the game runs; a file that is not the patcher's, or one behind a link, is never replaced).",
         "- Check logs automatically (the box beside them, on by default; written into the game when it is patched):",
         "  settings.ini [CheckLogs] Automatic=1, with the path of the Python that runs the patcher and of the",
         "  patcher's own folder. When the game starts, vf1logs.dll (the Family History log's DLL) starts",
