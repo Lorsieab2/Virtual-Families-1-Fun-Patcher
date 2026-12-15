@@ -4,6 +4,11 @@
 //                                                        own, path, folder, parent, older, olderFolder, olderParent, link
 //   save_route_harness note <save file> <kind> <ext>    the same, then the writer's log line (vf1_route_note) is
 //                                                        appended to save_route_harness.log beside this program
+//   save_route_harness helper <save file> <kind> <ext> <suffix>
+//                                                        the same, then two more lines: the place of the file's helper
+//                                                        file (its name plus <suffix>: vf1_route_helper) and the link
+//                                                        found on the way to it, or an empty line; then the helper's
+//                                                        writer's log line (vf1_route_note_at) is appended to the log
 //
 // The arguments are the ANSI strings the DLLs build (the game's own paths are ANSI). Exit code 2: the router refused.
 #include "../../native/common/save_route.h"
@@ -11,14 +16,22 @@
 #include <string.h>
 
 int main(int argc, char **argv) {
-    if (argc != 5 || (strcmp(argv[1], "route") != 0 && strcmp(argv[1], "note") != 0)) {
-        fprintf(stderr, "usage: save_route_harness route|note <save file> <kind> <ext>\n");
+    int helper = argc == 6 && strcmp(argv[1], "helper") == 0;
+    if (!helper && (argc != 5 || (strcmp(argv[1], "route") != 0 && strcmp(argv[1], "note") != 0))) {
+        fprintf(stderr, "usage: save_route_harness route|note <save file> <kind> <ext>\n"
+                        "       save_route_harness helper <save file> <kind> <ext> <suffix>\n");
         return 1;
     }
     static Vf1Route r;
+    static char place[VF1_ROUTE_CAP + 32], link[VF1_ROUTE_CAP + 32];
     if (!vf1_route_sidecar(&r, argv[2], argv[3], argv[4])) return 2;
     printf("%d\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n", r.own, r.path, r.folder, r.parent, r.older, r.olderFolder,
            r.olderParent, r.link);
+    if (helper) {
+        if (!vf1_route_helper(&r, argv[5], place, sizeof place, link, sizeof link)) return 2;
+        printf("%s\n%s\n", place, link);
+        vf1_route_note_at(link, place);
+    }
     if (strcmp(argv[1], "note") == 0) vf1_route_note(&r);
     return 0;
 }

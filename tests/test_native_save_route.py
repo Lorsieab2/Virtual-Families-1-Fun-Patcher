@@ -13,8 +13,9 @@ Layers (nothing here starts the game):
   real file system in tmp_path and gives the Python router's answer in every case -- one place, both (the one written
   last, a tie), neither (the save's own kind folder there or not), too long by one, just fitting, a junction at
   "Virtual Families 1 Patcher", Save <S>, its Data or its kind folder, a folder where a file should be, not one save's
-  file, the older copies S + 20 and S + 40, a Names file, a non-ASCII save folder -- and its log line is the Python
-  writer's (vf1_save_layout.log_written), word for word.
+  file, the older copies S + 20 and S + 40, a Names file, a non-ASCII save folder, a helper file (".tmp", ".new")
+  beside its file and one whose own place is a real junction or symbolic link (vf1_route_helper) -- and its log line
+  is the Python writer's (vf1_save_layout.log_written), word for word.
 
 The DLLs themselves run on routed files under emulation in their own test files (test_up_to_28_children,
 test_revive, test_skin_tones, test_outfit_pictures, test_time_skip, test_scrollable_item_slots, test_last_names_dll,
@@ -196,11 +197,11 @@ def harness(tmp_path_factory):
     return exe
 
 
-def ask(exe: Path, save_file: Path, kind: str, ext: str, mode: str = "route") -> dict:
-    r = subprocess.run([str(exe), mode, str(save_file), kind, ext], capture_output=True)
+def ask(exe: Path, save_file: Path, kind: str, ext: str, mode: str = "route", *more: str) -> dict:
+    r = subprocess.run([str(exe), mode, str(save_file), kind, ext, *more], capture_output=True)
     assert r.returncode == 0, (r.returncode, r.stderr)
     lines = r.stdout.decode("mbcs").replace("\r\n", "\n").split("\n")
-    keys = ("own", "path", "folder", "parent", "older", "olderFolder", "olderParent", "link")
+    keys = ("own", "path", "folder", "parent", "older", "olderFolder", "olderParent", "link", "helper", "helperLink")
     return dict(zip(keys, lines))
 
 
@@ -357,6 +358,76 @@ def test_a_writer_logs_the_link_it_found(harness, tmp_path, junction):
     assert line.startswith(f"A link (a junction or a symbolic link) was found at {SAVES}\\Save 1, so ")
     ask(harness, save / "Virtual Families2.ldw", "Children", ".dat", mode="note")   # no link for slot 2: nothing
     assert log.read_bytes()[len(before):].decode("mbcs") == line
+
+
+
+def helper_answer(exe: Path, save: Path, suffix: str, kind: str = "Children", number: int = 1,
+                  ext: str = ".dat") -> tuple[dict, str]:
+    """The native place of save file `number`'s helper file (its name plus `suffix`: vf1_route_helper), checked
+    against the Python router's (route of the helper's older place), and the line its writer logged ("" none)."""
+    log = exe.with_suffix(".log")
+    before = log.read_bytes() if log.exists() else b""
+    answer = ask(exe, save / f"Virtual Families{number}.ldw", kind, ext, "helper", suffix)
+    olders = older(save, kind, number, ext)
+    olders = olders.with_name(olders.name + suffix)
+    assert answer["helper"] == str(layout.route(olders))
+    return answer, (log.read_bytes() if log.exists() else b"")[len(before):].decode("mbcs")
+
+
+@pytest.mark.parametrize("suffix", [".tmp", ".new"])
+@pytest.mark.parametrize("how", ["junction", "symbolic-link"])
+def test_a_helper_file_that_is_a_link_is_never_used(harness, tmp_path, junction, how, suffix):
+    """Python's router checks the helper file's own place too (vf1_save_layout._link_at): the file itself is ordinary
+    and routed to the save's own place, but its helper there (".tmp", ".new") is a link, a REAL junction or symbolic
+    link. The native router gives the helper's older place, never anything through the link, the link it found, and
+    the writer's line is the Python writer's (log_written of the helper's older place), word for word; the file itself
+    still routes to the save's own place, as Python's does."""
+    save = tmp_path / "save"
+    put(own(save, "Children", 1), T3)
+    put(older(save, "Children", 1), T1)
+    helper = own(save, "Children", 1)
+    helper = helper.with_name(helper.name + suffix)
+    if how == "junction":
+        junction(helper, tmp_path / "Outside")
+    else:
+        outside = put(tmp_path / "Outside.dat")
+        try:
+            os.symlink(outside, helper)
+        except OSError as exc:
+            pytest.skip(f"a symbolic link cannot be made here: {exc}")
+        assert lp.is_link(helper)
+    assert agree(harness, save)["own"] == "1"                                  # the file: the save's own place
+    answer, line = helper_answer(harness, save, suffix)
+    olders = older(save, "Children", 1)
+    assert answer["helper"] == str(olders.with_name(olders.name + suffix))
+    assert answer["helperLink"] == str(helper) == str(layout.link_in_the_way(helper))
+    assert line == layout.log_written(olders.with_name(olders.name + suffix)) + "\r\n"
+    assert line.startswith(f"A link (a junction or a symbolic link) was found at {helper.relative_to(save)}, so ")
+    assert layout.log_written(olders) is None                                   # the file's own way has no link
+
+
+@pytest.mark.parametrize("older_ns, own_ns", [(T2, T1), (T1, T2), (None, T1), (T1, None)],
+                         ids=["older-written-last", "own-written-last", "only-own", "only-older"])
+def test_a_helper_file_goes_where_its_file_goes(harness, tmp_path, older_ns, own_ns):
+    """No link: the helper is beside the file, wherever the router puts it, as the Python router says, and no line."""
+    if older_ns is not None:
+        put(older(tmp_path, "Children", 1), older_ns)
+    if own_ns is not None:
+        put(own(tmp_path, "Children", 1), own_ns)
+    answer = agree(harness, tmp_path)
+    found, line = helper_answer(harness, tmp_path, ".tmp")
+    assert found["helper"] == answer["path"] + ".tmp" and found["helperLink"] == "" and line == ""
+
+
+def test_a_link_on_the_files_way_is_the_helpers_too(harness, tmp_path, junction):
+    """A link on the way to the file's own place (here its kind folder) is the one the helper's line names too, as
+    Python's _link_at gives it (the file's first)."""
+    save = tmp_path / "save"
+    link = junction(own(save, "Children", 1).parent, tmp_path / "Outside")
+    found, line = helper_answer(harness, save, ".tmp")
+    olders = older(save, "Children", 1)
+    assert found["helperLink"] == found["link"] == str(link)
+    assert line == layout.log_written(olders.with_name(olders.name + ".tmp")) + "\r\n"
 
 
 def test_a_non_ascii_save_folder(harness, tmp_path):
