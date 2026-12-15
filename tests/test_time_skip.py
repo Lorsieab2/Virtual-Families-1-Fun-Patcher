@@ -173,6 +173,15 @@ extern "C" __declspec(dllexport) void __cdecl T_Logs(int on) {
 extern "C" __declspec(dllexport) void __cdecl T_BeforeLoad() { TimeSkipBeforeLoad(); }
 extern "C" __declspec(dllexport) void __cdecl T_AfterLoad(void *state, int slot) { TimeSkipAfterLoad(state, slot); }
 extern "C" __declspec(dllexport) void __cdecl T_AfterSave(void *state, int slot) { TimeSkipAfterSave(state, slot); }
+extern "C" __declspec(dllexport) void __cdecl T_MailSave(void *state, int slot) {   // one picked e-mail waits
+    gMailOn = true;
+    gMailCount = 1;
+    gMailNatural = false;
+    gMail[0].kind = EV_MAIL_GAME;
+    gMail[0].index = 1;
+    gMail[0].cost = 0;
+    EventMailAfterSave(state, slot);
+}
 extern "C" __declspec(dllexport) int __cdecl T_Charged() { return gTimeSkip.charged; }
 extern "C" __declspec(dllexport) int __cdecl T_InSave() { return gTimeSkip.inSave; }
 extern "C" __declspec(dllexport) int __cdecl T_Click() { return TimeSkipClicked((HWND)0x77) ? 1 : 0; }
@@ -821,6 +830,7 @@ def test_a_time_warp_with_no_skip_is_sold_as_before(emu):
 # ---- the skip survives a quit (VV's story_queue.inc)
 SAVE_PATH = "C:\\Saves\\VF1\\Virtual Families1.ldw"
 SKIP_FILE = "C:\\Saves\\VF1\\Virtual Families 1 Patcher Data\\Time Skip\\Virtual Families1.ldw.dat"
+OWN_DATA = "C:\\Saves\\VF1\\Virtual Families 1 Patcher\\Save 1\\Data"    # the save's own (save_route.h)
 
 
 class Files:
@@ -890,6 +900,19 @@ def fake_state(e):
 def disk(emu):
     files = Files()
     files.install(emu)
+    # the per-save router's questions (native/common/save_route.h) over the same files: a folder made, or one a file
+    # is in, is there
+    from route_seams import RouteSeams
+
+    def kind_of(path):
+        if path in files.disk:
+            return "file"
+        inside = path + "\\"
+        if any(d == path or d.startswith(inside) for d in files.dirs) or any(f.startswith(inside) for f in files.disk):
+            return "dir"
+        return None
+    files.route = RouteSeams(emu, kind_of, lambda code: setattr(files, "error", code),
+                             size=lambda path: len(files.disk[path]))
     files.disk[SAVE_PATH] = b"the save the game wrote" * 10
     emu.state = fake_state(emu)
     return files
@@ -942,6 +965,46 @@ def test_a_saved_skip_goes_on_after_a_quit_with_no_new_charge(emu, disk):
                                                    "from the save at year 4 of 9. It was paid for before the save, so "
                                                    "nothing more is charged.\n"]]
     assert records(emu).index(resumed[0]) == before
+
+
+def test_after_the_move_the_skip_is_kept_in_the_saves_own_folder(emu, disk):
+    """Save 1\\Data\\Time Skip is there (the player's move made it): the file is written there and read back."""
+    disk.dirs.add(OWN_DATA + "\\Time Skip")
+    set_money(emu, 9000)
+    assert start(emu, 9) is None
+    frames(emu, 6)
+    save(emu)
+    own = OWN_DATA + "\\Time Skip\\Virtual Families1.ldw.dat"
+    assert disk.disk[own] == skip_file(disk.disk[SAVE_PATH], 9, 3, 6, 1) and SKIP_FILE not in disk.disk
+    assert not any("Patcher Data" in d for d in disk.dirs)
+    frames(emu, 6)
+    load(emu)
+    assert state(emu) == (1, 6, 3) and emu.call(emu.dll_export("T_Charged")) == 1
+
+
+def test_a_link_on_the_way_keeps_the_skip_in_the_older_place(emu, disk):
+    disk.dirs.add(OWN_DATA + "\\Time Skip")
+    disk.route.link(OWN_DATA)
+    set_money(emu, 9000)
+    assert start(emu, 9) is None
+    frames(emu, 6)
+    save(emu)
+    assert SKIP_FILE in disk.disk and OWN_DATA + "\\Time Skip\\Virtual Families1.ldw.dat" not in disk.disk
+    from route_seams import link_line
+    assert disk.route.notes == [link_line(OWN_DATA, SKIP_FILE)]
+
+
+@pytest.mark.parametrize("moved", [False, True], ids=["older-layout", "saves-own-folder"])
+def test_the_event_mail_file_goes_where_the_router_says(emu, disk, moved):
+    """event_mail.inc asks the same router: the older layout until Save 1\\Data\\Event Mail is there."""
+    if moved:
+        disk.dirs.add(OWN_DATA + "\\Event Mail")
+    emu.call(emu.dll_export("T_MailSave"), (emu.state, 1))
+    older = "C:\\Saves\\VF1\\Virtual Families 1 Patcher Data\\Event Mail\\Virtual Families1.ldw.dat"
+    own = OWN_DATA + "\\Event Mail\\Virtual Families1.ldw.dat"
+    written, other = (own, older) if moved else (older, own)
+    assert disk.disk[written][:8] == b"VF1EMAIL" and other not in disk.disk
+    assert struct.unpack_from("<Q", disk.disk[written], 16)[0] == fnv(disk.disk[SAVE_PATH])
 
 
 def test_a_skip_saved_before_its_first_step_charges_once_then(emu, disk):

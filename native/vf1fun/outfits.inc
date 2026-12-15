@@ -256,18 +256,20 @@ static HANDLE OutfitOpen(const char *path, DWORD *error) {
 
 typedef const char *(__thiscall *SavePathFn)(void *state, int slot);  // theGameState vtable +0xC (MakePath)
 static const unsigned kOutfitPathCap = MAX_PATH + 160;
-// The slot's sidecar, beside its save file: "<save folder>\Virtual Families 1 Patcher Data\Outfits\<save>.dat".
-static bool OutfitPaths(void *state, int slot, char *folder, char *sidecar) {
+// The slot's sidecar where the router (native/common/save_route.h) puts it: the older layout's "<save folder>\Virtual
+// Families 1 Patcher Data\Outfits\<save>.dat" or the save's own "...\Virtual Families 1 Patcher\Save <S>\Data\Outfits\
+// <save>.dat", and its folder. `link` (when given) is the link the router found on the way to the save's own place.
+static bool OutfitPaths(void *state, int slot, char *folder, char *sidecar, char *link = 0) {
     const char *s = ((SavePathFn)(*(void ***)state)[3])(state, slot);
     if (!s) return false;
-    size_t n = strlen(s), cut = n;
+    size_t n = strlen(s);
     if (n == 0 || n + 1 >= MAX_PATH) return false;
-    while (cut > 0 && s[cut - 1] != '\\' && s[cut - 1] != '/') --cut;
-    if (cut == 0 || cut == n) return false;
-    static const char middle[] = "Virtual Families 1 Patcher Data\\Outfits";
-    memcpy(folder, s, cut);
-    memcpy(folder + cut, middle, sizeof middle);
-    return snprintf(sidecar, kOutfitPathCap, "%s\\%s.dat", folder, s + cut) < (int)kOutfitPathCap;
+    static Vf1Route route;
+    if (!vf1_route_sidecar(&route, s, "Outfits", ".dat") || strlen(route.older) >= kOutfitPathCap) return false;
+    memcpy(folder, route.folder, strlen(route.folder) + 1);
+    memcpy(sidecar, route.path, strlen(route.path) + 1);
+    if (link) memcpy(link, route.link, strlen(route.link) + 1);
+    return true;
 }
 
 // True when the damaged file is now beside itself ("<name>.unreadable-N.dat"); it is never deleted.
@@ -310,8 +312,8 @@ static void OutfitsAfterLoad(void *state, int slot) {
 // After theGameState::Save(slot) succeeded: the sidecar describes the tray just saved.
 static void OutfitsAfterSave(void *state, int slot) {
     if (!gOutfitFixOn || slot < 1 || slot > 5 || gOutfitShut[slot]) return;
-    char folder[MAX_PATH + 64], path[kOutfitPathCap], temp[kOutfitPathCap + 8];
-    if (!OutfitPaths(state, slot, folder, path)) return;
+    char folder[MAX_PATH + 64], path[kOutfitPathCap], temp[kOutfitPathCap + 8], link[kOutfitPathCap];
+    if (!OutfitPaths(state, slot, folder, path, link)) return;
     bool any = false;
     for (unsigned k = 0; k < kOutfitPlaces; ++k)
         if (OutfitPicture((int)k, gOutfits[k].item) >= 0) any = true;
@@ -333,6 +335,8 @@ static void OutfitsAfterSave(void *state, int slot) {
     CloseHandle(h);
     if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING))
         DeleteFileA(temp);
+    else
+        vf1_route_note_at(link, path);   // a link on the way to the save's own folder: written at the older place
 }
 
 // theGameState::Init (a new family): the tray is reset (0x497580), so nothing is known.

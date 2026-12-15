@@ -76,27 +76,24 @@ static int CurrentSlot() {
     return (s >= 1 && s <= 5) ? s : 0;
 }
 
-// "<folder>\Virtual Families 1 Patcher Data\Names\<save file>.txt", and the two folders.
+// The router's last answer (NamesPath): the link found on the way to the save's own place, if any.
+static Vf1Route NamesRoute;
+
+// The slot's Names file where the router (native/common/save_route.h) puts it: the older layout's "<folder>\Virtual
+// Families 1 Patcher Data\Names\<save file>.txt" or the save's own "...\Virtual Families 1 Patcher\Save <S>\Data\Names\
+// <save file>.txt", and the two folders above it.
 static bool NamesPath(int slot, char *out, unsigned cap, char *data, char *names) {
     void *gs = *(void **)GameStateInstance;
     if (!gs) return false;
     void **vtable = *(void ***)gs;
     const char *save = ((MakePathFn)vtable[MakePathVSlot / 4])(gs, slot);
     if (!save) return false;
-    unsigned n = Len(save);
-    unsigned cut = n;
-    while (cut > 0 && save[cut - 1] != '\\' && save[cut - 1] != '/') --cut;
-    if (cut == 0 || cut == n) return false;
-    static const char d[] = "Virtual Families 1 Patcher Data", m[] = "\\Names\\";
-    unsigned dl = sizeof d - 1, ml = sizeof m - 1;
-    if (n + dl + ml + 5 >= cap) return false;
-    Copy(out, save, cut);
-    Copy(out + cut, d, dl);
-    Copy(data, out, cut + dl); data[cut + dl] = 0;
-    Copy(out + cut + dl, m, ml);
-    Copy(names, out, cut + dl + ml - 1); names[cut + dl + ml - 1] = 0;
-    Copy(out + cut + dl + ml, save + cut, n - cut);
-    Copy(out + cut + dl + ml + (n - cut), ".txt", 5);
+    if (!vf1_route_sidecar(&NamesRoute, save, "Names", ".txt")) return false;
+    unsigned p = Len(NamesRoute.path);
+    if (Len(NamesRoute.older) + 1 >= cap || p + 1 >= cap) return false;
+    Copy(out, NamesRoute.path, p + 1);
+    Copy(data, NamesRoute.parent, Len(NamesRoute.parent) + 1);
+    Copy(names, NamesRoute.folder, Len(NamesRoute.folder) + 1);
     return true;
 }
 
@@ -287,6 +284,7 @@ static bool WriteBook(int slot) {
         if (!ok) DeleteFileA(temp);
     }
     Free(buf);
+    if (ok) vf1_route_note(&NamesRoute);   // a link on the way to the save's own folder: written at the older place
     if (ok) { ++VF1Text_NamesWritten; Books[slot].dirty = false; } else { ++VF1Text_NamesFailed; RetryStarted = true; RetryAt = GetTickCount(); }
     return ok;
 }

@@ -32,7 +32,7 @@ def test_the_tables_agree():
     assert '{ "Default/Base Game",' in tables and st.DEFAULT_NAME == "Default/Base Game"
     assert "kEntry = 64, kMaxEntries = 400" in cpp and st.ENTRY == 64 and st.MAX_ENTRIES == 400
     assert '"VF1SKIN\\0"' in cpp and st.MAGIC == b"VF1SKIN\x00"
-    assert "Virtual Families 1 Patcher Data\\\\Skin Tones\\\\" in cpp and st.FOLDER == "Skin Tones"
+    assert 'vf1_route_sidecar(&route, save, "Skin Tones", ".dat")' in cpp and st.FOLDER == "Skin Tones"
     # the head rule on RANKS (Default/Base Game 1, Porcelain 2 .. Ebony 11; the owner, 2026-12-04)
     assert st.inherit(3, 5, 50, 1, 0) == 4 and st.inherit(3, 5, 4, 1, 6) == 6 and st.inherit(0, 9, 50, 2, 0) == 10
     assert st.inherit(1, 1, 50, 0, 0) == 15 and st.inherit(10, 10, 99, 2, 0) == 10 and st.inherit(0, 0, 99, 1, 2) == 2
@@ -567,6 +567,42 @@ def test_a_file_another_program_holds_is_left_as_it_is(built):
     w.save_game()
     assert w.status()["lastSave"] == 4 and w.fs.read(path) == before and w.sidecar(21) == backup
     assert not any(".unreadable-" in f for f in w.fs.files)
+
+
+# ----------------------------------------------------------------- one folder per save (native/common/save_route.h)
+def test_after_the_move_the_file_is_kept_in_the_saves_own_folder(built):
+    """Save 1\\Data\\Skin Tones is there: the tones are written there (and the game's rotation takes the file to the
+    Virtual Families21 one there), read back from there, and nothing starts in the older layout."""
+    from skin_scenarios import SKIN_DIR
+    w = family(built)
+    folder = w.own_folder("Skin Tones", 1)
+    assert w.load() == 1
+    tones = {s: w.tone(s) for s in range(4)}
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert not any(f.startswith(w.fs.key(SKIN_DIR)) for f in w.fs.files)
+    mine = w.fs.read(f"{folder}\\Virtual Families1.ldw.dat")
+    assert st.read(mine) is not None and gen.sidecar_key(mine) == (gen.fnv1a64(w.save_bytes()), len(w.save_bytes()))
+    assert st.read(w.fs.read(f"{folder}\\Virtual Families21.ldw.dat")) is not None
+    for s in range(4):
+        w.set_tone(s, 15)
+    assert w.load() == 1 and w.status()["lastLoad"] == 1 and {s: w.tone(s) for s in range(4)} == tones
+
+
+def test_a_link_at_the_saves_own_kind_folder_keeps_the_older_place(built):
+    from skin_scenarios import SKIN_DIR
+    w = family(built)
+    folder = w.own_folder("Skin Tones", 1)
+    seams = w.route_seams()
+    seams.link(folder)
+    w.load()
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.fs.read(f"{SKIN_DIR}\\Virtual Families1.ldw.dat") is not None
+    assert w.fs.read(f"{folder}\\Virtual Families1.ldw.dat") is None
+    from route_seams import link_line
+    # the save's file and its older copy (the game's rotation): each written in the older place, each logged
+    assert seams.notes == [link_line(folder, f"{SKIN_DIR}\\Virtual Families1.ldw.dat"),
+                           link_line(folder, f"{SKIN_DIR}\\Virtual Families21.ldw.dat")]
 
 
 def test_another_familys_file_is_not_used(built):

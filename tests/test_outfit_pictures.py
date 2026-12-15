@@ -35,6 +35,7 @@ SITES = {0x449B58: 0x4973E0, 0x4976D6: 0x497520, 0x4977D4: 0x497520, 0x496FCD: 0
          0x446EEF: 0x496D10}
 SAVE_PATH = "C:\\Saves\\VF1\\Virtual Families1.ldw"
 SIDECAR = "C:\\Saves\\VF1\\Virtual Families 1 Patcher Data\\Outfits\\Virtual Families1.ldw.dat"
+OWN_FOLDER = "C:\\Saves\\VF1\\Virtual Families 1 Patcher\\Save 1\\Data\\Outfits"   # the save's own (save_route.h)
 
 HARNESS = r'''
 #include "@SOURCE@"
@@ -213,6 +214,19 @@ def emu(harness_dll):
                       "FlushInstructionCache": lambda emu: (1, 12)})
     e.files = Files()
     e.files.install(e)
+    # the per-save router's questions (native/common/save_route.h) over the same files: a folder made, or one a file
+    # is in, is there
+    from route_seams import RouteSeams
+
+    def kind_of(path):
+        if path in e.files.disk:
+            return "file"
+        inside = path + "\\"
+        if any(d == path or d.startswith(inside) for d in e.files.dirs) or any(f.startswith(inside) for f in e.files.disk):
+            return "dir"
+        return None
+    e.route = RouteSeams(e, kind_of, lambda code: setattr(e.files, "error", code),
+                         size=lambda path: len(e.files.disk[path]))
     # the game's seams: graphics and sounds only (the tray's place redraw, the item draw, the cursor, the
     # family member's reaction); every other step is the game's own code
     e.draws = []
@@ -485,6 +499,37 @@ def test_no_sidecar_is_made_while_no_outfit_is_known(emu):
     assert SIDECAR not in emu.files.disk
     emu.call(emu.dll_export("T_AfterSave"), (state, 21))      # the game's backup slots are never described
     assert not emu.files.disk
+
+
+def test_after_the_move_the_sidecar_is_kept_in_the_saves_own_folder(emu):
+    """Save 1\\Data\\Outfits is there (the player's move made it): the sidecar is written there and read back from
+    there; the older layout is never made."""
+    emu.files.dirs.add(OWN_FOLDER)
+    emu.call(emu.dll_export("T_Install"))
+    scenario(emu)
+    state = fake_state(emu)
+    emu.call(emu.dll_export("T_AfterSave"), (state, 1))
+    saved = saved_state(emu)
+    own = OWN_FOLDER + "\\Virtual Families1.ldw.dat"
+    assert emu.files.disk[own][:8] == b"VF1OUTFT" and SIDECAR not in emu.files.disk
+    assert not any("Patcher Data" in d for d in emu.files.dirs)
+    redraw(emu, 1, 2)
+    buy(emu, 18)
+    load(emu, state, saved)
+    assert drawn(emu) == {3: 7, 4: 12, 5: 40}
+
+
+def test_a_link_on_the_way_keeps_the_older_place(emu):
+    """A junction at "Virtual Families 1 Patcher": nothing goes through it; the sidecar is written in the older layout
+    and vf1fun's log says so."""
+    emu.files.dirs.add(OWN_FOLDER)
+    emu.route.link("C:\\Saves\\VF1\\Virtual Families 1 Patcher")
+    emu.call(emu.dll_export("T_Install"))
+    scenario(emu)
+    emu.call(emu.dll_export("T_AfterSave"), (fake_state(emu), 1))
+    assert SIDECAR in emu.files.disk and OWN_FOLDER + "\\Virtual Families1.ldw.dat" not in emu.files.disk
+    from route_seams import link_line
+    assert emu.route.notes == [link_line("C:\\Saves\\VF1\\Virtual Families 1 Patcher", SIDECAR)]
 
 
 def test_a_new_family_forgets_the_pictures(emu):

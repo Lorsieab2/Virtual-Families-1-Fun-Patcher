@@ -74,6 +74,7 @@
 #include "skin_spawn.h"
 #include "skin_tables.h"
 #include "vf1skin_sites.h"
+#include "../common/save_route.h"
 
 enum { TONE_NONE = 0, TONE_DEFAULT = 15 };
 
@@ -2699,7 +2700,10 @@ static int HashFile(const char *path, unsigned long long *hash, unsigned *size) 
 
 static const unsigned kSidecarPathCap = MAX_PATH + 64;
 
-static bool SidecarPath(void *state, int slot, char *out, unsigned cap, char *saveOut, char *folder) {
+// The slot's file where the router (native/common/save_route.h) puts it: the older layout's "Virtual Families 1
+// Patcher Data\Skin Tones\<save file>.dat" or the save's own "Virtual Families 1 Patcher\Save <S>\Data\Skin Tones\...",
+// and its folder. `link` (when given) is the link the router found on the way to the save's own place.
+static bool SidecarPath(void *state, int slot, char *out, unsigned cap, char *saveOut, char *folder, char *link = 0) {
     if (!state) return false;
     void **vtable = *(void ***)state;
     const char *save = ((MakePathFn)vtable[SKIN_LDW_PATH_VSLOT / 4])(state, slot);
@@ -2707,20 +2711,13 @@ static bool SidecarPath(void *state, int slot, char *out, unsigned cap, char *sa
     unsigned n = Length(save);
     if (n == 0 || n + 1 >= MAX_PATH) return false;
     if (saveOut) Copy(saveOut, save, n + 1);
-    unsigned cut = n;
-    while (cut > 0 && save[cut - 1] != '\\' && save[cut - 1] != '/') --cut;
-    if (cut == 0 || cut == n) return false;
-    static const char middle[] = "Virtual Families 1 Patcher Data\\Skin Tones\\";
-    unsigned m = sizeof(middle) - 1;
-    if (n + m + 5 >= cap) return false;
-    Copy(out, save, cut);
-    Copy(out + cut, middle, m);
-    if (folder) {
-        Copy(folder, out, cut + m - 1);
-        folder[cut + m - 1] = 0;
-    }
-    Copy(out + cut + m, save + cut, n - cut);
-    Copy(out + cut + m + (n - cut), ".dat", 5);
+    static Vf1Route route;
+    if (!vf1_route_sidecar(&route, save, "Skin Tones", ".dat")) return false;
+    unsigned p = Length(route.path);
+    if (Length(route.older) + 1 >= cap || p + 1 >= cap) return false;
+    Copy(out, route.path, p + 1);
+    if (folder) Copy(folder, route.folder, Length(route.folder) + 1);
+    if (link) Copy(link, route.link, Length(route.link) + 1);
     return true;
 }
 
@@ -2964,9 +2961,9 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
         VF1Skin_Status.lastSave = 4;
         return NextSave(state, slot);
     }
-    char path[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap];
+    char path[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap], link[kSidecarPathCap];
     char backup[kSidecarPathCap], backupSave[MAX_PATH];
-    bool named = SidecarPath(state, slot, path, sizeof(path), save, folder)
+    bool named = SidecarPath(state, slot, path, sizeof(path), save, folder, link)
         && SidecarPath(state, slot + (int)SKIN_SAVE_BACKUP_OFFSET, backup, sizeof(backup), backupSave, 0);
     bool writable = named && RotateSidecars(path, save, backup, backupSave);
     bool saved = NextSave(state, slot);
@@ -2978,6 +2975,7 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
     unsigned size = 0;
     if (HashFile(save, &hash, &size) == FILE_OK && WriteSidecar(path, folder, hash, size)) {
         VF1Skin_Status.lastSave = 1;
+        vf1_route_note_at(link, path);       // a link on the way to the save's own folder: written at the older place
     } else {
         VF1Skin_Status.lastSave = 3;
         Log("slot %u: the skin tones' file could not be written", (unsigned)slot);

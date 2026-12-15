@@ -249,6 +249,47 @@ def test_a_shut_sidecar_is_left_as_it_is(built):
     assert w.fs.read(path) == before
 
 
+# ---------------------------------------------------------------- one folder per save (native/common/save_route.h)
+def test_after_the_move_the_sidecar_is_written_rotated_and_read_in_the_saves_own_folder(built):
+    w = family(built)
+    folder = w.own_folder("Revive", w.slot)
+    w.die(2)
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.sidecar() is None and w.sidecar(w.slot + 20) is None              # nothing in the older layout
+    side = rb.read_sidecar(w.fs.read(f"{folder}\\Virtual Families{w.slot}.ldw.dat"))
+    copy = rb.read_sidecar(w.fs.read(f"{folder}\\Virtual Families{w.slot + 20}.ldw.dat"))
+    assert side is not None and (side.save_hash, side.save_size) == (gen.fnv1a64(w.save_bytes()), len(w.save_bytes()))
+    assert copy is not None and copy.save_hash == gen.fnv1a64(w.save_bytes(w.slot + 20))
+    assert w.forget() == 1 and w.count() == 1 and w.status()["lastLoad"] == 1 and w.name(0) == "Cal"
+
+
+def test_a_sidecar_left_in_the_older_place_is_used_where_it_is(built):
+    w = family(built)
+    w.die(2)
+    w.save_game()
+    folder = w.own_folder("Revive", w.slot)                                     # moved after the save
+    assert w.forget() == 1 and w.count() == 1 and w.status()["lastLoad"] == 1
+    w.save_game()
+    assert w.sidecar() is not None and w.fs.read(f"{folder}\\Virtual Families{w.slot}.ldw.dat") is None
+
+
+def test_a_link_at_the_saves_own_data_folder_keeps_the_older_place(built):
+    w = family(built)
+    folder = w.own_folder("Revive", w.slot)
+    seams = w.route_seams()
+    data = folder.rsplit("\\", 1)[0]
+    seams.link(data)
+    w.die(2)
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    path = f"{rb_save_dir()}\\Virtual Families 1 Patcher Data\\Revive\\Virtual Families{w.slot}.ldw.dat"
+    assert w.sidecar() is not None and w.fs.read(f"{folder}\\Virtual Families{w.slot}.ldw.dat") is None
+    from route_seams import link_line
+    # the save's file and its older copy (the game's rotation): each written in the older place, each logged
+    copy = path.replace(f"Families{w.slot}.", f"Families{w.slot + 20}.")
+    assert seams.notes == [link_line(data, path), link_line(data, copy)]
+    assert seams.note_logs and seams.note_logs[0].endswith(".log")
+
+
 # ---------------------------------------------------------------- reviving
 def test_a_child_comes_back_as_who_they_were_at_the_age_they_died(built):
     w = family(built)

@@ -364,6 +364,22 @@ class HistoryWorld:
             before_install(self)
         self.installed = self.startup() if install else 0
 
+    # ------------------------------------------------------------------ one folder per save
+    def route_seams(self):
+        """The per-save router's questions (native/common/save_route.h) answered by tests/route_seams.py over this
+        world's files, for a test that needs a link or the router's log line (GetFileAttributesExA alone is already
+        answered above). Bound once, after every other import of the world."""
+        if getattr(self, "_route_seams", None) is None:
+            from route_seams import over_history_files
+            self._route_seams = over_history_files(self.e, self.fs)
+        return self._route_seams
+
+    def own_folder(self, kind, slot=1):
+        """Save <slot>'s own Data\\<kind> folder (the router's "save's own" place), made as the player's move makes it."""
+        folder = f"{SAVE_DIR}\\Virtual Families 1 Patcher\\Save {slot}\\Data\\{kind}"
+        self.fs.mkdirs(folder)
+        return folder
+
     # ------------------------------------------------------------------ the executable's code
     def _code(self):
         out = []

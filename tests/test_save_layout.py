@@ -301,17 +301,23 @@ def test_fits_counts_the_ansi_bytes_the_dlls_build(monkeypatch):
 # ---------------------------------------------------------------- the static audit
 
 LITERAL = re.compile(r'L?"((?:[^"\\\n]|\\.)*)"')
+# A native caller of the per-save router (native/common/save_route.h): the kind is its third argument.
+ROUTER_CALL = re.compile(r'vf1_route_sidecar\([^,()]+,[^,()]+,\s*"([A-Za-z][A-Za-z ]*[A-Za-z])"')
 
 
 def native_kinds() -> dict[str, list[str]]:
-    """Every kind folder (and file) a native source names under the patcher's data folder: a string literal that
-    goes on from "Patcher Data\\\\" or, in a source that names that folder, one that is only "\\\\<Kind>[\\\\]" or
-    "\\\\<file>.ini"."""
+    """Every kind folder (and file) a native source names under the patcher's data folder: the kind a source asks
+    the per-save router for (vf1_route_sidecar), a string literal that goes on from "Patcher Data\\\\" or, in a
+    source that names that folder, one that is only "\\\\<Kind>[\\\\]" or "\\\\<file>.ini"."""
     found: dict[str, list[str]] = {}
     for path in sorted((ROOT / "native").rglob("*")):
         if path.suffix.lower() not in (".c", ".cpp", ".h", ".inc") or "harness" in path.name:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
+        for number, line in enumerate(text.splitlines(), 1):
+            if not line.lstrip().startswith(("//", "/*", "*")):
+                for call in ROUTER_CALL.finditer(line.split("//")[0]):
+                    found.setdefault(call.group(1), []).append(f"{path.relative_to(ROOT).as_posix()}:{number}")
         if "Patcher Data" not in text:
             continue
         for number, line in enumerate(text.splitlines(), 1):
