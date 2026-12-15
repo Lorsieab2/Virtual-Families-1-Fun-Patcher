@@ -1,32 +1,49 @@
-"""Check a pull request's translation files (.github/workflows/translations-check.yml).
+"""The pull request check of the public translations/ folder (.github/workflows/translations-check.yml).
 
-    python -I scripts/translation_pr_check.py scan <work folder>
-    python -I scripts/translation_pr_check.py validate <work folder>
+    WORK=<folder> python -I scripts/translation_pr_check.py fetch-pr|shape|validate|result
 
-Runs on pull_request_target with the BASE branch checked out: nothing of the pull request is ever checked out or
-run. The pull request's changed files are listed through GitHub's API, and only the changed translations/ files
-are fetched, through the API, as DATA (at most MAX_BYTES each, never written where anything would run them):
+translations-check.yml runs on the plain pull_request event, with a read-only token and no secrets: GitHub refuses
+pull_request_target on public repositories by default (enforced from 2026-12-02), and that trigger also ran with
+secrets and write access on code anyone can send. GitHub runs a pull_request workflow as the pull request has it,
+so the run checks out the DEFAULT branch and runs only its scripts; the pull request's files are read through the
+GitHub API as DATA. The run cannot comment: it keeps its result as the "translation-check-result" download
+(result.json), and translations-check-comment.yml (workflow_run) comments it with scripts/translation_pr_comment.py,
+which trusts nothing in it. There is no VirusTotal scan here (a pull request's checks get no secrets):
+translations-rescan.yml scans every file after the merge and records only clean ones in translations/manifest.json,
+which Download from GitHub... trusts. This is the Virtual Villagers Fun Patcher's translation check (its #1034).
 
-* scan: every changed file must be a UTF-8 .tsv directly in translations/ (translations/README.md only from the
-  owner and collaborators), then each one goes to VirusTotal (scripts/virustotal_scan.py), failing closed. The
-  file hashes that passed go to the step output "scanned" for the next job; anything flagged, refused or not
-  scanned is commented on the pull request and fails the job, so the validator never runs.
-* validate: each scanned file is fetched again (its SHA-256 must be the scanned one) and checked with the base
-  branch's own validator (patcher/translation_format.py): the format, keys, placeholders and choices, and email
-  addresses (refused, naming the line). The result is commented on the pull request.
+The pull request's number, head commit and author association come from the event file (GITHUB_EVENT_PATH):
 
-A run speaks only for the commit it checked (the event's head, named in the comment): a newer push cancels it
-(the workflow's concurrency), and the pull request's head is asked again after the scan and just before the
-validator's comment. When it moved, nothing is commented and the run fails (HeadMoved); the newer run checks.
+  fetch-pr  the changed files, listed through the API (GITHUB_REPOSITORY, GH_TOKEN). Every path is checked first,
+            and only a translations/<name>.tsv file is fetched: its blob, by SHA, at most MAX_BYTES, into
+            $WORK/files/<n>.bin (never under its own name, which is data too), listed in $WORK/files.json. The pull
+            request's head is read before and after; it must be the event's head both times (HeadMoved: the newer
+            commit's own run checks it).
+  shape     every listed file's accepted shape (check_path and precheck), without VirusTotal: $WORK/shape.md.
+  validate  every fetched file with the default branch's validator (file_problems: patcher/translation_format.py,
+            the format, keys, placeholders and choices, an email address refused naming its line): $WORK/validate.md.
+  result    always last: the steps' outcomes (FETCH, SHAPE, VALIDATE: success, failure, cancelled or skipped) and
+            the reports, as $WORK/result/result.json, the run's "translation-check-result" download.
 
-Everything about the pull request is untrusted: its number and head come from the event file, file names are
-checked against a strict pattern before they are used, and no pull request text ever reaches a shell. The token
-(GH_TOKEN, the workflow's own GITHUB_TOKEN) is only sent to api.github.com.
+shape and validate exit 1 on a refusal, fetch-pr when the files could not be read; 2 means unusable input.
+
+The file rules: a changed file must be a UTF-8 .tsv directly in translations/, at most 2 MB, and not named like a
+Windows device (scripts/virustotal_scan.py check_path and precheck). translations/README.md may be changed, and any
+file removed or renamed (a rename removes its old path), only by the owner and collaborators: the event's
+author_association exactly OWNER, MEMBER or COLLABORATOR, as the Virtual Families 2 check; the guide is never
+downloaded, and a removed file needs no other check. A renamed file's old path must be a translation file too (it is
+pull request text: a bad one is never echoed). A pull request that also changes anything outside translations/ is
+refused: a translation pull request may change only translation files (and translation_pr_comment.py shows no result
+at all for one that does not).
+
+Nothing about the pull request reaches a shell, and nothing fetched is ever run: files are read as bytes and parsed
+as text. The token (GH_TOKEN, the workflow's own read-only token) is only sent to api.github.com.
 """
 
 from __future__ import annotations
 
-import hashlib
+import base64
+import binascii
 import json
 import os
 from pathlib import Path
@@ -42,15 +59,21 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import translation_format as tfmt  # noqa: E402
 import vf1_translation_strings  # noqa: E402,F401 -- registers the lines' printf facts with the validator
-import virustotal_scan as vt  # noqa: E402
+import virustotal_scan as vt  # noqa: E402 -- check_path and precheck only: nothing is scanned here
 
 API = "https://api.github.com"
 MAX_BYTES = vt.MAX_BYTES
+BLOB_LIMIT = 4 * MAX_BYTES                 # a blob's JSON reply: base64 (4/3 of the file) and a few fields
+FOLDER = "translations/"
 README = "translations/README.md"
 TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")
-REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-SHA_RE = re.compile(r"^[0-9a-f]{40}$")
-NAME_RE = re.compile(r"^translations/(?P<code>[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)(?:-[a-z0-9-]+)?\.tsv$")
+REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+SHA_RE = re.compile(r"[0-9a-f]{40}")
+# The whole path (fullmatch: "translations/fr.tsv\n" is not a name).
+NAME_RE = re.compile(r"translations/(?P<code>[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)(?:-[a-z0-9-]+)?\.tsv")
+OUTSIDE = "(outside translations/)"
+RESULT_NAME = "result.json"
+REPORT_LIMIT = 20000                       # characters of report kept; translation_pr_comment.py caps it again
 
 
 class CheckError(Exception):
@@ -58,13 +81,17 @@ class CheckError(Exception):
 
 
 class HeadMoved(CheckError):
-    """The pull request's head is no longer the commit this run checked: a newer run checks it."""
+    """The pull request's head is not the commit the event names: a newer run checks it."""
 
 
 def show(name: str) -> str:
-    """A file name as it may appear in a comment: printable, no backticks, at most 120 letters."""
+    """A file name as it may appear in a report: printable, no backticks, at most 120 letters."""
     clean = "".join(c for c in str(name) if c.isprintable() and c not in "`\r\n")[:120]
     return f"`{clean}`"
+
+
+def mask_emails(text: str) -> str:
+    return tfmt.EMAIL_RE.sub("(an email address)", text)
 
 
 def github(method: str, url: str, token: str | None, body: dict | None = None, accept: str = "application/vnd.github+json",
@@ -88,128 +115,201 @@ def github(method: str, url: str, token: str | None, body: dict | None = None, a
 
 
 class PullRequest:
+    """The pull request as the event file names it. Every field is checked: the number must be a JSON integer, the
+    head a 40-hex-digit commit; author_association is trusted only when it is exactly one of TRUSTED."""
+
     def __init__(self, event: dict, repo: str, token: str | None, api=github) -> None:
-        pr = event.get("pull_request") or {}
-        self.number = int(pr.get("number") or event.get("number") or 0)
-        head = pr.get("head") or {}
-        self.head_sha = str(head.get("sha") or "")
-        self.head_repo = str((head.get("repo") or {}).get("full_name") or "")
-        self.author = str(pr.get("author_association") or "")
+        pr = event.get("pull_request") if isinstance(event, dict) else None
+        pr = pr if isinstance(pr, dict) else {}
+        head = pr.get("head") if isinstance(pr.get("head"), dict) else {}
+        number, sha = pr.get("number"), head.get("sha")
+        self.number = number if type(number) is int else 0
+        self.head_sha = sha if isinstance(sha, str) else ""
+        association = pr.get("author_association")
+        self.trusted = isinstance(association, str) and association in TRUSTED
         self.repo = repo
         self.token = token
         self.api = api
-        if self.number <= 0 or not SHA_RE.match(self.head_sha) or not REPO_RE.match(self.head_repo) \
-                or not REPO_RE.match(repo):
+        if not 0 < self.number < 2 ** 31 or not SHA_RE.fullmatch(self.head_sha) or not REPO_RE.fullmatch(repo):
             raise CheckError("the pull request event is not usable")
+
+    def _json(self, url: str, what: str, limit: int = 8 * 1024 * 1024):
+        status, raw = self.api("GET", url, self.token, limit=limit)
+        if status != 200:
+            raise CheckError(f"GitHub answered {status} to {what}")
+        if len(raw) > limit:
+            raise CheckError(f"GitHub's answer to {what} is too large")
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise CheckError(f"GitHub's answer to {what} is not JSON") from None
 
     def changed(self) -> list[dict]:
         files: list[dict] = []
-        for page in range(1, 31):
-            status, raw = self.api("GET", f"{API}/repos/{self.repo}/pulls/{self.number}/files?per_page=100&page={page}",
-                                   self.token)
-            if status != 200:
-                raise CheckError(f"GitHub answered {status} to the list of changed files")
-            batch = json.loads(raw.decode("utf-8"))
-            files += [f for f in batch if isinstance(f, dict)]
+        for page in range(1, 31):                     # GitHub lists at most 3,000 files
+            batch = self._json(f"{API}/repos/{self.repo}/pulls/{self.number}/files?per_page=100&page={page}",
+                               "the list of changed files")
+            if not isinstance(batch, list):
+                raise CheckError("GitHub's list of changed files is not a list")
+            files += [f if isinstance(f, dict) else {} for f in batch]
             if len(batch) < 100:
                 break
         return files
 
-    def fetch(self, path: str) -> bytes:
-        """A changed file's bytes at the pull request's head, through the API, at most MAX_BYTES (+1 to tell)."""
-        quoted = urllib.parse.quote(path, safe="/")
-        status, raw = self.api("GET", f"{API}/repos/{self.head_repo}/contents/{quoted}?ref={self.head_sha}", self.token,
-                               accept="application/vnd.github.raw", limit=MAX_BYTES)
+    def blob(self, sha: object) -> tuple[bytes | None, str]:
+        """A changed file's bytes, read by its blob SHA through this repository's API (data, at most MAX_BYTES), or
+        (None, why)."""
+        if not isinstance(sha, str) or not SHA_RE.fullmatch(sha):
+            return None, "the file's contents could not be identified"
+        status, raw = self.api("GET", f"{API}/repos/{self.repo}/git/blobs/{sha}", self.token, limit=BLOB_LIMIT)
         if status != 200:
-            raise CheckError(f"GitHub answered {status} for {path}")
-        return raw[:MAX_BYTES + 1]
+            return None, f"GitHub answered {status} for the file's contents"
+        if len(raw) > BLOB_LIMIT:
+            return None, f"the file is larger than {MAX_BYTES // (1024 * 1024)} MB"
+        try:
+            reply = json.loads(raw.decode("utf-8"))
+            size, content = reply.get("size"), reply.get("content")
+            if reply.get("encoding") != "base64" or type(size) is not int or not isinstance(content, str):
+                raise ValueError
+            if size > MAX_BYTES:
+                return None, f"the file is larger than {MAX_BYTES // (1024 * 1024)} MB"
+            data = base64.b64decode(content)
+        except (UnicodeDecodeError, ValueError, AttributeError, binascii.Error):
+            return None, "GitHub's answer for the file's contents could not be read"
+        if len(data) != size:
+            return None, "GitHub's answer for the file's contents could not be read"
+        return data, ""
 
     def current_head(self) -> str:
         """The pull request's head commit right now, asked again (never taken from the event)."""
-        status, raw = self.api("GET", f"{API}/repos/{self.repo}/pulls/{self.number}", self.token)
-        if status != 200:
-            raise CheckError(f"GitHub answered {status} when asked for the pull request")
-        try:
-            sha = str(((json.loads(raw.decode("utf-8")) or {}).get("head") or {}).get("sha") or "")
-        except (ValueError, AttributeError):
-            sha = ""
-        if not SHA_RE.match(sha):
+        reply = self._json(f"{API}/repos/{self.repo}/pulls/{self.number}", "the pull request")
+        head = reply.get("head") if isinstance(reply, dict) else None
+        sha = head.get("sha") if isinstance(head, dict) else None
+        if not isinstance(sha, str) or not SHA_RE.fullmatch(sha):
             raise CheckError("GitHub did not say which commit the pull request is at")
         return sha
 
     def ensure_head(self) -> None:
-        """HeadMoved unless the pull request is still at the commit this run checked (the event's head)."""
+        """HeadMoved unless the pull request is at the commit the event names."""
         now = self.current_head()
         if now != self.head_sha:
-            raise HeadMoved(f"the pull request changed during the check (it was at {self.head_sha[:12]}, it is now "
-                            f"at {now[:12]}); the newer commit's own run checks it")
-
-    def comment(self, text: str) -> None:
-        status, _raw = self.api("POST", f"{API}/repos/{self.repo}/issues/{self.number}/comments", self.token,
-                                {"body": text[:60000]})
-        if status not in (200, 201):
-            print(f"(the comment could not be posted: {status})")
+            raise HeadMoved(f"the pull request is at {now[:12]}, not at {self.head_sha[:12]} as this run's event "
+                            "says; the newer commit's own run checks it")
 
 
-def translation_paths(pr: PullRequest) -> tuple[list[str], list[vt.Verdict]]:
-    """The changed translations/ files to scan, and the ones refused by their name alone."""
-    paths, refused = [], []
-    for item in pr.changed():
-        name = str(item.get("filename") or "")
-        old = str(item.get("previous_filename") or "")
-        if not name.startswith("translations/") and not old.startswith("translations/"):
+# ---------------------------------------------------------------------------------------------- fetch-pr
+
+
+def fetch_pr(pr: PullRequest, work: Path) -> list[dict]:
+    """Every changed file, its path checked before anything is fetched; only translation files are fetched, as
+    blobs, into work/files/<n>.bin. Writes work/files.json. HeadMoved when the pull request is not at the event's
+    head before or after (nothing is written then)."""
+    work = Path(work)
+    pr.ensure_head()
+    out = work / "files"
+    listed: list[dict] = []
+    fetched: dict[str, bytes] = {}
+    for n, item in enumerate(pr.changed()):
+        name = item.get("filename")
+        name = name if isinstance(name, str) else ""
+        status = item.get("status")
+        status = status if isinstance(status, str) else ""
+        previous = item.get("previous_filename")
+        if not name.startswith(FOLDER) or (previous is not None and not isinstance(previous, str)):
+            # A translation pull request changes translations/ only: merging it must never bring code or workflow
+            # changes along. The path is not echoed (translation_pr_comment.py shows no result for it at all).
+            listed.append({"path": OUTSIDE, "status": "refused", "local": "",
+                           "error": "this pull request also changes files outside translations/; a translation "
+                                    "pull request may change only translation files"})
             continue
-        if item.get("status") == "removed":
-            continue
-        if item.get("status") == "renamed" and vt.check_path(old):
+        entry = {"path": name, "status": status, "local": ""}
+        if status == "renamed":
             # Codex (the Virtual Villagers Fun Patcher's #1029): a rename also takes the old path away, so the old
             # path must be a translation file too. It is pull request text: it is not echoed when it is not one.
-            refused.append(vt.Verdict(name, "", "refused",
-                                      detail="renamed from a file that is not a translations/<language code>.tsv file"))
-            continue
-        if name == README:
-            if pr.author in TRUSTED:
+            if not isinstance(previous, str) or vt.check_path(previous):
+                entry["error"] = (f"{show(name)}: renamed from a file that is not a translations/<language "
+                                  "code>.tsv file")
+                listed.append(entry)
                 continue
-            refused.append(vt.Verdict(name, "", "refused", detail="only the owner changes translations/README.md"))
-            continue
-        problem = vt.check_path(name)
-        if problem:
-            refused.append(vt.Verdict(name, "", "refused", detail=problem))
+            entry["previous"] = previous
+            if not pr.trusted:
+                entry["error"] = (f"{show(name)}: renamed from another translation file; only the owner and "
+                                  "collaborators remove or rename files")
+                listed.append(entry)
+                continue
+        if status == "removed":
+            # As the Virtual Families 2 check: only the owner, a member or a collaborator removes a file (another
+            # translator's, the guide or the record); it needs no other check.
+            if pr.trusted:
+                entry["skipped"] = "removed by the owner or a collaborator"
+            else:
+                entry["error"] = f"{show(name)}: only the owner and collaborators remove or rename files"
+        elif name == README:
+            if pr.trusted:
+                entry["skipped"] = "the folder's guide, changed by the owner or a collaborator"
+            else:
+                entry["error"] = f"{show(README)}: only the owner and collaborators change the folder's guide"
+        elif vt.check_path(name):
+            entry["error"] = f"{show(name)}: {vt.check_path(name)}"
         else:
-            paths.append(name)
-    return paths, refused
-
-
-def write_output(name: str, value: str) -> None:
-    out = os.environ.get("GITHUB_OUTPUT")
-    if out:
-        with open(out, "a", encoding="utf-8") as f:
-            f.write(f"{name}={value}\n")
-
-
-def scan(pr: PullRequest, scanner: vt.Scanner) -> tuple[bool, dict, str]:
-    paths, verdicts = translation_paths(pr)
-    scanned: dict[str, str] = {}
-    for path in paths:
-        try:
-            data = pr.fetch(path)
-        except CheckError as exc:
-            verdicts.append(vt.Verdict(path, "", "not scanned", detail=str(exc)))
-            continue
-        verdict = vt.scan_files([(path, data)], scanner)[0]
-        verdicts.append(verdict)
-        if verdict.clean:
-            scanned[path] = verdict.sha256
-    # GitHub lists the pull request's files as they are NOW, and the scan takes a while: the result
-    # belongs to the event's head only when nobody pushed meanwhile.
+            data, why = pr.blob(item.get("sha"))
+            if data is None:
+                entry["error"] = f"{show(name)}: {why}"
+            else:
+                fetched[f"{n}.bin"] = data
+                entry["local"] = str(out / f"{n}.bin")
+        listed.append(entry)
     pr.ensure_head()
-    ok = all(v.clean for v in verdicts)
-    text = vt.report(verdicts) if verdicts else "No translation file to scan.\n"
-    return ok, scanned if ok else {}, text
+    out.mkdir(parents=True, exist_ok=True)
+    for local, data in fetched.items():
+        (out / local).write_bytes(data)
+    (work / "files.json").write_text(json.dumps(listed, indent=1), encoding="utf-8")
+    return listed
+
+
+def _listed(work: Path) -> list[dict]:
+    listed = json.loads((Path(work) / "files.json").read_text(encoding="utf-8"))
+    if not isinstance(listed, list) or not all(isinstance(e, dict) for e in listed):
+        raise CheckError("files.json is not a list of files")
+    return listed
+
+
+def _data(entry: dict) -> bytes | None:
+    return Path(entry["local"]).read_bytes() if entry.get("local") else None
+
+
+# ---------------------------------------------------------------------------------------------- shape and validate
+
+
+def shape(entries: list[dict]) -> tuple[bool, str]:
+    """(every file's shape accepted, the report): the path rules and precheck, without VirusTotal (a pull request's
+    run has no secrets; translations-rescan.yml scans after the merge)."""
+    problems: list[str] = []
+    for entry in entries:
+        path = str(entry.get("path", ""))
+        if entry.get("error"):
+            problems.append(str(entry["error"]))
+        elif entry.get("status") == "removed" or entry.get("skipped"):
+            continue
+        elif not entry.get("local"):
+            problems.append(f"{show(path)}: the file was not fetched")
+        else:
+            why = vt.check_path(path) or vt.precheck(path, _data(entry) or b"")
+            if why:
+                problems.append(f"{show(path)}: {why}")
+    text = ["### File check", ""]
+    if problems:
+        text += [f"- {mask_emails(p)}" for p in problems]
+    elif entries:
+        text.append(f"Every changed file is a UTF-8 translations/<language code>.tsv file of at most "
+                    f"{MAX_BYTES // (1024 * 1024)} MB.")
+    else:
+        text.append("No translation file changed.")
+    return not problems, "\n".join(text) + "\n"
 
 
 def file_problems(path: str, data: bytes) -> list[str]:
-    """The base branch's validator on one file, as data: every problem that refuses it."""
+    """The default branch's validator on one file, as data: every problem that refuses it."""
     problems: list[str] = []
     parsed = tfmt.parse_bytes(data, "vf1")
     if parsed.fatal:
@@ -223,30 +323,31 @@ def file_problems(path: str, data: bytes) -> list[str]:
         problems.append("the file has no translated line")
     if tfmt.contains_email(parsed.translator):
         problems.append("the @translator row looks like an email address. " + tfmt.EMAIL_MESSAGE)
-    match = NAME_RE.match(path)
+    match = NAME_RE.fullmatch(path)
     code = parsed.code.strip()
     if not match:
         problems.append("the file name must be translations/<language code>.tsv or "
                         "translations/<language code>-<credit>.tsv")
+    elif vt.reserved_name(path.rsplit("/", 1)[-1]):
+        problems.append(f"the file name cannot be used: {vt.DEVICE_NAME}")
     elif code.lower() != match.group("code").lower() and not path.lower().startswith(f"translations/{code.lower()}-"):
         problems.append(f"the file name must start with its @code row ({code or 'missing'})")
     return problems
 
 
-def validate(pr: PullRequest, scanned: dict[str, str]) -> tuple[bool, str]:
+def validate(entries: list[dict]) -> tuple[bool, str]:
+    """(every fetched file valid, the report)."""
     lines: list[str] = []
     ok = True
-    if not scanned:
-        return True, "Translation check: no translation file to validate.\n"
-    for path, digest in sorted(scanned.items()):
-        if vt.check_path(path) or not re.fullmatch(r"[0-9a-f]{64}", digest or ""):
-            return False, "Translation check: the scan results are not usable.\n"
-        data = pr.fetch(path)
-        if hashlib.sha256(data).hexdigest() != digest:
-            ok = False
-            lines.append(f"- {show(path)}: it changed after it was scanned; push again to scan it again.")
+    for entry in entries:
+        if not entry.get("local"):
             continue
-        problems = file_problems(path, data)
+        path = str(entry.get("path", ""))
+        if vt.check_path(path):
+            ok = False
+            lines.append(f"- {show(path)}: not a translation file")
+            continue
+        problems = file_problems(path, _data(entry) or b"")
         if problems:
             ok = False
             lines.append(f"- {show(path)}: REFUSED")
@@ -255,54 +356,93 @@ def validate(pr: PullRequest, scanned: dict[str, str]) -> tuple[bool, str]:
                 lines.append(f"    - ... and {len(problems) - 40} more")
         else:
             lines.append(f"- {show(path)}: OK")
-    head = "Translation check: every file is valid." if ok else "Translation check: REFUSED."
-    return ok, f"**{head}**\n\nChecked commit `{pr.head_sha[:12]}` only; a newer push is checked again by its own " \
-               "run.\n\n" + "\n".join(lines) + "\n\nChecked as data with the base branch's validator " \
-                                               "(patcher/translation_format.py). " + tfmt.EMAIL_MESSAGE + "\n"
+    if not lines:
+        return True, "### Translation check\n\nNo translation file to validate.\n"
+    head = "Every file is valid." if ok else "REFUSED."
+    text = (f"### Translation check\n\n**{head}**\n\n" + "\n".join(lines) + "\n\nChecked as data with the default "
+            "branch's validator (patcher/translation_format.py). " + tfmt.EMAIL_MESSAGE + "\n")
+    return ok, mask_emails(text)
 
 
-def main(argv: list[str] | None = None) -> int:
+# ---------------------------------------------------------------------------------------------- result
+
+
+def _outcome(step: str) -> str:
+    """A step's outcome (success, failure, cancelled, skipped) as the result's word."""
+    return {"success": "passed", "failure": "refused"}.get(step, "not-run")
+
+
+def write_result(work: Path, number: int, head: str, fetch: str, shape_: str, validate_: str) -> Path:
+    """$WORK/result/result.json: the pull request's number, the commit the event names, each check's result and the
+    reports (shape.md, validate.md, emails masked, cut at REPORT_LIMIT). Small, flat and plain data: the commenter
+    checks every field and never trusts it further."""
+    reports = []
+    for name in ("shape.md", "validate.md"):
+        path = Path(work) / name
+        if path.is_file():
+            reports.append(path.read_text(encoding="utf-8", errors="replace"))
+    report = mask_emails("\n".join(reports))[:REPORT_LIMIT]
+    result = {"version": 1, "pr": number, "head": head, "fetch": _outcome(fetch), "shape": _outcome(shape_),
+              "validate": _outcome(validate_), "report": report}
+    out = Path(work) / "result"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / RESULT_NAME).write_text(json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8")
+    return out / RESULT_NAME
+
+
+# ---------------------------------------------------------------------------------------------- the command line
+
+
+def _summary(text: str) -> None:
+    target = os.environ.get("GITHUB_STEP_SUMMARY")
+    if target:
+        with open(target, "a", encoding="utf-8") as handle:
+            handle.write(text + "\n")
+
+
+def _event_pull_request(token: str | None, api) -> PullRequest:
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    return PullRequest(event, os.environ.get("GITHUB_REPOSITORY", ""), token, api=api)
+
+
+def main(argv: list[str] | None = None, api=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if len(argv) != 2 or argv[0] not in ("scan", "validate"):
+    command = argv[0] if len(argv) == 1 else ""
+    if command not in ("fetch-pr", "shape", "validate", "result"):
         print(__doc__)
         return 2
-    work = Path(argv[1])
+    work = Path(os.environ.get("WORK", "") or ".")
     work.mkdir(parents=True, exist_ok=True)
+    if command in ("fetch-pr", "result"):
+        try:
+            pr = _event_pull_request(os.environ.get("GH_TOKEN") or None, api or github)
+        except (KeyError, OSError, ValueError, CheckError) as exc:
+            print(f"Not usable: {exc}")
+            return 2
+    if command == "fetch-pr":
+        try:
+            listed = fetch_pr(pr, work)
+        except CheckError as exc:
+            print(f"Not checked: {exc}")
+            _summary(f"Translation check: not checked ({exc}).")
+            return 1
+        print(f"{len(listed)} changed file(s) at {pr.head_sha}")
+        return 0
+    if command == "result":
+        path = write_result(work, pr.number, pr.head_sha, os.environ.get("FETCH", ""), os.environ.get("SHAPE", ""),
+                            os.environ.get("VALIDATE", ""))
+        written = json.loads(path.read_text(encoding="utf-8"))
+        print("result: " + ", ".join(f"{k}={written[k]}" for k in ("pr", "head", "fetch", "shape", "validate")))
+        return 0
     try:
-        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-        pr = PullRequest(event, os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GH_TOKEN"))
-    except (KeyError, OSError, ValueError, CheckError) as exc:
+        entries = _listed(work)
+    except (OSError, ValueError, CheckError) as exc:
         print(f"Not usable: {exc}")
         return 2
-    try:
-        if argv[0] == "scan":
-            ok, scanned, text = scan(pr, vt.Scanner(vt.key_from_env()))
-            write_output("scanned", json.dumps(scanned, separators=(",", ":")))
-            if not ok:
-                pr.comment(text)
-        else:
-            try:
-                scanned = json.loads(os.environ.get("SCANNED") or "{}")
-            except ValueError:
-                scanned = None
-            if not isinstance(scanned, dict):
-                ok, text = False, "Translation check: the scan results are not usable.\n"
-            else:
-                ok, text = validate(pr, {str(k): str(v) for k, v in scanned.items()})
-            pr.ensure_head()                       # again, just before the result is posted
-            pr.comment(text)
-    except HeadMoved as exc:
-        # A stale run: it never speaks for the newer commit (no comment); it fails, and the newer run checks.
-        ok, text = False, f"Translation check: NOT CHECKED ({exc}).\n"
-    except CheckError as exc:
-        ok, text = False, f"Translation check: NOT CHECKED ({exc}); nothing is accepted.\n"
-        pr.comment(text)
-    (work / "result.md").write_text(text, encoding="utf-8")
+    ok, text = shape(entries) if command == "shape" else validate(entries)
+    (work / f"{command}.md").write_text(text, encoding="utf-8")
     print(text)
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary:
-        with open(summary, "a", encoding="utf-8") as f:
-            f.write(text)
+    _summary(text)
     return 0 if ok else 1
 
 
