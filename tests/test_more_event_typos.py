@@ -38,7 +38,7 @@ UNKIND = re.compile(r"(?i)\b(disown\w*|freaks?|freakish|weirdos?|not normal|abno
                     r"disgust\w*|slurs?)\b")
 # romance: only grown-ups have it (never a teen or a child, never a minor with an adult)
 ROMANCE = re.compile(r"(?i)\b(crush(es)?|romance|romantic\w*|courting|sweethearts?|dating|in love|kiss\w*|flirt\w*)\b")
-ROMANCE_ANY_AGE: set[str] = set()       # the events where a child only asks about it (their ids)
+ROMANCE_ANY_AGE = {"P40"}               # the events where a child only asks about it: Why Do People Fall in Love?
 SMALL_WORDS = {"a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "for", "but", "by", "with", "from", "as",
                "into", "up", "off", "out"}
 
