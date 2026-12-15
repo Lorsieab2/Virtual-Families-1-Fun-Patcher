@@ -1730,7 +1730,8 @@ def _events() -> list[Fact]:
         "the choice (the lottery ticket, the C.O.D., the contest, the cleaning services, the career training, the "
         "trainer, the popcorn) stays as its words say, and so does the pay a career brings after Professional "
         "Network, Professional Association Award or Professional Career Training. More Events grow the same way, "
-        "but not The Family Trip's price; Custom Events keep their own amounts.", money=money(5000), gain=money(50),
+        "but not a price their button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The Lost "
+        "Tooth's dollar) or The Family Trip's price; Custom Events keep their own amounts.", money=money(5000), gain=money(50),
         scaled=money(money_scaled(50, 5000)))), C))
     facts += _more_events()
     return facts

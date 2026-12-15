@@ -50,6 +50,7 @@ struct MeInfo {
     const wchar_t *note;            // its Content Notes line, or 0
     CePage *page;
     int pack;                       // 1: a pack event (vf1_more_events.PACKS), only with Family Event Packs
+    unsigned quoted;                // bit k: choice k's words name its price (vf1_more_events.names_its_price)
 };
 enum { ME_EMAIL = 1, ME_POPUP = 2 };
 enum { ME_NEED_TV = 1, ME_NEED_NIGHT = 2, ME_NEED_TWO = 3 };   // 4..6 are Virtual Families 2's weather: none here
@@ -362,11 +363,34 @@ static int MeCost(const MeInfo &e) {
     return cost;
 }
 
+// The choice outcome `out` belongs to names its price in its words ("Buy Ice Cream for Everyone ($15)"; MeInfo.quoted):
+// the player chose that price, so Random Events Scale With Money leaves it as the words say (money_events.inc).
+static bool MeNamesItsPrice(const MeInfo &e, const CeOutcome &out) {
+    for (int c = 0; c < e.page->choiceCount && c < 32; ++c) {
+        const CeChoice &ch = e.page->choices[c];
+        if (&out >= ch.outcomes && &out < ch.outcomes + ch.outcomeCount) return ((e.quoted >> c) & 1u) != 0;
+    }
+    return false;
+}
+
 // What it may take now: with Random Events Scale With Money, the dearest loss as it would be scaled (money_events.inc)
-// from the money left once Pick an Event's price (gMeHeld) is paid, as it will be when the event plays.
+// from the money left once Pick an Event's price (gMeHeld) is paid, as it will be when the event plays; a price its
+// choice's words name stays what they say (MeNamesItsPrice).
 static int MeCostNow(const MeInfo &e) {
-    int cost = MeCost(e);
-    return cost > 0 ? -MsMoreHeld(-cost, gMeHeld) : cost;
+    int cost = 0;
+    for (int c = 0; c < e.page->choiceCount; ++c)
+        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) {
+            const CeOutcome &out = e.page->choices[c].outcomes[o];
+            bool named = MeNamesItsPrice(e, out);
+            for (int x = 0; x < out.effectCount; ++x) {
+                const CeEffect &f = out.effects[x];
+                int least = f.b < f.a ? f.b : f.a;
+                if (f.code != CE_MONEY || least >= 0) continue;
+                int take = named ? -least : -MsMoreHeld(least, gMeHeld);
+                if (take > cost) cost = take;
+            }
+        }
+    return cost;
 }
 
 static bool MeNeedsHold(const MeInfo &e) {
@@ -459,9 +483,12 @@ static void MeAsk(const MeInfo &e, int person, CePopup &p) {
 }
 
 // An outcome's result page (CeResultText: its Result text, translated, then a line for each effect, or "(no
-// effect)"; every More Events outcome ends the event). With `apply` its effects are made, each as its line says.
+// effect)"; every More Events outcome ends the event). With `apply` its effects are made, each as its line says; a
+// price its choice's words name is made as they say (MeNamesItsPrice), never scaled.
 static bool MeTell(const MeInfo &e, const CeOutcome &out, int person, bool apply, CePopup &p) {
+    gMsUnscaled = MeNamesItsPrice(e, out);
     wchar_t *text = CeResultText(out, person, apply, true);
+    gMsUnscaled = false;
     if (!text) return false;
     CeCompose(p, e.title, 0, text, person, 0);
     free(text);

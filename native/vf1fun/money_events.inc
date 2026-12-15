@@ -29,8 +29,10 @@
 // #65 bring through AdvanceCareer (0x48F657) is a salary (the Salary slider's). #4's award is $0.
 // More Events (more_events.inc) are the patcher's own events, as VV's More Island Events are scaled by the same rule
 // (VVFP-ref adv_vv1.inc / adv_vv345.inc t_scaled): CeLinesFor scales each money effect while one plays (gCeMore), so
-// its effect line, the Family History log's line and the money made agree; The Family Trip's price stays what its
-// button says. Custom Events (the player's own, gCeMore false) keep their own amounts.
+// its effect line, the Family History log's line and the money made agree. A price the words name before the choice
+// stays what they say, as the game's own: The Family Trip's price (MxTrip) and a choice whose button names its price
+// (more_events.inc MeNamesItsPrice: The Ice Cream Truck's "($15)", Fix-It Afternoon's "Call Somebody ($20)", The Lost
+// Tooth's "Leave a Dollar Under the Pillow"). Custom Events (the player's own, gCeMore false) keep their own amounts.
 //
 // HOW. The game's code is checked first and changed only at three call sites, all of them or none: two jumps in the
 // event dialog (0x41AE21, right after the CalcAward call, and 0x41B14A, right after the click-time result text: the
@@ -41,7 +43,7 @@
 // the money before and after the dialog (vf1logs.dll EffectLines), so it writes the scaled amount.
 static bool gMoneyScaleOn;
 static bool gMsInstalled;
-static bool gMsUnscaled;   // The Family Trip's price is being drawn (more_events.inc MxTrip): it stays the button's
+static bool gMsUnscaled;   // a price the words name is being drawn (more_events.inc MxTrip, MeTell): it stays as named
 
 enum { MS_OPEN = 1, MS_CLICK = 2, MS_CLAMP = 4 };
 

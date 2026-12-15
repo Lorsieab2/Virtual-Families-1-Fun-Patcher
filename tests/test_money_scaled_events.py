@@ -5,8 +5,8 @@ the stored amount: a Random Event's money gain or loss becomes the game's own am
 money (rounded down), never less than the game's own amount, with its own sign.
 
 * always: the rule (vf1_game_mechanics.money_scaled, the DLL's MsScaled), its source, which events it scales and
-  when, that it is off when the row is unticked, that Custom Events keep their amounts, the row (on in Owner's
-  Defaults, its words, its guide);
+  when, that it is off when the row is unticked, that Custom Events keep their amounts, the row (off in both
+  Defaults, ticked by Select All, its words, its guide);
 * with the vanilla executable (VF1_VANILLA_DIR): every call site holds the bytes the DLL expects, each scaled event
   sets its award where the DLL reads it, and its words show "${award}" (a named price shows a fixed number);
 * emulated (the MSVC toolchain): the DLL's own code with the game's, in unicorn (tests/kids_emu.py).
@@ -132,9 +132,48 @@ def test_custom_events_keep_their_own_amounts():
     assert trip.index("gMsUnscaled = true;") < trip.index("MxWithLines(MxTripStory") < trip.index("gMsUnscaled = false;")
     # ... from the money left once Pick an Event's held price is paid (Codex P2 on #318: the full balance made The Ice
     # Cream Truck $235 against $200 left with $2,200 and a $2,000 price; after the purchase it is $35)
-    assert "return cost > 0 ? -MsMoreHeld(-cost, gMeHeld) : cost;" in MORE
+    assert "int take = named ? -least : -MsMoreHeld(least, gMeHeld);" in MORE
     assert "int cost = MeCost(e);\n    if (cost > 0" not in MORE
 
+
+# Codex P2 on #318 (018a24e): a More Events choice whose button names its price ("Buy Ice Cream for Everyone ($15)")
+# took $515 with $5,000. The owner's rule: a price the words name before the choice stays what they say.
+QUOTED = {("P01", "Buy Ice Cream for Everyone ($15)"), ("P20", "Call Somebody ($20)"),
+          ("P27", "Leave a Dollar Under the Pillow")}
+
+
+def _more_rows():
+    """The ids of gMoreEvents' rows, in order (more_events_data.inc), with each row's text."""
+    data = _read(FUN / "more_events_data.inc")
+    table = data.split("static const MeInfo gMoreEvents[ME_COUNT] = {", 1)[1].split("\n};", 1)[0]
+    return [(m.group(2), m.group(1)) for m in re.finditer(r"^    (\{ .*\}),   // ([EP]\d\d)$", table, re.M)]
+
+
+def test_a_price_a_more_events_button_names_stays_what_it_says():
+    sys.path.insert(0, str(ROOT / "patcher"))
+    import vf1_more_events as me
+    named = {(ev.more.id, c.label) for ev in me.all_events() for page in ev.pages for c in page.choices
+             if me.names_its_price(c)}
+    assert named == QUOTED
+    # a choice that takes or gives money and whose words name a dollar amount is one of them; no event's own text
+    # names a price before its choices (the Yard Sale's $40 lamp is last year's, not a price)
+    for ev in me.all_events():
+        for page in ev.pages:
+            assert not re.search(r"\$\s*\d|\bdollars?\b", page.text, re.I) or ev.more.id == "E04", ev.more.id
+    # the table marks them: bit k of the row's last value is choice k
+    rows = dict(_more_rows())
+    events = {ev.more.id: ev for ev in me.all_events()}
+    for eid, row in rows.items():
+        mask = int(re.search(r", (0x[0-9A-F]+)u \}$", row).group(1), 16)
+        want = sum(1 << k for k, c in enumerate(events[eid].pages[0].choices) if (eid, c.label) in QUOTED)
+        assert mask == want, eid
+    assert "unsigned quoted;" in MORE.split("struct MeInfo {", 1)[1].split("};", 1)[0]
+    # MeTell (the result page MeAnswer shows and makes) and what an event may take (MeCostNow) both leave them
+    tell = code_only(MORE.split("static bool MeTell(", 1)[1].split("\n}\n", 1)[0])
+    assert tell.index("gMsUnscaled = MeNamesItsPrice(e, out);") < tell.index("CeResultText(") < \
+        tell.index("gMsUnscaled = false;")
+    cost = code_only(MORE.split("static int MeCostNow(", 1)[1].split("\n}\n", 1)[0])
+    assert "MeNamesItsPrice(" in cost
 
 def test_no_named_price_and_not_the_money_routine():
     code = code_only(MONEY).upper()
@@ -305,6 +344,22 @@ extern "C" __declspec(dllexport) int __cdecl T_Scaled(int amount) { return MsSca
 extern "C" __declspec(dllexport) int __cdecl T_More(int amount, int trip) {
     gMsUnscaled = trip != 0; int r = MsMore(amount); gMsUnscaled = false; return r; }
 extern "C" __declspec(dllexport) int __cdecl T_MoreHeld(int amount, int held) { return MsMoreHeld(amount, held); }
+// More Events' event `k`: what it may take now (MeCostNow), and choice `pick`'s first outcome as MeAnswer tells it
+// (MeTell, nothing made): the popup's text.
+extern "C" __declspec(dllexport) int __cdecl T_MoreCostNow(int k) { return MeCostNow(gMoreEvents[k]); }
+extern "C" __declspec(dllexport) const wchar_t *__cdecl T_MoreTell(int k, int pick, int person) {
+    static wchar_t buf[4096];
+    const MeInfo &e = gMoreEvents[k];
+    buf[0] = 0;
+    gCeMore = true;
+    CePopup p;
+    if (MeTell(e, e.page->choices[pick].outcomes[0], person, false, p)) {
+        wcsncpy_s(buf, 4096, p.text, _TRUNCATE);
+        CeComposeFree(p);
+    }
+    gCeMore = false;
+    return buf;
+}
 '''
 MONEY_VA, EVENT_LIST, OPERATOR_NEW = 0x50C60C, 0x502090, 0x497B14
 
@@ -479,3 +534,27 @@ def test_emulated_what_an_event_may_take_is_scaled_from_the_money_left_after_pic
     assert emu.call(held, [(-15) & 0xFFFFFFFF, 0]) == (-235) & 0xFFFFFFFF
     assert emu.call(held, [(-15) & 0xFFFFFFFF, 3000]) == (-15) & 0xFFFFFFFF   # nothing left: no bonus
     assert emu.call(held, [40, 2000]) == 60
+
+
+def test_emulated_a_price_a_more_events_button_names_is_not_scaled(emu):
+    # Codex P2 on #318 (018a24e): with $5,000 "Buy Ice Cream for Everyone ($15)" took $515
+    emu.imports.update({"QueryPerformanceCounter": lambda e: (e.w32(e.arg(0), 12345) or 1, 4),
+                        "GetTickCount": lambda e: (777, 0),
+                        "HeapAlloc": lambda e: (e.alloc(max(e.arg(2), 4)), 12), "HeapFree": lambda e: (1, 12),
+                        "GetProcessHeap": lambda e: (0x5000, 0)})
+    villager = 0x5B8898 + 0x14640                                # family member 0, at home
+    emu.w32(villager + 0x2B6C, 0xFFFFFFFF)
+    emu.write(villager + 0x13574, b"\x01")
+    emu.w32(villager + 0x2AE0, 1)
+    emu.write(villager + 0x13578, b"\x00")
+    k = {eid: i for i, (eid, _) in enumerate(_more_rows())}
+    _money(emu, 5000.0)
+    _install(emu)
+    cost = emu.dll_export("T_MoreCostNow")
+    tell = lambda eid, pick: emu.wstr(emu.call(emu.dll_export("T_MoreTell"), (k[eid], pick, 0)))   # noqa: E731
+    assert emu.call(cost, [k["P01"]]) == 15 and "The family loses $15." in tell("P01", 0)
+    assert emu.call(cost, [k["P20"]]) == 20 and "The family loses $20." in tell("P20", 1)
+    assert emu.call(cost, [k["P27"]]) == 1 and "The family loses $1." in tell("P27", 0)
+    # an amount no button names is still scaled: Anniversary Dinner's "Go Out to Dinner" ($40), a gift ($50)
+    assert emu.call(cost, [k["P33"]]) == 540 and "The family loses $540." in tell("P33", 0)
+    assert "The family gains $550." in tell("E19", 0)

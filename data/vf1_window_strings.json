@@ -15862,8 +15862,16 @@
   },
   {
    "name": "mechanics.events.scale_with_money.2",
-   "english": "It scales the events above that show their amount, the Scratch-Off Lottery Ticket's prize, The Rare Bird's bill and The Broken Window, and their popups show the scaled amount; a price an event names before the choice (the lottery ticket, the C.O.D., the contest, the cleaning services, the career training, the trainer, the popcorn) stays as its words say, and so does the pay a career brings after Professional Network, Professional Association Award or Professional Career Training. More Events grow the same way, but not The Family Trip's price; Custom Events keep their own amounts.",
+   "english": "It scales the events above that show their amount, the Scratch-Off Lottery Ticket's prize, The Rare Bird's bill and The Broken Window, and their popups show the scaled amount; a price an event names before the choice (the lottery ticket, the C.O.D., the contest, the cleaning services, the career training, the trainer, the popcorn) stays as its words say, and so does the pay a career brings after Professional Network, Professional Association Award or Professional Career Training.",
    "room": 1000,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.events.scale_with_money.3",
+   "english": "More Events grow the same way, but not a price their button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The Lost Tooth's dollar) or The Family Trip's price; Custom Events keep their own amounts.",
+   "room": 639,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -28395,7 +28403,7 @@
   },
   {
    "name": "setting.EventsScaleWithMoney.description.3",
-   "english": "A price an event's words name before you choose (the $20 lottery ticket, the $100 C.O.D., the $10 contest entry and its $100 prize, the cleaning services, the career training, the trainer and the popcorn) stays the game's own, as its words say, and so does the pay a career brings after Professional Network, Professional Association Award or Professional Career Training (the Salary slider's). More Events' money gains and losses grow the same way, and their lines show the scaled amount; The Family Trip's price stays what its button says. Custom Events keep their own amounts.",
+   "english": "A price an event's words name before you choose (the $20 lottery ticket, the $100 C.O.D., the $10 contest entry and its $100 prize, the cleaning services, the career training, the trainer and the popcorn) stays the game's own, as its words say, and so does the pay a career brings after Professional Network, Professional Association Award or Professional Career Training (the Salary slider's).",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -28403,8 +28411,16 @@
   },
   {
    "name": "setting.EventsScaleWithMoney.description.4",
-   "english": "A loss still never takes the money below $0, and the Family History log writes the money each event gave or took. Nothing is saved, so the patch can be ticked or unticked at any time. Off by default and in Owner's Defaults, as the Virtual Villagers Fun Patcher's; Select All Patches ticks it. Not yet tested in a running game. **Needs no other patch.**",
+   "english": "More Events' money gains and losses grow the same way, and their lines show the scaled amount; a price a More Event's button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The Lost Tooth's dollar) and The Family Trip's price stay what the button says. Custom Events keep their own amounts. A loss still never takes the money below $0, and the Family History log writes the money each event gave or took. Nothing is saved, so the patch can be ticked or unticked at any time. Off by default and in Owner's Defaults, as the Virtual Villagers Fun Patcher's; Select All Patches ticks it.",
    "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.5",
+   "english": "Not yet tested in a running game. **Needs no other patch.**",
+   "room": 177,
    "where": [
     "patcher/manifest.json"
    ]

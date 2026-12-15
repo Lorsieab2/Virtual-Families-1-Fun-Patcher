@@ -144,9 +144,11 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    cleaning service) stays as its words say, and so does
                    the pay a career brings after Professional Network,
                    Professional Association Award or Professional Career
-                   Training. More Events grow the same
-                   way, but not The Family Trip's price; Custom Events
-                   keep their own amounts.
+                   Training. More Events grow the same way, but not a
+                   price their button names (The Ice Cream Truck's $15,
+                   Fix-It Afternoon's $20 call, The Lost Tooth's dollar)
+                   or The Family Trip's price; Custom Events keep their
+                   own amounts.
   Content Filters  (patch Content Filters, off everywhere, Owner's Defaults
                    and Select All Patches too; tick the filters
                    in its Settings... window) keep the ticked kinds of
