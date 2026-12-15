@@ -132,6 +132,27 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    stays in the story) and no look changes. They come as
                    More Events' own do; with the patch off, none of them
                    comes and Pick an Event does not list them.
+  Scale With Money (patch Random Events Scale With Money, off by default
+                   and in Owner's Defaults; Select All Patches ticks it)
+                   a Random Event's money gain
+                   or loss becomes its own amount plus a tenth of the
+                   family's money, never less than its own amount: with
+                   $5,000, a $50 gift becomes $550 and a $50 fee $550.
+                   The popup shows the amount and the Family History
+                   log writes it. A price an event names before you
+                   choose (the $20 lottery ticket, the $100 C.O.D., a
+                   cleaning service) stays as its words say, and so does
+                   the pay a career brings after Professional Network,
+                   Professional Association Award or Professional Career
+                   Training. More Events grow the same way, but not an
+                   amount their words fix: a price their button names
+                   (The Ice Cream Truck's $15, Fix-It Afternoon's $20
+                   call, The Lost Tooth's dollar), a small amount their
+                   words name (Lost Tooth's coin under the pillow, Lost
+                   Cat Found's small thank-you, the Yard Sale's loose
+                   change, the library's forgiven late fee, The Big
+                   Game's ice cream after a loss) or The Family Trip's
+                   price; Custom Events keep their own amounts.
   Content Filters  (patch Content Filters, off everywhere, Owner's Defaults
                    and Select All Patches too; tick the filters
                    in its Settings... window) keep the ticked kinds of
@@ -507,13 +528,15 @@ How to patch
                            Three Pets at Once, Sharp
                            Full Screen Picture (AI 4K Filter), Use Unicode
                            Font, Up to 28 Children, Every Random Event Can
-                           Happen, More Events, Content Filters, Content
+                           Happen, Random Events Scale With Money, More
+                           Events, Content Filters, Content
                            Notes and the eleven Difficulty Sliders, whose
                            numbers go back to 1x (the bank to 10%).
      Owner's Defaults      the patcher owner's own choice: every patch except
                            Up to 28 Children, Content Filters, Learning
-                           Skills Never Fails and Use Unicode Font (Render
-                           Unicode with In-Game Fonts is on); Sharp Full
+                           Skills Never Fails, Random Events Scale With
+                           Money and Use Unicode Font (Render Unicode with
+                           In-Game Fonts is on); Sharp Full
                            Screen Picture (AI 4K Filter) is on with the AI
                            4K Filter style at Strength 50 and black bars
                            (Picture size Off),
@@ -845,8 +868,14 @@ its windows has scroll bars, shown while it needs them.
                     older Death record of hers gets the line "Nursing:
                     yes, 2 babies (never born: lost with their mother)"
                     and a "Lost before birth" record after it, when the
-                    save proves she was expecting when she died (the log
-                    alone is only a note). The Family History log writes
+                    save proves she was expecting when she died. When
+                    only the log hints at it, or more than one Death
+                    record has her name and looks, you are asked, as in
+                    Virtual Villagers: "Yes: her Death record" (one for
+                    each record that may be hers) adds both
+                    and keeps your answer (not asked again); "Don't know
+                    (add nothing)" adds nothing and asks again. The Family
+                    History log writes
                     both itself for every death from now on.
                     The read-only reconciliation's questions are asked
                     here: Answer the questions... gives each its choices

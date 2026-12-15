@@ -179,7 +179,7 @@ def link_to(folder: Path, slot: int) -> Path | None:
 
 def read_lines(folder: Path, slot: int) -> list[str] | None:
     try:
-        text = setting_path(folder, slot).read_bytes().decode("utf-8-sig")
+        text = lp.long_path(setting_path(folder, slot)).read_bytes().decode("utf-8-sig")
     except (OSError, UnicodeError):
         return None
     lines = text.splitlines()
@@ -232,7 +232,7 @@ def file_after(folder: Path, slot: int, wanted: Numbering) -> tuple[Path, bytes 
     A file that is not this patcher's, or one behind a link (link_to), is never replaced."""
     path = setting_path(folder, slot)
     try:
-        before = path.read_bytes()
+        before = lp.long_path(path).read_bytes()
     except OSError:
         before = None
     if (before is not None and read_lines(folder, slot) is None) or link_to(folder, slot) is not None:
