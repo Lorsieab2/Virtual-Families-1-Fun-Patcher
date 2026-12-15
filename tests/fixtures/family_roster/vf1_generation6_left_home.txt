@@ -1,0 +1,107 @@
+Virtual Families 1 Family Roster
+Family: Lorsieab2 (Save 1)
+Written: 2026-12-14 09:30:00
+Family members at home: 6
+
+Family member 1
+  Name: Vesta
+  Generation: VI
+  Age: 41
+  Sex: Female
+  Head: 24
+  Body: 22
+  Career: Film Processor, Master
+  Dislikes: lifting
+  Spouse: Bengor
+    Head: 29
+    Body: 26
+  Parents:
+    Father: Brunolo 
+      Head: 18
+      Body: 24
+    Mother: Lucila
+      Head: 33
+      Body: 24
+  Revived: no
+
+Family member 2
+  Name: Bengor
+  Generation: VI
+  Age: 41
+  Sex: Male
+  Head: 29
+  Body: 26
+  Skin tone: Light golden
+  Career: Silverware Polisher, Master
+  Spouse: Vesta
+    Head: 24
+    Body: 22
+  Revived: no
+
+Family member 3
+  Name: Pennella
+  Generation: VII
+  Age: 16
+  Sex: Female
+  Head: 26
+  Body: 8
+  Skin tone: Deep brown
+  Likes: clouds
+  Parents:
+    Father: Bengor
+      Head: 29
+      Body: 26
+    Mother: Vesta
+      Head: 24
+      Body: 22
+  Revived: yes
+
+Family member 4
+  Name: Tilde
+  Generation: VII
+  Age: 8
+  Sex: Female
+  Head: 25
+  Body: 20
+  Parents:
+    Father: Bengor
+      Head: 29
+      Body: 26
+    Mother: Vesta
+      Head: 24
+      Body: 22
+  Revived: no
+
+Family member 5
+  Name: Fabiana
+  Generation: VII
+  Age: 8
+  Sex: Female
+  Head: 25
+  Body: 20
+  Parents:
+    Father: Bengor
+      Head: 29
+      Body: 26
+    Mother: Vesta
+      Head: 24
+      Body: 22
+  Revived: no
+
+Family member 6
+  Name: Francone
+  Generation: VII
+  Age: 3
+  Sex: Male
+  Head: 26
+  Body: 9
+  Likes: quiet
+  Parents:
+    Father: Bengor
+      Head: 29
+      Body: 26
+    Mother: Vesta
+      Head: 24
+      Body: 22
+  Revived: no
+
