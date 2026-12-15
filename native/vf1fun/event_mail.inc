@@ -170,6 +170,38 @@ static bool EvMailPaths(void *state, int slot, char *save, char *folder, char *f
     return snprintf(file, kOutfitPathCap, "%s\\%s.dat", folder, s + cut) < (int)kOutfitPathCap;
 }
 
+// A More Events e-mail's event in the file: by its Id, never by its place in the list (Codex on #312: More Events
+// numbers its mixers after its events, so an added event moves them, and a place kept in a file would name another
+// event). The Id is 0x10000 | its letter << 8 | its number: an event's from its table (kMeIds: E21, P41), a mixer's
+// 'M' and its number (M01..M03). A file of an earlier build keeps the place in a released list, which every release
+// with Event Mail had the same: More Events' first 65 events (kept first and in order: tests/test_event_mail_ids.py),
+// then its 3 mixers.
+enum { EV_MAIL_ID = 0x10000, EV_MAIL_V1_EVENTS = 65, EV_MAIL_V1_MIXERS = 3 };
+
+// What the file keeps for e-mail `m`'s event: a game event's number, a More Events event's Id (-1: none).
+static int EvMailStored(const EvMail &m) {
+    if ((m.kind & ~EV_MAIL_OVERRIDE) != EV_MAIL_MORE) return m.index;
+    if (m.index >= 0 && m.index < ME_COUNT) return EV_MAIL_ID | kMeIds[m.index];
+    if (MeIsMixer(m.index)) return EV_MAIL_ID | ('M' << 8) | (m.index - ME_COUNT + 1);
+    return -1;
+}
+
+// The More Events event (or mixer) the file's `stored` names in this build, -1 when it has none.
+static int EvMailMoreIndex(int stored) {
+    if (stored >= 0 && stored < EV_MAIL_V1_EVENTS) return stored < ME_COUNT ? stored : -1;      // an earlier build's
+    if (stored >= EV_MAIL_V1_EVENTS && stored < EV_MAIL_V1_EVENTS + EV_MAIL_V1_MIXERS)
+        return stored - EV_MAIL_V1_EVENTS < MX_COUNT ? ME_COUNT + stored - EV_MAIL_V1_EVENTS : -1;
+    if ((stored & ~0xFFFF) != EV_MAIL_ID) return -1;
+    int code = stored & 0xFFFF;
+    if ((code >> 8) == 'M') {
+        int mixer = (code & 0xFF) - 1;
+        return mixer >= 0 && mixer < MX_COUNT ? ME_COUNT + mixer : -1;
+    }
+    for (int k = 0; k < ME_COUNT; ++k)
+        if (kMeIds[k] == code) return k;
+    return -1;
+}
+
 static unsigned EvMailEncode(unsigned char *out, unsigned long long saveSum, unsigned saveSize) {
     unsigned size = EvMailFileSize(gMailCount);
     memset(out, 0, size);
@@ -183,7 +215,7 @@ static unsigned EvMailEncode(unsigned char *out, unsigned long long saveSum, uns
     OutfitPut32(out + 32, saveSize);
     for (int i = 0; i < gMailCount; ++i) {
         OutfitPut32(out + kMailHead + i * 12, (unsigned)gMail[i].kind);
-        OutfitPut32(out + kMailHead + i * 12 + 4, (unsigned)gMail[i].index);
+        OutfitPut32(out + kMailHead + i * 12 + 4, (unsigned)EvMailStored(gMail[i]));
         OutfitPut32(out + kMailHead + i * 12 + 8, (unsigned)gMail[i].cost);
     }
     unsigned long long sum = OutfitFnv(out, size - 8);
@@ -214,12 +246,14 @@ static int EvMailDecode(const unsigned char *in, unsigned n, unsigned long long 
         int cost = (int)OutfitGet32(in + kMailHead + i * 12 + 8);
         // the kind, | EV_MAIL_OVERRIDE when it was picked with Pick an Event's override. Any other bit is a mark this
         // build does not know: that entry is not played but given back alone, as any entry it does not know (#220)
+        // a More Events one: kept by its Id (EvMailStored), or by an earlier build's place
         int base = kind & ~EV_MAIL_OVERRIDE;
+        int more = base == EV_MAIL_MORE ? EvMailMoreIndex(index) : -1;
         bool known = (base == EV_MAIL_GAME && index >= 1 && index <= kIslandEventCount)
-                  || (base == EV_MAIL_MORE && index >= 0 && index < MoreEventCount());
+                  || (base == EV_MAIL_MORE && more >= 0 && more < MoreEventCount());
         EvMail &to = known && cost >= 0 ? mail[good++] : bad[wrong++];
         to.kind = kind;
-        to.index = index;
+        to.index = known && base == EV_MAIL_MORE ? more : index;
         to.cost = cost < 0 ? 0 : cost;
     }
     *count = good;

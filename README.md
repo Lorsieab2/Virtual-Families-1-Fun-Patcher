@@ -100,14 +100,17 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     window, a warning line under the boxes says so (every value may be 0).
   - **Owned Upgrades...**: a tick box for every one-time upgrade the family can
     own: the 15 Home Improvements, the Anti-spam Software and (with Add visible
-    mobile version purchases) the Brokerage Account, Food Club, Health Plan, Lucky
-    Rock, Maid and Gardener. Ticked means owned; the boxes open showing what the
-    family owns now. Apply asks first (Yes / No, No the default), listing every
-    change and what turning it back does not undo (the Brokerage Account's rate
-    goes to 1% when removed; the Food Club's first delivery and the trophies a
-    Home Improvement counts stay), then writes each one the game's own way.
-    Turning one on is free. Not listed: the career rooms (levels), the pets, the
-    repairs A Box of Tools and Parts makes permanent, services and consumables.
+    mobile version purchases) the Brokerage Account, Food Club, Health Plan,
+    Lucky Rock, Maid and Gardener. Ticked means owned; the boxes open showing
+    what the family owns now. Apply asks first (Yes / No, No the default): each
+    upgrade turned off on its own, "Remove X? It is not refunded, and you can
+    buy it again later.", and once it is gone "X was removed. No refund was
+    issued."; then one question listing every upgrade turned on. Each says what
+    turning it back does not undo (the Brokerage Account's rate goes to 1% when
+    removed; the Food Club's first delivery and the trophies a Home Improvement
+    counts stay). It writes each one the game's own way. Turning one on is free.
+    Not listed: the career rooms (levels), the pets, the repairs A Box of Tools
+    and Parts makes permanent, services and consumables.
 - **Patcher Achievements:** the Virtual Families 2 patcher's achievements that
   fit this game, with the same names (Lucky 70's, Great 80's, Mighty 90's,
   Centenarian, Oldest Person in History, Return of the Rainbow, Spiky!,
@@ -227,6 +230,15 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   lists them, the Family History log records them, and the Content Filters
   apply to them. Every Random Event Can Happen skips their age limits and
   needs (TV Night still needs a TV).
+- **Family Event Packs** (patch Family Event Packs, off by default; Owner's
+  Defaults and Select All tick it; needs More Events): a row of its own
+  for More Events' two family-friendly packs (owner items #10 and #27, the
+  Virtual Villagers patcher's Isola Grand Event Collection row): 6 events (1
+  Email Event, 5 Popup Events) about families of every kind, chosen names
+  and coming out, adapted from the owner's anthology. Nobody is ever renamed
+  by them. The table marks each pack event and vf1fun.dll reads the
+  `FamilyEventPacks` value: without it none of them is drawn, listed by Pick
+  an Event or played from a waiting pick.
 - **Content Filters** (off by default, in Owner's Defaults and in Select All Patches; its **Settings...** window holds the
   Virtual Villagers Fun Patcher's 28 filters) keep the ticked kinds of
   content out: a game event whose own words touch one no longer happens (up
@@ -1127,6 +1139,31 @@ copies as arguments.
   Families folder (or `VF1_VANILLA_EXE` to its executable, for the
   executable-only tests), then run `pytest tests`. The tests only read that
   folder. Install the test tools with `pip install -r requirements-dev.txt`.
+
+### Live checks: everything outside Documents\LDW
+
+Every live check runs through `tools/vf1_live_check.py` (the owner, Q65: "VF live tests keep everything outside
+Documents\LDW (Documents redirected to a scratch folder)"). It copies the patched game folder into
+`<scratch>\Game` (the source is only read), picks `<scratch>\Documents` as that copy's Custom Save Folder (its
+`VF1 Save Folder.txt`), and runs the copy with TEMP and TMP at `<scratch>\Temp`. The save folder companion then
+answers every Documents lookup of the game's process with `<scratch>\Documents`, so the saves, `ldwLog.txt` and every
+companion's files land in `<scratch>\Documents\LDW\<game name>`. A per-process USERPROFILE override is not used: the
+game resolves Documents from the user's shell folders, so the harness could not prove it.
+
+    python tools/vf1_live_check.py --game <patched game folder> --scratch <scratch folder> --plan
+    python tools/vf1_live_check.py --game <patched game folder> --scratch <scratch folder>
+
+`--plan` prints every path it would write and the launch, and writes nothing. The harness asks Windows where the real
+Documents is at run time and **refuses** (exit 2, nothing copied or launched) when it cannot prove the redirect: no
+Documents found, a scratch folder that is or overlaps Documents or the game folder (or holds files it did not make,
+or, reused, holds a link, a junction or a hard-linked file the copy would write through), a save root the companion could not use, an executable without this patcher's WinMain loader, a `vf1fun.dll` that
+does not start the companion, or no `VF1 Save Folder.dll` (`--companion` copies a built one into the scratch copy).
+While the game runs it **stops it at once** (exit 3) if the companion is not loaded within `--proof-seconds`, if the
+companion's log changes at all (it logs only when it cannot redirect; a log past 256 KiB is emptied first, so a
+shorter log counts), or if the real `Documents\LDW` or any file or folder in the real `Documents\LDW\<game name>`
+changes (every name, size and time there is compared at each check: an overwritten file changes no folder's time);
+after the run it makes the same comparison once more (read only). `tests/test_live_check.py` checks all of it without
+launching the game.
 
 ### Running the tests in parallel
 
