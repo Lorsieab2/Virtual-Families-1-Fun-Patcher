@@ -2066,9 +2066,18 @@ static Template &CeNotHereTemplate() {
 // "kept out by your Content Filters" and never played, as in the Virtual Families 2 patcher. (The patcher already left
 // out the compiled events a filter keeps out.)
 // A gender presentation the same with F27 (vf1_custom_events.EFFECT_FILTERS).
+// The filters that keep written event `ev` out (kCeSickFilter, kCeLastingFilter), 0 when none does: what the
+// description, the "Not offered:" note, the refusal and the log name (as Codex found in the Virtual Families 2 patcher,
+// #765: an event kept out only by F27 was refused as sickness).
+static unsigned CeKeptOutBy(const CeEvent &ev) {
+    if (!ev.written) return 0;
+    unsigned kept = 0;
+    if ((gContentFilters & kCeSickFilter) && CeEventSickens(ev)) kept |= kCeSickFilter;
+    if ((gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_PRESENTATION)) kept |= kCeLastingFilter;
+    return kept;
+}
 static bool CeKeptOut(const CeEvent &ev) {
-    return ev.written && (((gContentFilters & kCeSickFilter) && CeEventSickens(ev)) ||
-                          ((gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_PRESENTATION)));
+    return CeKeptOutBy(ev) != 0;
 }
 
 // What the event is: its words, its answers, each answer's outcomes with their chances and what each changes.
@@ -2084,8 +2093,14 @@ static void CeDescribe(const CeEvent &ev, CeBuf &b) {
                        L"plays."));
         CeBufAdd(b, L"\r\n");
     }
-    if (CeKeptOut(ev)) {
+    const unsigned kept = CeKeptOutBy(ev);
+    if (kept & kCeSickFilter) {
         CeBufAdd(b, TR(L"It can make someone sick, which your Content Filters keep out (F08), so it is not played."));
+        CeBufAdd(b, L"\r\n");
+    }
+    if (kept & kCeLastingFilter) {
+        CeBufAdd(b, TR(L"It can change a gender presentation, which your Content Filters keep out (F27), so it is not "
+                       L"played."));
         CeBufAdd(b, L"\r\n");
     }
     for (int p = 0; p < ev.pageCount; ++p) {
@@ -2145,14 +2160,21 @@ static wchar_t *CeNotOfferedNote() {
     bool any = gCeNotOffered[0] != 0;
     if (any) { CeBufAdd(b, L"\r\n"); CeBufAdd(b, gCeNotOffered); }
     for (int i = 0; i < gCustomEventCount; ++i) {
-        if (!CeKeptOut(gCustomEvents[i])) continue;
-        wchar_t line[300];
-        _snwprintf_s(line, 300, _TRUNCATE, TR(L"%.80ls: it can make someone sick, which your Content Filters keep out "
-                                              L"(F08)."), gCustomEvents[i].title);
-        CeBufAdd(b, any ? L"" : L"\r\n");
-        CeBufAdd(b, line);
-        CeBufAdd(b, L"\r\n");
-        any = true;
+        const unsigned kept = CeKeptOutBy(gCustomEvents[i]);
+        for (int f = 0; f < 2; ++f) {               // a line for each filter that keeps it out
+            if (!(kept & (f == 0 ? kCeSickFilter : kCeLastingFilter))) continue;
+            wchar_t line[300];
+            if (f == 0)
+                _snwprintf_s(line, 300, _TRUNCATE, TR(L"%.80ls: it can make someone sick, which your Content Filters "
+                                                      L"keep out (F08)."), gCustomEvents[i].title);
+            else
+                _snwprintf_s(line, 300, _TRUNCATE, TR(L"%.80ls: it can change a gender presentation, which your "
+                                                      L"Content Filters keep out (F27)."), gCustomEvents[i].title);
+            CeBufAdd(b, any ? L"" : L"\r\n");
+            CeBufAdd(b, line);
+            CeBufAdd(b, L"\r\n");
+            any = true;
+        }
     }
     if (!any) { CeBufAdd(b, L" "); CeBufAdd(b, TR(L"none. Every event is in the list.")); }
     if (b.bad) { free(b.s); return 0; }
@@ -2453,9 +2475,16 @@ static int CeQueueDraft(HWND dlg) {
     CeDraft &d = gCeKept.d;
     wchar_t *title = CeBoxText(dlg, ID_WE_TITLE), *text = CeBoxText(dlg, ID_WE_TEXT);
     const wchar_t *why = title && text ? CeDraftProblem(title, text, d, gContentFilters) : L"";
-    if (why && why[0] && !CeDraftProblem(title, text, d, 0))   // only the Content Filters keep it out: a refusal
+    if (why && why[0] && !CeDraftProblem(title, text, d, 0)) {   // only the Content Filters keep it out: a refusal
+        const wchar_t *p08 = CeDraftProblem(title, text, d, gContentFilters & kCeSickFilter);
+        const wchar_t *p27 = CeDraftProblem(title, text, d, gContentFilters & kCeLastingFilter);
+        const bool f08 = p08 && p08[0], f27 = p27 && p27[0];
         CeLogPurchaseTitled(PURCHASE_REFUSED, title, CustomEventCost(),
-                            LOG_EN(L"Your Content Filters keep serious illness out (F08)."));
+                            f08 && f27 ? LOG_EN(L"Your Content Filters keep serious illness and lasting changes to a "
+                                                L"family member out (F08, F27).")
+                            : f27 ? LOG_EN(L"Your Content Filters keep lasting changes to a family member out (F27).")
+                                  : LOG_EN(L"Your Content Filters keep serious illness out (F08)."));
+    }
     int written = gCustomEventCount - gCompiledEventCount;
     int at = gCeKept.index >= gCompiledEventCount && gCeKept.index < gCustomEventCount
                  ? gCeKept.index - gCompiledEventCount : written;
@@ -2625,10 +2654,24 @@ static bool CeBuy(HWND owner, int index, int who) {
     if (index < 0 || index >= gCustomEventCount) return false;
     const CeEvent &ev = gCustomEvents[index];
     int price = CustomEventCost();
-    if (CeKeptOut(ev)) {        // a written event the Content Filters now keep out (F08 ticked after it was written)
-        Message(owner, TR(L"This event can make someone sick, and your Content Filters keep serious illness out (F08). "
-                          L"Edit the event to take the sickness out, or untick F08 in the patcher."));
-        CeLogPurchase(PURCHASE_REFUSED, index, price, LOG_EN(L"Your Content Filters keep serious illness out (F08)."));
+    // a written event the Content Filters now keep out (F08 or F27 ticked after it was written): which one says so
+    if (const unsigned kept = CeKeptOutBy(ev)) {
+        const bool f08 = (kept & kCeSickFilter) != 0, f27 = (kept & kCeLastingFilter) != 0;
+        Message(owner, f08 && f27
+                           ? TR(L"This event can make someone sick and change a gender presentation, and your Content "
+                                L"Filters keep both out (F08, F27). Edit the event to take them out, or untick F08 and "
+                                L"F27 in the patcher.")
+                       : f27
+                           ? TR(L"This event can change a gender presentation, and your Content Filters keep lasting "
+                                L"changes to a family member out (F27). Edit the event to take the change out, or "
+                                L"untick F27 in the patcher.")
+                           : TR(L"This event can make someone sick, and your Content Filters keep serious illness out "
+                                L"(F08). Edit the event to take the sickness out, or untick F08 in the patcher."));
+        CeLogPurchase(PURCHASE_REFUSED, index, price,
+                      f08 && f27 ? LOG_EN(L"Your Content Filters keep serious illness and lasting changes to a family "
+                                          L"member out (F08, F27).")
+                      : f27 ? LOG_EN(L"Your Content Filters keep lasting changes to a family member out (F27).")
+                            : LOG_EN(L"Your Content Filters keep serious illness out (F08)."));
         return false;
     }
     // the Virtual Villagers patcher's rule for risky (never crashing) effects: allowed, at the player's own risk
