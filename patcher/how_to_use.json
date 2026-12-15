@@ -197,6 +197,17 @@
       ]
     },
     {
+      "ids": ["EventsScaleWithMoney"],
+      "guide": [
+        "A Random Event's money gain or loss grows with the family's money: its own amount plus a tenth of what the family has, never less than its own amount.",
+        "For example, with $5,000 a $50 gift becomes $550, and a $50 fee becomes $550.",
+        "The popup shows the amount you get or pay, and the Family History log writes it. More Events grow the same way.",
+        "A price an event names before you choose (a $20 lottery ticket, a cleaning service) stays as its words say, and so does The Family Trip's price.",
+        "Custom Events keep their own amounts. A loss never takes the money below $0.",
+        "Off by default; Owner's Defaults and Select All Patches tick it."
+      ]
+    },
+    {
       "ids": ["CustomEvents"],
       "guide": [
         "Adds Custom Events to the Upgrades button: events you write yourself. Write them in .txt files in the Custom Events folder beside How to Use.txt (the example file there is off and shows how).",

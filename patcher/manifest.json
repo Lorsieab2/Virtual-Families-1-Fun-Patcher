@@ -613,6 +613,13 @@
       "category": "optional"
     },
     {
+      "id": "EventsScaleWithMoney",
+      "label": "Random Events Scale With Money",
+      "description": "Random Events' money gains and losses grow with what the family has: each amount becomes the game's own amount plus a tenth of the family's money at that moment, rounded down, and never less than the game's own amount. For example, with $5,000 a gain of $50 becomes $550, and a loss of $50 becomes a loss of $550. The money of 29 of the game's events is scaled: every Random Event whose words show its amount (the bills, fees, gifts and prizes of the e-mails, The Neighborhood Children's Association, The Neighborhood Aesthetic Society, The Birdwatcher Society, The Photo Contest, The Community Association, The Talent Scout's advance, The Mysterious Collector's offer, the Scratch-Off Lottery Ticket's prize and The Rare Bird's bill) and The Broken Window. Their popups show the scaled amount (they print the amount the game set). A price an event's words name before you choose (the $20 lottery ticket, the $100 C.O.D., the $10 contest entry and its $100 prize, the cleaning services, the career training, the trainer and the popcorn) stays the game's own, as its words say. More Events' money gains and losses grow the same way, and their lines show the scaled amount; The Family Trip's price stays what its button says. Custom Events keep their own amounts. A loss still never takes the money below $0, and the Family History log writes the money each event gave or took. Nothing is saved, so the patch can be ticked or unticked at any time. Off by default; Owner's Defaults and Select All Patches tick it. Not yet tested in a running game. **Needs no other patch.**",
+      "default": false,
+      "category": "optional"
+    },
+    {
       "id": "CustomEvents",
       "label": "Custom Events",
       "requires": [

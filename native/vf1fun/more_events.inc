@@ -277,11 +277,17 @@ static int MeCost(const MeInfo &e) {
     return cost;
 }
 
+// What it may take now: with Random Events Scale With Money, the dearest loss as it would be scaled (money_events.inc).
+static int MeCostNow(const MeInfo &e) {
+    int cost = MeCost(e);
+    return cost > 0 ? -MsMore(-cost) : cost;
+}
+
 static bool MeNeedsHold(const MeInfo &e) {
     unsigned char *gs = (unsigned char *)GameStateGet();
     if ((e.needs & (1u << ME_NEED_TV)) && !(gs && gs[0x17C] == 1)) return false;   // TV Night's own CanFire test
     // the family can pay what the event may take (after Pick an Event's price): never skipped, as a trip's price
-    int cost = MeCost(e);
+    int cost = MeCostNow(e);
     if (cost > 0 && (float)cost > CurrentMoney() - (float)gMeHeld) return false;
     if (MeRelaxed()) return true;     // Every Random Event Can Happen: only the TV (technically impossible without)
     if ((e.needs & (1u << ME_NEED_NIGHT)) && IsDayTime(Night)) return false;
@@ -713,8 +719,10 @@ static int MxTrip(int person, void *scene) {
     int opening = MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person, pl.tags);
     const MxLine &closing = MxClosing(gMxTripNice, MX_LEN(gMxTripNice), gMxTripBitter, MX_LEN(gMxTripBitter), person,
                                       pl.tags);
+    gMsUnscaled = true;                             // the price stays what the button says (money_events.inc)
     wchar_t *story = MxWithLines(MxTripStory(place, opening < 0 ? 0 : opening, acts[first], acts[second], closing),
                                  fx, 3, person);
+    gMsUnscaled = false;
     gMxTrip.price = fx[0];                          // paid as the family goes (MxTripAnswer), before the story shows
     int offer = MxTripOffer(scene, place, person, gMxTripTitles[title < 0 ? 0 : title].text, story);
     if (offer != 0) return offer;                   // not shown (-1), or Maybe Next Year (1)
@@ -876,7 +884,7 @@ static void MeWhy(int k, bool force, wchar_t *out, int cap, bool *unsafe) {
     } else if (k >= 0 && k < ME_COUNT) {
         const MeInfo &e = gMoreEvents[k];
         unsigned char *gs = (unsigned char *)GameStateGet();
-        int cost = MeCost(e), home = 0;
+        int cost = MeCostNow(e), home = 0;
         for (int i = 0; i < VillagerSlots; ++i) if (MeAtHome(i)) ++home;
         if ((e.needs & (1u << ME_NEED_TV)) && !(gs && gs[0x17C] == 1)) {
             *unsafe = true;

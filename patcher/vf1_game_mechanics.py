@@ -153,6 +153,7 @@ PATCH_SETTINGS = {
     "UseUnicodeFont": ("Use Unicode Font (overrides in-game fonts)", False),
     "CopyPasteInTextBoxes": ("Copy and Paste in Text Boxes", True),
     "EveryEventCanHappen": ("Every Random Event Can Happen", False),
+    "EventsScaleWithMoney": ("Random Events Scale With Money", False),
     # The eleven Difficulty Sliders (patcher/vf1_sliders.py; the owner, 2026-11-29, and 2026-12-03 for Event and
     # Collectible Frequency's split): off by default, Owner's Defaults ticks them.
     "PricesMultiplier": ("0.1-10x Prices", False),
@@ -185,6 +186,17 @@ def setting(key: str) -> str:
     if on:
         return T("mechanics.setting_on", "{setting}, on by default", setting=label)
     return T("mechanics.setting_off", "{setting}, off by default", setting=label)
+
+
+def money_scaled(amount: int, money: float) -> int:
+    """Random Events Scale With Money (native/vf1fun/money_events.inc MsScaled; VV's stored rule): `amount` plus a
+    tenth of the family's whole dollars (none when the money is $0 or less), never less than `amount`, with its own
+    sign; 0 stays 0; kept within a 32-bit int."""
+    if amount == 0:
+        return 0
+    tenth = (int(money) if money > 0 else 0) // 10
+    out = amount + tenth if amount > 0 else amount - tenth
+    return max(-2**31, min(2**31 - 1, out))
 
 
 def with_patcher(key: str, text: str) -> str:
@@ -1707,6 +1719,17 @@ def _events() -> list[Fact]:
                                                        "and brings a Popup Event at once, picked from those that "
                                                        "can happen as above; when none can, the $2,000 is given "
                                                        "back.")), C))
+    # the owner's decision Q55 (2026-12-15): VV's Island Events Scale With Stored Food and Tech Points, by the money
+    facts.append(Fact(g, with_patcher("EventsScaleWithMoney", T(
+        "mechanics.events.scale_with_money",
+        "A Random Event's money gain or loss becomes its own amount plus a tenth of the family's money at that "
+        "moment, rounded down, and never less than its own amount (with {money}, a {gain} gift becomes {scaled}). "
+        "It scales the events above that show their amount, the Scratch-Off Lottery Ticket's prize, The Rare "
+        "Bird's bill and The Broken Window, and their popups show the scaled amount; a price an event names before "
+        "the choice (the lottery ticket, the C.O.D., the contest, the cleaning services, the career training, the "
+        "trainer, the popcorn) stays as its words say. More Events grow the same way, but not The Family Trip's "
+        "price; Custom Events keep their own amounts.", money=money(5000), gain=money(50),
+        scaled=money(money_scaled(50, 5000)))), C))
     facts += _more_events()
     return facts
 

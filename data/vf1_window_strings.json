@@ -15773,6 +15773,22 @@
    ]
   },
   {
+   "name": "mechanics.events.scale_with_money.1",
+   "english": "A Random Event's money gain or loss becomes its own amount plus a tenth of the family's money at that moment, rounded down, and never less than its own amount (with {money}, a {gain} gift becomes {scaled}). It scales the events above that show their amount, the Scratch-Off Lottery Ticket's prize, The Rare Bird's bill and The Broken Window, and their popups show the scaled amount; a price an event names before the choice (the lottery ticket, the C.O.D., the contest, the cleaning services, the career training, the trainer, the popcorn) stays as its words say.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.events.scale_with_money.2",
+   "english": "More Events grow the same way, but not The Family Trip's price; Custom Events keep their own amounts.",
+   "room": 303,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
    "name": "mechanics.events.the_71_random_events",
    "english": "The 71 Random Events (what the first and second choices do, money as a range):",
    "room": 234,
@@ -28253,6 +28269,46 @@
    "name": "setting.EventFrequencyMultiplier.label",
    "english": "0.1-10x Event Frequency",
    "room": 80,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.1",
+   "english": "Random Events' money gains and losses grow with what the family has: each amount becomes the game's own amount plus a tenth of the family's money at that moment, rounded down, and never less than the game's own amount. For example, with $5,000 a gain of $50 becomes $550, and a loss of $50 becomes a loss of $550.",
+   "room": 939,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.2",
+   "english": "The money of 29 of the game's events is scaled: every Random Event whose words show its amount (the bills, fees, gifts and prizes of the e-mails, The Neighborhood Children's Association, The Neighborhood Aesthetic Society, The Birdwatcher Society, The Photo Contest, The Community Association, The Talent Scout's advance, The Mysterious Collector's offer, the Scratch-Off Lottery Ticket's prize and The Rare Bird's bill) and The Broken Window. Their popups show the scaled amount (they print the amount the game set).",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.3",
+   "english": "A price an event's words name before you choose (the $20 lottery ticket, the $100 C.O.D., the $10 contest entry and its $100 prize, the cleaning services, the career training, the trainer and the popcorn) stays the game's own, as its words say. More Events' money gains and losses grow the same way, and their lines show the scaled amount; The Family Trip's price stays what its button says. Custom Events keep their own amounts. A loss still never takes the money below $0, and the Family History log writes the money each event gave or took.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.4",
+   "english": "Nothing is saved, so the patch can be ticked or unticked at any time. Off by default; Owner's Defaults and Select All Patches tick it. Not yet tested in a running game. **Needs no other patch.**",
+   "room": 582,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.label",
+   "english": "Random Events Scale With Money",
+   "room": 90,
    "where": [
     "patcher/manifest.json"
    ]

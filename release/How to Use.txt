@@ -120,6 +120,17 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    With Every Random Event Can Happen on, the ages and
                    needs are skipped (TV Night still needs a TV).
                    Pick an Event lists them after the game's 71.
+  Scale With Money (patch Random Events Scale With Money, off by default;
+                   Owner's Defaults ticks it) a Random Event's money gain
+                   or loss becomes its own amount plus a tenth of the
+                   family's money, never less than its own amount: with
+                   $5,000, a $50 gift becomes $550 and a $50 fee $550.
+                   The popup shows the amount and the Family History
+                   log writes it. A price an event names before you
+                   choose (a $20 lottery ticket, a cleaning service)
+                   stays as its words say. More Events grow the same
+                   way, but not The Family Trip's price; Custom Events
+                   keep their own amounts.
   Content Filters  (patch Content Filters, off everywhere, Owner's Defaults
                    and Select All Patches too; tick the filters
                    in its Settings... window) keep the ticked kinds of
@@ -495,7 +506,8 @@ How to patch
                            Three Pets at Once, Sharp
                            Full Screen Picture (AI 4K Filter), Use Unicode
                            Font, Up to 28 Children, Every Random Event Can
-                           Happen, More Events, Content Filters, Content
+                           Happen, Random Events Scale With Money, More
+                           Events, Content Filters, Content
                            Notes and the eleven Difficulty Sliders, whose
                            numbers go back to 1x (the bank to 10%).
      Owner's Defaults      the patcher owner's own choice: every patch except

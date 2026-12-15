@@ -427,6 +427,15 @@ Per-event odds of firing = 1 / (number of eligible events of its kind) at each c
 DLL's store HandleMessage with the Upgrades dialog answered "Roll the Dice, yes"): FireEvent true -> -$500; false ->
 $0 and the refund message. The money is VERIFIED-E, the pick VERIFIED-C, so the page line is VERIFIED-C.
 
+**Random Events Scale With Money** (patcher setting EventsScaleWithMoney, off by default, Owner's Defaults ticks it;
+`money_events.inc`; the owner's decision Q55, VV's stored rule with the money): a scaled amount is the game's own
+plus floor(money) / 10 (none at $0 or less), never less than the game's own, its sign kept, 0 stays 0. The award
+(event +8, the words' `${award}`) is scaled where the dialog 0x41A970 has it: after CalcAward (jump at 0x41AE21) for
+2 (then no more than the money, the game's own rule), 3, 5, 6, 10, 11, 22-24, 26-36, 38, 39, 45, 46, 58 and 63; after
+choice A's result text (jump at 0x41B14A) for 55's prize, 58 and 70's bill. 44's rand(30) + 1 is scaled at its
+MoneyAdjust call 0x41863F. Named prices (55's ticket, 56, 59, 60-62, 65's training, 66, 71) and the career pay of 7, 8
+and 65 (0x48F657) are not. VERIFIED-C (the sites and awards read in the vanilla code); not yet seen in a running game.
+
 ## 12. Weather
 
 Day and night follow the PC clock (section 1). The sky is the object 0x8352A4 (state +0, forced next +4, next change

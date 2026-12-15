@@ -260,8 +260,8 @@ def test_every_named_setting_is_the_manifests_label_and_default():
 def test_every_patcher_line_names_its_setting_and_is_verified():
     named = [f"({gm.setting(k)}" for k in gm.PATCH_SETTINGS] + [f"; {gm.setting('SpecialUpgrades')})"]
     lines = patched()
-    assert len(lines) == 104                         # 82, the eleven Difficulty Sliders, Every Random Event Can Happen, More Events (2), Owned Upgrades (2), Skin Tones, Scrollable Item Slots (2),
-                                                      # Change Sex and Gender Presentation, Original Looks
+    assert len(lines) == 105                         # 82, the eleven Difficulty Sliders, Every Random Event Can Happen, More Events (2), Owned Upgrades (2), Skin Tones, Scrollable Item Slots (2),
+                                                      # Change Sex and Gender Presentation, Original Looks, Random Events Scale With Money
     for fact in lines:
         assert fact.text.startswith(gm.PATCHER_PREFIX), fact.text
         assert any(n in fact.text for n in named), fact.text
@@ -273,6 +273,9 @@ def test_every_patcher_line_names_its_setting_and_is_verified():
                  "Higher Learning Classes", "Advanced Career Training", "Career Change"):
         assert any(name in f.text for f in lines), name
         assert not any(name in f.text and f.label == gm.UNCONFIRMED for f in FACTS), name
+    # Random Events Scale With Money (the owner's decision Q55): its line gives the rule and its example
+    scale = pin(gm.EVENTS, "Random Events Scale With Money, off by default")
+    assert "plus a tenth of the family's money" in scale.text and "a $50 gift becomes $550" in scale.text
 
 
 def test_autosave_line_and_the_adopt_save():
