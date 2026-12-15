@@ -337,9 +337,18 @@ static int Story() {
 
 // Owned Upgrades: the list, the tick boxes' read, Apply's writes, and No writing nothing. The game's own calls
 // (trophies, the Food Club's delivery, the helpers' timers, the Lucky Rock's code bytes) are recorded, not made.
-static int gOwnedAnswer, gOwnedAsks;
+static int gOwnedAnswer, gOwnedAsks, gOwnedTells;
+static const int *gOwnedScript;                                 // the answers in turn, when set (0 ends them)
 static wchar_t gOwnedAsked[8192];
-static int OwnedAskStub(HWND, const wchar_t *text) { ++gOwnedAsks; wcscpy_s(gOwnedAsked, 8192, text); return gOwnedAnswer; }
+static wchar_t gOwnedSeq[32768];                                // each question ("[ask]") and result box ("[box]")
+static void OwnedSeqAdd(const wchar_t *tag, const wchar_t *text) {
+    wcscat_s(gOwnedSeq, 32768, tag); wcscat_s(gOwnedSeq, 32768, text); wcscat_s(gOwnedSeq, 32768, L"\n|");
+}
+static int OwnedAskStub(HWND, const wchar_t *text) {
+    ++gOwnedAsks; wcscpy_s(gOwnedAsked, 8192, text); OwnedSeqAdd(L"[ask]", text);
+    return gOwnedScript && gOwnedScript[gOwnedAsks - 1] ? gOwnedScript[gOwnedAsks - 1] : gOwnedAnswer;
+}
+static void OwnedTellStub(HWND, const wchar_t *text) { ++gOwnedTells; OwnedSeqAdd(L"[box]", text); }
 static int gOwnedCalls[64][2], gOwnedCallCount;
 static void OwnedEffectStub(const OwnedRow *r, bool on) {
     if (gOwnedCallCount < 64) { gOwnedCalls[gOwnedCallCount][0] = r ? (int)(r - kOwnedRows) : -1; gOwnedCalls[gOwnedCallCount++][1] = on; }
@@ -370,6 +379,7 @@ static int Owned() {
     CHECK(!OwnedRead(kOwnedRows[16], gs), "a 10%% rate reads as a Brokerage Account");
     gVillage.bankRate = 11;
     gOwnedEffect = OwnedEffectStub;
+    gOwnedTell = OwnedTellStub;
     bool shown[22], want[22];
     wchar_t names[22][128];
     for (int i = 0; i < 22; ++i) { shown[i] = true; want[i] = have[i]; swprintf(names[i], 128, L"<row %d>", i); }
@@ -382,20 +392,34 @@ static int Owned() {
     // No: nothing is written and nothing is called
     memcpy(before, gs, sizeof gs);
     VillageState kept = gVillage;
-    gOwnedAnswer = IDNO; gOwnedAsks = 0; gOwnedCallCount = 0;
+    // Each upgrade turned off is its own question (the owner, Q50), No the default; the ones turned on share one
+    gOwnedAnswer = IDNO; gOwnedAsks = 0; gOwnedCallCount = 0; gOwnedTells = 0; gOwnedSeq[0] = 0;
     CHECK(!OwnedApply(0, gs, want, shown, names, OwnedAskStub), "No still applied");
-    CHECK(gOwnedAsks == 1, "Apply asked %d times", gOwnedAsks);
+    CHECK(gOwnedAsks == 4 && gOwnedTells == 0, "Apply asked %d times and told %d", gOwnedAsks, gOwnedTells);
     CHECK(!memcmp(before, gs, sizeof gs) && !memcmp(&kept, &gVillage, sizeof kept) && gOwnedCallCount == 0,
           "No wrote something");
+    CHECK(wcsstr(gOwnedSeq, L"[ask]Remove <row 2>? It is not refunded, and you can buy it again later.\n|"
+                            L"[ask]Remove <row 15>? It is not refunded, and you can buy it again later.\n|"
+                            L"[ask]Remove <row 16>? It is not refunded, and you can buy it again later.\n\n"
+                            L"Not fully undone by turning it back:\n    Brokerage Account: each purchase adds 2%") == gOwnedSeq,
+          "the removals' own questions, each with its name");
+    CHECK(wcsstr(gOwnedAsked, L"Change the upgrades your family owns?") == gOwnedAsked, "the turn-on question");
     CHECK(wcsstr(gOwnedAsked, L"Turn on (free):\n    <row 0>\n    <row 17>\n    <row 20>") != 0, "the question's Turn on list");
-    CHECK(wcsstr(gOwnedAsked, L"Turn off:\n    <row 2>\n    <row 15>\n    <row 16>") != 0, "the question's Turn off list");
-    CHECK(wcsstr(gOwnedAsked, L"Brokerage Account: each purchase adds 2%") && wcsstr(gOwnedAsked, L"Food Club: turning it on")
-          && wcsstr(gOwnedAsked, L"Home Improvements: one turned on") && !wcsstr(gOwnedAsked, L"A Box of Tools"),
-          "the question's notes");
-    CHECK(!wcsstr(gOwnedAsked, L"<row 1>") && !wcsstr(gOwnedAsked, L"<row 18>"), "an unchanged row is in the question");
-    // Yes: exactly the records the game keeps them in
-    gOwnedAnswer = IDYES; gOwnedCallCount = 0;
+    CHECK(!wcsstr(gOwnedAsked, L"Turn off:") && !wcsstr(gOwnedAsked, L"<row 2>") && !wcsstr(gOwnedAsked, L"Brokerage"),
+          "a removal is in the turn-on question");
+    CHECK(wcsstr(gOwnedAsked, L"Food Club: turning it on") && wcsstr(gOwnedAsked, L"Home Improvements: one turned on")
+          && !wcsstr(gOwnedSeq, L"A Box of Tools"), "the question's notes");
+    CHECK(!wcsstr(gOwnedSeq, L"<row 1>") && !wcsstr(gOwnedSeq, L"<row 18>"), "an unchanged row is in the question");
+    // Yes: exactly the records the game keeps them in; each removal's result once its record reads not owned
+    gOwnedAnswer = IDYES; gOwnedCallCount = 0; gOwnedSeq[0] = 0;
     CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub), "Yes did not apply");
+    CHECK(wcsstr(gOwnedSeq, L"[ask]Remove <row 2>? It is not refunded, and you can buy it again later.\n|"
+                            L"[box]<row 2> was removed. No refund was issued.\n|"
+                            L"[ask]Remove <row 15>? It is not refunded, and you can buy it again later.\n|"
+                            L"[box]<row 15> was removed. No refund was issued.\n|"
+                            L"[ask]Remove <row 16>?") == gOwnedSeq
+          && wcsstr(gOwnedSeq, L"\n|[box]<row 16> was removed. No refund was issued.\n|[ask]Change the upgrades"),
+          "the removals' results");
     for (int i = 0; i < (int)sizeof gs; ++i) {
         int expect = i == 0x2C ? 1 : i == 0x4C ? 0 : i == 0x1CC ? 0 : before[i];
         CHECK(gs[i] == expect, "gs+0x%X is %d, not %d", i, gs[i], expect);
@@ -403,7 +427,7 @@ static int Owned() {
     CHECK(gVillage.bankRate == 1 && gVillage.brokerage == 0, "Brokerage off: rate %d, not 1%%", gVillage.bankRate);
     CHECK(gVillage.foodClub == 1 && gVillage.maid == 1 && gVillage.healthPlan == 1 && gVillage.luckyRock == 0 &&
           gVillage.gardener == 0, "the Special Upgrades' records");
-    static const int calls[][2] = { { 0, 1 }, { 2, 0 }, { 15, 0 }, { 16, 0 }, { 17, 1 }, { 20, 1 }, { -1, 1 } };
+    static const int calls[][2] = { { 2, 0 }, { 15, 0 }, { 16, 0 }, { 0, 1 }, { 17, 1 }, { 20, 1 }, { -1, 1 } };
     CHECK(gOwnedCallCount == 7, "%d game calls, not 7", gOwnedCallCount);
     for (int k = 0; k < 7 && k < gOwnedCallCount; ++k)
         CHECK(gOwnedCalls[k][0] == calls[k][0] && gOwnedCalls[k][1] == calls[k][1], "game call %d: row %d on %d", k,
@@ -419,9 +443,29 @@ static int Owned() {
     gs[OwnedHomeOffset(69)] = 1;
     want[3] = false; want[21] = true;                               // tools off, Gardener (hidden) on
     gOwnedCallCount = 0;
+    gOwnedSeq[0] = 0;
     CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub), "tools off did not apply");
     CHECK(gs[OwnedHomeOffset(69)] == 0 && gVillage.gardener == 0, "a hidden row was changed");
-    CHECK(wcsstr(gOwnedAsked, L"A Box of Tools and Parts: the repairs") && !wcsstr(gOwnedAsked, L"<row 21>"), "tools note");
+    CHECK(wcsstr(gOwnedSeq, L"[ask]Remove <row 3>? It is not refunded, and you can buy it again later.\n\n"
+                            L"Not fully undone by turning it back:\n    A Box of Tools and Parts: the repairs") == gOwnedSeq
+          && !wcsstr(gOwnedSeq, L"<row 21>"), "tools note");
+    // Yes, No: the one answered No stays, with no result; nothing was turned on, so no turn-on question
+    for (int i = 0; i < 22; ++i) want[i] = OwnedRead(kOwnedRows[i], gs);
+    gs[OwnedHomeOffset(70)] = 1; gs[OwnedHomeOffset(71)] = 1;
+    want[4] = false; want[5] = false;
+    static const int kYesNo[] = { IDYES, IDNO, 0 };
+    gOwnedScript = kYesNo; gOwnedAsks = 0; gOwnedTells = 0; gOwnedSeq[0] = 0;
+    CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub), "Yes, No wrote nothing");
+    gOwnedScript = 0;
+    CHECK(gs[OwnedHomeOffset(70)] == 0 && gs[OwnedHomeOffset(71)] == 1 && gOwnedAsks == 2 && gOwnedTells == 1,
+          "Yes, No: %d asked, %d told", gOwnedAsks, gOwnedTells);
+    CHECK(wcsstr(gOwnedSeq, L"[box]<row 4> was removed. No refund was issued.\n|[ask]Remove <row 5>?")
+          && !wcsstr(gOwnedSeq, L"<row 5> was removed") && !wcsstr(gOwnedSeq, L"Change the upgrades"), "Yes, No's boxes");
+    // No to every question writes nothing, and nothing is logged or applied
+    want[5] = false; gOwnedAnswer = IDNO; gOwnedCallCount = 0;
+    CHECK(!OwnedApply(0, gs, want, shown, names, OwnedAskStub) && gOwnedCallCount == 0 && gs[OwnedHomeOffset(71)] == 1,
+          "No to the only removal wrote something");
+    gOwnedAnswer = IDYES;
     // The Anti-spam Software needs Free and Guaranteed Cheats (as the Store Cheats page's button): without it the row
     // is not shown, so Apply never turns it on or off
     CHECK(!OwnedRowShown(kOwnedRows[15], true, false) && OwnedRowShown(kOwnedRows[15], false, true),
@@ -1374,6 +1418,34 @@ def test_owned_upgrades_is_a_button_on_the_story_page_and_its_text_is_translated
     assert "MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2" in owned
     for call in ("MoneyAdjust", "FireEvent", "LogFamilyEvent"):
         assert call not in owned, call
+
+def test_owned_upgrades_removal_asks_and_answers_in_the_owners_words():
+    """The owner (Q50, both Virtual Families patchers): an upgrade turned off is asked about on its own, "Remove X? It
+    is not refunded, and you can buy it again later." (Yes / No, No the default), and once its record reads not owned,
+    "X was removed. No refund was issued.", X the name the window shows. The Special Upgrades page's buy-again removal
+    answers the same. Both lines are in the translation template and the French TEST file."""
+    import json
+    owned = (ROOT / "native" / "vf1fun" / "owned_upgrades.inc").read_text(encoding="utf-8")
+    pages = (ROOT / "native" / "vf1fun" / "pages.inc").read_text(encoding="utf-8")
+    ask = 'TR(L"Remove %s? It is not refunded, and you can buy it again later.")'
+    told = 'TR(L"%s was removed. No refund was issued.")'
+    assert ask in owned and told in owned and ask in pages and told in pages
+    assert 'TR(L"%s removed.")' not in pages
+    apply = owned.split("static bool OwnedApply(", 1)[1].split("\n}\n", 1)[0]
+    assert apply.index("OwnedRemoveQuestion(") < apply.index("ask(dlg, text) != IDYES") < apply.index(told)
+    assert "!OwnedRead(kOwnedRows[i], gs)" in apply.split(told, 1)[0].rsplit("OwnedChange(gs, i, false", 1)[1]
+    assert 'LogCheat(-1, LOG_EN(L"Owned Upgrades"), log);' in apply
+    box = owned.split("static int OwnedAskBox(", 1)[1].split("\n}\n", 1)[0]
+    assert "MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2" in box
+    strings = {s["english"]: s for s in json.loads((ROOT / "data" / "vf1_patch_strings.json")
+                                                   .read_text(encoding="utf-8"))["strings"]}
+    fr = (ROOT / "translations" / "fr.tsv").read_text(encoding="utf-8")
+    for line in ("Remove %s? It is not refunded, and you can buy it again later.",
+                 "%s was removed. No refund was issued."):
+        assert strings[line]["format"] is True, line
+        assert f"\t{line}\t" in fr, line
+    assert "%s removed." not in strings and "Turn off:" not in strings
+
 
 def test_story_health_zero_asks_yes_no_first_and_no_writes_nothing():
     """The owner (2026-12-03): health may be set to 0, after a Yes / No warning that death or unpredictable behaviour
