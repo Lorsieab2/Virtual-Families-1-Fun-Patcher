@@ -744,6 +744,20 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     first). Unlike the Virtual Villagers patcher's check, which runs inside the game after its quit save, nothing runs
     in the game and its quit is never held up; the check is exactly the two tools'. Tested in
     `tests/test_close_check.py` and, for the DLL under emulation, `tests/test_family_history.py`.
+  - **Write Family Roster...** (Tools tab, beside Save Folder...; also the Family Tree Maker's Tools > Write Family
+    Roster; the owner's #40, the Virtual Villagers patcher's Village Population roster): writes, only when asked, one
+    text file listing the family members living at home in the chosen save:
+    `Virtual Families 1 Patcher\Save <N>\Logs\Family Roster\Family Roster.txt` (UTF-8, Windows line ends; more than
+    256 people go on in `Family Roster 2.txt` and so on, and higher-numbered files a larger family left are
+    deleted). Only the living, as the Virtual Villagers roster (its `living_villager`): the dead, those who left home
+    (college, Boarding School, The Talent Scout) or the house (Divorce Spouse) and babies not yet born are left out;
+    they stay in the logs and on the family tree. Each block: name, generation, age, sex, head and body, skin tone,
+    career, expecting, likes and dislikes, each spouse and both parents with their head and body, and revived (the
+    Family History log's `Revived` record, or the Revive file's snapshot). The Virtual Villagers fields Virtual Families 1 has no counterpart for (custom title, special
+    villager, mask, faction, the father of a carried child, skills) are left out. Every file is written to a `.tmp`,
+    flushed and moved over the old one, so a failed write leaves the old roster as it was; the save and the other
+    logs are only read; each write is a Run Log line. Start Over clears the slot's logs, this roster too. Code:
+    `patcher/vf1_family_roster.py`; tests: `tests/test_family_roster.py` (a golden file of a six-generation save).
   - **Copy Player Slot...:** copies a family into another save slot under a new name, in a closed game's saves.
     Pick the family, any other slot and the new name (the Rename Family rule). A slot with no
     `Virtual Families<N>.ldw` is empty whatever `Virtual Families0.ldw` still says for it, and a slot whose save is

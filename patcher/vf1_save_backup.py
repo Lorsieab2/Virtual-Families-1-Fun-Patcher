@@ -1283,6 +1283,14 @@ def restore_backup(
 RESTORED = "Backup restored"
 
 
+def link_refusal(link: Path) -> str:
+    """A tool's words for refusing to write through ``link`` (vf1_long_paths.link_in_the_way). The save's files belong
+    together (a sidecar names the save's hash and size, the Names file its short forms), so a tool that would write
+    one of them through a link changes none of them: one skipped would leave the others disagreeing with it."""
+    return T("save_backup.link_refusal", "{link} is a link (a junction or a symbolic link) to another place. Nothing "
+             "is ever written through a link, so nothing was changed.", link=lp.shown_path(link))
+
+
 def restored_slots(plan: RestorePlan) -> list[int]:
     """The slots a restore changed: the one restored, or each slot (1 to 5) a file of a whole-folder restore names."""
     changed = plan.replace + plan.add + plan.remove

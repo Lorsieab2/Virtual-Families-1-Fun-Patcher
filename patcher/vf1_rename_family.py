@@ -523,6 +523,9 @@ def rename_family(
     children = plan_children_changes(folder, slot, changes)
     changes = changes[:-1] + children + changes[-1:]        # the options file stays last
     notes = plan_log_notes(folder, slot, old, new_name, when)
+    link = lp.link_in_the_way(folder, [c.path for c in changes] + ([names.path] if names is not None else []))
+    if link is not None:
+        raise RenameError(save_backup.link_refusal(link))
     try:
         backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
     except save_backup.BackupError as exc:

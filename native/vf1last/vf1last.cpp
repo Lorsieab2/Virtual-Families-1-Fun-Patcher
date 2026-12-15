@@ -1010,7 +1010,9 @@ static int __fastcall AdoptCandidateHook(void *manager, void *, int voice, int g
 
 // A new family (the Family Tree is empty: a new game, Start Over, after Evict Family; Adopt New Person keeps the tree)
 // starts with no Last Names file and no Number Names file: the earlier family's are moved aside to
-// "<file>.earlier-<k>.dat", never deleted.
+// "<file>.earlier-<k>.dat", never deleted. The Number Names file too while Number Duplicate Names Automatically is off
+// (vf1numbers.dll not loaded): turned on again later, the new family must not inherit the earlier one's used numbers
+// or its per-save setting.
 static void MoveAside(const char *path) {
     char aside[MAX_PATH + 160];
     if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return;
@@ -1038,7 +1040,7 @@ static void NewFamily() {
     char data[MAX_PATH + 64], folder[MAX_PATH + 64], path[MAX_PATH + 128];
     if (!slot) return;
     if (LastNamesPath(slot, path, sizeof path, data, folder)) MoveAside(path);
-    if (NumbersNext && NumbersPath(slot, path, sizeof path)) MoveAside(path);
+    if (NumbersPath(slot, path, sizeof path)) MoveAside(path);
 }
 
 static bool __fastcall FounderHook(void *tree, void *, void *villager) {

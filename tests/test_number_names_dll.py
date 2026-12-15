@@ -192,6 +192,24 @@ def test_with_long_names_the_numbered_name_is_kept_whole(built):
     assert len(w.stored_name(w.spawned[0])) <= 18, "the save keeps the short form"
 
 
+@pytest.mark.parametrize("numbering", ["on", "off"])
+def test_a_new_family_moves_the_earlier_familys_number_names_file_aside_with_numbering_on_or_off(built, numbering):
+    """A new family (here the founder of an empty Family Tree) starts with no Number Names file, whether or not
+    Number Duplicate Names Automatically is on now: with it off the earlier family's used numbers and its per-save
+    "auto" setting would wait there for the day it is turned on again. Moved aside, never deleted."""
+    from last_names_scenarios import SAVE_DIR, LastNamesWorld
+    w = LastNamesWorld(built["exe"], built["dll"], numbers=stand_in() if numbering == "on" else None)
+    path = SAVE_DIR + "\\" + NUMBERS_FILE
+    old = b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid Hunter\t2\n"
+    w.fs.mkdirs(path.rsplit("\\", 1)[0])
+    w.fs.write(path, old)
+    w.set_family_name("Hopkins")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # the Family Tree was empty: a new family
+    assert w.fs.key(path) not in w.fs.files
+    assert w.fs.files[w.fs.key(path[:-len(".dat")] + ".earlier-1.dat")] == old, "moved aside, never deleted"
+
+
 def test_without_the_dll_nothing_is_numbered(built):
     w = family(built, stand_in(loads=False))
     w.add_child(2, "Cid Hunter", 0)

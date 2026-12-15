@@ -293,6 +293,7 @@ WINDOWS = {
     "Game Text": lambda app: app.game_text(),
     "Unicode Font": lambda app: app.unicode_font(),
     "Translations": lambda app: app.translations(),
+    "Write Family Roster": lambda app: app._show_roster_dialog(_folders(app)),
 }
 
 
