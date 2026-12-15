@@ -124,17 +124,19 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    needs are skipped (TV Night still needs a TV).
                    Pick an Event lists them after the game's 71.
   Family Event     (patch Family Event Packs, off by default; Owner's
-  Packs            Defaults and Select All tick it; needs More Events) 27
+  Packs            Defaults and Select All tick it; needs More Events) 28
                    family-friendly Random Events in two packs, Families of
                    Every Kind and Names, Coming Out and Presentation: 2
-                   letters and 25 popups, adapted from the owner's own
+                   letters and 26 popups, adapted from the owner's own
                    anthology. Nobody is ever renamed by them: eight show a
                    new name drawn from the game's own first names, one
                    nobody in the family has. Five can dress their family
                    member in the other sex's style (the recorded sex stays),
                    only while Change Sex and Gender Presentation is
                    installed and started; otherwise another outcome comes,
-                   and Content Filter F27 drops those outcomes. Three are
+                   and Content Filter F27 drops those outcomes. One gives
+                   their family member a new hairstyle, any other one of
+                   the game's own, as Change Appearance gives it. Three are
                    only for a same-sex couple at home and two only for a
                    single adult. They come as More Events' own do; with the
                    patch off, none of them comes and Pick an Event does not

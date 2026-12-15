@@ -136,6 +136,7 @@ CONDITIONS = {             # an outcome's If:, checked when the outcome is drawn
     "no weeds and no trash": 3,
     "weeds or trash": 4,
     **ce.CONDITIONS,       # "presentation available" (5): vf1gender.dll is in the game (a player's file has it too)
+    "hair available": 6,   # another hairstyle can be given to the person now (custom_events.inc CeHairReady)
 }
 GROUPS = {"tv": 1, "yard": 2}            # TV Night's group activity; The Rare Bird's run to the yard
 WEATHERS = {"raining or foggy": 1}       # the Weather Machine e-mail's (Virtual Families 2)
@@ -202,7 +203,16 @@ def chosen_room() -> int:
     """The longest name of the two lists: {chosen}'s worst case (VV's role_name_room)."""
     return max(len(n) for n in FIRST_NAMES[0] + FIRST_NAMES[1])
 
-MORE_CODES = {"collectible": 15, "tray_item": 16, "remove_sock": 17, "group": 18, "weather": 19}
+MORE_CODES = {"collectible": 15, "tray_item": 16, "remove_sock": 17, "group": 18, "weather": 19,
+              # after Presentation's 20 (custom_events.inc CE_HAIR): a new hairstyle for the person, More Events only
+              "hair": 21}
+# Hair: random (A Bold New Hair Color; the owner: "hairstyles can change. same as vv"): the Virtual Villagers patcher's
+# appearance effect with "head": "random" (VVFP-ref origin/main docs/event-collection/cie-v6-binary.md section 22):
+# the person's head row becomes any row of the game's own sheet but the current one (0-49 for each sex, every row
+# fitting every age), drawn with vf1fun.dll's own random numbers. Virtual Families has no separate hair color: the
+# head row is the face and hairstyle, as Change Appearance writes it. If: hair available leaves the outcome out when
+# no other row can be given; it is not tagged with a Content Filter (the main PC's approved plan).
+HAIRS = {"random": 0}
 EFFECT_CODES = {**ce.EFFECT_CODES, **MORE_CODES}
 
 
@@ -222,7 +232,7 @@ class MoreSyntax:
 
     EVENT_KEYS = ("id", "games", "kind", "who", "needs", "pack", "chosen")
     OUTCOME_KEYS = ("if", "collectible", "tray item", "remove sock", "group", "weather", "weeds", "happiness",
-                    "energy")
+                    "energy", "hair")
     KEYWORDS = EVENT_KEYS + OUTCOME_KEYS
 
     @staticmethod
@@ -300,6 +310,10 @@ class MoreSyntax:
             if low not in WEATHERS:
                 return None, "Weather: write raining or foggy"
             return ce.Effect("weather", WEATHERS[low]), ""
+        if key == "hair":
+            if low not in HAIRS:
+                return None, "Hair: write random (the event's person)"
+            return ce.Effect("hair", HAIRS[low]), ""
         return None, f"unknown effect {key}"
 
     @staticmethod
@@ -2041,6 +2055,51 @@ Outcome: 1
 Result: Later, (Name) chooses to explain what (Chosen) means.
 
     (no effect)
+
+Event: A Bold New Hair Color
+Id: P65
+Games: VF1, VF2
+Kind: Popup
+Who: teen or adult
+Pack: names
+Text: (Name) wants a dramatic new hair color, a bold way to show a little more of who (Name) is.
+Choice: Try a Vivid Dye
+Outcome: 1
+If: hair available
+Result: (Name) loves the bright result.
+Hair: random
+Happiness: +10 person
+Outcome: 1
+Result: The shade comes out differently than expected, and (Name) plans to try again later.
+
+    (no effect)
+Choice: Ask a Friend to Help
+Outcome: 1
+If: hair available
+Result: The dye goes on evenly and looks great.
+Hair: random
+Outcome: 1
+Result: The friend suggests testing a small amount first.
+
+    (no effect)
+Choice: Choose a Subtle Change
+Outcome: 1
+If: hair available
+Result: (Name) feels refreshed without drawing much attention.
+Hair: random
+Outcome: 1
+Result: (Name) decides the subtle color isn't enough and plans another try.
+
+    (no effect)
+Choice: Keep the Natural Color
+Outcome: 1
+Result: (Name) realizes the familiar look still feels right.
+
+    (no effect)
+Outcome: 1
+Result: (Name) saves the dye for a future celebration.
+
+    (no effect)
 """
 
 # Who: "child or teen" (E06, "a child or teen") is every family member younger than an adult.
@@ -2743,7 +2802,8 @@ def _effect_words(x: ce.Effect) -> str:
             "everyone runs to the yard", "weather": "the weather turns Raining or Foggy",
             "clean_house": "the house is cleaned (socks, wrappers, cobwebs, smudges)",
             "presentation": "the person dresses in the other style" if x.a else
-            "the person is back to their own style"}.get(x.kind, x.kind)
+            "the person is back to their own style",
+            "hair": "the person gets a new hairstyle (any other row of the game's own)"}.get(x.kind, x.kind)
 
 
 # ---------------------------------------------------------------- the native table (tools/gen_more_events.py)

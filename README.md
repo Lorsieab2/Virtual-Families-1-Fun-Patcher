@@ -223,8 +223,8 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 - **Family Event Packs** (patch Family Event Packs, off by default; Owner's
   Defaults and Select All tick it; needs More Events): a row of its own
   for More Events' two family-friendly packs (owner items #10 and #27, the
-  Virtual Villagers patcher's Isola Grand Event Collection row): 27 events (2
-  Email Events, 25 Popup Events) about families of every kind, chosen names,
+  Virtual Villagers patcher's Isola Grand Event Collection row): 28 events (2
+  Email Events, 26 Popup Events) about families of every kind, chosen names,
   coming out and presentation, adapted from the owner's anthology. Nobody is
   ever renamed by them: eight show a new name (`Chosen:`) drawn once from the
   game's own first names, one no family member has, the same on every line.
@@ -234,7 +234,10 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   (`Presentation: other`; the recorded sex never changes), only while Change
   Sex and Gender Presentation is installed and started (`If: presentation
   available`): otherwise another outcome of that choice comes, and Content
-  Filter F27 drops those outcomes. The table marks each pack event and vf1fun.dll reads the
+  Filter F27 drops those outcomes. One gives its family member a new
+  hairstyle (`Hair: random`: any other head row of the game's own, as Change
+  Appearance writes it; the game has no separate hair color) whenever another
+  can be given (`If: hair available`); it carries no Content Filter. The table marks each pack event and vf1fun.dll reads the
   `FamilyEventPacks` value: without it none of them is drawn, listed by Pick
   an Event or played from a waiting pick.
 - **Content Filters** (off by default, in Owner's Defaults and in Select All Patches; its **Settings...** window holds the

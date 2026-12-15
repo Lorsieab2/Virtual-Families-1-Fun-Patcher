@@ -123,8 +123,8 @@ def test_the_numbers_agree_with_the_dll():
     assert "enum { CE_PRESENTATION = CE_WEATHER + 1 };" in INC
     assert ce.CONDITIONS == {"presentation available": 5} and me.CONDITIONS["presentation available"] == 5
     assert "enum { CE_IF_PRESENTATION = 5 };" in INC
-    assert "enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY, ME_IF_PRESENTATION };" in MORE
-    assert list(me.CONDITIONS.values()) == [1, 2, 3, 4, 5]
+    assert "enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY, ME_IF_PRESENTATION, ME_IF_HAIR };" in MORE
+    assert list(me.CONDITIONS.values()) == [1, 2, 3, 4, 5, 6]   # 6: hair available (More Events only)
     assert "case ME_IF_PRESENTATION: return CePresentationReady(person);" in MORE
     # the native table writes the If: number (an event with one, as the packs' events will be)
     ev = one(EVENT, me.MoreSyntax)

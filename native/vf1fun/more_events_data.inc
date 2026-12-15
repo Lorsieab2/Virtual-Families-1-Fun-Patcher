@@ -2,7 +2,7 @@
 // More Events' events, as Custom Events' own structures (custom_events.inc). Every text is marked (TR_N) for
 // the patch-strings list and translated where it is shown. Placeholders: {name} {family} {spouse} {chosen} and the
 // pronouns these events use (gMeWords, at the end).
-enum { ME_COUNT = 92, ME_REPLACE_DEFAULT = 30 };
+enum { ME_COUNT = 93, ME_REPLACE_DEFAULT = 30 };
 static CeEffect gMeX0_0_0[] = { { 1, 10, 10, 0 } };
 static CeOutcome gMeO0_0[] = { { 1, -1, 1, (wchar_t *)L"", gMeX0_0_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"(no effect)"), 0 } };
 static CeChoice gMeC0[] = { { (wchar_t *)L"", 2, gMeO0_0 } };
@@ -498,6 +498,15 @@ static CeEffect gMeX91_3_0[] = { { 4, 10, 0, 0 } };
 static CeOutcome gMeO91_3[] = { { 1, -1, 1, (wchar_t *)TR_N(L"{name} feels in control of {his} own story."), gMeX91_3_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"Later, {name} chooses to explain what {chosen} means.\n\n(no effect)"), 0 } };
 static CeChoice gMeC91[] = { { (wchar_t *)TR_N(L"Use the New Name"), 2, gMeO91_0 }, { (wchar_t *)TR_N(L"Offer a Quiet Introduction"), 2, gMeO91_1 }, { (wchar_t *)TR_N(L"Ask If the Old Name Should Stay Private"), 2, gMeO91_2 }, { (wchar_t *)TR_N(L"Let Them Decide When to Share"), 2, gMeO91_3 } };
 static CePage gMeP91[] = { { (wchar_t *)TR_N(L"Since marrying {spouse}, {name} has felt more at home in the {family} family every day. Now {name} asks everyone to use a name different from the one {he} arrived with: {chosen}."), 4, gMeC91 } };
+static CeEffect gMeX92_0_0[] = { { 21, 0, 0, 0 }, { 4, 10, 0, 0 } };
+static CeOutcome gMeO92_0[] = { { 1, -1, 2, (wchar_t *)TR_N(L"{name} loves the bright result."), gMeX92_0_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"The shade comes out differently than expected, and {name} plans to try again later.\n\n(no effect)"), 0 } };
+static CeEffect gMeX92_1_0[] = { { 21, 0, 0, 0 } };
+static CeOutcome gMeO92_1[] = { { 1, -1, 1, (wchar_t *)TR_N(L"The dye goes on evenly and looks great."), gMeX92_1_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"The friend suggests testing a small amount first.\n\n(no effect)"), 0 } };
+static CeEffect gMeX92_2_0[] = { { 21, 0, 0, 0 } };
+static CeOutcome gMeO92_2[] = { { 1, -1, 1, (wchar_t *)TR_N(L"{name} feels refreshed without drawing much attention."), gMeX92_2_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} decides the subtle color isn't enough and plans another try.\n\n(no effect)"), 0 } };
+static CeOutcome gMeO92_3[] = { { 1, -1, 0, (wchar_t *)TR_N(L"{name} realizes the familiar look still feels right.\n\n(no effect)"), 0 }, { 1, -1, 0, (wchar_t *)TR_N(L"{name} saves the dye for a future celebration.\n\n(no effect)"), 0 } };
+static CeChoice gMeC92[] = { { (wchar_t *)TR_N(L"Try a Vivid Dye"), 2, gMeO92_0 }, { (wchar_t *)TR_N(L"Ask a Friend to Help"), 2, gMeO92_1 }, { (wchar_t *)TR_N(L"Choose a Subtle Change"), 2, gMeO92_2 }, { (wchar_t *)TR_N(L"Keep the Natural Color"), 2, gMeO92_3 } };
+static CePage gMeP92[] = { { (wchar_t *)TR_N(L"{name} wants a dramatic new hair color, a bold way to show a little more of who {name} is."), 4, gMeC92 } };
 // title, kind (1 Email Event, 2 Popup Event), the person's age [low, high) in age units (-1: none),
 // needs (bit k: NEEDS k), the event's own filters, each outcome's filters and If: (in choice order),
 // its content note, its new name's list (CHOSEN: 0 none, 1 the person's sex, 2 the other, 3 the spouse's,
@@ -595,6 +604,7 @@ static const MeInfo gMoreEvents[ME_COUNT] = {
     { TR_N(L"The Person They Have Always Been"), 2, 380, -1, 0x8u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x04000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 5, 0, 0, 0, 0, 0 }, 0, 2, gMeP89, 1 },   // P62
     { TR_N(L"Changing Together"), 2, 380, -1, 0x200u, 0x00000000u, { 0x04000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 5, 0, 0, 0, 0, 0, 0, 0 }, 0, 0, gMeP90, 1 },   // P63
     { TR_N(L"New to the Family, New Name"), 2, 380, -1, 0x200u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 1, gMeP91, 1 },   // P64
+    { TR_N(L"A Bold New Hair Color"), 2, 280, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 6, 0, 6, 0, 6, 0, 0, 0 }, 0, 0, gMeP92, 1 },   // P65
 };
 // Each event's Id ('E' or 'P' << 8 | its number: E21, P41), the name a waiting e-mail's file keeps for it
 // (event_mail.inc EvMailStored), never its place in this list, which an added event moves.
@@ -606,7 +616,7 @@ static const unsigned short kMeIds[ME_COUNT] = {
     0x501E, 0x4516, 0x501F, 0x5020, 0x5021, 0x5022, 0x4517, 0x5023, 0x4518, 0x5024, 0x5025, 0x4519,
     0x451A, 0x5026, 0x451B, 0x5027, 0x451C, 0x5028, 0x451D, 0x5029, 0x502A, 0x502B, 0x502C, 0x502D,
     0x502E, 0x502F, 0x5030, 0x5031, 0x5032, 0x5033, 0x5034, 0x5035, 0x451E, 0x5036, 0x5037, 0x5038,
-    0x5039, 0x503A, 0x503B, 0x503C, 0x503D, 0x503E, 0x503F, 0x5040,
+    0x5039, 0x503A, 0x503B, 0x503C, 0x503D, 0x503E, 0x503F, 0x5040, 0x5041,
 };
 // {chosen}: the game's own first names (FIRST_NAMES), male then female, one comma list each as the game keeps
 // them, and the longest one's letters.

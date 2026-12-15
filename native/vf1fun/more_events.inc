@@ -2,7 +2,7 @@
 // The Virtual Villagers patcher's "More Island Events" for Virtual Families: the owner's 68 new Random Events for
 // this game (patcher/vf1_more_events.py, the approved drafts word for word; more_events_data.inc is written from it):
 // 65 written events and More Events 2's three mixers, whose text is put together each time (MxPlay, below), and the
-// packs' 27 written events, only with Family Event Packs (MePackAllowed, below).
+// packs' 28 written events, only with Family Event Packs (MePackAllowed, below).
 // They are Custom Events' events (custom_events.inc): the same structures, outcomes, effects, Content Filters and
 // Content Notes, and this DLL's own random numbers (CeRandom). They show in the GAME'S OWN Random Event popup, in its
 // own fonts and art (ingame_popup.inc; an Email Event in the game's e-mail look): their text scrolls, nothing is ever
@@ -56,7 +56,7 @@ enum { ME_EMAIL = 1, ME_POPUP = 2 };
 enum { ME_NEED_TV = 1, ME_NEED_NIGHT = 2, ME_NEED_TWO = 3 };   // 4..6 are Virtual Families 2's weather: none here
 enum { ME_NEED_CHILD = 7, ME_NEED_JOB = 8, ME_NEED_SPOUSE = 9 };   // the person's own: MePersonFits
 enum { ME_NEED_SINGLE = 10, ME_NEED_SAME_SEX_SPOUSE = 11 };          // who it is about: never skipped
-enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY, ME_IF_PRESENTATION };
+enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY, ME_IF_PRESENTATION, ME_IF_HAIR };
 static_assert(ME_IF_PRESENTATION == CE_IF_PRESENTATION);   // a player's If: and More Events' are one list
 enum { ME_PICK_BASE = 1000 };       // Pick an Event's list data for More Events' event k: ME_PICK_BASE + k
 
@@ -107,6 +107,7 @@ static bool MeCondition(int code, int person) {
     case ME_IF_TIDY: return MeWeeds() == 0 && MeTrash() == 0;
     case ME_IF_UNTIDY: return MeWeeds() > 0 || MeTrash() > 0;
     case ME_IF_PRESENTATION: return CePresentationReady(person);   // custom_events.inc: it can be made for them now
+    case ME_IF_HAIR: return CeHairReady(person);                   // custom_events.inc: another hairstyle can be given
     }
     return true;
 }

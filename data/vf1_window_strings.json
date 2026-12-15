@@ -28387,7 +28387,7 @@
   },
   {
    "name": "setting.FamilyEventPacks.description.1",
-   "english": "The Virtual Villagers Fun Patcher's Isola Grand Event Collection, for Virtual Families 1's More Events: 27 family-friendly Random Events (2 Email Events and 25 Popup Events) adapted from the owner's anthology in the Virtual Villagers patcher, in two packs.",
+   "english": "The Virtual Villagers Fun Patcher's Isola Grand Event Collection, for Virtual Families 1's More Events: 28 family-friendly Random Events (2 Email Events and 26 Popup Events) adapted from the owner's anthology in the Virtual Villagers patcher, in two packs.",
    "room": 768,
    "where": [
     "patcher/manifest.json"
@@ -28403,7 +28403,7 @@
   },
   {
    "name": "setting.FamilyEventPacks.description.3",
-   "english": "Names, Coming Out and Presentation: a new name that fits, one from the family tree, one at work, a private truth told to one trusted person, coming out after many years, a friend who needed time, a parent who wants to understand, clothes that feel right, a new beginning at seventeen, a different look after many years, telling the family who they have always been, a couple trying new looks together, and a new name for someone who married into the family. Nobody is ever renamed by them: eight show a new name drawn from the game's own first names, one no family member has, the same on every line.",
+   "english": "Names, Coming Out and Presentation: a new name that fits, one from the family tree, one at work, a private truth told to one trusted person, coming out after many years, a friend who needed time, a parent who wants to understand, clothes that feel right, a new beginning at seventeen, a different look after many years, telling the family who they have always been, a couple trying new looks together, a new name for someone who married into the family, and a bold new hair color.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -28411,7 +28411,7 @@
   },
   {
    "name": "setting.FamilyEventPacks.description.4",
-   "english": "Five can dress their family member in the other sex's style (the gender presentation; the sex the game records never changes), only while Change Sex and Gender Presentation is installed and started; otherwise another outcome of that choice comes, and Content Filter F27 drops those outcomes. They come as More Events' own do: as natural Random Events (the replacement chance) and from Pick an Event, after the game's 71; the Content Filters apply, and Every Random Event Can Happen covers them, but never brings a couple's or a single adult's event to someone it is not true of.",
+   "english": "Nobody is ever renamed by them: eight show a new name drawn from the game's own first names, one no family member has, the same on every line. Five can dress their family member in the other sex's style (the gender presentation; the sex the game records never changes), only while Change Sex and Gender Presentation is installed and started; otherwise another outcome of that choice comes, and Content Filter F27 drops those outcomes. One gives their family member a new hairstyle, any other one of the game's own (as Change Appearance gives it; the game has no separate hair color).",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -28419,8 +28419,8 @@
   },
   {
    "name": "setting.FamilyEventPacks.description.5",
-   "english": "With this row off, none of them can come, and Pick an Event does not list them. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
-   "room": 510,
+   "english": "They come as More Events' own do: as natural Random Events (the replacement chance) and from Pick an Event, after the game's 71; the Content Filters apply, and Every Random Event Can Happen covers them, but never brings a couple's or a single adult's event to someone it is not true of. With this row off, none of them can come, and Pick an Event does not list them. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
+   "room": 1000,
    "where": [
     "patcher/manifest.json"
    ]
