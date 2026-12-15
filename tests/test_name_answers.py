@@ -419,7 +419,7 @@ def test_a_name_given_back_to_someone_not_living_renames_their_living_childrens_
     assert next(q for q in asked if q.qid == MOTHER).rename == (*VESTA, "Vestina")
     before = (orphans / SAVE).read_bytes()
     kids = gen.make_children_sidecar(before, 6, 11, 1, [])
-    kids_path = orphans / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat"
+    kids_path = gen.children_sidecar_path(orphans, 1)
     kids_path.parent.mkdir(parents=True)
     kids_path.write_bytes(kids)
     events = []
@@ -481,7 +481,7 @@ def test_the_backup_is_made_before_a_parent_name_changes(orphans, monkeypatch):
 
 def test_a_failure_part_way_puts_every_file_back(orphans, monkeypatch):
     rec, asked = asked_of(orphans)
-    kids_path = orphans / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat"     # written after the save
+    kids_path = gen.children_sidecar_path(orphans, 1)  # written after the save
     kids_path.parent.mkdir(parents=True)
     kids_path.write_bytes(gen.make_children_sidecar((orphans / SAVE).read_bytes(), 6, 11, 1, []))
     before = {k: v for k, v in tree(orphans).items() if "/Reconciliation/" not in k}
@@ -719,7 +719,7 @@ def test_the_run_log_names_the_expecting_father_field():
 
 def test_a_failure_after_the_expecting_father_is_written_puts_every_file_back(widow, monkeypatch):
     rec, asked = asked_of(widow)
-    kids_path = widow / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat"      # written after the save
+    kids_path = gen.children_sidecar_path(widow, 1)  # written after the save
     kids_path.parent.mkdir(parents=True)
     kids_path.write_bytes(gen.make_children_sidecar((widow / SAVE).read_bytes(), 6, 11, 1, []))
     before = {k: v for k, v in tree(widow).items() if "/Reconciliation/" not in k}
