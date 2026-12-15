@@ -154,7 +154,7 @@ DEFAULTS = {
     "KeepGameLog": True, "FullNamesOnDetailsScreen": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
-    "StoreRefreshKey": True, "ScrollableItemSlots": True, "TimeControls": True, "LearningSkillsNeverFails": False, "CopyPasteInTextBoxes": True, "RollTheDice": True, "PickAnEvent": True, "EveryEventCanHappen": False, "CustomEvents": True, "MoreEvents": False, "FamilyEventPacks": False, "ContentFilters": False, "ContentNotes": False,
+    "StoreRefreshKey": True, "ScrollableItemSlots": True, "TimeControls": True, "LearningSkillsNeverFails": False, "CopyPasteInTextBoxes": True, "RollTheDice": True, "PickAnEvent": True, "EveryEventCanHappen": False, "EventsScaleWithMoney": False, "CustomEvents": True, "MoreEvents": False, "FamilyEventPacks": False, "ContentFilters": False, "ContentNotes": False,
     "CustomMapImages": True, "VF2Songs": True,
     "GlowingCollectables": True, "BehaviorLabelVariants": True,
     # The Difficulty Sliders (the owner, 2026-11-29): off for players, ticked by Owner's Defaults.
@@ -180,13 +180,13 @@ def test_each_preset_ticks_exactly_its_set(app):
     assert app.selected_settings() == set()
     app.select_owners_defaults()                                         # Owner's Defaults
     assert app.selected_settings() == everything - {"UpTo28Children", "UseUnicodeFont", "ContentFilters",
-                                                  "LearningSkillsNeverFails"}
+                                                  "LearningSkillsNeverFails", "EventsScaleWithMoney"}
     assert {"CheatUpgrades", "FreeAndGuaranteedCheats", "FleaMarket", "RenderUnicodeInGameFonts",
             "BigGameWindow", "SharpPicture"} <= app.selected_settings()
     # the owner, 2026-12-09: "ok when you do the final release and any updates in place = 50% strength 4k filter":
     # Sharp Full Screen Picture (AI 4K Filter) is on in Owner's Defaults (it was off there since 2026-12-08)
     assert gui.OWNERS_DEFAULT_OFF_SETTING_IDS == frozenset({"UpTo28Children", "UseUnicodeFont", "ContentFilters",
-                                                         "LearningSkillsNeverFails"})
+                                                         "LearningSkillsNeverFails", "EventsScaleWithMoney"})
     assert gui.OWNERS_DEFAULT_PREFERRED_IDS == frozenset({"RenderUnicodeInGameFonts"})
     app.select_all_settings()                                            # Select All Patches: no Experimental
     assert app.selected_settings() == SELECT_ALL

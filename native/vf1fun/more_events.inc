@@ -50,6 +50,7 @@ struct MeInfo {
     const wchar_t *note;            // its Content Notes line, or 0
     CePage *page;
     int pack;                       // 1: a pack event (vf1_more_events.PACKS), only with Family Event Packs
+    unsigned kept;                  // bit k: outcome k (choice order) whose words fix its money (keeps_its_amount)
 };
 enum { ME_EMAIL = 1, ME_POPUP = 2 };
 enum { ME_NEED_TV = 1, ME_NEED_NIGHT = 2, ME_NEED_TWO = 3 };   // 4..6 are Virtual Families 2's weather: none here
@@ -362,11 +363,47 @@ static int MeCost(const MeInfo &e) {
     return cost;
 }
 
+// The words fix the money of outcome `out` (MeInfo.kept; vf1_more_events.keeps_its_amount): its button names its price
+// ("Buy Ice Cream for Everyone ($15)") or the event's words name a small amount ("a coin under the pillow"), so Random
+// Events Scale With Money leaves it as they say (money_events.inc).
+static bool MeKeepsItsAmount(const MeInfo &e, const CeOutcome &out) {
+    int k = 0;
+    for (int c = 0; c < e.page->choiceCount; ++c) {
+        const CeChoice &ch = e.page->choices[c];
+        if (&out >= ch.outcomes && &out < ch.outcomes + ch.outcomeCount) {
+            k += (int)(&out - ch.outcomes);
+            return k < 32 && ((e.kept >> k) & 1u) != 0;
+        }
+        k += ch.outcomeCount;
+    }
+    return false;
+}
+
+// What it may take now: with Random Events Scale With Money, the dearest loss as it would be scaled (money_events.inc)
+// from the money left once Pick an Event's price (gMeHeld) is paid, as it will be when the event plays; an amount its
+// words fix stays what they say (MeKeepsItsAmount).
+static int MeCostNow(const MeInfo &e) {
+    int cost = 0;
+    for (int c = 0; c < e.page->choiceCount; ++c)
+        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) {
+            const CeOutcome &out = e.page->choices[c].outcomes[o];
+            bool named = MeKeepsItsAmount(e, out);
+            for (int x = 0; x < out.effectCount; ++x) {
+                const CeEffect &f = out.effects[x];
+                int least = f.b < f.a ? f.b : f.a;
+                if (f.code != CE_MONEY || least >= 0) continue;
+                int take = named ? -least : -MsMoreHeld(least, gMeHeld);
+                if (take > cost) cost = take;
+            }
+        }
+    return cost;
+}
+
 static bool MeNeedsHold(const MeInfo &e) {
     unsigned char *gs = (unsigned char *)GameStateGet();
     if ((e.needs & (1u << ME_NEED_TV)) && !(gs && gs[0x17C] == 1)) return false;   // TV Night's own CanFire test
     // the family can pay what the event may take (after Pick an Event's price): never skipped, as a trip's price
-    int cost = MeCost(e);
+    int cost = MeCostNow(e);
     if (cost > 0 && (float)cost > CurrentMoney() - (float)gMeHeld) return false;
     if (MeRelaxed()) return true;     // Every Random Event Can Happen: only the TV (technically impossible without)
     if ((e.needs & (1u << ME_NEED_NIGHT)) && IsDayTime(Night)) return false;
@@ -452,9 +489,12 @@ static void MeAsk(const MeInfo &e, int person, CePopup &p) {
 }
 
 // An outcome's result page (CeResultText: its Result text, translated, then a line for each effect, or "(no
-// effect)"; every More Events outcome ends the event). With `apply` its effects are made, each as its line says.
+// effect)"; every More Events outcome ends the event). With `apply` its effects are made, each as its line says; an
+// amount its words fix is made as they say (MeKeepsItsAmount), never scaled.
 static bool MeTell(const MeInfo &e, const CeOutcome &out, int person, bool apply, CePopup &p) {
+    gMsUnscaled = MeKeepsItsAmount(e, out);
     wchar_t *text = CeResultText(out, person, apply, true);
+    gMsUnscaled = false;
     if (!text) return false;
     CeCompose(p, e.title, 0, text, person, 0);
     free(text);
@@ -804,8 +844,10 @@ static int MxTrip(int person, void *scene) {
     int opening = MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person, pl.tags);
     const MxLine &closing = MxClosing(gMxTripNice, MX_LEN(gMxTripNice), gMxTripBitter, MX_LEN(gMxTripBitter), person,
                                       pl.tags);
+    gMsUnscaled = true;                             // the price stays what the button says (money_events.inc)
     wchar_t *story = MxWithLines(MxTripStory(place, opening < 0 ? 0 : opening, acts[first], acts[second], closing),
                                  fx, 3, person);
+    gMsUnscaled = false;
     gMxTrip.price = fx[0];                          // paid as the family goes (MxTripAnswer), before the story shows
     int offer = MxTripOffer(scene, place, person, gMxTripTitles[title < 0 ? 0 : title].text, story);
     if (offer != 0) return offer;                   // not shown (-1), or Maybe Next Year (1)
@@ -968,7 +1010,7 @@ static void MeWhy(int k, bool force, wchar_t *out, int cap, bool *unsafe) {
     } else if (k >= 0 && k < ME_COUNT) {
         const MeInfo &e = gMoreEvents[k];
         unsigned char *gs = (unsigned char *)GameStateGet();
-        int cost = MeCost(e), home = 0;
+        int cost = MeCostNow(e), home = 0;
         for (int i = 0; i < VillagerSlots; ++i) if (MeAtHome(i)) ++home;
         if ((e.needs & (1u << ME_NEED_TV)) && !(gs && gs[0x17C] == 1)) {
             *unsafe = true;
