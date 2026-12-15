@@ -794,6 +794,19 @@
         "A OneDrive folder works, but cloud syncing can lock a save file for a moment while it uploads."
       ]
     },
+    "family_roster": {
+      "section": "Tools",
+      "title": "Write Family Roster",
+      "guide": [
+        "Writes one text file listing the family members living at home in the save you pick: only the living, as the Virtual Villagers patcher's Village Population lists them.",
+        "The dead, those who left home (college, Boarding School, The Talent Scout) or the house (Divorce Spouse) and babies not yet born are not listed: they stay in the logs and on the family tree.",
+        "Each family member has their name, generation, age, sex, head and body, skin tone, career, likes and dislikes, spouse, parents (with their head and body), and whether they were revived.",
+        "Pick the save folder and the family, then Write Family Roster. The Family Tree Maker's Tools menu writes the open family's roster too.",
+        "The file is <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster\\Family Roster.txt; more than 256 people go on in Family Roster 2.txt and so on.",
+        "Writing again replaces the roster, so it always shows the family as the save has it now. The save is only read: the game may be running.",
+        "Start Over and a new family in the slot clear the slot's logs, this roster too: write it again for the new family."
+      ]
+    },
     "rename_family": {
       "section": "Tools",
       "title": "Rename Family",
