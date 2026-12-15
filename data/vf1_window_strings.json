@@ -12446,6 +12446,14 @@
    ]
   },
   {
+   "name": "log_tools.number_auto_link",
+   "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link, so the setting was not kept.",
+   "room": 417,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.number_auto_not_ours",
    "english": "{file} is not this patcher's file, so it was not changed.",
    "room": 171,
