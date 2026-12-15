@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import struct
+import sys
 from datetime import datetime
 
 import pytest
@@ -533,6 +534,29 @@ def test_the_setting_is_kept_with_the_numbers_and_refused_while_the_game_runs(tw
     with pytest.raises(lt.LogToolError, match="not this patcher's file"):
         lt.save_number_auto(twins, 1, False, processes=Processes())
     assert path.read_bytes() == b"something else\n"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the \\\\?\\ form is Windows'")
+def test_the_file_is_read_past_max_path_as_the_other_save_tools_read_theirs(tmp_path, monkeypatch):
+    """A save folder whose Number Names file lies past MAX_PATH (260 characters), on a machine without long paths
+    (tests/test_save_long_paths.py no_long_paths): the file is read in the long-path form (vf1_long_paths), as the
+    repair writer and the other save tools read theirs, so its "off" stays off, its numbers count, the numbering's
+    repair knows the bytes it replaces and the setting can be changed (Codex on the Virtual Families 2 patcher's
+    #732)."""
+    from test_save_long_paths import no_long_paths
+    import vf1_long_paths as lp
+    folder = tmp_path / ("d" * max(1, 200 - len(str(tmp_path)) - 1))
+    path = nn.setting_path(folder, 1)
+    assert not lp.too_long(folder) and lp.too_long(path)
+    lp.long_path(path.parent).mkdir(parents=True)
+    data = b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid\t2\n"
+    lp.long_path(path).write_bytes(data)
+    no_long_paths(monkeypatch)
+    assert nn.read_auto(folder, 1) is False and nn.read_used(folder, 1) == {"Cid": {2}}
+    assert nn.file_after(folder, 1, nn.Numbering(used={"Cid": {2, 3}})) == (
+        path, data, b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid\t2\nused\tCid\t3\n")
+    assert lt.save_number_auto(folder, 1, True, processes=Processes()) is True
+    assert lp.long_path(path).read_bytes() == b"VF1 NUMBER NAMES v1\nauto\ton\nused\tCid\t2\n"
 
 
 def test_a_repair_of_the_setting_alone_backs_the_save_folder_up_first(twins):
