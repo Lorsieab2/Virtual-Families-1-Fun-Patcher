@@ -537,7 +537,7 @@ def test_the_table_marks_each_pack_event_and_the_dll_keeps_them_out_without_the_
     natural draw (MeReplaceNatural through MePickPerson and MeFitList), Pick an Event's list (events.inc) and a waiting
     picked e-mail (MeDeliverPicked) all ask."""
     inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
-    marks = {i: int(m) for m, i in re.findall(r"gMeP\d+, ([01]) \},\s+// ([EP]\d\d)$", inc, re.M)}
+    marks = {i: int(m) for m, i in re.findall(r"gMeP\d+, ([01]), 0x[0-9A-F]+u \},\s+// ([EP]\d\d)$", inc, re.M)}
     assert len(marks) == len(me.events_for("VF1"))
     assert {i for i, m in marks.items() if m} == {ev.more.id for ev in me.events_for("VF1") if ev.more.pack}
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")

@@ -741,7 +741,8 @@ static void CeLogEvent(int kind, const wchar_t *title, int person, int cost) {
 }
 
 // The lines of effects `fx` (n of them, changed in place): each ranged amount (money, food, weeds) drawn once when
-// `draw` (else its largest, for the panel's size), so the line says exactly what CeApplyAll then makes. `text` gets
+// `draw` (else its largest, for the panel's size), so the line says exactly what CeApplyAll then makes; a More
+// Events money amount is then scaled by Random Events Scale With Money (never a custom event's). `text` gets
 // one line per effect that changes something, or stays empty (cut at `cap`: CE_LINES_CAP always holds them all).
 static void CeLinesFor(CeEffect *fx, int n, int person, bool draw, wchar_t *text, int cap) {
     text[0] = 0;
@@ -749,6 +750,7 @@ static void CeLinesFor(CeEffect *fx, int n, int person, bool draw, wchar_t *text
         CeEffect &x = fx[k];
         bool ranged = x.code == CE_MONEY || x.code == CE_FOOD || x.code == CE_WEEDS;
         if (ranged && x.b != x.a) x.a = draw ? CeAmount(x) : (x.b < 0 ? x.a : x.b);
+        if (x.code == CE_MONEY && gCeMore) x.a = MsMore(x.a);   // Random Events Scale With Money (money_events.inc)
         if (ranged) x.b = x.a;
         if (x.code == CE_PRESENTATION && draw && !x.b) x.b = CePresentationMake(person, x.a) ? 1 : -1;   // made once
         if (x.code == CE_HAIR && draw && !x.b) x.b = CeHairMake(person) ? 1 : -1;

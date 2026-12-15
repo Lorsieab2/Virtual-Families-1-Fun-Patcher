@@ -418,7 +418,9 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
                 low = value.strip()
                 if raw[:1] in " \t":
                     ev.problems.append(f"{where}: Version: write it at the start of its line")
-                elif not low.isdigit() or int(low) < 1:
+                # 0-9 only: str.isdigit() also takes digits int() refuses (a superscript two) or other scripts'
+                # digits the game's reader does not (Codex on #313)
+                elif not (low.isascii() and low.isdigit()) or int(low) < 1:
                     ev.problems.append(f"{where}: Version: write 1 or {EVENT_VERSION}")
                 elif int(low) > EVENT_VERSION:
                     ev.problems.append(f"{where}: {NEWER_VERSION}")

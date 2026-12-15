@@ -2027,6 +2027,7 @@ static const wchar_t *FamilyFullText() {
 #include "sliders.inc"
 #include "resizable.inc"
 #include "events.inc"
+#include "money_events.inc"
 #include "ingame_popup.inc"
 #include "custom_events.inc"
 #include "more_events.inc"
@@ -2157,6 +2158,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     InstallEventMail();           // event_mail.inc: picked e-mails wait on the computer (after InstallMoreEvents)
     ApplyStockContentFilters();
     InstallDifficultySliders();      // sliders.inc: before the bank's rate is applied below
+    InstallMoneyScaledEvents(SettingOn(L"EventsScaleWithMoney", false));   // money_events.inc
     if (SettingOn(L"VF2Songs", true))
         InstallVF2Songs();
     if (SettingOn(L"CheatUpgrades", true))

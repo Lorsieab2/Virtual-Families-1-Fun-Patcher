@@ -90,7 +90,7 @@
         "Story / Cheat Upgrades sets one family member's exact age, health, happiness, energy and Fed.",
         "Family page: Enable Same-Sex Marriage (per family, off until ticked) makes every marriage candidate the same sex. Same-sex spouses have no babies; use Spawn child in house for children.",
         "It also has buttons to the story pages (Pick an Event, Roll the Dice, Revive, Family, Services). A value the game never makes asks first: at your own risk.",
-        "Owned Upgrades... ticks every one-time upgrade you own (Home Improvements, Anti-spam, Special Upgrades). Change the ticks and Apply: it asks first. Turning one on is free.",
+        "Owned Upgrades... ticks every one-time upgrade you own (Home Improvements, Anti-spam, Special Upgrades). Change the ticks and Apply: it asks first. Turning one on is free; one removed is not refunded.",
         "Off by default. Back up your saves first if you plan to experiment: use Back Up Saves on the Tools tab."
       ]
     },
@@ -194,6 +194,19 @@
         "Its text and its effect (nothing) are the game's own. Every other event and how often events come are unchanged.",
         "With More Events on too, its added events skip their age limits and needs (anyone at home, day or night); TV Night still needs a TV.",
         "Off by default; Owner's Defaults and Select All Patches tick it."
+      ]
+    },
+    {
+      "ids": ["EventsScaleWithMoney"],
+      "guide": [
+        "A Random Event's money gain or loss grows with the family's money: its own amount plus a tenth of what the family has, never less than its own amount.",
+        "For example, with $5,000 a $50 gift becomes $550, and a $50 fee becomes $550.",
+        "The popup shows the amount you get or pay, and the Family History log writes it. More Events grow the same way.",
+        "A price an event names before you choose (the $20 lottery ticket, the $100 C.O.D., a cleaning service, The Ice Cream Truck's $15) stays as its words say, and so does The Family Trip's price.",
+        "So does a small amount More Events' words name: a coin under the pillow, a small thank-you, loose change, a late fee, ice cream after a lost game.",
+        "So does the pay a career brings after Professional Network, Professional Association Award or Professional Career Training.",
+        "Custom Events keep their own amounts. A loss never takes the money below $0.",
+        "Off by default and in Owner's Defaults, as in Virtual Villagers; Select All Patches ticks it."
       ]
     },
     {
