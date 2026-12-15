@@ -1000,6 +1000,11 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
             else:
                 rec.drop_own(key)
     when = now or datetime.now()
+    link = lp.link_in_the_way(folder, ([c.path for c in work.changes] if work else [])
+                              + ([vf1_names.names_path(folder, slot)] if work and work.names else [])
+                              + [record_path(folder, slot)])
+    if link is not None:
+        raise LastNamesError(save_backup.link_refusal(link))
     backup = None
     changed: list[Path] = []
     if work:
