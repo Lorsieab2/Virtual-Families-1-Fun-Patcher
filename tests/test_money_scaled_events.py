@@ -75,9 +75,12 @@ def test_the_rule_is_vvs_stored_rule_with_the_money():
 
 
 def test_the_dll_has_the_same_rule():
-    body = code_only(MONEY.split("static int MsScaled(int amount) {", 1)[1].split("\n}\n", 1)[0])
+    body = code_only(MONEY.split("static int MsScaledWith(int amount, long long money) {", 1)[1].split("\n}\n", 1)[0])
     assert "if (amount == 0) return 0;" in body
-    assert "long long tenth = MsMoney() / 10;" in body
+    assert "long long tenth = (money > 0 ? money : 0) / 10;" in body
+    assert "static int MsScaled(int amount) { return MsScaledWith(amount, MsMoney()); }" in MONEY
+    held = code_only(MONEY.split("static int MsMoreHeld(int amount, int held) {", 1)[1].split("\n}\n", 1)[0])
+    assert "return MsScaledWith(amount, MsMoney() - (held > 0 ? held : 0));" in held
     assert "amount > 0 ? (long long)amount + tenth : (long long)amount - tenth" in body
     assert "if (out > 0x7FFFFFFFLL) out = 0x7FFFFFFFLL;" in body and "if (out < -0x7FFFFFFFLL - 1)" in body
     money = code_only(MONEY.split("static long long MsMoney() {", 1)[1].split("\n}\n", 1)[0])
@@ -127,7 +130,9 @@ def test_custom_events_keep_their_own_amounts():
     # the trip's price stays what its button says; what an event may take is checked as it would be scaled
     trip = MORE.split("static int MxTrip(int person, void *scene) {", 1)[1].split("\n}\n", 1)[0]
     assert trip.index("gMsUnscaled = true;") < trip.index("MxWithLines(MxTripStory") < trip.index("gMsUnscaled = false;")
-    assert "return cost > 0 ? -MsMore(-cost) : cost;" in MORE
+    # ... from the money left once Pick an Event's held price is paid (Codex P2 on #318: the full balance made The Ice
+    # Cream Truck $235 against $200 left with $2,200 and a $2,000 price; after the purchase it is $35)
+    assert "return cost > 0 ? -MsMoreHeld(-cost, gMeHeld) : cost;" in MORE
     assert "int cost = MeCost(e);\n    if (cost > 0" not in MORE
 
 
@@ -299,6 +304,7 @@ extern "C" __declspec(dllexport) int __cdecl T_On() { return gMoneyScaleOn; }
 extern "C" __declspec(dllexport) int __cdecl T_Scaled(int amount) { return MsScaled(amount); }
 extern "C" __declspec(dllexport) int __cdecl T_More(int amount, int trip) {
     gMsUnscaled = trip != 0; int r = MsMore(amount); gMsUnscaled = false; return r; }
+extern "C" __declspec(dllexport) int __cdecl T_MoreHeld(int amount, int held) { return MsMoreHeld(amount, held); }
 '''
 MONEY_VA, EVENT_LIST, OPERATOR_NEW = 0x50C60C, 0x502090, 0x497B14
 
@@ -462,3 +468,14 @@ def test_emulated_the_broken_window_and_more_events(emu):
     more = emu.dll_export("T_More")
     assert emu.call(more, [40, 0]) == 540 and emu.call(more, [(-40) & 0xFFFFFFFF, 0]) == (-540) & 0xFFFFFFFF
     assert emu.call(more, [(-300) & 0xFFFFFFFF, 1]) == (-300) & 0xFFFFFFFF   # The Family Trip's price
+
+
+def test_emulated_what_an_event_may_take_is_scaled_from_the_money_left_after_pick_an_event(emu):
+    # Codex P2 on #318: $2,200 with Pick an Event's $2,000 held: a $15 loss is $35 once the price is paid, not $235
+    _money(emu, 2200.0)
+    _install(emu)
+    held = emu.dll_export("T_MoreHeld")
+    assert emu.call(held, [(-15) & 0xFFFFFFFF, 2000]) == (-35) & 0xFFFFFFFF
+    assert emu.call(held, [(-15) & 0xFFFFFFFF, 0]) == (-235) & 0xFFFFFFFF
+    assert emu.call(held, [(-15) & 0xFFFFFFFF, 3000]) == (-15) & 0xFFFFFFFF   # nothing left: no bonus
+    assert emu.call(held, [40, 2000]) == 60

@@ -355,10 +355,11 @@ static int MeCost(const MeInfo &e) {
     return cost;
 }
 
-// What it may take now: with Random Events Scale With Money, the dearest loss as it would be scaled (money_events.inc).
+// What it may take now: with Random Events Scale With Money, the dearest loss as it would be scaled (money_events.inc)
+// from the money left once Pick an Event's price (gMeHeld) is paid, as it will be when the event plays.
 static int MeCostNow(const MeInfo &e) {
     int cost = MeCost(e);
-    return cost > 0 ? -MsMore(-cost) : cost;
+    return cost > 0 ? -MsMoreHeld(-cost, gMeHeld) : cost;
 }
 
 static bool MeNeedsHold(const MeInfo &e) {

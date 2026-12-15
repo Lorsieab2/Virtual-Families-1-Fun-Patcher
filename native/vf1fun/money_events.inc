@@ -64,18 +64,28 @@ static long long MsMoney() {
     return money > 0.f ? (long long)money : 0;
 }
 
-// `amount` plus a tenth of the family's money, never less than `amount`, with its own sign; 0 stays 0.
-static int MsScaled(int amount) {
+// `amount` plus a tenth of `money` (whole dollars, 0 or more), never less than `amount`, with its own sign; 0 stays 0.
+static int MsScaledWith(int amount, long long money) {
     if (amount == 0) return 0;
-    long long tenth = MsMoney() / 10;
+    long long tenth = (money > 0 ? money : 0) / 10;
     long long out = amount > 0 ? (long long)amount + tenth : (long long)amount - tenth;
     if (out > 0x7FFFFFFFLL) out = 0x7FFFFFFFLL;
     if (out < -0x7FFFFFFFLL - 1) out = -0x7FFFFFFFLL - 1;
     return (int)out;
 }
 
+// `amount` plus a tenth of the family's money now, never less than `amount`, with its own sign; 0 stays 0.
+static int MsScaled(int amount) { return MsScaledWith(amount, MsMoney()); }
+
 // A More Events money effect (custom_events.inc CeLinesFor, more_events.inc): scaled while the patch is on.
 static int MsMore(int amount) { return gMoneyScaleOn && !gMsUnscaled ? MsScaled(amount) : amount; }
+
+// The same, for what an event may take once `held` dollars are paid first (Pick an Event's price, more_events.inc
+// gMeHeld): the event plays after the purchase, so its amount is scaled from the money left then.
+static int MsMoreHeld(int amount, int held) {
+    if (!gMoneyScaleOn || gMsUnscaled) return amount;
+    return MsScaledWith(amount, MsMoney() - (held > 0 ? held : 0));
+}
 
 // The event's number in the game's list, 0 when it is none of them (a More Event's or custom event's popup).
 static int MsEventNumber(const void *event) {
