@@ -673,7 +673,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The checklist's **Babies lost with their mother** row asks one question of its own beside them, as the Virtual
     Villagers patcher's `plan_lost` does (the owner's answer to Q47, 2026-12-14: "Ask like VV"): when only the Family
     History log hints that a mother died expecting (her Conception with no Birth, then her Death, and no record of
-    her in the save), "Yes: her Death record" adds the Nursing line and the Lost before birth record (backup first,
+    her in the save), or when more than one Death record has her name and looks (one "Yes" per record, as VV asks),
+    "Yes: her Death record" adds the Nursing line and the Lost before birth record (backup first,
     noted as your answer) and then keeps the answer in the same file, so it is not asked again; "Don't know (add
     nothing)" adds nothing and asks again (`vf1_log_tools.LostQuestion`; tests: `tests/test_repair_backfills.py`).
     Two more rows rename family members, each ticked when it finds something (the Virtual Villagers patcher's

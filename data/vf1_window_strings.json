@@ -12133,14 +12133,6 @@
    ]
   },
   {
-   "name": "log_tools.lost_namesakes",
-   "english": "{name} (head {head}, body {body}) died expecting, and the log has {count} Death records of that name and looks; which one is hers cannot be told, so nothing is added",
-   "room": 495,
-   "where": [
-    "patcher/vf1_log_tools.py"
-   ]
-  },
-  {
    "name": "log_tools.lost_not_expecting",
    "english": "{name} (head {head}, body {body}): a Conception has no Birth after it, but the save says she was not expecting when she died, so nothing is added",
    "room": 435,
@@ -12205,6 +12197,14 @@
    ]
   },
   {
+   "name": "log_tools.lost_why_namesakes",
+   "english": "more than one record with her name and looks says she died",
+   "room": 174,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.lost_why_no_age",
    "english": "her records do not say how old she was",
    "room": 114,
@@ -12224,6 +12224,14 @@
    "name": "log_tools.lost_yes_age",
    "english": "Yes: her Death record, age {age}",
    "room": 96,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_yes_another",
+   "english": "{choice} (another)",
+   "room": 80,
    "where": [
     "patcher/vf1_log_tools.py"
    ]

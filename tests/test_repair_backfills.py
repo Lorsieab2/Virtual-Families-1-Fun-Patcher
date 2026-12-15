@@ -421,9 +421,61 @@ def test_a_new_look_carries_the_conceptions_father_over():
     assert [(p.head, p.body, p.father) for p in found] == [("9", "8", ("Bob", "12", "19"))]
 
 
-def test_namesakes_with_her_looks_are_never_guessed():
-    found, notes = plan(mother_death(1, ZOE, 40) + mother_death(2, ZOE, 60), [dead(ZOE, 500, 2)])
-    assert found == [] and "which one is hers cannot be told" in notes[0]
+NAMESAKES = "more than one record with her name and looks says she died"
+
+
+def test_namesakes_with_her_looks_are_asked_like_vv():
+    """The owner (Q47 follow-up): namesakes as the Virtual Villagers patcher has them. Its plan_lost asks when "more
+    than one record with her name and looks says she died or disappeared", one "Yes: her ... record, age A" per record
+    (src/vv_log_additions.py plan_lost): never guessed, nothing added unasked."""
+    text = conception(1, ZOE, 25) + mother_death(1, ZOE, 40) + mother_death(2, ZOE, 60)
+    for villagers in ([dead(ZOE, 500, 2)], []):              # the save proves she died expecting; the log alone
+        found, notes = plan(text, villagers)
+        assert found == [] and notes == []
+        (q,) = asks(text, villagers)
+        assert q.question(lt.E) == (f"{ZOE} (head 6, body 6) was expecting 2 babies, and no Birth follows; {NAMESAKES}. "
+                                    "Were the babies lost with her, never born?")
+        assert q.choices(lt.E) == ["Yes: her Death record, age 40", "Yes: her Death record, age 60",
+                                   "Don't know (add nothing)"]
+    (q,) = asks(mother_death(1, ZOE, 40) + mother_death(2, ZOE, 60), [dead(ZOE, 500, 2)])
+    assert q.choices(lt.E)[:2] == ["Yes: her Death record, age 40", "Yes: her Death record, age 60"]
+
+
+def test_namesakes_of_the_same_age_are_told_apart_like_vv():
+    (q,) = asks(mother_death(1, ZOE, 40) + mother_death(2, ZOE, 40), [dead(ZOE, 500, 2)])
+    assert q.choices(lt.E) == ["Yes: her Death record, age 40", "Yes: her Death record, age 40 (another)",
+                               "Don't know (add nothing)"]
+
+
+def test_a_namesake_gone_before_the_conception_is_not_her():
+    """VV: "A namesake with her looks who was gone before this conception is not her" (plan_lost)."""
+    text = mother_death(1, ZOE, 20) + conception(1, ZOE, 25) + mother_death(2, ZOE, 26)
+    (p,), notes = plan(text, [dead(ZOE, 500, 2)])
+    assert p.record.entry.get("Age at death") == "26" and p.answer is None and notes == []
+    assert asks(text, [dead(ZOE, 500, 2)]) == []
+    (q,) = asks(text)
+    assert q.choices(lt.E) == [YES_26, "Don't know (add nothing)"] and NAMESAKES not in q.question(lt.E)
+
+
+def test_the_namesake_her_lost_record_follows_is_hers():
+    text = conception(1, ZOE, 25) + mother_death(1, ZOE, 40) + lost_record(1, ZOE) + mother_death(2, ZOE, 60)
+    (p,), notes = plan(text, [dead(ZOE, 500, 2)])
+    assert p.record.entry.get("Age at death") == "40" and p.line and not p.lost and notes == []
+    assert asks(text, [dead(ZOE, 500, 2)]) == []
+    assert [q.choices(lt.E) for q in asks(text)] == [["Yes: her Death record, age 40", "Don't know (add nothing)"]]
+
+
+def test_yes_names_the_namesake_and_adds_to_that_record_only():
+    text = conception(1, ZOE, 25) + mother_death(1, ZOE, 40) + mother_death(2, ZOE, 60)
+    (q,) = asks(text, [dead(ZOE, 500, 2)])
+    assert q.qid == (f"lost_babies|('{ZOE}', 6, 6)|conceived 2021-02-01 10:00:00|died 2021-03-01 10:00:00, "
+                     "2021-03-01 10:00:00")
+    (p,), notes = plan(text, [dead(ZOE, 500, 2)], {q.qid: "Yes: her Death record, age 60"})
+    assert p.record.entry.get("Age at death") == "60" and p.answer == "Yes: her Death record, age 60"
+    assert p.line and p.lost and p.father == ("Bob", "12", "19") and notes == []
+    assert asks(text, [dead(ZOE, 500, 2)], {q.qid: "Yes: her Death record, age 60"}) == []
+    assert plan(text, [dead(ZOE, 500, 2)], {q.qid: "Don't know (add nothing)"}) == ([], [])
+    assert len(asks(text, [dead(ZOE, 500, 2)], {q.qid: "Don't know (add nothing)"})) == 1
 
 
 def test_only_the_family_in_the_save_counts():
@@ -495,6 +547,21 @@ def test_repair_carries_out_yes_and_the_repaired_record_says_it_was_your_answer(
     assert changed.strip().removeprefix("Changed: ") in lt.describe(done), "the result and the Run Log say it too"
     again = lt.check(folder, 1)
     assert again.questions == [] and lt.LOST_ID not in [f.id for f in again.repairs]
+
+
+def test_repair_carries_out_the_namesake_the_player_names(tmp_path):
+    folder = make_folder(tmp_path)
+    log = write_log(folder, BIRTH + conception(1, ZOE, 25) + mother_death(1, ZOE, 26) + mother_death(2, ZOE, 30))
+    (q,) = lt.check(folder, 1).questions
+    assert q.choices(lt.E)[:2] == [YES_26, "Yes: her Death record, age 30"]
+    done = lt.repair(folder, 1, {lt.LOST_ID}, processes=Processes(), now=NOW,
+                     answers={q.qid: "Yes: her Death record, age 30"})
+    text = vf1_text.decode_lines(log.read_bytes())
+    assert text.count("Nursing: yes, 2 babies") == 1 and text.count("] Lost before birth 1\r\n") == 1
+    death2 = text[text.index("] Death 2\r\n"):]
+    assert "  Nursing: yes, 2 babies" in death2 and "] Lost before birth 1\r\n" in death2
+    assert "Death 2 gets its Nursing line and a Lost before birth record after it (your answer)" in lt.describe(done)
+    assert lt.check(folder, 1).questions == []
 
 
 def test_a_kept_answer_is_not_asked_again_and_is_carried_out_as_given(tmp_path):
