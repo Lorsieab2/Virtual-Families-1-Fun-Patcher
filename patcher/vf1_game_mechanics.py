@@ -1727,8 +1727,9 @@ def _events() -> list[Fact]:
         "It scales the events above that show their amount, the Scratch-Off Lottery Ticket's prize, The Rare "
         "Bird's bill and The Broken Window, and their popups show the scaled amount; a price an event names before "
         "the choice (the lottery ticket, the C.O.D., the contest, the cleaning services, the career training, the "
-        "trainer, the popcorn) stays as its words say. More Events grow the same way, but not The Family Trip's "
-        "price; Custom Events keep their own amounts.", money=money(5000), gain=money(50),
+        "trainer, the popcorn) stays as its words say, and so does the pay a career brings after Professional "
+        "Network, Professional Association Award or Professional Career Training. More Events grow the same way, "
+        "but not The Family Trip's price; Custom Events keep their own amounts.", money=money(5000), gain=money(50),
         scaled=money(money_scaled(50, 5000)))), C))
     facts += _more_events()
     return facts

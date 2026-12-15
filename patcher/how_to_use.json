@@ -202,9 +202,10 @@
         "A Random Event's money gain or loss grows with the family's money: its own amount plus a tenth of what the family has, never less than its own amount.",
         "For example, with $5,000 a $50 gift becomes $550, and a $50 fee becomes $550.",
         "The popup shows the amount you get or pay, and the Family History log writes it. More Events grow the same way.",
-        "A price an event names before you choose (a $20 lottery ticket, a cleaning service) stays as its words say, and so does The Family Trip's price.",
+        "A price an event names before you choose (the $20 lottery ticket, the $100 C.O.D., a cleaning service) stays as its words say, and so does The Family Trip's price.",
+        "So does the pay a career brings after Professional Network, Professional Association Award or Professional Career Training.",
         "Custom Events keep their own amounts. A loss never takes the money below $0.",
-        "Off by default; Owner's Defaults and Select All Patches tick it."
+        "Off by default and in Owner's Defaults, as in Virtual Villagers; Select All Patches ticks it."
       ]
     },
     {

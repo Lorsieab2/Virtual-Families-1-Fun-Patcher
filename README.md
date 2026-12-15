@@ -149,8 +149,8 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Software is installed). Its text and effect (nothing) are the game's own.
   With More Events on too, the added events skip their age limits and needs
   (anyone at home, day or night), except TV Night, which still needs a TV.
-- **Random Events Scale With Money** (off by default; Owner's Defaults and
-  Select All Patches tick it), the Virtual Villagers Fun Patcher's Island
+- **Random Events Scale With Money** (off by default and in Owner's Defaults,
+  as Virtual Villagers'; Select All Patches ticks it), the Virtual Villagers Fun Patcher's Island
   Events Scale With Stored Food and Tech Points, with the family's money as
   what is stored: a Random Event's money gain or loss becomes the game's own
   amount plus a tenth of the family's money at that moment, rounded down, and
@@ -159,7 +159,9 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   amount, the Scratch-Off Lottery Ticket's prize, The Rare Bird's bill and The
   Broken Window; the popups show the scaled amount and the Family History log
   writes it. A price an event names before you choose (the $20 lottery
-  ticket, the cleaning services and the like) stays as its words say. More
+  ticket, the $100 C.O.D., the cleaning services and the like) stays as its
+  words say, and so does the pay a career brings after Professional Network,
+  Professional Association Award or Professional Career Training. More
   Events grow the same way, but not The Family Trip's price; Custom Events keep
   their own amounts. Nothing is saved, so it can be ticked or unticked at any
   time.
@@ -252,7 +254,7 @@ settings, 27 are on and 28 off) and sets
 every Difficulty Slider back to 1x (the bank to the game's 10%); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
 with In-Game Fonts is ticked instead), Content Filters, Learning Skills Never
-Fails, and ticks Sharp Full Screen Picture (AI 4K Filter) with the AI 4K Filter style at Strength 50 and black bars (Big Game Window
+Fails and Random Events Scale With Money, and ticks Sharp Full Screen Picture (AI 4K Filter) with the AI 4K Filter style at Strength 50 and black bars (Big Game Window
 stays ticked), and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick

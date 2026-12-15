@@ -228,8 +228,10 @@ EXPERIMENTAL_WARNING = W("gui.experimental_warning",
 # Sharp Full Screen Picture (AI 4K Filter) is ticked there, with the AI 4K Filter style and black bars (the owner,
 # 2026-12-09: "ok when you do the final release and any updates in place = 50% strength 4k filter"; it was off there
 # since 2026-12-08); Default Patches leaves it off. Big Game Window stays on in both.
+# Random Events Scale With Money stays off there too: VF uses VV's defaults, and the Virtual Villagers Fun Patcher's
+# Island Events Scale With Stored Food and Tech Points is off in its Owner's Defaults (the main PC, 2026-12-15, Q55).
 OWNERS_DEFAULT_OFF_SETTING_IDS = frozenset({"UpTo28Children", "UseUnicodeFont", "ContentFilters",
-                                            sliders.NEVER_FAILS_ID})
+                                            sliders.NEVER_FAILS_ID, "EventsScaleWithMoney"})
 # Of two settings that cannot be on together, the one Owner's Defaults ticks (the owner, 2026-11-01, changing #55:
 # Render Unicode with In-Game Fonts on, Use Unicode Font off).
 OWNERS_DEFAULT_PREFERRED_IDS = frozenset({"RenderUnicodeInGameFonts"})

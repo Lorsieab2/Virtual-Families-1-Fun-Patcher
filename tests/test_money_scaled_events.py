@@ -146,14 +146,15 @@ def _row():
     return rows[0]
 
 
-def test_the_row_is_on_in_owners_defaults_and_mirrors_vvs_words():
+def test_the_row_is_off_in_both_defaults_ticked_by_select_all_and_mirrors_vvs_words():
     import vf1_patcher_gui as gui
     import vf1_patcher as vp
     row = _row()
     assert row["label"] == LABEL and row["default"] is False and row["category"] == "optional"
     ids = [r["id"] for r in MANIFEST["settings"]]
     assert ids.index(ROW_ID) == ids.index("EveryEventCanHappen") + 1
-    assert ROW_ID not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS          # Owner's Defaults ticks every other row
+    # VV's defaults (the main PC, 2026-12-15): VV's stored row is off in Default Patches and in Owner's Defaults
+    assert ROW_ID in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
     settings = vp.manifest_settings(MANIFEST)
     assert ROW_ID in vp.select_all_selection(settings)
     text = row["description"]
@@ -163,8 +164,14 @@ def test_the_row_is_on_in_owners_defaults_and_mirrors_vvs_words():
                   "with $5,000 a gain of $50 becomes $550, and a loss of $50 becomes a loss of $550",
                   "Their popups show the scaled amount", "Custom Events keep their own amounts",
                   "Nothing is saved, so the patch can be ticked or unticked at any time",
-                  "Off by default; Owner's Defaults and Select All Patches tick it.", "**Needs no other patch.**"):
+                  "Off by default and in Owner's Defaults, as the Virtual Villagers Fun Patcher's; Select All "
+                  "Patches ticks it.", "**Needs no other patch.**",
+                  # the unscaled cases, in plain words
+                  "the $20 lottery ticket, the $100 C.O.D.",
+                  "the pay a career brings after Professional Network, Professional Association Award or "
+                  "Professional Career Training"):
         assert words in text, words
+    assert "Owner's Defaults and Select All Patches tick it" not in text
 
 
 def test_the_row_text_fits():
@@ -187,6 +194,10 @@ def test_game_mechanics_and_readme_name_it():
     assert any(f"with_patcher(\"{ROW_ID}\"" in line for line in _read(ROOT / "patcher" / "vf1_game_mechanics.py")
                .splitlines())
     assert LABEL in _read(ROOT / "README.md")
+    fact = next(f for f in gm.facts() if f"({gm.setting(ROW_ID)}" in f.text) if hasattr(gm, "facts") else None
+    line = fact.text if fact else _read(ROOT / "patcher" / "vf1_game_mechanics.py")
+    for words in ("the lottery ticket, the C.O.D.", "the pay a career brings after Professional Network"):
+        assert words in line.replace("\n", " "), words
     assert LABEL in _read(ROOT / "release" / "Transparency Log.txt")
 
 

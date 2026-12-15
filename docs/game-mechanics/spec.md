@@ -427,7 +427,7 @@ Per-event odds of firing = 1 / (number of eligible events of its kind) at each c
 DLL's store HandleMessage with the Upgrades dialog answered "Roll the Dice, yes"): FireEvent true -> -$500; false ->
 $0 and the refund message. The money is VERIFIED-E, the pick VERIFIED-C, so the page line is VERIFIED-C.
 
-**Random Events Scale With Money** (patcher setting EventsScaleWithMoney, off by default, Owner's Defaults ticks it;
+**Random Events Scale With Money** (patcher setting EventsScaleWithMoney, off by default and in Owner's Defaults;
 `money_events.inc`; the owner's decision Q55, VV's stored rule with the money): a scaled amount is the game's own
 plus floor(money) / 10 (none at $0 or less), never less than the game's own, its sign kept, 0 stays 0. The award
 (event +8, the words' `${award}`) is scaled where the dialog 0x41A970 has it: after CalcAward (jump at 0x41AE21) for
