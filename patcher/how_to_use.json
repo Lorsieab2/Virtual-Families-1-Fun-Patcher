@@ -223,6 +223,16 @@
       ]
     },
     {
+      "ids": ["FamilyEventPacks"],
+      "guide": [
+        "Off by default; Owner's Defaults and Select All tick it. Needs More Events: ticking it ticks More Events.",
+        "Adds 6 family-friendly Random Events to More Events (1 letter and 5 popups), in two packs: Families of Every Kind, and Names, Coming Out and Presentation.",
+        "They are adapted from the owner's own anthology of events. Nobody is ever renamed by them: a new name stays in the story, and no look changes.",
+        "They come as More Events' own do: as natural Random Events and from Pick an Event. The Content Filters apply to them.",
+        "With it off, none of them comes, and Pick an Event does not list them. Not yet tested in play."
+      ]
+    },
+    {
       "ids": ["ContentFilters"],
       "guide": [
         "Keeps kinds of content you choose out of the events: tick them in Settings... (28 filters, such as Fires or Serious disasters).",
@@ -619,7 +629,7 @@
       "guide": [
         "Ticks the recommended set: what a fresh install starts with.",
         "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Sharp Full Screen Picture (AI 4K Filter), the Difficulty Sliders and the Experimental Up to 28 Children.",
-        "Also off: Skin Tones, Use Unicode Font, Learning Skills Never Fails, Every Random Event Can Happen, More Events, Content Filters, Content Notes and Revive.",
+        "Also off: Skin Tones, Use Unicode Font, Learning Skills Never Fails, Every Random Event Can Happen, More Events, Family Event Packs, Content Filters, Content Notes and Revive.",
         "Every Difficulty Slider's number goes back to 1x (the bank to the game's 10%), the normal game.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]

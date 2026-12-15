@@ -120,6 +120,15 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    With Every Random Event Can Happen on, the ages and
                    needs are skipped (TV Night still needs a TV).
                    Pick an Event lists them after the game's 71.
+  Family Event     (patch Family Event Packs, off by default; Owner's
+  Packs            Defaults and Select All tick it; needs More Events) 6
+                   family-friendly Random Events in two packs, Families of
+                   Every Kind and Names, Coming Out and Presentation: 1
+                   letter and 5 popups, adapted from the owner's own
+                   anthology. Nobody is ever renamed by them (a new name
+                   stays in the story) and no look changes. They come as
+                   More Events' own do; with the patch off, none of them
+                   comes and Pick an Event does not list them.
   Content Filters  (patch Content Filters, off everywhere, Owner's Defaults
                    and Select All Patches too; tick the filters
                    in its Settings... window) keep the ticked kinds of
