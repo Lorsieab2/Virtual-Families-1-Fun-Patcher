@@ -17566,6 +17566,14 @@
    ]
   },
   {
+   "name": "mechanics.more_events.family_event_packs",
+   "english": "With More Events on too, {packs} more Random Events, family-friendly ones in two packs, can come the same way (each marked \"only with Family Event Packs\" below); with it off, none of them comes or is listed.",
+   "room": 621,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
    "name": "mechanics.more_events.total_more_random_events.1",
    "english": "{total} more Random Events ({emails} Email Events, {popups} Popup Events; {mixers} of them put together from the owner's lines each time). When a natural event is due, the replacement chance (the slider in More Events' Settings... window, 0 to 100%: {percent}% by default, {owners_percent}% in Owner's Defaults) is the chance that one of these comes instead, of the same kind (an e-mail for the e-mail, a popup for the popup), each that can happen now equally likely; when none can, the game's own event comes. The game's own events keep their odds among themselves; Roll the Dice is never replaced.",
    "room": 1000,
@@ -18023,15 +18031,15 @@
   },
   {
    "name": "mechanics.patcher_menu.story_cheat_upgrades_page.1",
-   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the family owns.",
-   "room": 885,
+   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the family owns. Apply asks first (Yes / No, No the default): each one turned off on its own (not refunded), then one question listing those turned on.",
+   "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
   },
   {
    "name": "mechanics.patcher_menu.story_cheat_upgrades_page.2",
-   "english": "Apply asks first (Yes / No, No the default), listing every change, then writes each one where the game keeps it: a Home Improvement's own byte (the one the store's purchase sets, and the trophies its purchase counts), the Anti-spam Software's installed byte, and each Special Upgrade as its page buys or removes it (the Brokerage Account +2% a purchase until it is above 10%, removed to 1%; the Food Club's delivery; the Maid's and Gardener's first visit a game hour later, game time). Turning one on there is free; No changes nothing (checked).",
+   "english": "It writes each one where the game keeps it: a Home Improvement's own byte (the one the store's purchase sets, and the trophies its purchase counts), the Anti-spam Software's installed byte, and each Special Upgrade as its page buys or removes it (the Brokerage Account +2% a purchase until it is above 10%, removed to 1%; the Food Club's delivery; the Maid's and Gardener's first visit a game hour later, game time). Turning one on there is free; No changes nothing (checked).",
    "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
@@ -28187,8 +28195,8 @@
   },
   {
    "name": "setting.CheatUpgrades.description.3",
-   "english": "Its Owned Upgrades window turns any one-time upgrade on or off for free (Home Improvements, Anti-spam Software, Special Upgrades), asking first. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
-   "room": 840,
+   "english": "Its Owned Upgrades window turns any one-time upgrade on or off for free (Home Improvements, Anti-spam Software, Special Upgrades), asking first; one turned off is not refunded. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
+   "room": 936,
    "where": [
     "patcher/manifest.json"
    ]
@@ -28422,6 +28430,30 @@
    "name": "setting.EveryEventCanHappen.label",
    "english": "Every Random Event Can Happen",
    "room": 87,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.description.1",
+   "english": "The Virtual Villagers Fun Patcher's Isola Grand Event Collection, for Virtual Families 1's More Events: 6 family-friendly Random Events (1 Email Event and 5 Popup Events) adapted from the owner's anthology in the Virtual Villagers patcher, in two packs. Families of Every Kind: a child asks why people fall in love, and the neighbors throw one big wedding party for several couples, same-sex couples among them. Names, Coming Out and Presentation: a new name that fits, a private truth told to one trusted person, a friend who needed time, and a parent who wants to understand.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.description.2",
+   "english": "Nobody is ever renamed by them: a new name stays in the story, and no look changes. They come as More Events' own do: as natural Random Events (the replacement chance) and from Pick an Event, after the game's 71; the Content Filters apply, and Every Random Event Can Happen covers them. With this row off, none of them can come, and Pick an Event does not list them. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.label",
+   "english": "Family Event Packs",
+   "room": 80,
    "where": [
     "patcher/manifest.json"
    ]
@@ -28797,7 +28829,7 @@
   },
   {
    "name": "setting.MoreEvents.description.3",
-   "english": "Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home; with Every Random Event Can Happen on, only TV Night's TV is still needed. Pick an Event lists them, the Family History log writes them, the Content Filters apply, and their text scrolls, never cut. Off by default; Owner's Defaults and Select All tick it.",
+   "english": "Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home; with Every Random Event Can Happen on, only TV Night's TV is still needed. Pick an Event lists them, the Family History log writes them, the Content Filters apply, and their text scrolls, never cut. Family Event Packs, a row of its own, adds family-friendly ones about families of every kind, chosen names and coming out. Off by default; Owner's Defaults and Select All tick it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
