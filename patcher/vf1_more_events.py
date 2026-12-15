@@ -2811,6 +2811,14 @@ def native_table(game: str = GAME) -> str:
     lines.append("static const MeInfo gMoreEvents[ME_COUNT] = {")
     lines.extend(infos)
     lines.append("};")
+    ids = [ev.more.id for ev in events]
+    assert len(set(ids)) == len(ids) and all(re.fullmatch(r"[EP]\d\d", i) for i in ids), ids
+    lines.append("// Each event's Id ('E' or 'P' << 8 | its number: E21, P41), the name a waiting e-mail's file keeps for it")
+    lines.append("// (event_mail.inc EvMailStored), never its place in this list, which an added event moves.")
+    lines.append("static const unsigned short kMeIds[ME_COUNT] = {")
+    codes = [f"0x{ord(i[0]) << 8 | int(i[1:]):04X}" for i in ids]
+    lines.extend("    " + ", ".join(codes[k:k + 12]) + "," for k in range(0, len(codes), 12))
+    lines.append("};")
     lines.append("// {chosen}: the game's own first names (FIRST_NAMES), male then female, one comma list each as the game keeps")
     lines.append("// them, and the longest one's letters.")
     lines.append(f"enum {{ ME_CHOSEN_ROOM = {chosen_room()} }};")
