@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import ntpath
 import tkinter as tk
 import urllib.error
 from email.message import Message
@@ -137,6 +138,55 @@ def test_installing_validates_as_data_first(tmp_path, files):
     # what was installed shows in the Translations window's list, from GitHub
     names = {i.path.name: i for i in tr.installed("vf1", tmp_path)}
     assert {"fr.tsv", "fr-zoe.tsv", "de.tsv"} <= set(names) and names["de.tsv"].shipped
+
+
+# ---------------------------------------------------------------------------------------------- file names
+
+REFUSED_NAMES = ["fr.tsv\n", "con.tsv", "NUL.tsv", "com1.tsv", "lpt9.tsv", "aux"]
+ACCEPTED_NAMES = ["fr.tsv", "aux-x.tsv", "com0.tsv"]
+DEVICE_FILES = ("con.tsv", "NUL.tsv", "com1.tsv", "lpt9.tsv")
+
+
+@pytest.mark.parametrize("name", REFUSED_NAMES)
+def test_a_trailing_newline_or_a_windows_device_name_is_refused(name):
+    assert not gh.file_name_ok(name)
+
+
+@pytest.mark.parametrize("name", ACCEPTED_NAMES)
+def test_an_ordinary_name_is_accepted(name):
+    assert gh.file_name_ok(name)
+
+
+def test_a_device_name_on_github_is_not_listed_or_downloaded(tmp_path, files):
+    files = dict(files)
+    for name in (*DEVICE_FILES, "aux-x.tsv", "com0.tsv"):
+        files[name] = (translation(), "2026-11-01T00:00:00Z")
+    fake = FakeGitHub(files)
+    offered = {r.name for r in gh.list_remote(tmp_path, fake)}
+    assert offered == {"fr.tsv", "fr-zoe.tsv", "de.tsv", "aux-x.tsv", "com0.tsv"}
+    assert not [u for u in fake.urls if any(name in u for name in DEVICE_FILES)]       # never even asked for
+
+
+@pytest.mark.parametrize("name", ["fr.tsv\n", *DEVICE_FILES])
+def test_installing_refuses_such_a_name_before_downloading_or_writing(tmp_path, name):
+    asked = []
+    remote = gh.Remote(name, "0" * 40, 10, RAW + "fr.tsv", BRANCH)
+    (_r, path, problem), = gh.install([remote], tmp_path, lambda *args: asked.append(args) or b"")
+    assert path is None and "name" in problem and not asked
+    assert not (tmp_path / "vf1").exists()
+
+
+@pytest.mark.skipif(not hasattr(ntpath, "isreserved"), reason="os.path.isreserved is Python 3.13+")
+def test_the_device_name_rule_is_os_path_isreserveds():
+    names = [*REFUSED_NAMES, *ACCEPTED_NAMES, "", ".", "..", "fr.", "fr ", "fr .tsv", "a:b.tsv", "a|b.tsv", "a*b",
+             "a?b", 'a"b', "a<b>", "tab\there", "\x00.tsv", "fr.tsv\r"]
+    for stem in (*sorted(gh.RESERVED_STEMS), "COM0", "LPT0", "COM10", "LPT¹0", "CONX", "XCON", "AUX-X", "NULL"):
+        for case in (stem, stem.lower(), stem.title()):
+            names += [case, case + ".tsv", case + " .tsv", case + "  ", case + ".", case + ".x.tsv", case + "-x.tsv",
+                      case + "_1.txt", " " + case + ".tsv"]
+    # each name inside a folder, as the patcher saves it (on its own, "a:b.tsv" would be read as drive a:)
+    differ = [name for name in names if gh.reserved_name(name) != ntpath.isreserved("folder\\" + name)]
+    assert differ == []
 
 
 # ---------------------------------------------------------------------------------------------- the scan record
