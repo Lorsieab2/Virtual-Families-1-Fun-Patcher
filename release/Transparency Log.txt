@@ -303,6 +303,17 @@ Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)
   what Repair Saves & Logs does (the backup first); Not now writes nothing. Unticked: Automatic=0, and
   nothing is started. Nothing is sent anywhere.
 
+Write Family Roster (Tools tab and the Family Tree Maker's Tools menu, only when you use it)
+--------------------------------------------------------------------------------------------
+- Writes one text file listing the family members living at home in one save (only the living, as the
+  Virtual Villagers Fun Patcher's Village Population roster; the dead, those who left home or the house and
+  babies not yet born stay in the logs and on the family tree):
+  Virtual Families 1 Patcher\Save <N>\Logs\Family Roster\Family Roster.txt,
+  256 people a file (Family Roster 2.txt and so on; higher-numbered files a larger family left are deleted).
+- Reads the save, the Names, Skin Tones and Revive files and the Family History log, and writes nothing else.
+- Each file goes to a .tmp file first and is moved over the old one, so a failed write leaves the old roster
+  as it was. Each write is a Run Log line. Nothing is sent anywhere.
+
 Copy Player Slot (Tools tab, only when you use it)
 --------------------------------------------------
 - Only while the game is closed. Into any slot but the family's own: one with no Virtual Families<N>.ldw is
