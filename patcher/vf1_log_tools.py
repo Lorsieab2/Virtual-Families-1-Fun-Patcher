@@ -1721,7 +1721,10 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
         if id(rec) not in conceived:
             continue
         key = _looks_key(rec.entry.get("Name"), rec.entry)
-        if key in expecting or rec.nursing:
+        # Her Nursing line alone does not close it: only her Lost before birth record does, as a Birth or a Lost before
+        # birth record closes the Virtual Villagers patcher's (plan_lost), so a kept Yes still adds a lost one (Codex
+        # on VF2 #773).
+        if key in expecting or (rec.nursing and id(rec) in recorded):
             continue
         _father, babies, age, _when = conceived[id(rec)]
         if key in not_expecting:
@@ -2057,8 +2060,10 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                 else:
                     _write(change.path, change.updated)
         # Read the result back through the checker: what was repaired is not offered again. The last names given here
-        # are in the "Repaired" record written below, so the older copies' names are not a rename with no record.
-        left = {r.id for r in check(folder, slot, _given(applied), number_order).repairs}
+        # are in the "Repaired" record written below, so the older copies' names are not a rename with no record. The
+        # answers given in this Repair are read with it, as the repairs were planned: a kept answer changed or cleared
+        # here is still in the answers file until the caller keeps the change (Codex on #315).
+        left = {r.id for r in check(folder, slot, _given(applied), number_order, answers).repairs}
         still = [fix.title for fix in planned if fix.id in left]
         if still:
             raise LogToolError(T("log_tools.still_finds", "After repairing, the check still finds: {repairs}.",
