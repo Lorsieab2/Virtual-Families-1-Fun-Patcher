@@ -1,4 +1,4 @@
-"""More Events: the owner's 40 new Random Events for Virtual Families 1 and 2 (approved 2026-12-03, "ok i like the
+"""More Events: the owner's new Random Events for Virtual Families 1 and 2 (approved 2026-12-03, "ok i like the
 events"), the Virtual Villagers Fun Patcher's "More Island Events" for this game.
 
 THE EVENTS.  EVENTS_TEXT below is the approved draft ("VF More Events - Proposed New Random Events"), word for word,
@@ -27,6 +27,17 @@ filter is left out, exactly as vf1_custom_events.apply_filters leaves a custom o
 built into vf1fun.dll (native/vf1fun/more_events_data.inc, written by `python tools/gen_more_events.py` from this
 file; tests/test_more_events.py fails when it is stale) so that every line is in the patch-strings list and can be
 translated, as the rest of the patches' text.
+
+THE PACKS (the owner's items #10 and #27, 2026-12-14).  The family-friendly events adapted from the Virtual Villagers
+patcher's anthology "Love by Choice, Coming Out, Names and Presentation" are in packs: each one's "Pack:" line names
+its pack, and PACKS answers every pack question in one place (its name, the setting row that turns it on, and
+draw_slots, which counts a pack as ONE slot of the natural draw, as the Virtual Villagers patcher counts a series).
+Nobody is ever renamed by them: a new name stays in the story.  The packs have a row of their own, Family Event Packs
+(the owner, Q62 of 2026-12-14: "the packs get their own row like VV's: off by default, and Owner's Defaults and Select
+All tick it", the Virtual Villagers patcher's Isola Grand Event Collection row): it needs More Events, and settings.ini
+holds its [Patches] value FamilyEventPacks (PACKS_SETTING). The table marks each pack event (native_table) and
+vf1fun.dll leaves every marked one out of MeListed without that value: never drawn, never listed by Pick an Event,
+never played.
 """
 from __future__ import annotations
 
@@ -126,6 +137,13 @@ GROUPS = {"tv": 1, "yard": 2}            # TV Night's group activity; The Rare B
 WEATHERS = {"raining or foggy": 1}       # the Weather Machine e-mail's (Virtual Families 2)
 TRAY_ITEMS = {"small package": 1}        # A Small Package's own list
 TARGET_OTHERS = 2                        # everyone at home except the event's person
+# The packs (THE PACKS, above): id -> (name, the setting row that turns the pack on). Every pack is behind the one
+# row Family Event Packs (PACKS_SETTING), whose [Patches] value vf1fun.dll reads.
+PACKS_SETTING = "FamilyEventPacks"
+PACKS = {
+    "families": ("Families of Every Kind", PACKS_SETTING),
+    "names": ("Names, Coming Out and Presentation", PACKS_SETTING),
+}
 
 MORE_CODES = {"collectible": 15, "tray_item": 16, "remove_sock": 17, "group": 18, "weather": 19}
 EFFECT_CODES = {**ce.EFFECT_CODES, **MORE_CODES}
@@ -138,12 +156,13 @@ class More:
     kind: str = ""
     who: str = "anyone"
     needs: tuple[str, ...] = ()
+    pack: str = ""
 
 
 class MoreSyntax:
     """The lines only the More Events list may use (vf1_custom_events.parse(..., more=MoreSyntax))."""
 
-    EVENT_KEYS = ("id", "games", "kind", "who", "needs")
+    EVENT_KEYS = ("id", "games", "kind", "who", "needs", "pack")
     OUTCOME_KEYS = ("if", "collectible", "tray item", "remove sock", "group", "weather", "weeds", "happiness",
                     "energy")
     KEYWORDS = EVENT_KEYS + OUTCOME_KEYS
@@ -175,6 +194,10 @@ class MoreSyntax:
             if low not in NEEDS:
                 return "Needs: write " + ", ".join(NEEDS)
             more.needs = more.needs + (low,)
+        elif key == "pack":
+            if low not in PACKS:
+                return "Pack: write " + ", ".join(PACKS)
+            more.pack = low
         return ""
 
     @staticmethod
@@ -1053,6 +1076,267 @@ Text: Subject: You Made My Week
     Dear (Name), I just wanted to say thank you for your help last Tuesday. You were patient and kind, and you didn't
     laugh when I called the stapler "the clicker." I told your manager.
 Happiness: +15 person
+
+# ================================================================ THE PACKS (the owner's items #10 and #27)
+# Family-friendly events from the Virtual Villagers patcher's anthology "Love by Choice, Coming Out, Names and
+# Presentation" (its REL, CHILD and BLF events; Lorsieab2, expansion ChatGPT), adapted for Virtual Families. Each one
+# carries its pack (PACKS). Nobody is ever renamed: a new name stays in the story.
+
+Event: Why Do People Fall in Love?
+Id: P40
+Games: VF1, VF2
+Kind: Popup
+Who: child 5 to 10
+Needs: two people
+Pack: families
+Text: (Name) has been watching the grown-ups at home and asks a big question at dinner: "Why do people fall in
+    love?"
+Choice: Explain Affection and Choice
+Outcome: 1
+Result: (Name) hears that two people can care about each other so much that they choose to build a life together.
+
+    (no effect)
+Outcome: 1
+Result: (Name) learns that a best friend and a sweetheart are not always the same thing.
+
+    (no effect)
+Choice: Talk About Different Families
+Outcome: 1
+Result: (Name) hears that a family can have a mom and a dad, two moms, two dads or just one parent, and that love
+    is what makes it a family.
+
+    (no effect)
+Outcome: 1
+Result: (Name) learns that some grown-ups are happiest on their own, and that's okay too.
+
+    (no effect)
+Choice: Tell a Gentle Family Story
+Outcome: 1
+Result: Someone at the table tells the story of meeting a very special person for the first time.
+
+    (no effect)
+Outcome: 1
+Result: The story of a very awkward first meeting makes (Name) laugh until (he/she) gets the hiccups.
+Happiness: +10 person
+Choice: Let the Questions Wait
+Outcome: 1
+Result: (Name) decides that crushes sound like a lot of work and goes back to (his/her) dessert.
+
+    (no effect)
+Outcome: 1
+Result: (Name) happily goes back to building a pillow fort.
+
+    (no effect)
+
+Event: You're Invited!
+Id: E29
+Games: VF1, VF2
+Kind: Email
+Who: adult
+Pack: families
+Text: Subject: You're Invited!
+
+    Dear (Family) family, three couples on our street are getting married on the same Saturday, so we're throwing one
+    big wedding party in the park for all of them: Rosa and Dan, Mike and Theo, and Grace and June. Everyone is
+    welcome. Bring your dancing shoes!
+Choice: Go and Dance
+Outcome: 1
+Result: The three couples cut one giant cake together, and the first dance turns into everybody's dance.
+Happiness: +10 everyone
+Outcome: 1
+Result: A little rain moves the party under the picnic shelter. Nobody minds.
+Happiness: +5 everyone
+Choice: Bring a Dish
+Result: (Name)'s potato salad is gone in ten minutes.
+Food: -10
+Happiness: +10 person
+Choice: Help Decorate
+Result: (Name) hangs paper lanterns in every tree in the park.
+Energy: -10 person
+Happiness: +10 person
+Choice: Send a Card
+Result: The couples write back with a thank-you note and a photo of all six of them.
+
+    (no effect)
+
+Event: The Name That Fits
+Id: P41
+Games: VF1, VF2
+Kind: Popup
+Who: teen or adult
+Pack: names
+Text: (Name) has been thinking about a new name, one that feels more like (his/her) own, and asks the family to try
+    it out.
+Choice: Tell Friends the New Name
+Outcome: 1
+Result: Friends start using it right away, and it sounds just right.
+
+    (no effect)
+Outcome: 1
+Result: A few friends need reminders, but everyone makes a sincere effort.
+
+    (no effect)
+Choice: Ask for a Small Celebration
+Outcome: 1
+Result: The family bakes a cake with the new name written on top in icing.
+Happiness: +10 everyone
+Outcome: 1
+Result: (Name) decides a quiet "congratulations" at dinner feels better.
+
+    (no effect)
+Choice: Try the Name at Home First
+Outcome: 1
+Result: (Name) smiles every time someone at home says the new name out loud.
+Happiness: +10 person
+Outcome: 1
+Result: (Name) tries out one more name before deciding.
+
+    (no effect)
+Choice: Skip the Explanation
+Outcome: 1
+Result: Nobody asks for a reason, and nobody needs one.
+
+    (no effect)
+Outcome: 1
+Result: A few weeks later, (Name) shares what the name means, when ready.
+
+    (no effect)
+
+Event: The Private Truth
+Id: P42
+Games: VF1, VF2
+Kind: Popup
+Who: teen or adult
+Needs: two people
+Pack: names
+Text: (Name) wants to tell the family something important about who (he/she) is, but isn't ready for everyone to
+    know at once.
+Choice: Tell One Trusted Person
+Outcome: 1
+Result: The one (Name) picks listens warmly and keeps it safe.
+
+    (no effect)
+Outcome: 1
+Result: They aren't sure what to say, so they ask how they can help.
+
+    (no effect)
+Choice: Write It Down First
+Outcome: 1
+Result: Writing it in a notebook makes the words easier to find.
+
+    (no effect)
+Outcome: 1
+Result: (Name) decides the notebook is just for (him/her).
+
+    (no effect)
+Choice: Wait Until Ready
+Outcome: 1
+Result: (Name) feels relieved to go at (his/her) own pace.
+Happiness: +10 person
+Outcome: 1
+Result: A kind talk at breakfast helps (Name) decide to share it sooner.
+
+    (no effect)
+Choice: Share Only Part of It
+Outcome: 1
+Result: (Name) feels heard without telling everything.
+
+    (no effect)
+Outcome: 1
+Result: The family respects (Name)'s privacy and doesn't ask for more.
+
+    (no effect)
+
+Event: The Friend Who Needed Time
+Id: P43
+Games: VF1, VF2
+Kind: Popup
+Who: teen or adult
+Pack: names
+Text: (Name)'s best friend shared some big personal news today about who they are. (Name) was surprised, and wants
+    to answer kindly.
+Choice: Say the Friendship Matters
+Outcome: 1
+Result: The friend says that's exactly what they needed to hear.
+
+    (no effect)
+Outcome: 1
+Result: (Name) admits to feeling unsure, but stays just as close.
+
+    (no effect)
+Choice: Ask Respectful Questions
+Outcome: 1
+Result: The friend answers what they're comfortable sharing.
+
+    (no effect)
+Outcome: 1
+Result: The friend asks for a little privacy, and (Name) respects it.
+
+    (no effect)
+Choice: Listen and Learn
+Outcome: 1
+Result: (Name) gets more comfortable with a few new words.
+
+    (no effect)
+Outcome: 1
+Result: (Name) realizes a good friend doesn't need every detail to be there for someone.
+
+    (no effect)
+Choice: Hang Out Like Always
+Outcome: 1
+Result: They spend the afternoon playing video games, same as always.
+
+    (no effect)
+Outcome: 1
+Result: They agree to talk about it again only if the friend wants to.
+
+    (no effect)
+
+Event: The Parent Who Wanted to Understand
+Id: P44
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Needs: their child 5+
+Pack: names
+Text: One of (Name)'s children asks to be called by a different name, and to dress a little differently. (Name)
+    wants to understand.
+Choice: Hug Your Child First
+Outcome: 1
+Result: The child feels safe and loved.
+
+    (no effect)
+Outcome: 1
+Result: The child is glad, and then asks for a little quiet time.
+
+    (no effect)
+Choice: Ask What Would Help
+Outcome: 1
+Result: (Name) helps choose how to spell the new name, and a favorite shirt.
+
+    (no effect)
+Outcome: 1
+Result: The child only asks (Name) to listen.
+
+    (no effect)
+Choice: Practice the New Name
+Outcome: 1
+Result: Little by little, the whole family gets used to it.
+
+    (no effect)
+Outcome: 1
+Result: (Name) slips up now and then, and corrects it gently.
+
+    (no effect)
+Choice: Let the Child Decide Who to Tell
+Outcome: 1
+Result: The child chooses who to tell, and when.
+
+    (no effect)
+Outcome: 1
+Result: The child wants to keep it in the family for now.
+
+    (no effect)
 """
 
 # Who: "child or teen" (E06, "a child or teen") is every family member younger than an adult.
@@ -1615,6 +1899,30 @@ def events_for(game: str = GAME) -> list[ce.CustomEvent]:
     return [ev for ev in all_events() if game in ev.more.games]
 
 
+def pack_events(pack: str, game: str = GAME) -> list[ce.CustomEvent]:
+    """One pack's events this game builds, in the list's order."""
+    return [ev for ev in events_for(game) if ev.more.pack == pack]
+
+
+def draw_slots(kind: str, game: str = GAME) -> list[tuple[str, ...]]:
+    """The natural draw's slots for one kind ("email" or "popup"), each its events' ids: an event outside a pack is a
+    slot of its own, a pack's events of that kind are ONE slot (the Virtual Villagers patcher's rule: a series is one
+    event), and a mixer of that kind is one. The DLL still draws every event as one slot until its draw learns packs."""
+    slots: list[tuple[str, ...]] = []
+    packs: dict[str, int] = {}
+    for ev in events_for(game):
+        if ev.more.kind != kind:
+            continue
+        if not ev.more.pack:
+            slots.append((ev.more.id,))
+            continue
+        if ev.more.pack not in packs:
+            packs[ev.more.pack] = len(slots)
+            slots.append(())
+        slots[packs[ev.more.pack]] += (ev.more.id,)
+    return slots + [(m.id,) for m in mixers_for(game) if m.kind == kind]
+
+
 def needs_for(ev: ce.CustomEvent, game: str = GAME) -> tuple[str, ...]:
     """The event's needs in this game: Virtual Families 1 has no weather, so a weather need is left out there."""
     if game == "VF1":
@@ -1656,6 +1964,8 @@ def describe(ev: ce.CustomEvent, game: str = GAME) -> str:
              "a spouse at home": "their spouse at home", "single": "no spouse (an adult)",
              "a same-sex spouse at home": "their same-sex spouse at home"}
     parts = [f"for {who}"] + [f"needs {needs[n]}" for n in needs_for(ev, game)]
+    if ev.more.pack:
+        parts.append("only with Family Event Packs")
     if money_needed(ev):
         parts.append(f"needs ${money_needed(ev)} to pay for it")
     choices = []
@@ -1747,12 +2057,21 @@ def native_table(game: str = GAME) -> str:
         infos.append(
             f"    {{ {_c(ev.title)}, {KINDS[ev.more.kind]}, {-1 if low is None else low * 20}, "
             f"{-1 if high is None else high * 20}, 0x{needs:X}u, 0x{ce.filters_mask(set(ev.content)):08X}u, "
-            f"{{ {', '.join(masks)} }}, {{ {', '.join(conds)} }}, {note}, gMeP{e_i} }},   // {ev.more.id}")
+            f"{{ {', '.join(masks)} }}, {{ {', '.join(conds)} }}, {note}, gMeP{e_i}, {1 if ev.more.pack else 0} }},"
+            f"   // {ev.more.id}")
     lines.append("// title, kind (1 Email Event, 2 Popup Event), the person's age [low, high) in age units (-1: none),")
     lines.append("// needs (bit k: NEEDS k), the event's own filters, each outcome's filters and If: (in choice order),")
-    lines.append("// its content note, its page.")
+    lines.append("// its content note, its page, 1 for a pack event (only with Family Event Packs).")
     lines.append("static const MeInfo gMoreEvents[ME_COUNT] = {")
     lines.extend(infos)
+    lines.append("};")
+    ids = [ev.more.id for ev in events]
+    assert len(set(ids)) == len(ids) and all(re.fullmatch(r"[EP]\d\d", i) for i in ids), ids
+    lines.append("// Each event's Id ('E' or 'P' << 8 | its number: E21, P41), the name a waiting e-mail's file keeps for it")
+    lines.append("// (event_mail.inc EvMailStored), never its place in this list, which an added event moves.")
+    lines.append("static const unsigned short kMeIds[ME_COUNT] = {")
+    codes = [f"0x{ord(i[0]) << 8 | int(i[1:]):04X}" for i in ids]
+    lines.extend("    " + ", ".join(codes[k:k + 12]) + "," for k in range(0, len(codes), 12))
     lines.append("};")
     lines.append("// The pronouns these events use (MeToken): the man's word and the woman's, each translated where it is")
     lines.append("// put in. Only the ones used, so every word here is shown; the list ends with an empty row.")

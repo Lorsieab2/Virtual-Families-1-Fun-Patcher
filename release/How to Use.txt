@@ -36,7 +36,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    every one-time upgrade the family can own: the Home
                    Improvements, the Anti-spam Software and the Special
                    Upgrades. Change the ticks and Apply: it asks first and
-                   lists the changes. Turning one on is free.
+                   lists the changes. Turning one on is free. Each one
+                   unticked asks "Remove X? It is not refunded, and you can
+                   buy it again later." (No is the default), then says "X was
+                   removed. No refund was issued."
   Patcher          The Virtual Families 2 patcher's achievements that fit this
   Achievements     game, with the same names: Lucky 70's, Great 80's, Mighty
                    90's, Centenarian, Oldest Person in History, Return of the
@@ -123,6 +126,15 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    With Every Random Event Can Happen on, the ages and
                    needs are skipped (TV Night still needs a TV).
                    Pick an Event lists them after the game's 71.
+  Family Event     (patch Family Event Packs, off by default; Owner's
+  Packs            Defaults and Select All tick it; needs More Events) 6
+                   family-friendly Random Events in two packs, Families of
+                   Every Kind and Names, Coming Out and Presentation: 1
+                   letter and 5 popups, adapted from the owner's own
+                   anthology. Nobody is ever renamed by them (a new name
+                   stays in the story) and no look changes. They come as
+                   More Events' own do; with the patch off, none of them
+                   comes and Pick an Event does not list them.
   Content Filters  (patch Content Filters, off everywhere, Owner's Defaults
                    and Select All Patches too; tick the filters
                    in its Settings... window) keep the ticked kinds of

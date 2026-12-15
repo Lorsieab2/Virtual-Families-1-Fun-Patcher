@@ -343,7 +343,7 @@ def test_a_mail_file_for_another_save_is_given_back_never_dropped():
     # only the override mark is known: an entry with any other mark is given back alone (#220), never the whole file
     assert "int base = kind & ~EV_MAIL_OVERRIDE;" in dec and "bad[wrong++]" in dec and "return -1;" not in dec.split(
         "for (unsigned i = 0;", 1)[1]
-    assert "index < MoreEventCount()" in dec                       # More Events' mixers can wait too (Good News)
+    assert "more < MoreEventCount()" in dec                        # More Events' mixers can wait too (Good News)
 
 
 # ===================================================================== the owner's font rule
