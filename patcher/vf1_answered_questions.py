@@ -326,6 +326,11 @@ def _keep(folder: Path, slot: int, family: str | None, asked: list[Question], an
     Returns the Run Log's lines (English). Raises OSError when nothing could be written (no answer is then kept)."""
     changed, cleared = dict(changed or {}), set(cleared or ())
     target = path(folder, slot)
+    link = lp.link_in_the_way(folder, [target])
+    if link is not None:
+        raise OSError(T("answers.link_in_the_way", "{link} is a link (a junction or a symbolic link) to another place, "
+                        "and nothing is ever written through a link, so no answer was kept.",
+                        link=lp.shown_path(link)))
     found = _read(target)
     if found is None:
         if changed or cleared:

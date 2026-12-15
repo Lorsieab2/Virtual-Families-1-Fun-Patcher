@@ -3113,7 +3113,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 (T("tree.fit", "Fit"), "", self._zoom_fit), ("100%", "Ctrl+0", lambda: self._zoom_to(1.0)), None,
                 (T("tree.menu.toggle_panel", "Hide or Show the Panel"), "F4", self._toggle_panel),
                 (T("tree.menu.full_screen", "Full Screen"), "F11", self._toggle_full)],
-            T("tree.menu.tools", "Tools"): [(T("tree.menu.number_names", "Number Duplicate Names..."), "", self._number_names)],
+            T("tree.menu.tools", "Tools"): [(T("tree.menu.number_names", "Number Duplicate Names..."), "", self._number_names),
+                                            (T("tree.menu.family_roster", "Write Family Roster"), "", self._write_roster)],
             T("tree.menu.help", "Help"): [(T("tree.menu.controls", "Controls"), "F1", self._help)],
         }
         for name, entries in items.items():
@@ -3204,6 +3205,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if not self._sure(T("tree.delete_tree_sure", "Delete this family tree's look -- every mark, color, move, "
                             "picture, text box and page -- and start again from the save?  (Exported pictures, and "
                             "the family members the tree remembers, are kept.)")):
+            return
+        if self._link_refused([vf1_tree_memory.tree_file(self.folder, self.slot),    # before any folder is made
+                               ft.Edits.path(self.folder, self.game, self.slot)]):
             return
         tree = self._tree_file()
         try:
@@ -4943,6 +4947,33 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.status.set(T("tree.renumbered", "{count} family member(s) renumbered.", count=changed) if changed else
                         T("tree.numbers_match", "Every number in your own text already matches the tree."))
 
+    def _write_roster(self) -> None:
+        """Tools > Write Family Roster (the Tools tab's Write Family Roster...): this family's roster, in its save's
+        Logs\\Family Roster, read again from the save as the Tools tab reads it (the tree's own edits are not in it)."""
+        import vf1_family_roster as family_roster
+        title = T("tree.family_roster_title", "Write Family Roster")
+        work = lambda: family_roster.write_roster(self.folder, self.slot)  # noqa: E731
+        try:
+            run = getattr(self.app, "_run_with_wait", None)
+            written = run(T("tree.family_roster_wait", "Writing the family roster…\n\nThe save is only read."),
+                          work) if run else work()
+        except (gen.GenealogyError, OSError) as exc:
+            if hasattr(self.app, "_append_log"):
+                self.app._append_log(E("tree.family_roster_failed", "Write Family Roster (Family Tree Maker): the "
+                                       "roster was not written. {error}", error=lp.shown_path(exc)) + "\n")
+            self.status.set(T("tree.family_roster_failed", "Write Family Roster (Family Tree Maker): the roster was "
+                              "not written. {error}", error=lp.shown_path(exc)).splitlines()[0])
+            messagebox.showerror(title, T("tree.family_roster_failed", "Write Family Roster (Family Tree Maker): the "
+                                          "roster was not written. {error}", error=lp.shown_path(exc)), parent=self)
+            return
+        if hasattr(self.app, "_append_log"):
+            self.app._append_log(family_roster.describe(written) + "\n")
+        self.status.set(T("tree.family_roster_status", "Family Roster written: {count} family {count: one=member | "
+                          "other=members}, {path}", count=written.people, path=written.paths[0]))
+        messagebox.showinfo(title, T("tree.family_roster_written", "The family roster lists {count} family "
+                                     "{count: one=member | other=members}.\n\n{path}", count=written.people,
+                                     path="\n".join(str(p) for p in written.paths)), parent=self)
+
     def _number_names(self) -> None:
         """Number Duplicate Names (the owner: "If there are duplicate "Soda"s, name the first one "Soda I", and the
         second one "Soda II" etc.  Also offer to edit the save files"; the Virtual Villagers patcher's
@@ -6123,8 +6154,11 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
     def _trees_folder(self) -> Path | None:
         """The patcher's own folder for this save's tree, Virtual Families 1 Patcher\\Save <N>\\Data\\Family Tree
-        beside the save (made when first needed)."""
+        beside the save (made when first needed); None when it cannot be made, or a link is on the way to it (no
+        folder is ever made through one: vf1_long_paths.link_in_the_way)."""
         folder = ft.data_folder(self.folder, self.slot)
+        if lp.link_in_the_way(self.folder, [folder]) is not None:
+            return None
         try:
             lp.long_path(folder).mkdir(parents=True, exist_ok=True)
         except OSError:
@@ -6141,9 +6175,21 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         folder = self._trees_folder()
         return vf1_tree_memory.tree_file(self.folder, self.slot) if folder else None
 
+    def _link_refused(self, paths: list[Path | None]) -> bool:
+        """True (and the player told) when a link is on the way to the tree file or the edits file: neither is written
+        or deleted through one (vf1_long_paths.link_in_the_way), so they never part."""
+        link = lp.link_in_the_way(self.folder, [p for p in paths if p is not None])
+        if link is None:
+            return False
+        messagebox.showerror(T(TITLE), save_backup.link_refusal(link), parent=self)
+        return True
+
     def _save_tree(self) -> bool:
         """The tree saved to be worked on later (the owner: "Save to Save Folder - should save the
         family tree as an editable file"): its tree file, and the edits file the tool opens it from."""
+        if self._link_refused([vf1_tree_memory.tree_file(self.folder, self.slot),    # before any folder is made
+                               ft.Edits.path(self.folder, self.game, self.slot)]):
+            return False
         path = self._tree_file()
         if path is None:
             messagebox.showerror(T(TITLE), T("tree.folder_not_made", "The folder {folder} could not be made.",

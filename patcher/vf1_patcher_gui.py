@@ -38,6 +38,7 @@ import vf1_rename_family as rename_family  # noqa: E402
 import vf1_last_names as last_names  # noqa: E402
 import vf1_copy_slot as copy_slot  # noqa: E402
 import vf1_delete_slot as delete_slot  # noqa: E402
+import vf1_family_roster as family_roster  # noqa: E402
 import vf1_move_slot as move_slot  # noqa: E402
 import vf1_game_mechanics as game_mechanics  # noqa: E402
 import vf1_game_speed as game_speed  # noqa: E402
@@ -1465,6 +1466,7 @@ def _has_save(folder: Path, info) -> bool:
 class VF1PatcherGUI:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
+        self.root._vf1_run_log = self._append_log      # reconcile_view.RUN_LOG: a report refused for a link
         install_window_behaviour(root)
         self.root.title(T(APP_DISPLAY_NAME))
         # 960 tall: at 820 the patch list was squeezed to about one row (the page asks for more than it had)
@@ -2908,9 +2910,20 @@ class VF1PatcherGUI:
 
     def _log_history_links(self, tool: str, folder, slots) -> None:
         """One Run Log line for each link (a junction or a symbolic link) on the way to a slot's Family History log:
-        a log edit never goes through one, so that log got no record and no rename (vf1_family_history.links)."""
+        a log edit never goes through one (vf1_family_history.links). A link that is one of the log's own numbered
+        files is named as that file, skipped (the other files were handled, though no record is added); any other
+        link (the log folder, or a folder on its way) means the whole log was not edited."""
         for slot in slots:
+            base = family_history.history_folder(Path(folder), slot)
             for link in family_history.links(Path(folder), slot):
+                if Path(link).parent == base and family_history.HISTORY_FILE.match(Path(link).name):
+                    self._append_log(E("gui.log_file_link_skipped_log", "{tool}: {file} of Save {slot} was skipped: "
+                                       "{path} is a link (a junction or a symbolic link) to another place, and a log "
+                                       "is never edited through a link. The log's other files were handled; a new "
+                                       "record is never added while one of its files is a link (it would be "
+                                       "numbered without the records behind the link).", tool=tool,
+                                       file=Path(link).name, slot=slot, path=link) + "\n")
+                    continue
                 self._append_log(E("gui.log_link_skipped_log", "{tool}: the Family History log of Save {slot} was "
                                    "not edited: {path} is a link (a junction or a symbolic link) to another place, "
                                    "and a log is never edited through a link.", tool=tool, slot=slot, path=link)
@@ -4014,7 +4027,11 @@ class VF1PatcherGUI:
                       (T("gui.link.ellipsis", "{tool}...", tool=T(REVIVE_EARLIER_TITLE)), self.revive_backfill,
                        "revive_backfill")))
         # The Virtual Villagers patcher's Save Folder... (Custom Save Folder, the owner 2026-12-11), on a row of its own.
-        links_row(5, ((T("gui.link.save_folder", "Save Folder..."), self.save_folder, "save_folder"),))
+        # Write Family Roster... (the Virtual Villagers patcher's Village Population roster, the owner's #40) beside it:
+        # the rows above are full.
+        links_row(5, ((T("gui.link.save_folder", "Save Folder..."), self.save_folder, "save_folder"),
+                      (T("gui.link.family_roster", "Write Family Roster..."), self.write_family_roster,
+                       "family_roster")))
         # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
         # The check box's words wrap in a narrow window, so its "?" always has its room.
         check_logs_row = ttk.Frame(box)
@@ -4843,6 +4860,140 @@ class VF1PatcherGUI:
         dialog._vf1_start = start  # type: ignore[attr-defined]
         dialog._vf1_choose = choose  # type: ignore[attr-defined]
         dialog._vf1_refresh = refresh  # type: ignore[attr-defined]   # its line again, after answers are kept
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        self._hold(dialog)
+        return dialog
+
+    # ------------------------------------------------------------------ Write Family Roster
+    #
+    # The Virtual Villagers patcher's Village Population roster (vf1_family_roster), written when asked: the same picker
+    # as Check Saves & Logs, then one file for the chosen family in Save <N>\Logs\Family Roster.
+
+    def write_family_roster(self) -> tk.Toplevel | None:
+        """Write Family Roster: pick a save folder and a family, then write its roster (the save is only read)."""
+        title = T("gui.family_roster", "Write Family Roster")
+        documents, folders = self._save_folders()
+        if documents is None:
+            messagebox.showerror(title, T("gui.no_documents", "Windows did not report where your Documents folder is, "
+                                          "so the save folders cannot be found."))
+            return None
+        folders = [folder for folder in folders
+                   if any(_has_save(folder, s) for s in rename_family.read_slots(folder))]
+        if not folders:
+            messagebox.showinfo(
+                title,
+                T("gui.no_family_saves_found", "No modded family saves were found in {folder}.\n\nStart a family in "
+                  "the modded game first; it makes its save folder then.", folder=documents / "LDW"))
+            return None
+        return self._show_roster_dialog(folders)
+
+    def _show_roster_dialog(self, folders: list[Path]) -> tk.Toplevel:
+        title = T("gui.family_roster", "Write Family Roster")
+        dialog, frame = self._scrolling_dialog(title)
+        ttk.Label(frame, text=T("gui.family_roster_intro",
+                                "Writes one text file listing the family members living at home in the chosen save "
+                                "(only the living, as the Virtual Villagers roster; the departed stay in the logs and on "
+                                "the family tree): name, age, sex, head and body, parents, spouse, career, skin tone and "
+                                "whether they were revived. It goes in <save folder>\\Virtual Families 1 Patcher\\Save "
+                                "<N>\\Logs\\Family Roster, replacing the one written before. The save is only read, so "
+                                "the game may be running."),
+                  wraplength=560, justify="left").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
+        folder_var = tk.StringVar()
+        problem_var = tk.StringVar()
+        state: dict = {"slots": []}
+        ttk.Label(frame, text=T("gui.save_folder_label", "Save folder:")).grid(row=1, column=0, sticky="w")
+        folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
+                                  state="readonly", width=48)
+        folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
+        ttk.Label(frame, text=T("gui.family_label", "Family:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
+            row=3, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=4, column=0, columnspan=3, sticky="w", pady=(12, 0))
+        go_button = ttk.Button(buttons, text=T("gui.family_roster", "Write Family Roster"))
+        go_button.pack(side="left")
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+
+        def folder() -> Path | None:
+            index = folder_box.current()
+            return folders[index] if 0 <= index < len(folders) else None
+
+        def chosen():
+            picked = slot_list.curselection()
+            info = state["slots"][picked[0]] if picked else None
+            where = folder()
+            return info if info is not None and where is not None and _has_save(where, info) else None
+
+        def refresh(*_args) -> None:
+            problem = None
+            if folder() is None:
+                problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
+            elif chosen() is None:
+                problem = T("gui.choose_family", "Choose a family.")
+            problem_var.set(problem or "")
+            go_button.configure(state="normal" if problem is None else "disabled")
+
+        def load_slots(*_args) -> None:
+            slot_list.delete(0, "end")
+            state["slots"] = []
+            where = folder()
+            if where is not None:
+                state["slots"] = rename_family.read_slots(where)
+                for info in state["slots"]:
+                    slot_list.insert("end", info.label)
+                first = next((n for n, info in enumerate(state["slots"]) if info.name is not None), None)
+                if first is None:
+                    first = next((n for n, info in enumerate(state["slots"]) if _has_save(where, info)), None)
+                if first is not None:
+                    slot_list.selection_set(first)
+            refresh()
+
+        def start() -> None:
+            info, where = chosen(), folder()
+            if info is None or where is None:
+                return
+            try:
+                written = self._run_with_wait(T("gui.family_roster_wait", "Writing the family roster…\n\nThe save is "
+                                                "only read."), lambda: family_roster.write_roster(where, info.slot))
+            except (family_roster.gen.GenealogyError, OSError) as exc:
+                self._regrab(dialog)
+                self._show_error(lambda tr: tr("gui.family_roster_failed", "Write Family Roster: {who} (Save {slot}): "
+                                               "the roster was not written. {error}", who=_who(info), slot=info.slot,
+                                               error=patcher.shown_path(exc)))
+                messagebox.showerror(title, T("gui.family_roster_failed", "Write Family Roster: {who} (Save {slot}): "
+                                              "the roster was not written. {error}", who=_who(info), slot=info.slot,
+                                              error=patcher.shown_path(exc)), parent=dialog)
+                return
+            self._regrab(dialog)
+            self.status_var.set(T("gui.family_roster_status", "Write Family Roster: {who} (Save {slot}): {count} "
+                                  "family {count: one=member | other=members} written.", who=_who(info),
+                                  slot=info.slot, count=written.people))
+            self._append_log(family_roster.describe(written) + "\n")
+            messagebox.showinfo(title, T("gui.family_roster_written", "The family roster of {who} (Save {slot}) lists "
+                                         "{count} family {count: one=member | other=members}.\n\n{path}",
+                                         who=_who(info), slot=info.slot, count=written.people,
+                                         path="\n".join(str(p) for p in written.paths)), parent=dialog)
+
+        def choose(index: int) -> None:          # a click on a family (the tests)
+            slot_list.selection_clear(0, "end")
+            slot_list.selection_set(index)
+            refresh()
+
+        go_button.configure(command=start)
+        folder_box.bind("<<ComboboxSelected>>", load_slots)
+        slot_list.bind("<<ListboxSelect>>", refresh)
+        frame.columnconfigure(1, weight=1)
+        folder_box.current(0)
+        load_slots()
+        dialog._vf1_folder_box = folder_box  # type: ignore[attr-defined]
+        dialog._vf1_folder_var = folder_var  # type: ignore[attr-defined]   # kept: a dropped StringVar empties its box
+        dialog._vf1_slot_list = slot_list  # type: ignore[attr-defined]
+        dialog._vf1_problem_var = problem_var  # type: ignore[attr-defined]
+        dialog._vf1_go_button = go_button  # type: ignore[attr-defined]
+        dialog._vf1_start = start  # type: ignore[attr-defined]
+        dialog._vf1_choose = choose  # type: ignore[attr-defined]
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         self._hold(dialog)
         return dialog

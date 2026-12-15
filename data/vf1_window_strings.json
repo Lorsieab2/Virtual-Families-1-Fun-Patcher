@@ -34,6 +34,14 @@
    ]
   },
   {
+   "name": "answers.link_in_the_way",
+   "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link, so no answer was kept.",
+   "room": 399,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
    "name": "answers.log_answered",
    "english": "Answered: {question} -- {answer}",
    "room": 96,
@@ -8141,6 +8149,54 @@
    ]
   },
   {
+   "name": "gui.family_roster",
+   "english": "Write Family Roster",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.family_roster_failed",
+   "english": "Write Family Roster: {who} (Save {slot}): the roster was not written. {error}",
+   "room": 231,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.family_roster_intro",
+   "english": "Writes one text file listing the family members living at home in the chosen save (only the living, as the Virtual Villagers roster; the departed stay in the logs and on the family tree): name, age, sex, head and body, parents, spouse, career, skin tone and whether they were revived. It goes in <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster, replacing the one written before. The save is only read, so the game may be running.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.family_roster_status",
+   "english": "Write Family Roster: {who} (Save {slot}): {count} family {count: one=member | other=members} written.",
+   "room": 303,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.family_roster_wait",
+   "english": "Writing the family roster…\n\nThe save is only read.",
+   "room": 156,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.family_roster_written",
+   "english": "The family roster of {who} (Save {slot}) lists {count} family {count: one=member | other=members}.\n\n{path}",
+   "room": 318,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.female",
    "english": "female",
    "room": 80,
@@ -8645,6 +8701,14 @@
    ]
   },
   {
+   "name": "gui.link.family_roster",
+   "english": "Write Family Roster...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.link.family_tree",
    "english": "Family Tree Maker...",
    "room": 80,
@@ -8768,6 +8832,14 @@
    "name": "gui.load_manifest_settings",
    "english": "Load Manifest Settings",
    "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.log_file_link_skipped_log",
+   "english": "{tool}: {file} of Save {slot} was skipped: {path} is a link (a junction or a symbolic link) to another place, and a log is never edited through a link. The log's other files were handled; a new record is never added while one of its files is a link (it would be numbered without the records behind the link).",
+   "room": 924,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -11960,6 +12032,14 @@
    "name": "log_tools.game_log_older",
    "english": "{size}, and {count} older file(s) kept beside it.",
    "room": 147,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.history_behind_a_link",
+   "english": "not checked: the Family History log is reached through a link (a junction or a symbolic link) to another place, and a log is never read or edited through a link.",
+   "room": 483,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -25417,6 +25497,14 @@
    ]
   },
   {
+   "name": "reconcile.log_link_refused",
+   "english": "Reconciliation: the report of Save {slot} was not written: {link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link.",
+   "room": 507,
+   "where": [
+    "patcher/vf1_reconcile_view.py"
+   ]
+  },
+  {
    "name": "reconcile.looks",
    "english": "{name} (head {head}, body {body})",
    "room": 99,
@@ -27108,6 +27196,14 @@
    "name": "save_backup.link_in_the_way",
    "english": "This backup cannot be restored: {file} would be written through {link}, a link (a junction or a symbolic link) to another place. Nothing was changed.",
    "room": 447,
+   "where": [
+    "patcher/vf1_save_backup.py"
+   ]
+  },
+  {
+   "name": "save_backup.link_refusal",
+   "english": "{link} is a link (a junction or a symbolic link) to another place. Nothing is ever written through a link, so nothing was changed.",
+   "room": 390,
    "where": [
     "patcher/vf1_save_backup.py"
    ]
@@ -32083,6 +32179,46 @@
    ]
   },
   {
+   "name": "tree.family_roster_failed",
+   "english": "Write Family Roster (Family Tree Maker): the roster was not written. {error}",
+   "room": 228,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.family_roster_status",
+   "english": "Family Roster written: {count} family {count: one=member | other=members}, {path}",
+   "room": 243,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.family_roster_title",
+   "english": "Write Family Roster",
+   "room": 80,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.family_roster_wait",
+   "english": "Writing the family roster…\n\nThe save is only read.",
+   "room": 156,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.family_roster_written",
+   "english": "The family roster lists {count} family {count: one=member | other=members}.\n\n{path}",
+   "room": 249,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
    "name": "tree.family_tree_files",
    "english": "Family tree",
    "room": 80,
@@ -33125,6 +33261,14 @@
   {
    "name": "tree.menu.edit",
    "english": "Edit",
+   "room": 80,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.menu.family_roster",
+   "english": "Write Family Roster",
    "room": 80,
    "where": [
     "patcher/vf1_family_tree_window.py"
