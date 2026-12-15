@@ -17,6 +17,7 @@ for that name (including dead/gone holders in the logs)".
 | Repair Saves & Logs never gives a number the file keeps | `vf1_number_names.pending` (taken_names) |
 | The number is given right after the baby's last name, before the Family Tree, the Family History log or Skin Tones sees the name | `native/vf1last/vf1last.cpp` GiveBorn -> NumberBorn |
 | Everyone else at home and living counts (present, not left home, health above 0) | NumberBorn |
+| An earlier twin or triplet of the same conception counts too, though Impregnate spawns every baby not present until the delivery (twins named alike: the second is numbered); no other slot that is not present counts | NumberBorn, ConceptionHook (Siblings) |
 | The family member who already had the name keeps it until Repair Saves & Logs makes them "I" (in the save and every log, backed up first) | the Repair row |
 | A name already ending in a numeral is left as it is; so is a numbered name that does not fit (18 bytes, or 1,200 with Render Unicode with In-Game Fonts or Use Unicode Font, the save then keeping the short form) | NnNext; NumberBorn |
 | The save's own setting: "auto<TAB>off" in its file keeps every baby's name (no file, or no such line: on) | NnAutoOn; `vf1_number_names.read_auto` |

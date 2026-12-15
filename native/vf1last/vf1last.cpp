@@ -861,6 +861,16 @@ static bool NumbersUtf8(const char *whole, char *out, unsigned cap) {
 // The baby in `child` numbered when someone living at home has their full name (vf1numbers.dll decides; nothing
 // happens without it). Right after the baby's last name, so the name numbered is the name the baby keeps.
 static char NumbersLiving[Households][4 * WholeCap];
+// The babies of the conception numbered so far (ConceptionHook). Impregnate spawns every baby not present (+0x13574
+// = 0, its slot in gs+0x1B120..28) and the delivery makes it present, so an earlier twin is a namesake though not
+// present yet; any other slot that is not present never is.
+static unsigned char *Siblings[3];
+static unsigned SiblingCount;
+static bool IsSibling(const unsigned char *v) {
+    for (unsigned k = 0; k < SiblingCount; ++k)
+        if (Siblings[k] == v) return true;
+    return false;
+}
 static void NumberBorn(unsigned char *child, bool inTree) {
     if (!NumbersNext || !NumbersNumeral || !NumbersGiven || !child) return;
     static char whole[WholeCap], u[4 * WholeCap], file[MAX_PATH + 128], numeral[24];
@@ -870,7 +880,8 @@ static void NumberBorn(unsigned char *child, bool inTree) {
     int count = 0;
     for (int s = 0; s < (int)Households; ++s) {
         unsigned char *v = Villager(s);
-        if (v == child || !v[VPresent] || v[VLeftHome] || I32(v, VHealth) <= 0) continue;
+        if (v == child) continue;
+        if (!IsSibling(v) && (!v[VPresent] || v[VLeftHome] || I32(v, VHealth) <= 0)) continue;
         static char other[WholeCap];
         Whole((const char *)(v + VName), NameField, other);
         if (other[0] && NumbersUtf8(other, NumbersLiving[count], sizeof NumbersLiving[count]))
@@ -996,9 +1007,13 @@ static bool __fastcall ConceptionHook(void *mother, void *, int one, const char 
     Prepare();
     bool known = FindFather(m, head, body);
     Whole((const char *)(m + VName), NameField, ParentWhole[1]);
-    for (int i = 0; i < n; ++i)
+    SiblingCount = 0;
+    for (int i = 0; i < n; ++i) {
         GiveBorn(Villager(babies[i]), known ? ParentWhole[0] : 0, head, body, ParentWhole[1], I32(m, VHead),
                  I32(m, VBody), true);
+        Siblings[SiblingCount++] = Villager(babies[i]);       // a namesake for the twins after them (NumberBorn)
+    }
+    SiblingCount = 0;
     return ok;
 }
 
