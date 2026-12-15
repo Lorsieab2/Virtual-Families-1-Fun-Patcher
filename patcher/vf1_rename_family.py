@@ -74,6 +74,7 @@ from pathlib import Path
 import vf1_family_history as family_history
 import vf1_genealogy as gen
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 import vf1_names
 import vf1_save as save_format
 import vf1_save_backup as save_backup
@@ -296,6 +297,7 @@ def _write_atomically(path: Path, data: bytes) -> None:
         raise
     if lp.long_path(path).read_bytes() != data:
         raise RenameError(T("rename_family.not_read_back", "{file} did not read back as written.", file=path.name))
+    layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
 
 
 @dataclass

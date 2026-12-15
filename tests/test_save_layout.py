@@ -6,6 +6,7 @@ folder that exists but is empty, a new place too long for MAX_PATH, Unicode name
 folder the DLLs name under "Virtual Families 1 Patcher Data" is in the router's tables and in the inventory, so a new
 sidecar cannot be forgotten. Everything happens in tmp_path; no real save is touched.
 """
+import logging
 import os
 import sys
 import re
@@ -199,6 +200,46 @@ def test_a_link_on_the_way_to_the_new_place_makes_it_unusable(tmp_path, junction
     assert layout.both_places(old) == [old]
     assert layout.places(save, "Children", old.name) == [old]
     assert layout.link_in_the_way(new) == link and layout.link_in_the_way(old) is None
+
+
+LINK_LINE = ("A link (a junction or a symbolic link) was found at {link}, so {file} was written in the older place, "
+             "{older}, instead.")
+
+
+@pytest.mark.parametrize("linked", [("Data", "Children"), ("Data",), ()])
+def test_a_writer_with_a_link_on_the_way_writes_the_older_place_and_logs_it(tmp_path, junction, linked, caplog):
+    """The main PC's rule (2026-12-15): a writer that asks the router, with a junction at Save 3\\Data\\Children,
+    Save 3\\Data or Save 3, writes the older place, never through the link, and one log line names the link and the
+    older place (paths relative to the save folder)."""
+    save = tmp_path / "save"
+    link = save / OWN / "Save 3"
+    for part in linked:
+        link = link / part
+    outside = tmp_path / "Outside"
+    junction(link, outside)
+    with caplog.at_level(logging.WARNING, logger=layout.LOG.name):
+        path = layout.place(save, "Children", "Virtual Families3.ldw.dat")   # the writer asks the router
+        put(path, b"written")
+        line = layout.log_written(path)                     # and says where it wrote, right after
+    old = old_children(save, 3)
+    assert path == old and lp.long_path(old).read_bytes() == b"written"
+    assert list(outside.rglob("*")) == []                   # nothing went through the link
+    expected = LINK_LINE.format(link=link.relative_to(save), file="Virtual Families3.ldw.dat",
+                                older=Path(DATA) / "Children")
+    assert line == expected and caplog.messages == [expected]
+
+
+def test_a_writer_logs_nothing_when_no_link_is_in_the_way(tmp_path, caplog):
+    save = tmp_path / "save"
+    old = old_children(save, 3)
+    with caplog.at_level(logging.WARNING, logger=layout.LOG.name):
+        put(old)
+        assert layout.route(old) == old and layout.log_written(old) is None          # the older place, no link
+        put(new_children(save, 3, 3), written_ns=4_000_000_000_000_000_000)
+        assert layout.route(old) == new_children(save, 3, 3)
+        assert layout.log_written(new_children(save, 3, 3)) is None                    # the save's own place
+        assert layout.log_written(save / DATA / "Slot 3.ini") is None                  # never moves
+    assert caplog.messages == []
 
 
 def test_a_backups_file_is_found_whatever_its_length_there(tmp_path, monkeypatch):

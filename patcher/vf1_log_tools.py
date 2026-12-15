@@ -1794,6 +1794,7 @@ def _write(path: Path, data: bytes) -> None:
             lp.long_path(temporary).unlink()
     if lp.long_path(path).read_bytes() != data:
         raise LogToolError(T("log_tools.not_read_back", "{file} did not read back as written.", file=path.name))
+    layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
 
 
 def _undo(done: list[Change]) -> list[str]:

@@ -6,6 +6,7 @@ Back Up and Restore carry both places.
 Every test works on Copy Player Slot's save folder in tmp_path (tests/test_copy_slot.py), with one or more files
 moved into the save's own folder by hand; nothing real is touched.
 """
+import logging
 import os
 import shutil
 from datetime import datetime
@@ -353,3 +354,129 @@ def test_a_restore_puts_back_the_times_of_both_places(save):
     sb.restore_backup(save, backup, slot=1, processes=Processes(), now=LATER)
     assert gen.children_sidecar_path(save, 21) == older(save, "Children", name)
 
+
+
+# ------------------------------------------------------------------ a link on the way: the writer's log line
+# The main PC's rule (2026-12-15): a writer that asks the router, with a link on the way to the save's own place
+# (Save 3\Data\<Kind>, Save 3\Data or Save 3), writes the older place, never through the link, and logs one line
+# saying so (vf1_save_layout.log_written, at each routed write: the Names file, rename_family's and Repair's file
+# changes, Skin Tones, the Revive backfill, the Last Names file); none without a link. The Run Log shows the line.
+
+
+def write_names(folder: Path) -> None:
+    book = vf1_names.Book(folder)
+    book.add(3, book.store(3, "Aaaaaaaaaaaaaaaaaaaaaaaaa", vf1_names.FAMILY_ROOM)[1])
+    book.write_slot(3)
+
+
+WRITERS = [
+    ("Names", "Virtual Families3.ldw.txt", write_names),
+    ("Children", "Virtual Families3.ldw.dat",
+     lambda f: __import__("vf1_rename_family")._write_atomically(gen.children_sidecar_path(f, 3), b"data")),
+    ("Item Slots", "Virtual Families3.ldw.dat",
+     lambda f: log_tools._write(layout.place(f, "Item Slots", "Virtual Families3.ldw.dat"), b"data")),
+    ("Skin Tones", "Virtual Families3.ldw.dat", lambda f: tones._write_atomically(tones.sidecar_path(f, 3), b"data")),
+    ("Revive", "Virtual Families3.ldw.dat", lambda f: revive._replace(revive.sidecar_path(f, 3), b"data")),
+    ("Last Names", "Virtual Families3.ldw.dat", lambda f: last_names.write(f, 3, last_names.Record())),
+]
+
+
+@pytest.fixture
+def link_at(save, tmp_path):
+    """link_at(kind, levels): a junction at Save 3 (levels 0), Save 3\\Data (1) or Save 3\\Data\\<kind> (2), to a
+    folder outside where the kind's folder is made ("the kind was moved" behind the link); (link, outside). Each is
+    removed by itself (never recursively) afterwards."""
+    import subprocess
+    made: list[Path] = []
+
+    def make(kind: str, levels: int) -> tuple[Path, Path]:
+        outside = tmp_path / f"Outside {kind} {levels}"
+        link = save / OWN / "Save 3"
+        for part in ("Data", kind)[:levels]:
+            link = link / part
+        link.parent.mkdir(parents=True, exist_ok=True)
+        outside.mkdir(parents=True)
+        result = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(outside)], capture_output=True, text=True)
+        if result.returncode != 0:
+            pytest.skip(f"mklink /J is not available here: {result.stdout}{result.stderr}".strip())
+        made.append(link)
+        (outside / Path(*("Data", kind)[levels:])).mkdir(parents=True, exist_ok=True)
+        return link, outside
+
+    try:
+        yield make
+    finally:
+        for link in reversed(made):
+            if os.path.isdir(link):
+                os.rmdir(link)
+
+
+def link_line(folder: Path, link: Path, written: Path) -> str:
+    return ("A link (a junction or a symbolic link) was found at " + str(link.relative_to(folder)) + ", so "
+            + written.name + " was written in the older place, " + str(written.parent.relative_to(folder))
+            + ", instead.")
+
+
+def files(folder: Path) -> list[Path]:
+    return [p for p in folder.rglob("*") if p.is_file()]
+
+
+@pytest.mark.parametrize("levels", [2, 1, 0])
+def test_a_link_at_the_saves_own_folder_data_or_kind_folder_is_logged_by_the_writer(save, link_at, levels, caplog):
+    link, outside = link_at("Names", levels)
+    with caplog.at_level(logging.WARNING, logger=layout.LOG.name):
+        write_names(save)
+    written = older(save, "Names", "Virtual Families3.ldw.txt")
+    assert written.is_file() and files(outside) == []                       # never through the link
+    assert caplog.messages == [link_line(save, link, written)]
+
+
+@pytest.mark.parametrize("kind, name, write", WRITERS, ids=[w[0] for w in WRITERS])
+def test_every_routed_writer_logs_the_older_place_it_wrote(save, link_at, kind, name, write, caplog):
+    link, outside = link_at(kind, 2)
+    written = older(save, kind, name)
+    written.parent.mkdir(parents=True, exist_ok=True)                        # Skin Tones only writes over a file
+    with caplog.at_level(logging.WARNING, logger=layout.LOG.name):
+        write(save)
+    assert written.is_file() and files(outside) == []
+    assert caplog.messages == [link_line(save, link, written)]
+
+
+@pytest.mark.parametrize("kind, name, write", WRITERS, ids=[w[0] for w in WRITERS])
+def test_no_line_without_a_link(save, kind, name, write, caplog):
+    with caplog.at_level(logging.WARNING, logger=layout.LOG.name):
+        older(save, kind, name).parent.mkdir(parents=True, exist_ok=True)
+        write(save)
+        assert older(save, kind, name).is_file()
+        older(save, kind, name).unlink()
+        own(save, kind, "x", 3).parent.mkdir(parents=True, exist_ok=True)     # the kind moved for Save 3
+        write(save)
+        assert own(save, kind, name, 3).is_file()
+    assert caplog.messages == []
+
+
+def test_the_run_log_shows_the_line(save, link_at):
+    import vf1_patcher_gui as gui
+
+    class Text:
+        def __init__(self):
+            self.text = ""
+
+        def insert(self, _where, text):
+            self.text += text
+
+        def configure(self, **_options):
+            pass
+
+        def see(self, _where):
+            pass
+
+    window = type("Window", (), {"_append_log": gui.VF1PatcherGUI._append_log})()
+    window.log_text = Text()
+    gui.show_router_lines(window)
+    try:
+        link, _outside = link_at("Names", 2)
+        write_names(save)
+    finally:
+        layout.LOG.removeHandler(gui.ROUTER_LINES)
+    assert window.log_text.text == link_line(save, link, older(save, "Names", "Virtual Families3.ldw.txt")) + "\n"

@@ -369,6 +369,7 @@ def write(folder: Path, slot: int, rec: Record) -> Path:
             lp.long_path(tmp).unlink()
     if lp.long_path(path).read_bytes() != data:
         raise OSError(T("last_names.not_read_back", "{file} did not read back as written", file=path))
+    layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
     return path
 
 

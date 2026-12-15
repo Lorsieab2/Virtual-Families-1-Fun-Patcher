@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import logging
 import math
 import os
 import queue
@@ -1156,6 +1157,42 @@ def install_window_behaviour(root: tk.Misc) -> None:
         tk.Misc.grab_set, tk.Misc.grab_release = _hold_windows, _release_windows
 
 
+class RouterLines(logging.Handler):
+    """The save-folder router's lines (vf1_save_layout.LOG: a writer wrote a file in the older place because a link
+    is on the way to the save's own place, vf1_save_layout.log_written) in the Run Log of the window built last, in
+    English as every log line. Only the main thread changes the Run Log: a line logged on another thread (a tool run
+    behind the "Please wait" window, _run_with_wait) waits here until the next Run Log line."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.window = None
+        self.waiting: queue.SimpleQueue[str] = queue.SimpleQueue()
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.waiting.put(self.format(record) + "\n")
+        if self.window is not None and threading.current_thread() is threading.main_thread():
+            with contextlib.suppress(tk.TclError):              # the window was closed meanwhile
+                self.window._append_log("")
+
+    def take(self) -> str:
+        """Every line waiting, in order, as one text ('' when none)."""
+        lines = []
+        with contextlib.suppress(queue.Empty):
+            while True:
+                lines.append(self.waiting.get_nowait())
+        return "".join(lines)
+
+
+ROUTER_LINES = RouterLines()
+
+
+def show_router_lines(window) -> None:
+    """From now on the router's lines go to ``window``'s Run Log (its _append_log)."""
+    ROUTER_LINES.window = window
+    if ROUTER_LINES not in vf1_save_layout.LOG.handlers:
+        vf1_save_layout.LOG.addHandler(ROUTER_LINES)
+
+
 # How often the main thread pumps the event loop while a worker runs.
 WAIT_POLL_SECONDS = 0.03
 # How often the main thread looks for what a patching run's worker thread handed it (_drain_worker_inbox).
@@ -1783,6 +1820,7 @@ class VF1PatcherGUI:
         frame.rowconfigure(0, weight=1)
         self.log_text = tk.Text(frame, height=8, wrap="word", state="disabled")
         scroll_both.bars(self.log_text, frame)          # both bars, always shown
+        show_router_lines(self)                         # a writer's line about a link (vf1_save_layout.log_written)
         return frame
 
     def _build_action_section(self, parent: tk.Widget) -> ttk.Frame:
@@ -2894,6 +2932,9 @@ class VF1PatcherGUI:
         self._set_error(words(T), words(E))
 
     def _append_log(self, text: str) -> None:
+        text = ROUTER_LINES.take() + text           # the router's lines logged meanwhile come first (RouterLines)
+        if not text:
+            return
         self.log_text.configure(state="normal")
         self.log_text.insert("end", text)
         self.log_text.see("end")
@@ -4223,6 +4264,8 @@ class VF1PatcherGUI:
                 time.sleep(WAIT_POLL_SECONDS)
         finally:
             self._close_work_wait()
+            with contextlib.suppress(tk.TclError):      # the router's lines the tool logged on its thread (RouterLines)
+                self._append_log("")
         if "error" in box:
             raise box["error"]  # type: ignore[misc]
         return box.get("value")

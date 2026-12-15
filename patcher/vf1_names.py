@@ -181,6 +181,7 @@ def write(path: Path, entries: list[Entry]) -> None:
             lp.long_path(tmp).unlink()
     if lp.long_path(path).read_bytes() != data:
         raise OSError(f"{path} did not read back as written")
+    layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
 
 
 def short_form(full: str, room: int, taken: dict[str, str]) -> str:

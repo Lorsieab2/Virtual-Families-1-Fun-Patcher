@@ -15,9 +15,11 @@ too. Never moved (per_save_place gives None): Slot <S>.ini, Custom Events, an ea
 file (promised never to be deleted), the Revive backfill's "Before Backfill <date>" copies, and everything that is
 already in the save's own folder.
 
-Nothing here creates a folder or writes a file."""
+Nothing here creates a folder or writes a file. A writer that wrote a file the router sent to the older place because
+a link is on the way to its save's own place says so in one log line (log_written, on LOG)."""
 from __future__ import annotations
 
+import logging
 import os
 import re
 from pathlib import Path
@@ -44,6 +46,10 @@ KINDS = {
 NEVER_MOVED = ("Slot <S>.ini", "Custom Events")
 MAX_PATH = 260                   # the games' path limit: a new place that would not fit is never used
 HELPER_ROOM = 32                 # the longest helper name a writer adds (".unreadable-<k>.dat", ".tmp")
+# The writers' log line (log_written): the patcher's Run Log shows LOG's lines; without it they go to stderr.
+LOG = logging.getLogger("vf1_save_layout")
+LINK_WRITTEN = ("A link (a junction or a symbolic link) was found at {link}, so {file} was written in the older place, "
+                "{older}, instead.")
 
 _KIND_NAMES = {kind.casefold(): kind for kind in KINDS}
 _SAVE_FILE = re.compile(r"^(Virtual Families(\d+)\.ldw)(.*)$", re.IGNORECASE)
@@ -128,8 +134,8 @@ def link_in_the_way(path: str | os.PathLike[str]) -> Path | None:
     """The first link (a junction or a symbolic link: vf1_long_paths.is_link) on the way from the save folder down to
     `path`, a place in the save's own folder (SAVES\\Save <S>\\...) or the older layout's (DATA\\...), `path` itself
     included; None when there is none, or `path` is in neither. A file there would be read from, or written into, the
-    place the link names, outside the save folder: the router uses the older place instead (route), and a writer that
-    builds such a path by hand refuses it."""
+    place the link names, outside the save folder: the router uses the older place instead (route), a writer that
+    asked route writes there and logs it (log_written), and a writer that builds such a path by hand refuses it."""
     parts = Path(path).parts
     for k in range(len(parts) - 1, -1, -1):
         if parts[k].casefold() in (SAVES.casefold(), DATA.casefold()):
@@ -167,6 +173,25 @@ def route(old_path: str | os.PathLike[str]) -> Path:
     if _is_file(old_unit) and _is_file(new_unit) and _written(old_unit) > _written(new_unit):
         return old
     return new
+
+
+def log_written(path: str | os.PathLike[str]) -> str | None:
+    """Called by a writer right after it wrote `path`, a place route gave it. When that is the older place of a file
+    that moves because a link is on the way to its save's own place (link_in_the_way: route never uses that place, so
+    nothing went through the link), one line says so, its paths relative to the save folder (LINK_WRITTEN), logged on
+    LOG as a warning; it is returned. None, and nothing logged, for any other path. Looks at links only."""
+    old = Path(path)
+    new = per_save_place(old)
+    if new is None:
+        return None
+    unit = _unit_name(old.name, KINDS[_KIND_NAMES[new.parent.name.casefold()]])
+    link = link_in_the_way(new.with_name(unit))
+    if link is None:
+        return None
+    save = old.parents[2]
+    line = LINK_WRITTEN.format(link=link.relative_to(save), file=old.name, older=old.parent.relative_to(save))
+    LOG.warning(line)
+    return line
 
 
 def both_places(old_path: str | os.PathLike[str]) -> list[Path]:

@@ -563,6 +563,8 @@ def _write_atomically(path: Path, data: bytes) -> None:
         raise
     if lp.long_path(path).read_bytes() != data:
         raise SkinToneError(f"{path.name} did not read back as written.")
+    import vf1_save_layout as layout
+    layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
 
 
 _CHANGED = re.compile(r"^\[[^\]]*\] Appearance changed (\d+)\r?$", re.MULTILINE)

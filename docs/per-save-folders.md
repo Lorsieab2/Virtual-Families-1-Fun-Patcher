@@ -21,6 +21,16 @@ copy's new Names file and a message's folder name. `tests/test_save_layout.py` s
 column names the callers (and their lines) as they were before this step. The native callers still build the older
 path (a later step).
 
+Every routed write goes through one of six functions, and each calls `log_written` right after its file reads back as
+written (section 5, rule 1): `vf1_names.write` (the Names file), `vf1_rename_family._write_atomically` (Rename Family,
+Last Names' renames and the data files re-keyed with them), `vf1_log_tools._write` (Repair Saves & Logs),
+`vf1_skin_tones._write_atomically`, `vf1_revive_backfill._replace` and `vf1_last_names.write` (the Last Names file).
+So a writer of any kind that the router sent to the older place because of a link logs it, and a new writer that uses
+one of them does too. The Run Log shows those lines (`vf1_patcher_gui.RouterLines`: a line logged on another thread,
+a tool behind the "Please wait" window, waits for the next Run Log line). Copy and Move do not ask `route` for the
+files they write; they refuse a link in the way instead. `tests/test_save_layout_callers.py` runs each of the six with
+a link and without one.
+
 `<save>` is the game's save folder, `Documents\LDW\<exe name cut at its first dot>` (or the picked folder's
 `LDW\<name>`; `native/common/save_folder.h`). `<save file>` is `Virtual Families<n>.ldw`: n = 1..5 is slot n's save,
 n + 20 and n + 40 its two older copies (`docs/vf1-save-format.md` section 1.1; `patcher/vf1_save.py`
@@ -95,6 +105,14 @@ or None when it does not move (section 3, or not a save's file). `route(old)` is
    (a junction or a symbolic link) on the way from the save folder down to it, the file itself included
    (`link_in_the_way`): it is outside the save folder. A reader uses the older place; a writer that builds a path in
    the save's own folder by hand asks `link_in_the_way` first, and refuses and logs it.
+   A writer that asked `route` writes the older place, never through the link, and logs it (main PC, 2026-12-15):
+   right after each write it calls `log_written(path)`, which logs one line when a link is why the file is in the
+   older place, its paths relative to the save folder, and nothing otherwise:
+   `A link (a junction or a symbolic link) was found at Virtual Families 1 Patcher\Save 3\Data\Children, so Virtual
+   Families3.ldw.dat was written in the older place, Virtual Families 1 Patcher Data\Children, instead.`
+   The line goes to the logger `vf1_save_layout` (`LOG`), which the patcher's Run Log shows; stderr when nothing shows
+   it. A reader logs nothing: `route` cannot tell a reader from a writer (writers ask it too), readers run at every
+   check and window, so a line per read would repeat endlessly, and a reader only reads inside the save folder.
 2. Only the older place has the file: the older place.
 3. Only the new place has it: the new place.
 4. Both have it (an older patch wrote after the move, or a backup was restored): the one written last; a tie, the new.
