@@ -755,6 +755,27 @@ def _history_files(folder: Path, slot: int) -> list[Path]:
     return family_history.every_file(Path(folder), slot)
 
 
+def logged_people(folder: Path, slot: int) -> set[tuple[str, str, str]]:
+    """(whole name, head, body) of each person a line of the slot's Family History log names with their looks, as
+    give_names_in_logs and rename_log read them: whom a name given in the logs can find. Reads only; a log that cannot
+    be read gives nobody."""
+    folder = Path(folder)
+    book = vf1_names.Book(folder)
+    out: set[tuple[str, str, str]] = set()
+    for path in _history_files(folder, slot):
+        try:
+            lines = vf1_text.decode_lines(lp.long_path(path).read_bytes()).split("\n")
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            m = _FIELD.match(line)
+            if m:
+                looks = _looks_after(lines, i, m.group(1), own=m.group(2) == "Name")
+                if "Head" in looks and "Body" in looks:
+                    out.add((book.full(slot, m.group(3)), looks["Head"], looks["Body"]))
+    return out
+
+
 @dataclass
 class Plan:
     changes: list = field(default_factory=list)           # vf1_rename_family.FileChange

@@ -599,6 +599,43 @@ def test_a_name_given_back_after_the_ticked_last_names_follows_the_member(app, r
     dialog.destroy()
 
 
+def test_a_name_given_back_after_the_ticked_last_names_follows_someone_not_living(app, gone):
+    """Bingur is not a living family member: Give last names to everyone in the family tree renames him in the logs
+    first, and the name is still given back to him under his new name (Codex on #307), never kept as an answer that
+    changed nothing."""
+    dialog, checklist = checklist_of(app, gone)
+    ticks = dict(checklist._vf1_ticks)
+    ticks["tree_last_names"].set(True)
+    checklist._vf1_answers[DEAD] = DEAD_GIVE_BACK
+    checklist._vf1_start()
+    text = log_text(gone)
+    assert "  Father: Bingo\r\n    Sex: Male\r\n    Head: 5\r\n    Body: 12\r\n" in text
+    assert "  Father: Bingur" not in text
+    record = text.split("] Last names given ")[-1]
+    assert "    Old name: Bingur" in record and f"  How: {aq.GIVE_BACK_LOGS_HOW}\r\n" in record
+    assert aq.answered(gone, 1) == {DEAD: DEAD_GIVE_BACK}
+    log = app.log_text.get("1.0", "end")
+    assert "names given back, as you answered" in log and " -> Bingo" in log
+    assert "the names were not given back" not in log
+    dialog.destroy()
+
+
+def test_someone_not_living_is_followed_only_to_a_name_the_log_gives_them(gone):
+    _rec, asked = asked_of(gone)
+    question = next(q for q in asked if q.qid == DEAD)
+    # the log still names him Bingur (the rename was not written): he keeps the question's target
+    assert aq.retarget(gone, 1, [question], {("Bingur", "Bingur Cyphera")})[0].rename == ("Bingur", 5, 12, 0, "Bingo")
+    history_file(gone).write_bytes(history_text(DEAD_BIRTH + (DEAD_CONCEPTION + DEAD_DEATH).replace(
+        "Bingur", "Bingur Cyphera")))
+    assert (aq.retarget(gone, 1, [question], {("Bingur", "Bingur Cyphera")})[0].rename
+            == ("Bingur Cyphera", 5, 12, 0, "Bingo"))
+    # two names the renames lead to, both in the log with his looks: nobody can say which is his
+    history_file(gone).write_bytes(history_text(DEAD_BIRTH + DEAD_CONCEPTION.replace("Bingur", "Bingur Cyphera")
+                                                + DEAD_DEATH.replace("Bingur", "Bingur Sola")))
+    assert aq.retarget(gone, 1, [question], {("Bingur", "Bingur Cyphera"), ("Bingur", "Bingur Sola")})[0].rename \
+        == ("Bingur", 5, 12, 0, "Bingo")
+
+
 # ---------------------------------------------------------------------------
 # The Q59 follow-up (approved by the main PC): a living mother's "expecting father" name follows a name given back too,
 # as VV's renames do (src/vv_last_names.py:1499-1506: the expecting field, f.expecting with its 0x18 cap and its own

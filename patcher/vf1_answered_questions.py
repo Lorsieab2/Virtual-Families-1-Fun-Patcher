@@ -458,13 +458,18 @@ def retarget(folder: Path, slot: int, asked: list[Question], given: set[tuple[st
     (old, new) of each name given, vf1_log_tools.names_given), so "give the name back" still finds them after Give
     last names to everyone in the family tree, Restore cut names or Number duplicate names renamed them (Codex on #307).
     A member is followed only to the one living family member now with a name the renames lead to and the same head,
-    body and sex; anyone else keeps the question's target. A member whose new name is already the record's name needs
-    no rename: the question is kept as an answer only. Reads only."""
+    body and sex. Someone who is not a living family member (give_names_in_logs: the logs, and the parent names in the
+    save) is followed to the one name the renames lead to that the Family History log now names with their head and
+    body, when it no longer names them by the old one (Codex on #307: Bingur, renamed Bingur Cyphera by Give last names
+    to everyone in the family tree, would otherwise keep "give the name back" as an answer that changed nothing).
+    Anyone else keeps the question's target. A member whose new name is already the record's name needs no rename: the
+    question is kept as an answer only. Reads only."""
     if not given:
         return list(asked)
     import dataclasses
     import vf1_last_names as last_names
     members = last_names.family_members(Path(folder), slot)
+    logged = None               # the Family History log's people, read once when someone not living needs it
     out = []
     for q in asked:
         if q.rename is None:
@@ -481,8 +486,17 @@ def retarget(folder: Path, slot: int, asked: list[Question], given: set[tuple[st
         if reach and not any((m.name, m.head, m.body, m.sex) == (name, head, body, sex) for m in members):
             found = [m for m in members if m.name in reach and (m.head, m.body) == (head, body)
                      and (sex is None or m.sex == sex)]
+            now = None
             if len(found) == 1:
                 now = found[0].name
+            elif not found:
+                if logged is None:
+                    logged = last_names.logged_people(Path(folder), slot)
+                looks = (str(head), str(body))
+                named = [n for n in reach if (n, *looks) in logged]
+                if len(named) == 1 and (name, *looks) not in logged:
+                    now = named[0]
+            if now is not None:
                 q = dataclasses.replace(q, rename=None if now == old else (now, head, body, sex, old))
         out.append(q)
     return out
