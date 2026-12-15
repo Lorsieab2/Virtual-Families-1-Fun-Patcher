@@ -47,12 +47,12 @@ Villagers patcher (src/vv_log_tools.py approve_repair, src/vv_reconcile.py remem
      data files matched to them again, every Family History line naming them with their looks, the Family Tree Maker's
      files, the Names file (a long name) and the Last Names file, every file read back and all put back on a failure;
      one "Last names given" record, How GIVE_BACK_HOW. Anyone else gets it in the Family History log, never a Death or
-     Left Home record, and in the save only as the father's or mother's name in each living child's record at home
-     that names them by name and looks; their own records are untouched (vf1_last_names.give_names_in_logs; VV:
-     plan_renames with dead=False renames only the living in the save, but every living villager's parent names that
-     name the renamed person, and skips Death, Disappeared and Epitaph records; the owner's answer to Q59, "Match
-     VV"), How GIVE_BACK_PARENTS_HOW with an "In the save" line per field changed, or GIVE_BACK_LOGS_HOW when no field
-     named them;
+     Left Home record, and in the save only as the father's or mother's name in each living child's record at home,
+     and as the father a living mother at home is expecting by, that names them by name and looks; their own records
+     are untouched (vf1_last_names.give_names_in_logs; VV: plan_renames with dead=False renames only the living in the
+     save, but every living villager's parent and expecting-father names that name the renamed person, and skips
+     Death, Disappeared and Epitaph records; the owner's answer to Q59, "Match VV", and its follow-up), How
+     GIVE_BACK_PARENTS_HOW with an "In the save" line per field changed, or GIVE_BACK_LOGS_HOW when no field named them;
   3. only then is every answer kept (`keep`), each name given back with it as an alias entry (ALIAS_KIND, VV's
      _plan_answers), so an answer follows the family member it renamed (canon_qid). A rename that fails keeps no
      answer, so every question is asked again (VV: "a failed rename keeps no answer");
@@ -471,7 +471,7 @@ class GameRunningError(OSError):
 @dataclass
 class GivenBack:
     """The names given back: the living in the save and the logs, the others in the logs (and as the parent's name in
-    each living child's record at home)."""
+    each living child's record at home, or the father a mother at home is expecting by)."""
     renamed: dict                                   # (the save's whole name, head, body, sex) -> the name given back
     logs_only: dict = field(default_factory=dict)   # the ones not a living family member: never their own records
     parents: dict = field(default_factory=dict)     # of `logs_only`: key -> [(child, "father" / "mother")] in the save
@@ -488,7 +488,8 @@ def give_names_back(folder: Path, slot: int, wanted: dict[tuple, str], processes
     back, as the Virtual Villagers patcher's give_names_back does (vv_last_names.plan_renames with dead=False, and apply):
     a living family member in the save and the logs, through Family Members Have Last Names' renames
     (vf1_last_names.give_last_names); anyone else in the logs and as the parent's name in each living child's record
-    at home, never their own records (vf1_last_names.give_names_in_logs).
+    at home (or the father a mother at home is expecting by), never their own records
+    (vf1_last_names.give_names_in_logs).
     Each refused while the game runs, the save folder backed up first ("(before last names)"), every file put back on
     a failure. Returns a GivenBack (None: nothing was changed); GiveBackError otherwise (its `given_back`: what was
     given back before it failed, or None)."""

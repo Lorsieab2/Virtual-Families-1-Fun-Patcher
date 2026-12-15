@@ -838,8 +838,9 @@ its windows has scroll bars, shown while it needs them.
                     member gets the name back in the save and the logs
                     (someone who is not a living family member: in the
                     logs, and as the parent's name in each living child's
-                    record at home). Every other answer changes nothing
-                    in the save. Every answer is written in the Family
+                    record at home, or the father a mother at home is
+                    expecting by). Every other answer changes nothing in
+                    the save. Every answer is written in the Family
                     History log's Repaired record (so the game must be
                     closed) and in the Run Log, with every name given
                     back.

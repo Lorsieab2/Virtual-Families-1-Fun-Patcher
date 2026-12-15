@@ -5331,7 +5331,8 @@ class VF1PatcherGUI:
                                 "press Repair, and not asked again. \"Give the name back\" is carried out: the save "
                                 "folder is backed up first, then that family member gets the name back in the save "
                                 "and the logs (someone who is not a living family member: in the logs, and as the "
-                                "parent's name in each living child's record at home). "
+                                "parent's name in each living child's record at home, or the father a mother at home "
+                                "is expecting by). "
                                 "Every other answer changes nothing in the save. Every answer kept is written in the "
                                 "Family History log's Repaired record, with the game closed."),
                   wraplength=640, justify="left").pack(anchor="w")

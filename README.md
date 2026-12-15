@@ -675,14 +675,15 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Last Names file (Family Members Have Last Names' renames, `vf1_last_names.give_last_names`). Someone who is not
     a living family member gets it in the Family History log, never a Death or Left Home record, and in the save
     only as the father's or mother's name (record +0x3C / +0x56, char[26]; `docs/vf1-save-format.md` 2.4) in each
-    living child's record at home that names them by name and looks, the data files matched to the save again;
+    living child's record at home, and as the father a living mother at home is expecting by (record +0x84,
+    char[0x1C]; VV's "expecting" field), that names them by name and looks, the data files matched to the save again;
     their own records are untouched (VV's renames with `dead=False`: its `src/vv_last_names.py` rewrites every
-    living villager's parent names that name the renamed person; the owner's answer to Q59, "Match VV";
-    `vf1_last_names.give_names_in_logs`). The "Last names given" record has an "In the save" line per field
-    changed and How "... in the logs and as a parent's name in the save: not a living family member" ("... in the
-    logs only: ..." when no field named them); the Run Log lists the fields too. Only then is every answer kept,
-    each name given back with it as an `answered_alias` entry (VV's Log Decisions alias kind), so an answer
-    follows the family member it renamed; a file without the
+    living villager's parent and expecting-father names that name the renamed person; the owner's answer to Q59,
+    "Match VV"; `vf1_last_names.give_names_in_logs`). The "Last names given" record has an "In the save" line per
+    field changed and How "... in the logs and as a parent's name in the save: not a living family member" ("... in
+    the logs only: ..." when no field named them); the Run Log lists the fields too. Only then is every answer kept,
+    each name given back with it as an `answered_alias` entry (VV's Log Decisions alias kind), so an answer follows
+    the family member it renamed; a file without the
     kind reads as before. A rename that fails (the backup failing, a file that changed) changes nothing and keeps no
     answer: every question is asked again. Every other answer leaves the save and its copies as they are, with no
     backup. Every answer kept, changed or cleared is written in the Family History log's "Repaired" record ("Checked:

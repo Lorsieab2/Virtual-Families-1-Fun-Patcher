@@ -9821,9 +9821,17 @@
    ]
   },
   {
-   "name": "gui.repair_answers_intro",
-   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. \"Give the name back\" is carried out: the save folder is backed up first, then that family member gets the name back in the save and the logs (someone who is not a living family member: in the logs, and as the parent's name in each living child's record at home). Every other answer changes nothing in the save. Every answer kept is written in the Family History log's Repaired record, with the game closed.",
+   "name": "gui.repair_answers_intro.1",
+   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. \"Give the name back\" is carried out: the save folder is backed up first, then that family member gets the name back in the save and the logs (someone who is not a living family member: in the logs, and as the parent's name in each living child's record at home, or the father a mother at home is expecting by). Every other answer changes nothing in the save.",
    "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_answers_intro.2",
+   "english": "Every answer kept is written in the Family History log's Repaired record, with the game closed.",
+   "room": 285,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]

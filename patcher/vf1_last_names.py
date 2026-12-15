@@ -1082,17 +1082,22 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
 # plan_renames with dead=False skips "Death", "Disappeared" and "Epitaph" (its src/vv_last_names.py _plan_logs); the
 # Virtual Families 1 log's own are Death and Left Home.
 LOGS_ONLY_SKIP = ("Death", "Left Home")
-# A child's parents in a villager record (docs/vf1-save-format.md 2.4): the name (char[26]), its head and body.
-PARENT_FIELDS = ((_PARENT1, _PARENT1_LOOKS, "father"), (_PARENT2, _PARENT2_LOOKS, "mother"))
+# The names of others in a villager record (docs/vf1-save-format.md 2.4): (name, its bytes, head, body, what it is):
+# a child's parents (char[26], head and body at +0x70 / +0x78), and the father of the baby a mother expects (the
+# pending father, char[0x1C] at +0x84, head +0xA4, body +0xA0; VV: its "expecting" field).
+PARENT_FIELDS = ((_PARENT1, _PARENT_FIELD, _PARENT1_LOOKS, _PARENT1_LOOKS + 4, "father"),
+                 (_PARENT2, _PARENT_FIELD, _PARENT2_LOOKS, _PARENT2_LOOKS + 4, "mother"),
+                 (_PENDING, _PENDING_FIELD, _PENDING_LOOKS[0], _PENDING_LOOKS[1], "expecting father"))
 
 
 def parents_at_home(data: bytes, stored: dict[tuple, str], whole) -> tuple[bytes, dict[tuple, list[tuple[str, str]]]]:
     """``data`` (a slot save) with the father's and mother's names in each living child's record at home (present,
-    alive, not left home) renamed where they name a person of ``stored`` ((whole name, head, body, sex) -> new stored
-    name) by name AND looks -- the Virtual Villagers patcher's plan_renames for its living villagers (its
-    src/vv_last_names.py: "A parent is the renamed villager only by name AND looks"). Nobody's own name, Family Tree
-    entry or any other field changes; a dead child or one who has left home keeps the name. Returns the new bytes and,
-    for each key, (the child's whole name, "father" / "mother") for every field changed, in the save's slot order."""
+    alive, not left home), and a living mother's expecting father there, renamed where they name a person of
+    ``stored`` ((whole name, head, body, sex) -> new stored name) by name AND looks -- the Virtual Villagers patcher's
+    plan_renames for its living villagers (its src/vv_last_names.py: "A parent is the renamed villager only by name
+    AND looks", the father, mother and expecting fields alike). Nobody's own name, Family Tree entry or any other field
+    changes; anyone dead or away from home keeps the name. Returns the new bytes and, for each key, (the whole name of
+    the one whose record it is, "father" / "mother" / "expecting father") for every field changed, in slot order."""
     save = save_format.parse_save(data)
     base = save_format.parse_header(data).size - save_format.GS_BASE
     by_looks = {key[:3]: key for key in stored}
@@ -1102,11 +1107,11 @@ def parents_at_home(data: bytes, stored: dict[tuple, str], whole) -> tuple[bytes
         if not v.at_home or v.dead or not v.name:
             continue
         rec = base + save_format.GS_VILLAGERS + v.slot * save_format.VILLAGER_RECORD
-        for at, looks, relation in PARENT_FIELDS:
-            ph, pb = struct.unpack_from("<ii", data, rec + looks)
-            key = by_looks.get((whole(_cstr(data, rec + at, _PARENT_FIELD)), ph, pb))
+        for at, width, head, body, relation in PARENT_FIELDS:
+            ph, pb = struct.unpack_from("<i", data, rec + head)[0], struct.unpack_from("<i", data, rec + body)[0]
+            key = by_looks.get((whole(_cstr(data, rec + at, width)), ph, pb))
             if key is not None:
-                _put(buf, rec + at, _PARENT_FIELD, stored[key])
+                _put(buf, rec + at, width, stored[key])
                 out.setdefault(key, []).append((whole(v.name), relation))
     return bytes(buf), out
 
@@ -1118,11 +1123,11 @@ def parent_field_line(child: str, relation: str) -> str:
 
 def parent_field_words(fields: list[tuple[str, str]]) -> str:
     """The Run Log's words for ``fields`` ((child, "father" / "mother"), parents_at_home): "the mother's name in
-    Pennella's, Tilde's and Fabiana's records" (the fathers' first)."""
+    Pennella's, Tilde's and Fabiana's records" (the fathers' first, the expecting fathers' last)."""
     def listed(items: list[str]) -> str:
         return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
     groups = []
-    for relation in ("father", "mother"):
+    for relation in ("father", "mother", "expecting father"):
         children = [f"{child}'s" for child, r in fields if r == relation]
         if children:
             groups.append(f"the {relation}'s name in {listed(children)} record" + ("s" if len(children) > 1 else ""))
@@ -1136,10 +1141,10 @@ def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
     member that name as the Virtual Villagers patcher's renames do for anyone but the living (src/vv_last_names.py
     plan_renames, dead=False; the owner's answer to Q59, "Match VV"): in the Family History log, every line naming them
     with their looks, and a line naming them by name alone when only they have that name -- never a Death or Left Home
-    record (LOGS_ONLY_SKIP); and in the save, the father's or mother's name in each living child's record at home that
-    names them by name and looks (parents_at_home; a long name's short form, its whole name in the Names file), with the
-    data files re-matched to the save's new bytes. Their own records, the save's older copies and every other file are
-    left as they are.
+    record (LOGS_ONLY_SKIP); and in the save, the father's or mother's name in each living child's record at home, and
+    the father a living mother at home is expecting by, that names them by name and looks (parents_at_home; a long
+    name's short form, its whole name in the Names file), with the data files re-matched to the save's new bytes. Their
+    own records, the save's older copies and every other file are left as they are.
 
     As give_last_names: refused while the game runs; the save folder backed up first ("(before last names)"); every
     file written through a temporary file and read back; any failure puts every changed file back (LastNamesError); one
