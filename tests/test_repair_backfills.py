@@ -5,7 +5,9 @@ Virtual Villagers patcher's _repair_checklist, vv_missing_deaths and the revival
   log gets one, marked as recorded afterwards (docs/FAMILY_HISTORY.md); never guessed.
 * Babies lost with their mother: a mother the save proves died expecting (her dead record keeps its pregnancy field)
   gets "Nursing: yes, N babies (never born: lost with their mother)" on her Death record and a "Lost before birth"
-  record after it, as vf1logs.cpp writes them today; the log alone is only a note; never guessed, never twice.
+  record after it, as vf1logs.cpp writes them today; never guessed, never twice. When only the log hints at it (her
+  Conception with no Birth, then her Death, and no record of her in the save), Repair Saves & Logs asks the player, as
+  the Virtual Villagers patcher's plan_lost does (the owner's answer to Q47: "Ask like VV").
 * Revive records: Check says "N who died have no Revive record"; Repair runs Add Earlier Deaths to Revive's backfill
   (vf1_revive_backfill) for this family's saves only.
 * The checklist always opens; every kind is a row (disabled, with a gray note, when it has nothing to do); a long
@@ -245,8 +247,13 @@ def dead(name, expecting=0, babies=0, head=6, body=6):
                               body=body))()
 
 
-def plan(text, villagers=()):
-    return lt.plan_lost_babies([text], list(villagers), lambda s: s)
+def plan(text, villagers=(), answers=None):
+    found, notes, _asked = lt.plan_lost_babies([text], list(villagers), lambda s: s, answers)
+    return found, notes
+
+
+def asks(text, villagers=(), answers=None):
+    return lt.plan_lost_babies([text], list(villagers), lambda s: s, answers)[2]
 
 
 BACKFILLED_LOST = ("[backfilled, no date] Lost before birth 1\r\n  Mother: Zo\u00eb\r\n    Head: 6\r\n    Body: 6\r\n"
@@ -305,18 +312,65 @@ def test_only_what_is_missing_is_added_never_twice():
     assert found[0].describe().endswith("; Death 1 gets its Nursing line")
 
 
-def test_the_log_alone_proves_nothing():
-    """The owner (2026-12-13): only the save proves it; a Conception with no Birth and then her Death is a note."""
-    found, notes = plan(conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
-    assert found == [] and len(notes) == 1 and "may have been expecting" in notes[0] \
-        and "can't be proved from the logs" in notes[0]
-    found, notes = plan(conception(1, ZOE, 25) + mother_death(1, ZOE, 28))
-    assert found == [] and "may have been born with no Birth record" in notes[0]
+QID = "lost_babies|('Zoë', 6, 6)|conceived 2021-02-01 10:00:00|died 2021-03-01 10:00:00"
+YES_26 = "Yes: her Death record, age 26"
+ASKED_26 = (f"{ZOE} (head 6, body 6) was expecting 2 babies, and no Birth follows; she died before they were due, but "
+            "the save no longer holds her record to prove it. Were the babies lost with her, never born?")
+
+
+def test_the_log_alone_is_a_question_like_the_virtual_villagers_patchers():
+    """The owner (Q47, 2026-12-14): "Ask like VV". Her Conception with no Birth, then her Death, and no record of her
+    in the save: nothing is added unasked; the question has VV's words (src/vv_log_additions.py plan_lost), one "Yes"
+    per Death record and "Don't know (add nothing)"."""
+    text = conception(1, ZOE, 25) + mother_death(1, ZOE, 26)
+    assert plan(text) == ([], []), "nothing is added unasked, and it is no longer a note"
+    (q,) = asks(text)
+    assert q.qid == QID
+    assert q.question(lt.E) == ASKED_26 and q.text(lt.E) == ASKED_26
+    assert q.choices(lt.E) == [YES_26, "Don't know (add nothing)"]
+
+
+def test_vv_asks_too_when_her_age_cannot_settle_it():
+    (q,) = asks(conception(1, ZOE, 25) + mother_death(1, ZOE, 28))
+    assert ("was expecting 2 babies, and no Birth follows; she died 3 year(s) after it, after the baby was due (its "
+            "Birth may be missing). Were the babies lost with her, never born?") in q.question(lt.E)
+    assert q.choices(lt.E) == ["Yes: her Death record, age 28", "Don't know (add nothing)"]
+    (q,) = asks(conception(1, ZOE, 25) + mother_death(1, ZOE, 26).replace("  Age at death: 26\r\n", ""))
+    assert "no Birth follows; her records do not say how old she was. Were" in q.question(lt.E)
+    assert q.choices(lt.E) == ["Yes: her Death record", "Don't know (add nothing)"]
+
+
+def test_the_save_still_settles_what_it_can():
     found, notes = plan(conception(1, ZOE, 25) + mother_death(1, ZOE, 26), [dead(ZOE)])
     assert found == [] and "the save says she was not expecting" in notes[0]
+    assert asks(conception(1, ZOE, 25) + mother_death(1, ZOE, 26), [dead(ZOE)]) == []
     divorce = ("[2021-02-02 10:00:00] Divorce 1\r\n  Family member: Bob\r\n    Head: 12\r\n    Body: 19\r\n"
                f"  Divorced: {ZOE}\r\n    Age: 25\r\n    Head: 6\r\n    Body: 6\r\n\r\n")
     assert plan(conception(1, ZOE, 25) + divorce + mother_death(1, ZOE, 26)) == ([], [])
+    assert asks(conception(1, ZOE, 25) + divorce + mother_death(1, ZOE, 26)) == []
+
+
+def test_yes_adds_what_vv_adds_and_says_it_was_the_players_answer():
+    text = conception(1, ZOE, 25) + mother_death(1, ZOE, 26)
+    found, notes = plan(text, answers={QID: YES_26})
+    assert notes == [] and asks(text, answers={QID: YES_26}) == [], "answered: not asked again"
+    assert [(p.name, p.babies, p.line, p.lost, p.father, p.answer) for p in found] == [
+        (ZOE, 2, True, True, ("Bob", "12", "19"), YES_26)]
+    assert found[0].describe(lt.E) == (f"{ZOE} (head 6, body 6): died expecting 2 babies; Death 1 gets its Nursing "
+                                       "line and a Lost before birth record after it (your answer)")
+    new = vf1_text.decode_lines(lt.lost_babies_files([text.encode("utf-8")], found, 1)[0])
+    assert ZOE_LINE + "\r\n  Head: 6" in new
+    assert new.endswith("  What happened: the mother died while nursing; never born\r\n  Generation: 1\r\n"
+                        "  Note: Recorded afterwards (her Conception had no Birth, and her Death record follows it; "
+                        "your answer in Repair Saves & Logs)\r\n\r\n")
+    assert plan(new) == ([], []) and asks(new) == [], "never twice, never asked again"
+
+
+def test_dont_know_adds_nothing_and_asks_again():
+    text = conception(1, ZOE, 25) + mother_death(1, ZOE, 26)
+    for answer in ("Don't know (add nothing)", None, "Yes: her Death record, age 99"):
+        assert plan(text, answers={QID: answer}) == ([], [])
+        assert [q.qid for q in asks(text, answers={QID: answer})] == [QID]
 
 
 def test_a_man_who_carried_is_his_births_father_and_his_conception_is_closed():
@@ -334,8 +388,11 @@ def test_a_man_who_carried_is_his_births_father_and_his_conception_is_closed():
     note = "  Note: Carried by Bob, who is male (named as the Father; Ann is named as the Mother)\r\n"
     bob_dies = mother_death(1, "Bob", 25, head=12, body=19)
     assert plan(carried + birth + note + "\r\n" + bob_dies) == ([], [])
+    assert asks(carried + birth + note + "\r\n" + bob_dies) == []
     found, notes = plan(carried + birth + "\r\n" + bob_dies)
-    assert found == [] and len(notes) == 1 and notes[0].startswith("Bob (head 12, body 19) may have been expecting")
+    asked = asks(carried + birth + "\r\n" + bob_dies)
+    assert found == [] and notes == [] and len(asked) == 1
+    assert asked[0].question(lt.E).startswith("Bob (head 12, body 19) was expecting 1 baby, and no Birth follows")
 
 
 def test_a_carried_birth_leaves_its_mothers_own_conception_open():
@@ -350,8 +407,10 @@ def test_a_carried_birth_leaves_its_mothers_own_conception_open():
              "  Mother: Ann\r\n    Head: 6\r\n    Body: 6\r\n  Father: Bob\r\n    Head: 12\r\n    Body: 19\r\n"
              "  Born as: Single birth\r\n  Generation: 1\r\n"
              "  Note: Carried by Bob, who is male (named as the Father; Ann is named as the Mother)\r\n\r\n")
-    found, notes = plan(conception(1, "Ann", 24) + carried + birth + mother_death(1, "Ann", 25))
-    assert found == [] and len(notes) == 1 and notes[0].startswith("Ann (head 6, body 6) may have been expecting")
+    text = conception(1, "Ann", 24) + carried + birth + mother_death(1, "Ann", 25)
+    asked = asks(text)
+    assert plan(text) == ([], []) and len(asked) == 1
+    assert asked[0].question(lt.E).startswith("Ann (head 6, body 6) was expecting 2 babies, and no Birth follows")
 
 
 def test_a_new_look_carries_the_conceptions_father_over():
@@ -403,12 +462,58 @@ def test_check_and_repair_add_the_line_and_the_record_to_an_older_death(tmp_path
     assert row(again, lt.LOST_ID).note == "no mother who died expecting is missing the babies lost with her."
 
 
-def test_check_only_notes_a_mother_the_log_alone_shows(tmp_path):
+def test_check_asks_about_a_mother_the_log_alone_shows(tmp_path):
     folder = make_folder(tmp_path)
-    write_log(folder, BIRTH + conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
+    log = write_log(folder, BIRTH + conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
     result = lt.check(folder, 1)
     assert lt.LOST_ID not in [f.id for f in result.repairs]
-    assert f"{ZOE} (head 6, body 6) may have been expecting when she died" in result.text
+    assert [q.qid for q in result.questions] == [QID]
+    lost = row(result, lt.LOST_ID)
+    assert lost.fix is None and lost.questions == 1
+    assert lost.text == "Add babies lost with their mother (never born): 0 decided, 1 question(s) for you"
+    assert f"{ASKED_26} Repair Saves & Logs asks you; nothing is added until you answer." in result.text
+    assert "may have been expecting" not in result.text
+    before = log.read_bytes()
+    with pytest.raises(lt.LogToolError, match="nothing to repair"):
+        lt.repair(folder, 1, {lt.LOST_ID}, processes=Processes(), now=NOW)
+    with pytest.raises(lt.LogToolError, match="nothing to repair"):
+        lt.repair(folder, 1, {lt.LOST_ID}, processes=Processes(), now=NOW,
+                  answers={QID: "Don't know (add nothing)"})
+    assert log.read_bytes() == before and not (folder / sb.BACKUPS_FOLDER).exists()
+
+
+def test_repair_carries_out_yes_and_the_repaired_record_says_it_was_your_answer(tmp_path):
+    folder = make_folder(tmp_path)
+    log = write_log(folder, BIRTH + conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
+    done = lt.repair(folder, 1, {lt.LOST_ID}, processes=Processes(), now=NOW, answers={QID: YES_26})
+    text = vf1_text.decode_lines(log.read_bytes())
+    assert text.count("Nursing: yes, 2 babies") == 1 and text.count("] Lost before birth 1\r\n") == 1
+    assert "your answer in Repair Saves & Logs)\r\n" in text
+    changed = (f"    Changed: {ZOE} (head 6, body 6): died expecting 2 babies; Death 1 gets its Nursing line and a "
+               "Lost before birth record after it (your answer)")
+    assert "  Repair: Babies lost with their mother (never born)\r\n" + changed in text
+    assert changed.strip().removeprefix("Changed: ") in lt.describe(done), "the result and the Run Log say it too"
+    again = lt.check(folder, 1)
+    assert again.questions == [] and lt.LOST_ID not in [f.id for f in again.repairs]
+
+
+def test_a_kept_answer_is_not_asked_again_and_is_carried_out_as_given(tmp_path):
+    """The Virtual Villagers patcher's hold_back: a question answered before is not asked; its kept answer is given to
+    Repair as if the player had chosen it again (src/vv_answered_questions.py)."""
+    import vf1_answered_questions as aq
+    folder = make_folder(tmp_path)
+    write_log(folder, BIRTH + conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
+    asked = aq.log_questions(lt.check(folder, 1))
+    assert [q.qid for q in asked] == [QID] and asked[0].options_en == [YES_26, "Don't know (add nothing)"]
+    assert asked[0].default == "Don't know (add nothing)"
+    assert aq.keep(folder, 1, "Testfamily", asked, {QID: "Don't know (add nothing)"}, now=NOW) == []
+    assert [q.qid for q in lt.check(folder, 1).questions] == [QID], "\"Don't know\" is never kept"
+    lines = aq.keep(folder, 1, "Testfamily", asked, {QID: YES_26}, now=NOW)
+    assert lines == [f"Answered: {ASKED_26[:aq.SHORT]} -- {YES_26}"]
+    result = lt.check(folder, 1)
+    assert result.questions == [] and row(result, lt.LOST_ID).questions == 0
+    fix = next(f for f in result.repairs if f.id == lt.LOST_ID)
+    assert fix.found == 1 and fix.lines[0].endswith("(your answer)")
 
 
 # ------------------------------------------------------------------ every kind is a row
@@ -536,3 +641,67 @@ def test_choose_on_the_give_last_names_row_opens_the_last_names_window_at_this_f
     assert names._vf1_folder_var.get() == folder.name
     assert names._vf1_slot_list.curselection() == (0,) and names._vf1_slot_list.get(0).startswith("Save 1")
     names.destroy()
+
+
+# ------------------------------------------------------------------ the window asks about babies lost with their mother
+
+
+def lost_checklist(app, folder):
+    """The checklist of a family whose log alone hints that Zoe's babies were lost with her; only that row ticked."""
+    write_log(folder, BIRTH + conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
+    checklist = open_checklist(app)
+    for kind_id, var in checklist._vf1_ticks:
+        var.set(kind_id == lt.LOST_ID)
+    return checklist
+
+
+def test_the_window_asks_like_vv_and_yes_adds_the_babies_and_keeps_the_answer(app, folder):
+    import vf1_answered_questions as aq
+    checklist = lost_checklist(app, folder)
+    tick = dict(checklist._vf1_rows)[lt.LOST_ID]
+    assert not tick.instate(["disabled"]), "a row with a question for you is ticked, as VV's is"
+    assert str(tick.cget("text")) == "Add babies lost with their mother (never born): 0 decided, 1 question(s) for you"
+    assert QID in [q.qid for q in checklist._vf1_asked]
+    assert checklist._vf1_answers[QID] == "Don't know (add nothing)"
+    window = checklist._vf1_answer_questions()
+    question, var = window._vf1_choices[QID]
+    assert var.get() == "Don't know (add nothing)"
+    assert f"Babies lost with their mother (never born): {ASKED_26}" in texts(window), "VV's kind label, then its words"
+    var.set(question.options[0])
+    window._vf1_keep()
+    checklist._vf1_start()
+    text = vf1_text.decode_lines(log_path(folder).read_bytes())
+    assert text.count("] Lost before birth 1\r\n") == 1 and ZOE_LINE in text
+    assert "    Changed: " + f"{ZOE} (head 6, body 6): died expecting 2 babies; Death 1 gets its Nursing line and a " \
+        "Lost before birth record after it (your answer)" in text
+    assert aq.answered(folder, 1) == {QID: YES_26}
+    log = app.log_text.get("1.0", "end")
+    assert "(your answer)" in log and f"  Answered: {ASKED_26[:aq.SHORT]} -- {YES_26}" in log
+    assert "your answers about babies lost with their mother, kept in Virtual Families 1 Patcher" in log
+    assert app.shown[-1][0] == "showinfo" and "(your answer)" in app.shown[-1][1][1]
+    again = open_checklist(app)
+    assert QID not in [q.qid for q in again._vf1_asked], "a kept answer is not asked again"
+    assert dict(again._vf1_rows)[lt.LOST_ID].instate(["disabled"])
+
+
+def test_the_window_dont_know_adds_nothing_keeps_nothing_and_asks_again(app, folder):
+    import vf1_answered_questions as aq
+    checklist = lost_checklist(app, folder)
+    before = log_path(folder).read_bytes()
+    checklist._vf1_start()
+    assert app.shown[-1][0] == "showinfo" and "Tick at least one" in app.shown[-1][1][1]
+    assert log_path(folder).read_bytes() == before and not aq.path(folder, 1).exists()
+    assert not (folder / sb.BACKUPS_FOLDER).exists()
+    assert QID in [q.qid for q in open_checklist(app)._vf1_asked]
+
+
+def test_the_window_unticked_row_leaves_its_answer_unused_and_unkept(app, folder):
+    import vf1_answered_questions as aq
+    checklist = lost_checklist(app, folder)
+    checklist._vf1_answers[QID] = YES_26
+    for _kind_id, var in checklist._vf1_ticks:
+        var.set(False)
+    before = log_path(folder).read_bytes()
+    checklist._vf1_start()
+    assert app.shown[-1][0] == "showinfo" and "Tick at least one" in app.shown[-1][1][1]
+    assert log_path(folder).read_bytes() == before and not aq.path(folder, 1).exists()
