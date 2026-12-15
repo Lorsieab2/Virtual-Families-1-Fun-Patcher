@@ -5329,6 +5329,16 @@ class VF1PatcherGUI:
             given = lost_given(ids)
             if not given and lost_row is not None and lost_row.fix is None and log_tools.LOST_ID in ids:
                 ids.remove(log_tools.LOST_ID)       # only its questions, none answered: nothing to do
+            # An answer kept before and changed or cleared in Answered questions is carried out as it is now, never as
+            # it was kept (a cleared one as "Don't know"): the repair reads the kept answers, then these (Codex on VF2
+            # #773; the same here).
+            pending = {**answered_state["changed"],
+                       **{qid: vf1_reconcile.DONT_KNOW for qid in answered_state["cleared"]}}
+            if pending and log_tools.LOST_ID in ids and not any(
+                    r.id == log_tools.LOST_ID
+                    for r in log_tools.check(folder, info.slot, answers={**pending, **given}).repairs):
+                ids.remove(log_tools.LOST_ID)       # its repair was only the answers now changed or cleared
+            given = {**pending, **given}
             if not ids and not answering():
                 messagebox.showinfo(title, T("gui.tick_one_repair_or_answer", "Tick at least one thing to repair, or "
                                              "answer a question."), parent=window)
@@ -5380,10 +5390,12 @@ class VF1PatcherGUI:
             failed = None
             if answering():
                 # The answers: only the slot's answers file is written (never the save, its copies or a log), and
-                # every answer kept, changed or cleared goes in the Run Log.
+                # every answer kept, changed or cleared goes in the Run Log. The rows' own questions are not among them:
+                # only their ticked row's repair, once done, keeps those (above; Codex on VF2 #773; the same here).
                 try:
                     lines = answered_questions.keep(folder, info.slot, reconciled.family if reconciled else None,
-                                                    asked, answers, answered_state["changed"],
+                                                    [q for q in asked if q.qid not in lost_ids], answers,
+                                                    answered_state["changed"],
                                                     answered_state["cleared"])
                 except OSError as exc:
                     failed = patcher.shown_path(exc)

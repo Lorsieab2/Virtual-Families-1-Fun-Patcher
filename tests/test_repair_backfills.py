@@ -772,3 +772,54 @@ def test_the_window_unticked_row_leaves_its_answer_unused_and_unkept(app, folder
     checklist._vf1_start()
     assert app.shown[-1][0] == "showinfo" and "Tick at least one" in app.shown[-1][1][1]
     assert log_path(folder).read_bytes() == before and not aq.path(folder, 1).exists()
+
+
+def test_the_window_unticked_rows_answer_is_not_kept_with_the_reconciliations(app, folder):
+    """The row unticked and a reconciliation question answered too: only the reconciliation's answer is kept; the
+    row's Yes is neither carried out nor kept, so it is asked again (Codex on VF2 #773; the same here)."""
+    import vf1_answered_questions as aq
+    # ...and a Birth record of someone nowhere in the save (possibly lost): a reconciliation question.
+    stranger = BIRTH.replace("Birth 1", "Birth 2").replace("Child: Dee", "Child: Zelda").replace(
+        "Head: 13\r\n    Body: 14", "Head: 99\r\n    Body: 98")
+    write_log(folder, BIRTH + stranger + conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
+    checklist = open_checklist(app)
+    for kind_id, var in checklist._vf1_ticks:
+        var.set(kind_id == lt.LOST_ID)
+    others = [q for q in checklist._vf1_asked if q.qid != QID]
+    assert others, "a reconciliation question to answer as well"
+    checklist._vf1_answers[QID] = YES_26
+    checklist._vf1_answers[others[0].qid] = others[0].options_en[0]
+    for _kind_id, var in checklist._vf1_ticks:
+        var.set(False)
+    checklist._vf1_start()
+    assert app.shown[-1][0] == "showinfo"
+    assert "] Lost before birth 1\r\n" not in vf1_text.decode_lines(log_path(folder).read_bytes())
+    assert aq.answered(folder, 1) == {others[0].qid: others[0].options_en[0]}
+    assert QID in [q.qid for q in open_checklist(app)._vf1_asked]
+
+
+def test_the_window_a_kept_yes_cleared_in_answered_questions_adds_nothing(app, folder):
+    """A kept Yes whose babies are missing from the log again: the row offers to add them with it. Cleared in Answered
+    questions, Repair carries out the clear, not the kept Yes: nothing is added and the question is asked again (Codex
+    on VF2 #773; the same here)."""
+    import vf1_answered_questions as aq
+    write_log(folder, BIRTH + conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
+    options = [YES_26, "Don't know (add nothing)"]
+    aq.keep(folder, 1, None, [aq.Question(QID, ASKED_26, options, ASKED_26, options)], {QID: YES_26}, now=NOW)
+    checklist = open_checklist(app)
+    assert QID not in [q.qid for q in checklist._vf1_asked], "the kept Yes is used, not asked"
+    for kind_id, var in checklist._vf1_ticks:
+        var.set(kind_id == lt.LOST_ID)
+    assert any(kind_id == lt.LOST_ID and var.get() for kind_id, var in checklist._vf1_ticks)
+    answered = checklist._vf1_answered_list()
+    assert QID in answered._vf1_clears
+    answered._vf1_clears[QID].set(True)
+    answered._vf1_keep()
+    checklist._vf1_start()
+    assert app.shown[-1][0] == "showinfo", app.shown[-1]
+    text = vf1_text.decode_lines(log_path(folder).read_bytes())
+    assert "] Lost before birth 1\r\n" not in text and ZOE_LINE not in text, "the cleared Yes added nothing"
+    assert not (folder / sb.BACKUPS_FOLDER).exists(), "nothing was repaired, so no backup"
+    assert QID not in aq.answered(folder, 1)
+    assert "Answer cleared (asked again): " in app.log_text.get("1.0", "end")
+    assert QID in [q.qid for q in open_checklist(app)._vf1_asked]
