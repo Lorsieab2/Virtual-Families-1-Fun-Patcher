@@ -1670,8 +1670,9 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
     def died_at(rec: _Record) -> int | None:
         return _whole_years(rec.entry.get("Age at death"))
 
-    def hers(key: tuple, recs: list[_Record]) -> tuple[list[_Record], _Record | None]:
-        """The Death records that may be hers, and the one that ended her last open Conception (None: none did). As
+    def hers(key: tuple, recs: list[_Record]) -> tuple[list[_Record], _Record | None, list[_Record]]:
+        """The Death records that may be hers, the one that ended her last open Conception (None: none did), and the
+        records that might have been hers before any "Lost before birth" record said which (the question's id). As
         VV's plan_lost: every record of her name and looks, but "a namesake with her looks who was gone before this
         conception is not her" (one that died before it, or younger than she was at it; one that ended a Conception
         of its own is that namesake's); the one her "Lost before birth" record follows is hers."""
@@ -1684,20 +1685,26 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
         else:
             base = None
         done = [r for r in recs if id(r) in recorded]
-        return (done or recs), base
+        return (done or recs), base, recs
 
     def namesakes(tr):
         return tr("log_tools.lost_why_namesakes", "more than one record with her name and looks says she died")
 
-    def ask(key: tuple, recs: list[_Record], base: _Record | None, babies: int, why) -> None:
-        """Ask about ``recs`` (or carry out the answer already given)."""
+    def ask(key: tuple, recs: list[_Record], base: _Record | None, babies: int, why, every: list[_Record]) -> None:
+        """Ask about ``recs`` (or carry out the answer already given). The question's id names ``every`` record that
+        might have been hers, not only ``recs``: the Lost before birth record a Yes adds narrows ``recs`` to the one it
+        named, and the kept Yes must still be found when her Nursing line alone goes missing (Codex on VF2 #773)."""
         father, when = (conceived[id(base)][0], conceived[id(base)][3]) if base is not None else (None, "(unknown)")
         who = (key[0], _qid_number(key[1]), _qid_number(key[2]))
-        question = LostQuestion(f"{LOST_QID}|{who!r}|conceived {when}|died "
-                                + ", ".join(str(r.entry.when) for r in recs),
-                                recs, *key, babies, father, [died_at(r) for r in recs], why)
+        qid = f"{LOST_QID}|{who!r}|conceived {when}|died " + ", ".join(str(r.entry.when) for r in every)
+        question = LostQuestion(qid, recs, *key, babies, father, [died_at(r) for r in recs], why)
         answer = answers.get(question.qid)
         rec = question.chosen(answer)
+        if rec is None and len(every) > len(recs):
+            # A Yes given when every record was asked about names its record as that question did ("..., age 40
+            # (another)"); it counts only for a record that may still be hers.
+            named = LostQuestion(qid, every, *key, babies, father, [died_at(r) for r in every], why).chosen(answer)
+            rec = named if any(named is r for r in recs) else None
         if rec is not None:
             line, lost = not rec.nursing, id(rec) not in recorded
             if line or lost:
@@ -1706,9 +1713,9 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             questions.append(question)
 
     for key, babies in expecting.items():
-        recs, base = hers(key, deaths.get(key, []))
+        recs, base, every = hers(key, deaths.get(key, []))
         if len(recs) > 1:
-            ask(key, recs, base, babies, namesakes)
+            ask(key, recs, base, babies, namesakes, every)
             continue
         if not recs:
             continue
@@ -1732,9 +1739,9 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
                            "Birth after it, but the save says she was not expecting when she died, so nothing is "
                            "added", name=key[0], head=key[1], body=key[2]))
             continue
-        recs, _base = hers(key, [r for r in deaths.get(key, []) if r is rec or id(r) not in conceived])
+        recs, _base, every = hers(key, [r for r in deaths.get(key, []) if r is rec or id(r) not in conceived])
         if len(recs) > 1:
-            ask(key, recs, rec, babies, namesakes)
+            ask(key, recs, rec, babies, namesakes, every)
             continue
         # The log alone: asked, with the Virtual Villagers patcher's reasons (plan_lost's `why`).
         died = died_at(recs[0])
@@ -1749,7 +1756,7 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             def why(tr):
                 return tr("log_tools.lost_why_log_only", "she died before they were due, but the save no longer holds "
                           "her record to prove it")
-        ask(key, recs, rec, babies, why)
+        ask(key, recs, rec, babies, why, every)
     found.sort(key=lambda p: (p.record.file, p.record.start))
     return found, notes, questions
 

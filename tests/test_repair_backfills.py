@@ -478,6 +478,33 @@ def test_yes_names_the_namesake_and_adds_to_that_record_only():
     assert len(asks(text, [dead(ZOE, 500, 2)], {q.qid: "Don't know (add nothing)"})) == 1
 
 
+def test_a_kept_namesake_answer_is_found_again_when_only_her_nursing_line_is_missing():
+    """A log-only mother with two Death records of her name and looks: her kept Yes adds the Nursing line and the Lost
+    before birth record to the one it names. When that record's Nursing line alone goes missing, the Lost before birth
+    record the repair added narrows the records that may be hers to that one, but the question keeps its id (the
+    records that might have been hers before), so the kept Yes is carried out again, unasked (Codex on VF2 #773)."""
+    for ages, answer, number in (((40, 60), "Yes: her Death record, age 40", 1),
+                                 ((40, 60), "Yes: her Death record, age 60", 2),
+                                 ((40, 40), "Yes: her Death record, age 40 (another)", 2)):
+        text = conception(1, ZOE, 25) + mother_death(1, ZOE, ages[0]) + mother_death(2, ZOE, ages[1])
+        (q,) = asks(text)
+        kept = {q.qid: answer}
+        found, _ = plan(text, answers=kept)
+        new = vf1_text.decode_lines(lt.lost_babies_files([text.encode("utf-8")], found, 1)[0])
+        assert plan(new, answers=kept) == ([], []) and asks(new, answers=kept) == [], "carried out: nothing more"
+        missing = new.replace(ZOE_LINE + "\r\n", "", 1)
+        assert ZOE_LINE not in missing and missing.count("] Lost before birth 1\r\n") == 1
+        assert asks(missing, answers=kept) == [], f"{answer}: the kept Yes is used, not asked"
+        (p,), notes = plan(missing, answers=kept)
+        assert p.describe(lt.E).endswith(f"Death {number} gets its Nursing line (your answer)") and notes == []
+        assert (p.line, p.lost, p.answer) == (True, False, answer)
+        (again,) = asks(missing)
+        assert again.qid == q.qid and again.choices(lt.E) == [f"Yes: her Death record, age {ages[number - 1]}",
+                                                              "Don't know (add nothing)"], "unanswered: asked"
+        (p,), _ = plan(missing, answers={q.qid: again.choices(lt.E)[0]})
+        assert p.describe(lt.E).endswith(f"Death {number} gets its Nursing line (your answer)"), "answered there"
+
+
 def test_only_the_family_in_the_save_counts():
     evict = "[2021-02-15 10:00:00] Evict Family 1\r\n  Family members: Zo\u00eb\r\n  Generation: 1\r\n\r\n"
     assert plan(mother_death(1, ZOE, 26) + evict, [dead(ZOE, 500, 2)]) == ([], [])
