@@ -1112,6 +1112,31 @@ copies as arguments.
   executable-only tests), then run `pytest tests`. The tests only read that
   folder. Install the test tools with `pip install -r requirements-dev.txt`.
 
+### Live checks: everything outside Documents\LDW
+
+Every live check runs through `tools/vf1_live_check.py` (the owner, Q65: "VF live tests keep everything outside
+Documents\LDW (Documents redirected to a scratch folder)"). It copies the patched game folder into
+`<scratch>\Game` (the source is only read), picks `<scratch>\Documents` as that copy's Custom Save Folder (its
+`VF1 Save Folder.txt`), and runs the copy with TEMP and TMP at `<scratch>\Temp`. The save folder companion then
+answers every Documents lookup of the game's process with `<scratch>\Documents`, so the saves, `ldwLog.txt` and every
+companion's files land in `<scratch>\Documents\LDW\<game name>`. A per-process USERPROFILE override is not used: the
+game resolves Documents from the user's shell folders, so the harness could not prove it.
+
+    python tools/vf1_live_check.py --game <patched game folder> --scratch <scratch folder> --plan
+    python tools/vf1_live_check.py --game <patched game folder> --scratch <scratch folder>
+
+`--plan` prints every path it would write and the launch, and writes nothing. The harness asks Windows where the real
+Documents is at run time and **refuses** (exit 2, nothing copied or launched) when it cannot prove the redirect: no
+Documents found, a scratch folder that is or overlaps Documents or the game folder (or holds files it did not make,
+or, reused, holds a link, a junction or a hard-linked file the copy would write through), a save root the companion could not use, an executable without this patcher's WinMain loader, a `vf1fun.dll` that
+does not start the companion, or no `VF1 Save Folder.dll` (`--companion` copies a built one into the scratch copy).
+While the game runs it **stops it at once** (exit 3) if the companion is not loaded within `--proof-seconds`, if the
+companion's log changes at all (it logs only when it cannot redirect; a log past 256 KiB is emptied first, so a
+shorter log counts), or if the real `Documents\LDW` or any file or folder in the real `Documents\LDW\<game name>`
+changes (every name, size and time there is compared at each check: an overwritten file changes no folder's time);
+after the run it makes the same comparison once more (read only). `tests/test_live_check.py` checks all of it without
+launching the game.
+
 ### Running the tests in parallel
 
 `python scripts/run_tests_parallel.py` runs the whole suite at once: one
