@@ -17894,15 +17894,15 @@
   },
   {
    "name": "mechanics.patcher_menu.story_cheat_upgrades_page.1",
-   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the family owns.",
-   "room": 885,
+   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the family owns. Apply asks first (Yes / No, No the default): each one turned off on its own (not refunded), then one question listing those turned on.",
+   "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
   },
   {
    "name": "mechanics.patcher_menu.story_cheat_upgrades_page.2",
-   "english": "Apply asks first (Yes / No, No the default), listing every change, then writes each one where the game keeps it: a Home Improvement's own byte (the one the store's purchase sets, and the trophies its purchase counts), the Anti-spam Software's installed byte, and each Special Upgrade as its page buys or removes it (the Brokerage Account +2% a purchase until it is above 10%, removed to 1%; the Food Club's delivery; the Maid's and Gardener's first visit a game hour later, game time). Turning one on there is free; No changes nothing (checked).",
+   "english": "It writes each one where the game keeps it: a Home Improvement's own byte (the one the store's purchase sets, and the trophies its purchase counts), the Anti-spam Software's installed byte, and each Special Upgrade as its page buys or removes it (the Brokerage Account +2% a purchase until it is above 10%, removed to 1%; the Food Club's delivery; the Maid's and Gardener's first visit a game hour later, game time). Turning one on there is free; No changes nothing (checked).",
    "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
@@ -28042,8 +28042,8 @@
   },
   {
    "name": "setting.CheatUpgrades.description.3",
-   "english": "Its Owned Upgrades window turns any one-time upgrade on or off for free (Home Improvements, Anti-spam Software, Special Upgrades), asking first. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
-   "room": 840,
+   "english": "Its Owned Upgrades window turns any one-time upgrade on or off for free (Home Improvements, Anti-spam Software, Special Upgrades), asking first; one turned off is not refunded. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
+   "room": 936,
    "where": [
     "patcher/manifest.json"
    ]

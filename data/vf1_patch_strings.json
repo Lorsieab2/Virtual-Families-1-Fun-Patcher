@@ -118,7 +118,7 @@
     "native/vf1fun/custom_events.inc:1906",
     "native/vf1fun/family_page.inc:155",
     "native/vf1fun/family_page.inc:290",
-    "native/vf1fun/owned_upgrades.inc:293",
+    "native/vf1fun/owned_upgrades.inc:327",
     "native/vf1fun/pages.inc:120",
     "native/vf1fun/pages.inc:202",
     "native/vf1fun/pages.inc:354",
@@ -10373,7 +10373,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:43",
+    "native/vf1fun/owned_upgrades.inc:45",
     "native/vf1fun/pages.inc:235"
    ]
   },
@@ -10384,7 +10384,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:44",
+    "native/vf1fun/owned_upgrades.inc:46",
     "native/vf1fun/pages.inc:236"
    ]
   },
@@ -10395,7 +10395,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:45",
+    "native/vf1fun/owned_upgrades.inc:47",
     "native/vf1fun/pages.inc:237"
    ]
   },
@@ -10406,7 +10406,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:46",
+    "native/vf1fun/owned_upgrades.inc:48",
     "native/vf1fun/pages.inc:238"
    ]
   },
@@ -10417,7 +10417,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:47",
+    "native/vf1fun/owned_upgrades.inc:49",
     "native/vf1fun/pages.inc:239"
    ]
   },
@@ -10428,38 +10428,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:48",
+    "native/vf1fun/owned_upgrades.inc:50",
     "native/vf1fun/pages.inc:240"
-   ]
-  },
-  {
-   "id": "vf1fun.change_the_upgrades_your_family_owns",
-   "english": "Change the upgrades your family owns?",
-   "room": 111,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/owned_upgrades.inc:149"
-   ]
-  },
-  {
-   "id": "vf1fun.turn_on_free",
-   "english": "Turn on (free):",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/owned_upgrades.inc:156"
-   ]
-  },
-  {
-   "id": "vf1fun.turn_off",
-   "english": "Turn off:",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/owned_upgrades.inc:156"
    ]
   },
   {
@@ -10469,7 +10439,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:174"
+    "native/vf1fun/owned_upgrades.inc:151"
    ]
   },
   {
@@ -10479,7 +10449,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:178"
+    "native/vf1fun/owned_upgrades.inc:155"
    ]
   },
   {
@@ -10489,7 +10459,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:184"
+    "native/vf1fun/owned_upgrades.inc:161"
    ]
   },
   {
@@ -10499,7 +10469,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:189"
+    "native/vf1fun/owned_upgrades.inc:166"
    ]
   },
   {
@@ -10509,7 +10479,27 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:194"
+    "native/vf1fun/owned_upgrades.inc:171"
+   ]
+  },
+  {
+   "id": "vf1fun.change_the_upgrades_your_family_owns",
+   "english": "Change the upgrades your family owns?",
+   "room": 111,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:180"
+   ]
+  },
+  {
+   "id": "vf1fun.turn_on_free",
+   "english": "Turn on (free):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:182"
    ]
   },
   {
@@ -10519,7 +10509,18 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:197"
+    "native/vf1fun/owned_upgrades.inc:195"
+   ]
+  },
+  {
+   "id": "vf1fun.remove_s_it_is_not_refunded_and_you_can_buy_it_again_later",
+   "english": "Remove %s? It is not refunded, and you can buy it again later.",
+   "room": 186,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:201",
+    "native/vf1fun/pages.inc:288"
    ]
   },
   {
@@ -10529,8 +10530,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:201",
-    "native/vf1fun/owned_upgrades.inc:280"
+    "native/vf1fun/owned_upgrades.inc:211",
+    "native/vf1fun/owned_upgrades.inc:314"
    ]
   },
   {
@@ -10540,7 +10541,18 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:213"
+    "native/vf1fun/owned_upgrades.inc:237"
+   ]
+  },
+  {
+   "id": "vf1fun.s_was_removed_no_refund_was_issued",
+   "english": "%s was removed. No refund was issued.",
+   "room": 111,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:249",
+    "native/vf1fun/pages.inc:294"
    ]
   },
   {
@@ -10550,7 +10562,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:281"
+    "native/vf1fun/owned_upgrades.inc:315"
    ]
   },
   {
@@ -10560,7 +10572,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:284"
+    "native/vf1fun/owned_upgrades.inc:318"
    ]
   },
   {
@@ -10570,7 +10582,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:290"
+    "native/vf1fun/owned_upgrades.inc:324"
    ]
   },
   {
@@ -10580,7 +10592,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:292"
+    "native/vf1fun/owned_upgrades.inc:326"
    ]
   },
   {
@@ -10993,26 +11005,6 @@
    "format": false,
    "where": [
     "native/vf1fun/pages.inc:249"
-   ]
-  },
-  {
-   "id": "vf1fun.remove_s_it_is_not_refunded_and_you_can_buy_it_again_later",
-   "english": "Remove %s? It is not refunded, and you can buy it again later.",
-   "room": 186,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/pages.inc:288"
-   ]
-  },
-  {
-   "id": "vf1fun.s_removed",
-   "english": "%s removed.",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/pages.inc:294"
    ]
   },
   {

@@ -100,14 +100,17 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     window, a warning line under the boxes says so (every value may be 0).
   - **Owned Upgrades...**: a tick box for every one-time upgrade the family can
     own: the 15 Home Improvements, the Anti-spam Software and (with Add visible
-    mobile version purchases) the Brokerage Account, Food Club, Health Plan, Lucky
-    Rock, Maid and Gardener. Ticked means owned; the boxes open showing what the
-    family owns now. Apply asks first (Yes / No, No the default), listing every
-    change and what turning it back does not undo (the Brokerage Account's rate
-    goes to 1% when removed; the Food Club's first delivery and the trophies a
-    Home Improvement counts stay), then writes each one the game's own way.
-    Turning one on is free. Not listed: the career rooms (levels), the pets, the
-    repairs A Box of Tools and Parts makes permanent, services and consumables.
+    mobile version purchases) the Brokerage Account, Food Club, Health Plan,
+    Lucky Rock, Maid and Gardener. Ticked means owned; the boxes open showing
+    what the family owns now. Apply asks first (Yes / No, No the default): each
+    upgrade turned off on its own, "Remove X? It is not refunded, and you can
+    buy it again later.", and once it is gone "X was removed. No refund was
+    issued."; then one question listing every upgrade turned on. Each says what
+    turning it back does not undo (the Brokerage Account's rate goes to 1% when
+    removed; the Food Club's first delivery and the trophies a Home Improvement
+    counts stay). It writes each one the game's own way. Turning one on is free.
+    Not listed: the career rooms (levels), the pets, the repairs A Box of Tools
+    and Parts makes permanent, services and consumables.
 - **Patcher Achievements:** the Virtual Families 2 patcher's achievements that
   fit this game, with the same names (Lucky 70's, Great 80's, Mighty 90's,
   Centenarian, Oldest Person in History, Return of the Rainbow, Spiky!,
