@@ -2,8 +2,10 @@
 //
 // The owner (2026-12-03, both Virtual Families patchers): "i want an option to enable and disable anti-spam in the
 // game and any other upgrades". One tick box for every one-time upgrade the family can own: ticked = owned. The
-// boxes open showing what the family owns now; Apply asks first (Yes / No, No the default), listing every change,
-// then writes each one the game's own way. Turning one on here is free.
+// boxes open showing what the family owns now; Apply asks first (Yes / No, No the default), then writes each one the
+// game's own way. Turning one on here is free. Each one turned off is asked about on its own (the owner, Q50): "Remove
+// X? It is not refunded, and you can buy it again later.", and once its record reads not owned, "X was removed. No
+// refund was issued." The ones turned on share one question listing them.
 //
 // The upgrades and their records:
 //   * the 15 Home Improvements (store items 66..80): the byte theGameState + 0x0C + 16 x (item - 64) (0x2C .. 0x10C),
@@ -142,33 +144,8 @@ static const wchar_t *OwnedEnglishName(const OwnedRow &r) {
     return name ? GameTextW(name, 120) : LOG_EN(L"?");
 }
 
-// The Yes / No question: every change, then what cannot be fully undone among them. `names` holds each row's name.
-static void OwnedQuestion(wchar_t *out, int cap, const bool *want, const bool *have, const bool *shown,
-                          const wchar_t (*names)[128]) {
-    out[0] = 0;
-    OwnedAppend(out, cap, TR(L"Change the upgrades your family owns?"));
-    for (int pass = 0; pass < 2; ++pass) {
-        bool on = pass == 0, any = false;
-        for (int i = 0; i < kOwnedCount; ++i) {
-            if (!shown[i] || want[i] == have[i] || want[i] != on) continue;
-            if (!any) {
-                OwnedAppend(out, cap, L"\n\n");
-                OwnedAppend(out, cap, on ? TR(L"Turn on (free):") : TR(L"Turn off:"));
-                any = true;
-            }
-            OwnedAppend(out, cap, L"\n    ");
-            OwnedAppend(out, cap, names[i]);
-        }
-    }
-    bool homeOn = false, toolsOff = false, brokerage = false, foodOn = false;
-    for (int i = 0; i < kOwnedCount; ++i) {
-        if (!shown[i] || want[i] == have[i]) continue;
-        const OwnedRow &r = kOwnedRows[i];
-        if (r.kind == OU_HOME && want[i]) homeOn = true;
-        if (r.kind == OU_HOME && r.item == kOwnedToolsItem && !want[i]) toolsOff = true;
-        if (r.kind == OU_SPECIAL && r.field == &VillageState::brokerage) brokerage = true;
-        if (r.kind == OU_SPECIAL && r.field == &VillageState::foodClub && want[i]) foodOn = true;
-    }
+// What cannot be fully undone among the changes, under their question.
+static void OwnedNotes(wchar_t *out, int cap, bool homeOn, bool toolsOff, bool brokerage, bool foodOn) {
     if (homeOn || toolsOff || brokerage || foodOn) {
         OwnedAppend(out, cap, L"\n\n");
         OwnedAppend(out, cap, TR(L"Not fully undone by turning it back:"));
@@ -193,40 +170,97 @@ static void OwnedQuestion(wchar_t *out, int cap, const bool *want, const bool *h
         OwnedAppend(out, cap, L"\n    ");
         OwnedAppend(out, cap, TR(L"A Box of Tools and Parts: the repairs it already made permanent stay permanent."));
     }
+}
+
+// The Yes / No question for the upgrades turned on: every one, then what cannot be fully undone among them. `names`
+// holds each row's name.
+static void OwnedQuestion(wchar_t *out, int cap, const bool *want, const bool *have, const bool *shown,
+                          const wchar_t (*names)[128]) {
+    out[0] = 0;
+    OwnedAppend(out, cap, TR(L"Change the upgrades your family owns?"));
+    OwnedAppend(out, cap, L"\n\n");
+    OwnedAppend(out, cap, TR(L"Turn on (free):"));
+    bool homeOn = false, brokerage = false, foodOn = false;
+    for (int i = 0; i < kOwnedCount; ++i) {
+        if (!shown[i] || have[i] || !want[i]) continue;
+        OwnedAppend(out, cap, L"\n    ");
+        OwnedAppend(out, cap, names[i]);
+        const OwnedRow &r = kOwnedRows[i];
+        if (r.kind == OU_HOME) homeOn = true;
+        if (r.kind == OU_SPECIAL && r.field == &VillageState::brokerage) brokerage = true;
+        if (r.kind == OU_SPECIAL && r.field == &VillageState::foodClub) foodOn = true;
+    }
+    OwnedNotes(out, cap, homeOn, false, brokerage, foodOn);
     OwnedAppend(out, cap, L"\n\n");
     OwnedAppend(out, cap, TR(L"Yes changes them now. No changes nothing."));
 }
+
+// The Yes / No question for row i turned off (the owner, Q50), `name` as the window shows it; its note under it.
+static void OwnedRemoveQuestion(wchar_t *out, int cap, int i, const wchar_t *name) {
+    const OwnedRow &r = kOwnedRows[i];
+    swprintf(out, cap, TR(L"Remove %s? It is not refunded, and you can buy it again later."), name);
+    OwnedNotes(out, cap, false, r.kind == OU_HOME && r.item == kOwnedToolsItem,
+               r.kind == OU_SPECIAL && r.field == &VillageState::brokerage, false);
+}
+
+// The result once row i's removal reads as done.
+static void OwnedTellBox(HWND owner, const wchar_t *text) { Message(owner, text); }
+static void (*gOwnedTell)(HWND owner, const wchar_t *text) = OwnedTellBox;   // the tests point it at their recorder
 
 static int OwnedAskBox(HWND owner, const wchar_t *text) {
     return MessageBoxW(owner, text, TR(L"Owned Upgrades"), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
 }
 
-// Apply: nothing is written unless the player answers Yes. True when something was written.
+// Writes row i (owned: on) with the game's own effect, and its line in the Family History log.
+static void OwnedChange(unsigned char *gs, int i, bool on, wchar_t *log, int cap) {
+    OwnedWrite(kOwnedRows[i], gs, on);
+    gOwnedEffect(&kOwnedRows[i], on);
+    if (LogOn()) {
+        wchar_t line[200];
+        swprintf(line, 200, on ? LOG_EN(L"Turned on: %ls\n") : LOG_EN(L"Turned off: %ls\n"),
+                 OwnedEnglishName(kOwnedRows[i]));
+        wcscat_s(log, cap, line);
+    }
+}
+
+// Apply: nothing is written unless the player answers Yes. Each upgrade turned off first, one question each, and once
+// its record reads not owned, its result; then one question for those turned on. True when something was written.
 static bool OwnedApply(HWND dlg, unsigned char *gs, const bool *want, const bool *shown,
                        const wchar_t (*names)[128], int (*ask)(HWND, const wchar_t *)) {
     bool have[kOwnedCount];
-    bool any = false;
+    bool any = false, anyOn = false;
     for (int i = 0; i < kOwnedCount; ++i) {
         have[i] = OwnedRead(kOwnedRows[i], gs);
         if (shown[i] && want[i] != have[i]) any = true;
+        if (shown[i] && want[i] && !have[i]) anyOn = true;
     }
     if (!any) { Message(dlg, TR_N(L"Nothing to change: every box already shows what your family owns.")); return false; }
     static wchar_t text[8192];
-    OwnedQuestion(text, 8192, want, have, shown, names);
-    if (ask(dlg, text) != IDYES) return false;
     static wchar_t log[4096];          // the Family History log's lines: each upgrade turned on or off, in English
     log[0] = 0;
+    bool wrote = false;
     for (int i = 0; i < kOwnedCount; ++i) {
-        if (!shown[i] || want[i] == OwnedRead(kOwnedRows[i], gs)) continue;
-        OwnedWrite(kOwnedRows[i], gs, want[i]);
-        gOwnedEffect(&kOwnedRows[i], want[i]);
-        if (LogOn()) {
-            wchar_t line[200];
-            swprintf(line, 200, want[i] ? LOG_EN(L"Turned on: %ls\n") : LOG_EN(L"Turned off: %ls\n"),
-                     OwnedEnglishName(kOwnedRows[i]));
-            wcscat_s(log, 4096, line);
+        if (!shown[i] || !have[i] || want[i]) continue;
+        OwnedRemoveQuestion(text, 8192, i, names[i]);
+        if (ask(dlg, text) != IDYES) continue;
+        OwnedChange(gs, i, false, log, 4096);
+        wrote = true;
+        if (!OwnedRead(kOwnedRows[i], gs)) {
+            swprintf(text, 8192, TR(L"%s was removed. No refund was issued."), names[i]);
+            gOwnedTell(dlg, text);
         }
     }
+    if (anyOn) {
+        OwnedQuestion(text, 8192, want, have, shown, names);
+        if (ask(dlg, text) == IDYES) {
+            for (int i = 0; i < kOwnedCount; ++i) {
+                if (!shown[i] || have[i] || !want[i]) continue;
+                OwnedChange(gs, i, true, log, 4096);
+                wrote = true;
+            }
+        }
+    }
+    if (!wrote) return false;
     gOwnedEffect(0, true);
     LogCheat(-1, LOG_EN(L"Owned Upgrades"), log);
     return true;
