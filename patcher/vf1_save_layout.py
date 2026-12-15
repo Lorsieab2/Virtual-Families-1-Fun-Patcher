@@ -227,20 +227,32 @@ def older_place(folder: str | os.PathLike[str], kind: str, name: str = "") -> Pa
 
 
 def place(folder: str | os.PathLike[str], kind: str, name: str,
-          stored: dict[Path, Path] | None = None) -> Path:
+          stored: dict[Path, Path] | None = None, live: str | os.PathLike[str] | None = None) -> Path:
     """The one place to read and write save file `name`'s file of `kind` in save folder `folder` (route). `stored`
     (given for a backup only, even when empty): where the backup keeps a file that is not at its own place (see
     `places`). In a backup the file is used where it is: among the places that hold it, the one written last as route
-    chooses it (a tie: the save's own), whatever the length of the backup's own path for it (MAX_PATH is the live save
-    folder's limit, which route keeps)."""
+    chooses it (a tie: the save's own), whatever the length of the backup's own path for it. `live`: the save folder
+    the backup belongs to, whose MAX_PATH rule route keeps: when both places hold the file and the save's own place in
+    `live` does not fit (_fits), the DLLs read the older copy there whichever was written last, so that one is used."""
     if stored is not None:
         found = places(folder, kind, name, stored)
+        if len(found) == 2 and live is not None and not _live_fits(live, kind, name):
+            return found[0]
         if len(found) == 2 and _is_file(found[0]) and _is_file(found[1]) \
                 and _written(found[0]) > _written(found[1]):
             return found[0]
         if found:
             return found[-1]
     return route(older_place(folder, kind, name))
+
+
+def _live_fits(live: str | os.PathLike[str], kind: str, name: str) -> bool:
+    """Whether route may use the save's own place of save file `name`'s file of `kind` in save folder `live` as far as
+    its length goes (_fits, the file's own name as route checks it). A file that does not move: True."""
+    new = per_save_place(older_place(live, kind, name))
+    if new is None:
+        return True
+    return _fits(new.with_name(_unit_name(new.name, KINDS[_KIND_NAMES[new.parent.name.casefold()]])))
 
 
 def places(folder: str | os.PathLike[str], kind: str, name: str,

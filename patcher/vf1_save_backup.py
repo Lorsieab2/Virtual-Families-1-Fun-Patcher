@@ -621,7 +621,7 @@ def _rematch_children(staging: Path, result: BackupResult, paused_saves: list[tu
         if match is None:
             continue
         for path, old, new in gen.children_rekeys(staging, int(match.group(2)), [(original, paused)], match.group(1),
-                                                  places):
+                                                  places, result.save_folder):
             sidecar = own.get(path) or path.relative_to(staging)
             _write_save(path, new, old)
             if gen.sidecar_key(lp.long_path(path).read_bytes()) != (gen.fnv1a64(paused), len(paused)):

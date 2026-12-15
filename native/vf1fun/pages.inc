@@ -291,7 +291,7 @@ static INT_PTR CALLBACK PurchasesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                     if (p.owned == &VillageState::brokerage) BuyBrokerage();
                     else gVillage.*p.owned = 0;
                     LogPurchase(p, false, 0, rate);
-                    swprintf(text, 300, TR(L"%s removed."), Tr(p.name));
+                    swprintf(text, 300, TR(L"%s was removed. No refund was issued."), Tr(p.name));
                     Message(dlg, text);
                 }
             } else {

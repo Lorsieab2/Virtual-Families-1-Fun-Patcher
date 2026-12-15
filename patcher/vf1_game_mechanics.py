@@ -153,6 +153,7 @@ PATCH_SETTINGS = {
     "UseUnicodeFont": ("Use Unicode Font (overrides in-game fonts)", False),
     "CopyPasteInTextBoxes": ("Copy and Paste in Text Boxes", True),
     "EveryEventCanHappen": ("Every Random Event Can Happen", False),
+    "FamilyEventPacks": ("Family Event Packs", False),
     # The eleven Difficulty Sliders (patcher/vf1_sliders.py; the owner, 2026-11-29, and 2026-12-03 for Event and
     # Collectible Frequency's split): off by default, Owner's Defaults ticks them.
     "PricesMultiplier": ("0.1-10x Prices", False),
@@ -1717,8 +1718,9 @@ def _more_events() -> list[Fact]:
     g, U = EVENTS, VERIFIED_C   # the patcher's own data and code (patcher/vf1_more_events.py)
     events = me.events_for("VF1")
     mixers = me.mixers_for("VF1")
-    emails = sum(ev.more.kind == "email" for ev in events) + sum(m.kind == "email" for m in mixers)
-    total = len(events) + len(mixers)
+    own = [ev for ev in events if not ev.more.pack]       # the packs' events come only with Family Event Packs
+    emails = sum(ev.more.kind == "email" for ev in own) + sum(m.kind == "email" for m in mixers)
+    total = len(own) + len(mixers)
     facts = [Fact(g, with_patcher("MoreEvents", T("mechanics.more_events.total_more_random_events",
                                                   "{total} more Random Events ({emails} Email Events, {popups} "
                                                   "Popup Events; {mixers} of them put together from the owner's "
@@ -1735,6 +1737,12 @@ def _more_events() -> list[Fact]:
                                                   total=total, emails=emails, popups=total - emails,
                                                   mixers=len(mixers), percent=me.REPLACE_PERCENT_DEFAULT,
                                                   owners_percent=me.REPLACE_PERCENT_OWNERS_DEFAULT)), U)]
+    facts.append(Fact(g, with_patcher("FamilyEventPacks", T("mechanics.more_events.family_event_packs",
+                                                            "With More Events on too, {packs} more Random Events, "
+                                                            "family-friendly ones in two packs, can come the same "
+                                                            "way (each marked \"only with Family Event Packs\" "
+                                                            "below); with it off, none of them comes or is listed.",
+                                                            packs=len(events) - len(own))), U))
     facts += [Fact(g, me.describe(ev, "VF1") + ".", U, sub=True) for ev in events]
     facts += [Fact(g, me.describe_mixer(m) + ".", U, sub=True) for m in mixers]
     facts.append(Fact(g, with_patcher("EveryEventCanHappen", T("mechanics.more_events.with_more_events_on",
@@ -2736,8 +2744,9 @@ def _patcher_menu() -> list[Fact]:
                         "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the "
                         "family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible "
                         "mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes "
-                        "open showing what the family owns. Apply asks first (Yes / No, No the default), listing "
-                        "every change, then writes each one where the game keeps it: a Home Improvement's own byte "
+                        "open showing what the family owns. Apply asks first (Yes / No, No the default): each one "
+                        "turned off on its own (not refunded), then one question listing those turned on. It "
+                        "writes each one where the game keeps it: a Home Improvement's own byte "
                         "(the one the store's purchase sets, and the trophies its purchase counts), the Anti-spam "
                         "Software's installed byte, and each Special Upgrade as its page buys or removes it (the "
                         "Brokerage Account +2% a purchase until it is above 10%, removed to 1%; the Food Club's "

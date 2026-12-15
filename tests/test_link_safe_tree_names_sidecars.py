@@ -37,6 +37,7 @@ import vf1_reconcile as rc
 import vf1_reconcile_view as view
 import vf1_rename_family as rf
 import vf1_save_backup as sb
+import vf1_save_layout as layout
 import vf1_skin_tones as sk
 import vf1_tree_memory as tm
 from test_copy_slot import time_skip_file
@@ -111,7 +112,7 @@ def test_rename_family_never_writes_the_names_file_through_a_link(tmp_path, junc
     save.mkdir(parents=True)
     (save / "Virtual Families1.ldw").write_bytes(slot_bytes("Smith"))
     (save / "Virtual Families0.ldw").write_bytes(options_bytes(["Smith", "", "", "", ""]))
-    move_out(save / sb.PATCHER_DATA_FOLDER / "Names", tmp_path / "Outside", junction)
+    move_out(layout.older_place(save, "Names"), tmp_path / "Outside", junction)
     before, outside = snapshot(save), snapshot(tmp_path / "Outside")
     with pytest.raises(rf.RenameError, match=re.escape(LINKED)):
         rf.rename_family(save, 1, "A Family Name Longer Than Nineteen", Processes(), NOW)
@@ -120,7 +121,7 @@ def test_rename_family_never_writes_the_names_file_through_a_link(tmp_path, junc
 
 
 def test_last_names_never_write_the_last_names_file_through_a_link(folder, tmp_path, junction):  # noqa: F811
-    move_out(folder / ln.PATCHER_DATA / ln.FOLDER, tmp_path / "Outside", junction)
+    move_out(layout.older_place(folder, ln.FOLDER), tmp_path / "Outside", junction)
     before, outside = snapshot(folder), snapshot(tmp_path / "Outside")
     one = next(m for m in ln.family_members(folder, 1) if " " not in m.name)
     with pytest.raises(ln.LastNamesError, match=re.escape(LINKED)):
@@ -154,7 +155,7 @@ def test_game_speed_never_rematches_a_sidecar_through_a_link(tmp_path, junction)
     data = speed_fixture(PAUSED_SAVE)
     (save / "Virtual Families1.ldw").write_bytes(data)
     skips = tmp_path / "Outside"
-    move_out(save / sb.PATCHER_DATA_FOLDER / "Time Skip", skips, junction)
+    move_out(layout.older_place(save, "Time Skip"), skips, junction)
     (skips / "Virtual Families1.ldw.dat").write_bytes(time_skip_file(data, 30, 2, True))
     before, outside = snapshot(save), snapshot(skips)
     with pytest.raises(gs.SpeedError, match=re.escape(LINKED)):

@@ -271,6 +271,26 @@ def test_a_backups_file_is_found_whatever_its_length_there(tmp_path, monkeypatch
     assert layout.place(tmp_path, "Children", new.name, {}) == new                    # a backup's
 
 
+def test_a_backup_holding_both_copies_keeps_the_live_folders_length_rule(tmp_path):
+    """Codex on #314 (vf1_save_layout.py:240): in a backup that holds both copies, the copy used is the one the live
+    save folder (`live`) reads. Where the live save's own place is too long for MAX_PATH the DLLs read the older copy
+    even when the save's own one was written last, so the backup must re-match that older copy, not the unused one."""
+    room = layout.MAX_PATH - len(str(new_children(tmp_path / "save"))) - 32      # the live new place exactly too long
+    live = tmp_path / "save" / ("d" * room)
+    assert not layout._fits(new_children(live)) and layout._fits(old_children(live))
+    backup = tmp_path / "backup"
+    old = put(old_children(backup), written_ns=1_000_000_000_000_000_000)
+    new = put(new_children(backup), written_ns=2_000_000_000_000_000_000)     # the save's own copy written last
+    name = old.name
+    assert layout.place(backup, "Children", name, {}) == new                  # no live folder named: by time
+    assert layout.place(backup, "Children", name, {}, live) == old            # the live folder's rule: the older
+    lp.long_path(old).unlink()
+    assert layout.place(backup, "Children", name, {}, live) == new            # only one copy: it is used
+    short = tmp_path / "short"
+    put(old)
+    assert layout.place(backup, "Children", name, {}, short) == new           # a live new place that fits: by time
+
+
 def test_unicode_names(tmp_path):
     save = tmp_path / "Zoë 日本 👩🏽‍💻" / "LDW" / "Virtual Families"
     assert layout.per_save_place(old_children(save, 41)) == new_children(save, 1, 41)
