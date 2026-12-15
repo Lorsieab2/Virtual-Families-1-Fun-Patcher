@@ -32,7 +32,10 @@
    v5), so only Strength 100 is compared with it; at any other Strength the pictures are only written, and
    tests/test_sharp_picture.py compares them.
 
-   Prints "ok <check>" / "FAIL <check>" and "== N check(s), M failure(s) ==".  Exit code 0 only with no failure. */
+   Prints "ok <check>" / "FAIL <check>" and "== N check(s), M failure(s) ==".  Exit code 0 only with no failure.
+   "fixed" needs Direct3D 9: when SDL's own renderer is not Direct3D (a computer whose graphics driver offers no
+   Direct3D 9, where SDL 2.0.3 draws with OpenGL and the companion, as it should, leaves the picture to SDL), it
+   prints "SKIP <why>" before the companion starts and exits with 77. */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,6 +48,7 @@ typedef void *(__cdecl *create_renderer_fn)(void *, int, unsigned int);
 typedef void *(__cdecl *create_texture_fn)(void *, unsigned int, int, int, int);
 typedef int(__cdecl *hint_fn)(const char *, const char *);
 typedef int(__cdecl *logical_fn)(void *, int, int);
+typedef int(__cdecl *renderer_info_fn)(void *, void *);
 typedef int(__cdecl *poll_fn)(void *);
 typedef int(__cdecl *wm_info_fn)(void *, void *);
 typedef void(__cdecl *window_xy_fn)(void *, int, int);
@@ -482,6 +486,22 @@ static int run(int argc, char **argv) {
     if (texture == NULL) {
         printf("FAIL SDL window, renderer or texture\n");
         return 7;
+    }
+    if (fixed) {
+        /* The companion draws with the d3d9.dll SDL's Direct3D renderer loaded; SDL 2.0.3 lets that DLL go again
+           when its Direct3D renderer cannot be made and draws with OpenGL.  Then nothing "fixed" checks can be seen
+           on this computer: a skip, not a failure. */
+        unsigned char renderer_info[128];   /* an SDL_RendererInfo (84 bytes in 2.0.3), its name first */
+        const char *name = NULL;
+        memset(renderer_info, 0, sizeof renderer_info);
+        if (((renderer_info_fn)GetProcAddress(g_sdl, "SDL_GetRendererInfo"))(renderer, renderer_info) == 0) {
+            name = *(const char **)renderer_info;
+        }
+        if (name == NULL || strcmp(name, "direct3d") != 0) {
+            printf("SKIP SDL draws with its %s renderer, not Direct3D 9 (this computer's graphics driver offers no "
+                   "Direct3D 9), and the companion needs Direct3D 9\n", name != NULL ? name : "unknown");
+            return 77;
+        }
     }
     ((hint_fn)*game_import("SDL_SetHint"))("SDL_RENDER_SCALE_QUALITY", "linear");
     ((logical_fn)*game_import("SDL_RenderSetLogicalSize"))(renderer, GAME_W, GAME_H);

@@ -630,7 +630,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     `Backup <date> (before rename)`; every file is checked after writing and put back if anything fails. A family
     with a Family History log gets one `Family Renamed` record in its newest file (old files keep their name).
     The slot's Children files that matched the renamed saves are re-matched to them (as Copy Player Slot does),
-    so the game keeps every extra child (7 to 28) on the next load; one that did not match is left as it is.
+    so the game keeps every extra child (7 to 28) on the next load; one that did not match is left as it is. The
+    Revive, Skin Tones, Event Mail and Time Skip files are re-matched the same way (a time skip under way goes on).
     The module is `patcher/vf1_rename_family.py`, tested in `tests/test_rename_family.py`.
   - **Check Saves & Logs... / Repair Saves & Logs...:** the Virtual Villagers patcher's two log tools, for one
     family (pick the save folder and the family). Check only reads, so the game may run: the save and its older
@@ -652,11 +653,23 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     family member through the save, the game's two older copies of it (never the patcher's Backups), the save's
     Family Tree and the Family History log by who they are (sex, head, body, voice, parents' looks; namesakes told apart by their looks) and
     lists each contradiction (someone gone with no Death, Left Home or Divorce record, a rename or a sex change
-    with no record, a Family History file missing from the run, records dated after the save) with the Virtual
-    Villagers patcher's question ids. It only reports (it does not ask the player yet). The report is
+    with no record, a Family History file missing from the run, records dated after the save) as a question, with the
+    Virtual Villagers patcher's question ids and choices. The report is
     `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`
     (Copy / Move / Delete only read; Copy and Move leave it out). The modules are `patcher/vf1_reconcile.py` and `vf1_reconcile_view.py`,
     tested in `tests/test_reconcile.py`.
+  - **Asking the player, and Answered questions** (the Virtual Villagers patcher's Repair Saves & Logs questions and
+    `vv_answered_questions.py`): Repair Saves & Logs' checklist asks the reconciliation's questions (**Answer the
+    questions...**: each with its choices and "Don't know (leave it)", chosen until another is picked). When Repair is
+    pressed, any answer other than "Don't know" is kept in
+    `Virtual Families 1 Patcher\Save <N>\Data\Log Checks\Virtual Families 1 Log Decisions - Save <N>.json` (the
+    Virtual Villagers patcher's Log Decisions format, kind `reconcile`) and the question is not asked again: the
+    reconciliation shows it as a note, "You answered: ...". **Answered questions...** lists every answer kept, newest
+    first, with its date and whether it matches a question now; an answer may be changed or cleared (asked again).
+    Answering writes only that file (no backup is needed: the save, its copies and every log are left as they are;
+    an answer such as "give the name back" is kept, not carried out), and the Run Log lists every answer kept,
+    changed or cleared. The module is `patcher/vf1_answered_questions.py`, tested in
+    `tests/test_answered_questions.py`.
     Two more rows rename family members, each ticked when it finds something (the Virtual Villagers patcher's
     `vv_cut_names.py` and `vv_number_names.py`): **Restore names the Details screen cut short** gives a living family
     member whose name the original game's Details screen cut ("Bartholomew Christopher" became "Bartholomew") the
@@ -666,9 +679,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     everyone the family tree knows who shares a name, the dead too, oldest first, as the Family Tree Maker numbers its
     picture (`patcher/vf1_number_names.py`). Two of one name with the same looks and sex, and records with no looks,
     are left as they are and listed. Both go everywhere the last names below go (`vf1_last_names.plan_everyone`: the
-    save and its older copies, the Children, Revive and Skin Tones files re-matched to the new save, the Family History
-    log, the Family Tree Maker's files, the Names and Last Names files), in the Virtual Villagers patcher's row order
-    (after the repairs and the records added below, the cut names before the last names and the numbering after
+    save and its older copies, the Children, Revive, Skin Tones, Event Mail and Time Skip files re-matched to the new
+    save, the Family History log, the Family Tree Maker's files, the Names and Last Names files), in the Virtual Villagers
+    patcher's row order (after the repairs and the records added below, the cut names before the last names and the numbering after
     them), each planned again on the files the rows before it left, each listed in the `Repaired` record as
     `Changed: <old> -> <new> (...)`, and never asked about by the close-time check. The Family Tree Maker's **Number duplicate names** asks (OK / Cancel) to number them in the
     save and logs too, in the tree's own order, through the same Repair. Every Repair is also written to the Run Log.
@@ -797,7 +810,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Villagers patcher's Repair Saves & Logs: **Set the speed in a backup...** picks one of the folder's backups,
     a save in it and Paused or Normal, asks Yes/No and changes only that backup's copy (`set_backup_speed`: the
     same bytes as above, written through a temporary file, read back, its file time kept, and the backup's
-    Children, Revive, Skin Tones and Event Mail files for it re-matched; anything that fails is put back); a
+    Children, Revive, Skin Tones, Event Mail and Time Skip files for it re-matched; anything that fails is put back); a
     tick box pauses the backed-up saves still at Normal (backups made before the patcher paused its backups,
     `unpaused_backup_saves`), and **Choose saves...** picks others, then **Set the saves to Paused** (Yes/No)
     pauses them (`pause_saves`: only a family's save in one of a save folder's backups; any other file, a
@@ -869,8 +882,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     VirusTotal (`scripts/virustotal_scan.py`, failing closed), then checks it as data only
     (`scripts/accept_translation.py`) and keeps `translations/<code>.tsv`, with the regenerated manifest, as the
     run's download (it pushes nothing; the owner opens the pull request from that download). Pull
-    requests that add files to `translations/` directly are scanned and validated by
-    `.github/workflows/translations-check.yml`; releases ship every accepted file except "(TEST)" ones. Every patch's own text (the Upgrades menu and its pages, messages, captions; `native/vf1fun/translate.inc`, `tools/vf1_patch_text.py`, `data/vf1_patch_strings.json`) is in the template too, with its room; the Family History log stays in English. Modules `patcher/vf1_translations*.py`,
+    requests that add files to `translations/` directly are checked and validated by
+    `.github/workflows/translations-check.yml` (read-only; `translations-check-comment.yml` comments the result)
+    and scanned with VirusTotal after the merge (`translations-rescan.yml`); releases ship every accepted file except "(TEST)" ones. Every patch's own text (the Upgrades menu and its pages, messages, captions; `native/vf1fun/translate.inc`, `tools/vf1_patch_text.py`, `data/vf1_patch_strings.json`) is in the template too, with its room; the Family History log stays in English. Modules `patcher/vf1_translations*.py`,
     `patcher/translation_format.py`, `patcher/vf1_translation_strings.py`; see `docs/translations.md`.
   - **Picture Studio...:** the Fish and Plant Tycoon patcher's Picture Studio for Virtual Families 1, laid out as the
     Virtual Villagers patcher's: one top row (Save folder, Family as "Save N: <family>", Game folder with *Find

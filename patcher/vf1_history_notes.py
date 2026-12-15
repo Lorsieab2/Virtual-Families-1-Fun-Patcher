@@ -12,9 +12,11 @@ History file:
 
 numbered per kind across every file of the slot, as vf1logs.dll numbers its records. One record per action, and none
 when nothing changed. A log is never started (a slot with no Family History file gets no record) and nothing already
-written is changed. The kinds written here: Last names given, Last name rules changed (the Last Names window),
-Repaired (Repair Saves & Logs), Backup restored (Restore Saves), Game speed changed (Game Speed). Rename Family,
-Copy Player Slot, Move Player Slot and the Skin Tones window write theirs in their own modules, in the same layout.
+written is changed. A log with a link on its way (a junction or a symbolic link: vf1_family_history.links) gets no
+record: nothing is ever written through a link. The kinds written here: Last names given, Last name rules changed (the
+Last Names window), Repaired (Repair Saves & Logs), Backup restored (Restore Saves), Game speed changed (Game Speed).
+Rename Family, Copy Player Slot, Move Player Slot and the Skin Tones window write theirs in their own modules, in the
+same layout.
 """
 from __future__ import annotations
 
@@ -77,9 +79,9 @@ def save_generation(folder: Path, slot: int) -> int | None:
 def append(folder: Path, slot: int, kind: str, lines: list[str], when: datetime,
            generation: int | None = None) -> Path | None:
     """Add one ``kind`` record (``lines``, then "  Generation: <generation>" when given) to the end of the slot's
-    newest Family History file; returns that file, or None when the slot has no log (no log is ever started).
-    OSError when the log cannot be read or written."""
-    paths = files(folder, slot)
+    newest Family History file; returns that file, or None when the slot has no log (no log is ever started) or the
+    log has a link on its way (vf1_family_history.appendable). OSError when the log cannot be read or written."""
+    paths = family_history.appendable(Path(folder), slot)
     if not paths:
         return None
     number = next_number(paths, kind)

@@ -2,6 +2,62 @@
  "comment": "Written by tools/vf1_window_strings.py from the patcher's window modules and manifest; do not edit.",
  "strings": [
   {
+   "name": "answers.log_answered",
+   "english": "Answered: {question} -- {answer}",
+   "room": 96,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.log_changed",
+   "english": "Answer changed: {question} -- {answer} (was: {old})",
+   "room": 153,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.log_cleared",
+   "english": "Answer cleared (asked again): {question} -- was: {answer}",
+   "room": 171,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.question_id",
+   "english": "Reconciliation question {id}",
+   "room": 84,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.status_gone",
+   "english": "No longer matches any question now (what it was about changed); kept, and used again if it ever comes back.",
+   "room": 321,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.status_matches",
+   "english": "Matches a question now: your answer is used, and the question is not asked.",
+   "room": 225,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.unreadable",
+   "english": "{file} could not be read, so no answer was changed or cleared.",
+   "room": 186,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
    "name": "backup_details.am",
    "english": "AM",
    "room": 80,
@@ -6629,6 +6685,150 @@
    ]
   },
   {
+   "name": "gui.answer_questions",
+   "english": "Answer the {count} question(s)…",
+   "room": 99,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_asked_again",
+   "english": "Asked again in this Repair (Answer the questions).",
+   "room": 150,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_change",
+   "english": "Change it to:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_clear",
+   "english": "Clear (ask again)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_intro",
+   "english": "{who} (Save {slot}): every question you answered, with your answer. An answer is never asked again; only \"Don't know\" is. Change an answer, or tick Clear to be asked again. Nothing changes until you press Repair: a question still found is asked again with your new answer chosen, and the Run Log lists every change. Your answers change nothing in the save or the logs.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_none",
+   "english": "No answer is kept for this family yet.",
+   "room": 114,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_page",
+   "english": "Page {page} of {pages} ({count} answer(s))",
+   "room": 126,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_questions",
+   "english": "Answered questions ({count})…",
+   "room": 93,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_row",
+   "english": "Your answer: {answer} (answered {date}). {status}",
+   "room": 147,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_rule",
+   "english": "A question you leave at \"Don't know\" changes nothing and is asked again; any other answer is kept and not asked again ({count} answered before, not asked now). Answered questions lists them: change an answer or clear it there.",
+   "room": 678,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_title",
+   "english": "Repair Saves & Logs: answered questions",
+   "room": 117,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_title_short",
+   "english": "Answered questions",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answered_unreadable",
+   "english": "Your answers could not be read ({error}).",
+   "room": 123,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_kept",
+   "english": "The reconciliation's questions you answered: {count} (kept, and not asked again; see Answered questions; listed in the Run Log). Your answers changed nothing in the save or the logs.",
+   "room": 546,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_kept_log",
+   "english": "Repair Saves & Logs: {who}: the reconciliation's answers, kept in {file} (nothing in the save or the logs was changed):",
+   "room": 357,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_kept_status",
+   "english": "Repair Saves & Logs: {who}: {count} answer(s) kept, changed or cleared; nothing else was changed.",
+   "room": 291,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_not_kept",
+   "english": "Your answers could not be kept ({error}); they will be asked again.",
+   "room": 201,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_not_kept_log",
+   "english": "Repair Saves & Logs: {who}: your answers were not kept ({error}).",
+   "room": 195,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.app_name",
    "english": "Virtual Families 1 Fun Patcher",
    "room": 90,
@@ -8189,6 +8389,22 @@
    ]
   },
   {
+   "name": "gui.keep_answers",
+   "english": "Keep these answers",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.keep_changes",
+   "english": "Keep these changes",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.keeps_its_name",
    "english": "(the family keeps its name)",
    "room": 81,
@@ -8517,6 +8733,14 @@
    ]
   },
   {
+   "name": "gui.log_link_skipped_log",
+   "english": "{tool}: the Family History log of Save {slot} was not edited: {path} is a link (a junction or a symbolic link) to another place, and a log is never edited through a link.",
+   "room": 510,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.male",
    "english": "male",
    "room": 80,
@@ -8775,6 +8999,14 @@
   {
    "name": "gui.new_speed_label",
    "english": "New speed:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.next",
+   "english": "Next",
    "room": 80,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -9285,6 +9517,14 @@
    ]
   },
   {
+   "name": "gui.previous",
+   "english": "Previous",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.project_creator_message",
    "english": "Created by Lorsieab2. This is a passion project dedicated to improving the \"Virtual Families\" experience!\nNo copyright infringement intended! Please support the original game creators! :)",
    "room": 561,
@@ -9485,6 +9725,22 @@
    ]
   },
   {
+   "name": "gui.repair_answers_intro",
+   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. Your answers change nothing in the save or the logs (an answer such as \"give the name back\" is kept, not carried out).",
+   "room": 864,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_answers_title",
+   "english": "Repair Saves & Logs: your answers",
+   "room": 99,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.repair_button",
    "english": "Repair",
    "room": 80,
@@ -9568,6 +9824,46 @@
    "name": "gui.repair_nothing_repaired",
    "english": "Repair Saves & Logs: nothing was repaired.",
    "room": 126,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_question",
+   "english": "Reconciliation: {question}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_questions_failed",
+   "english": "The reconciliation could not run: {error}",
+   "room": 123,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_questions_heading",
+   "english": "Contradictions the read-only reconciliation found (asked; your answers are kept, and nothing in the save or the logs changes)",
+   "room": 375,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_questions_none",
+   "english": "No question waits for your answer.",
+   "room": 102,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_questions_note",
+   "english": "{count} contradiction(s) between the save, its older copies and the Family History log. Answer them with the button below; \"Don't know (leave it)\" changes nothing and asks again next time.",
+   "room": 564,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -10653,9 +10949,9 @@
    ]
   },
   {
-   "name": "gui.tick_one_repair",
-   "english": "Tick at least one thing to repair.",
-   "room": 102,
+   "name": "gui.tick_one_repair_or_answer",
+   "english": "Tick at least one thing to repair, or answer a question.",
+   "room": 168,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -10832,6 +11128,14 @@
    "name": "gui.upscaling.hd_needs",
    "english": "HD Graphics (the Upscaling tab) needs {needs}: tick it on the Patches tab, or set HD Graphics to Disabled. Nothing was written.",
    "room": 381,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.hd_not_downloaded",
+   "english": "{scale}x HD Graphics (art not downloaded: {parts})",
+   "room": 150,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -11712,6 +12016,14 @@
    "name": "log_tools.log_behind",
    "english": "the log reaches generation {log}, the save {save} (the log began later, or the patch was off for a generation).",
    "room": 333,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.log_behind_a_link",
+   "english": "not added: the Family History log is reached through a link (a junction or a symbolic link) to another place, and a log is never edited through a link.",
+   "room": 453,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -24905,6 +25217,14 @@
    ]
   },
   {
+   "name": "reconcile.dont_know",
+   "english": "Don't know (leave it)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
    "name": "reconcile.female",
    "english": "female",
    "room": 80,
@@ -24980,6 +25300,14 @@
    "name": "reconcile.last_name",
    "english": "{old} in the Family History log is {new} in the save ({looks}): a last name given.",
    "room": 246,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.link_in_the_way",
+   "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link",
+   "room": 327,
    "where": [
     "patcher/vf1_reconcile.py"
    ]
@@ -25097,11 +25425,27 @@
    ]
   },
   {
+   "name": "reconcile.report_asked",
+   "english": "Questions ({count}):",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
    "name": "reconcile.report_at",
    "english": " Report: {path}.",
    "room": 80,
    "where": [
     "patcher/vf1_reconcile_view.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_choices",
+   "english": "     Choices: {choices}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
    ]
   },
   {
@@ -25153,14 +25497,6 @@
    ]
   },
   {
-   "name": "reconcile.report_questions",
-   "english": "Contradictions ({count}):",
-   "room": 80,
-   "where": [
-    "patcher/vf1_reconcile.py"
-   ]
-  },
-  {
    "name": "reconcile.report_sources",
    "english": "Sources read:",
    "room": 80,
@@ -25177,9 +25513,9 @@
    ]
   },
   {
-   "name": "reconcile.report_written",
-   "english": "Written {when}. Nothing was changed: the save, its copies and every log were only read. Each contradiction is listed for you to look at; this patcher does not ask about them yet.",
-   "room": 534,
+   "name": "reconcile.report_written_asked",
+   "english": "Written {when}. Nothing was changed: the save, its copies and every log were only read. Every question waits for your answer in Repair Saves & Logs.",
+   "room": 444,
    "where": [
     "patcher/vf1_reconcile.py"
    ]
@@ -25241,9 +25577,9 @@
    ]
   },
   {
-   "name": "reconcile.summary_some",
-   "english": "Reconciliation (read-only): {count} contradiction(s) to look at -- see the report. Nothing was changed.",
-   "room": 309,
+   "name": "reconcile.summary_questions",
+   "english": "Reconciliation (read-only): {count} question(s) only you can answer -- see the report, and answer them in Repair Saves & Logs. Nothing was changed.",
+   "room": 441,
    "where": [
     "patcher/vf1_reconcile.py"
    ]
@@ -33342,6 +33678,14 @@
    "name": "tree.number_names_title",
    "english": "Number Duplicate Names",
    "room": 80,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_tool",
+   "english": "Number Duplicate Names (Family Tree Maker)",
+   "room": 126,
    "where": [
     "patcher/vf1_family_tree_window.py"
    ]
