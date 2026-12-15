@@ -82,6 +82,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Iterator, Protocol
 
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 from vf1_window_text import T
 
 # The folder the backups go into, inside each save folder.
@@ -923,7 +924,7 @@ _BACKUP_NAME = re.compile(
 # "Virtual Families3.ldw" (the slot save), its sidecar "...3.ldw.dat" and "...3.ldw.unreadable-K.dat".
 # Files N+20 and N+40 are the game's two older autosave copies of slot N, so they belong to
 # slot N; 0 is the shared options file (never rotated: the game rotates only n > 0); 20 and 40 are never written, so they name no slot.
-_SLOT_LDW = re.compile(r"^(?:.*\D)?(\d+)\.ldw(?:\.dat|\.unreadable-\d+\.dat)?$", re.IGNORECASE)
+_SLOT_LDW = re.compile(r"^(?:.*\D)?(\d+)\.ldw(?:\.dat|\.txt|\.(?:unreadable|earlier)-\d+\.dat)?$", re.IGNORECASE)
 # The patcher's per-save files: "Slot 3.ini", "Slot 3 Achievements.ini" ...
 _SLOT_NAMED = re.compile(r"^Slot (\d+)\b.*$", re.IGNORECASE)
 ENGINE_LOG = "ldwLog.txt"
@@ -985,7 +986,9 @@ def _parse_backup_name(name: str) -> tuple[datetime, int, str] | None:
 
 
 def file_slot(relative: Path) -> int | str:
-    """The save slot a file belongs to, "engine log", or "unknown" (a file that names no slot)."""
+    """The save slot a file belongs to, "engine log", or "unknown" (a file that names no slot). A data file is its
+    save's by its name in either place (vf1_save_layout): the Names file's ".ldw.txt" and an earlier family's
+    ".earlier-<k>.dat" too, so a one-slot restore takes them with the slot."""
     name = relative.name
     if name.casefold() == ENGINE_LOG.casefold():
         return "engine log"
@@ -1265,6 +1268,7 @@ def restore_backup(
                 raise BackupError(started)
             done.append(relative)
             lp.long_path(save_folder / relative).unlink()
+        _keep_router_times(plan)
     except (OSError, BackupError) as exc:
         problems = _roll_back(save_folder, before, done)
         if problems:
@@ -1287,6 +1291,20 @@ def restored_slots(plan: RestorePlan) -> list[int]:
     changed = plan.replace + plan.add + plan.remove
     return [plan.slot] if plan.slot is not None else sorted(
         {owner for owner in (file_slot(p) for p in changed) if isinstance(owner, int) and 1 <= owner <= 5})
+
+
+def _keep_router_times(plan: RestorePlan) -> None:
+    """A file of a kind that moves (vf1_save_layout) left as it was by the restore keeps its live time, which may be
+    newer than the backup's (written again with the same bytes): where both of its places hold it after the restore,
+    the router reads the one written last, so each such file gets the backup's time back, and the router chooses as
+    it did when the backup was made."""
+    for relative in plan.unchanged:
+        kind = layout.data_kind(relative)
+        if kind is None or len(layout.places(plan.save_folder, kind, relative.name)) < 2:
+            continue
+        source = plan.sources.get(relative, plan.backup / relative)
+        found = os.stat(lp.long_path(source))
+        _keep_times(plan.save_folder / relative, (found.st_atime_ns, found.st_mtime_ns))
 
 
 def note_restore(plan: RestorePlan, before: BackupResult | None, when: datetime) -> list[Path]:

@@ -168,7 +168,11 @@ def moved_relative(relative: Path, source: int, target: int) -> Path:
         return Path(cs._renumber(parts[0], source, target))
     kind = layout.data_kind(relative)
     if kind is not None and not layout.is_older_layout(relative):      # ...Patcher\Save <S>\Data\<kind>\<file>
-        return layout.kind_folders("", kind, target)[1] / cs._renumber(parts[-1], source, target)
+        sub = next((s for s in cs.DATA_FOLDERS if s.casefold() == kind.casefold()), None)
+        match = cs.data_file_pattern(sub).match(parts[-1]) if sub is not None else None
+        own = match is not None and int(match.group(1)) in cs._numbers(source)
+        # only the slot's own files are renumbered: a stray one (another save's number) keeps its name
+        return layout.kind_folders("", kind, target)[1] / (cs._renumber(parts[-1], source, target) if own else parts[-1])
     if parts[0].casefold() == LOGS_ROOT.casefold():                     # Virtual Families 1 Patcher\Save <S>\...
         inner = [cs._slot_name(p, source, target) for p in parts[2:]]
         return Path(LOGS_ROOT, f"Save {target}", *inner)
@@ -656,6 +660,8 @@ def move_slot(
                               file=options_file.name))
         done.options = True
         cs._write_atomically(options_file, plan.options_after)
+        for marker in cs.kind_markers(folder, source, target):     # an empty Save <S>\Data\<kind> says where its
+            cs._make_folders(marker / "-", done.made)              # file starts: Save <T>'s says the same
         _remove_empty_folders(plan, done)
         verify(plan)
     except Exception as exc:  # noqa: BLE001 -- every failure is rolled back

@@ -219,3 +219,137 @@ def test_a_backup_and_a_slot_restore_carry_both_places(save):
     assert relative in plan.add and Path(layout.DATA, "Children", "Virtual Families1.ldw.dat") in plan.remove
     sb.restore_backup(save, backup, slot=1, processes=Processes(), now=LATER)
     assert gen.children_sidecar_path(save, 1) == moved and moved.read_bytes() == data
+
+
+# ------------------------------------------------------------------ the second review (FP laptop 2): A to E
+
+
+def test_people_pictures_read_the_moved_skin_tones(save):
+    save_file = save / "Virtual Families1.ldw"
+    put(older(save, "Skin Tones", "Virtual Families1.ldw.dat"), b"tones")
+    moved = move_in(save, "Skin Tones", "Virtual Families1.ldw.dat")
+    seen = []
+    original = Path.read_bytes
+
+    def spy(path):
+        seen.append(Path(path))
+        return original(path)
+    try:
+        Path.read_bytes = spy
+        pp.skin_file(save, save_file)
+    finally:
+        Path.read_bytes = original
+    assert moved in seen
+
+
+def test_a_link_at_the_saves_own_kind_folder_is_never_used(save, tmp_path):
+    """A: Save 1\\Data\\Children a junction to the shared Children folder: one file, read and re-keyed at the older
+    place only, and Copy's list names it once."""
+    import subprocess
+    link = own(save, "Children", "x").parent
+    link.parent.mkdir(parents=True, exist_ok=True)
+    made = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(save / layout.DATA / "Children")],
+                          capture_output=True, text=True)
+    if made.returncode != 0:
+        pytest.skip(f"mklink /J is not available here: {made.stdout}{made.stderr}".strip())
+    try:
+        name = "Virtual Families1.ldw.dat"
+        assert layout.places(save, "Children", name) == [older(save, "Children", name)]
+        assert gen.children_sidecar_path(save, 1) == older(save, "Children", name)
+        before = (save / "Virtual Families1.ldw").read_bytes()
+        after = before[:-1] + bytes([before[-1] ^ 1])
+        found = [path for path, _old, _new in gen.children_rekeys(save, 1, [(before, after)])]
+        assert found.count(older(save, "Children", name)) == 1 and not [p for p in found if p.is_relative_to(link)]
+    finally:
+        os.rmdir(link)
+
+
+def test_a_rewrite_never_flips_the_routers_choice(save):
+    """B: both places hold the Children file and the older one is newer (routed): only it is re-keyed, so after the
+    rewrite the router still reads it."""
+    name = "Virtual Families21.ldw.dat"
+    stale = put(own(save, "Children", name), older(save, "Children", name).read_bytes())
+    os.utime(stale, (1, 1))
+    assert gen.children_sidecar_path(save, 21) == older(save, "Children", name)
+    before = (save / "Virtual Families21.ldw").read_bytes()
+    after = before[:-1] + bytes([before[-1] ^ 1])
+    found = [path for path, _old, _new in gen.children_rekeys(save, 1, [(before, after)])]
+    assert older(save, "Children", name) in found and stale not in found
+
+
+def test_a_one_slot_restore_of_a_backup_from_before_the_move(save):
+    """C: a backup made before the Names file moved restores Save 1 alone: the older layout's Names file is slot 1's."""
+    assert sb.file_slot(Path(layout.DATA, "Names", "Virtual Families1.ldw.txt")) == 1
+    assert sb.file_slot(Path(layout.DATA, "Item Slots", "Virtual Families21.ldw.earlier-2.dat")) == 1
+    entry = vf1_names.Book(save).store(1, "Smithington-Fortescue-Long", vf1_names.FAMILY_ROOM)[1]
+    vf1_names.write(vf1_names.names_path(save, 1), [entry])
+    backup = sb.copy_save_folder(save, NOW).backup_folder
+    moved = move_in(save, "Names", "Virtual Families1.ldw.txt")
+    sb.restore_backup(save, backup, slot=1, processes=Processes(), now=LATER)
+    assert vf1_names.names_path(save, 1) == older(save, "Names", "Virtual Families1.ldw.txt")
+    assert not moved.exists()
+
+
+def test_a_move_keeps_an_empty_kind_folder(save):
+    """D: an empty Save 1\\Data\\Revive says Save 1's Revive file starts there; after Move 1 -> 4 Save 4's does."""
+    own(save, "Revive", "x", 1).parent.mkdir(parents=True)
+    plan = ms.plan_move(save, 1, 4)
+    ms.move_slot(save, 1, 4, processes=Processes(), now=NOW, expected=plan.signature())
+    assert own(save, "Revive", "x", 4).parent.is_dir()
+    assert revive.sidecar_path(save, 4) == own(save, "Revive", "Virtual Families4.ldw.dat", 4)
+
+
+def test_a_copy_keeps_an_empty_kind_folder(save):
+    own(save, "Revive", "x", 1).parent.mkdir(parents=True)
+    cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    assert own(save, "Revive", "x", 4).parent.is_dir() and own(save, "Revive", "x", 1).parent.is_dir()
+
+
+def test_a_move_renumbers_only_the_slots_own_files(save):
+    """E: a stray file in Save 1\\Data\\Children (another save's number) goes along under its own name."""
+    put(own(save, "Children", "Virtual Families3.ldw.dat"), b"stray")
+    plan = ms.plan_move(save, 1, 4)
+    ms.move_slot(save, 1, 4, processes=Processes(), now=NOW, expected=plan.signature())
+    after = tree_of(save)
+    assert after.get(f"{OWN}/Save 4/Data/Children/Virtual Families3.ldw.dat") == b"stray"
+    assert f"{OWN}/Save 4/Data/Children/Virtual Families6.ldw.dat" not in after
+
+
+def test_a_copy_reads_the_older_place_when_it_was_written_last(save):
+    name = "Virtual Families1.ldw.dat"
+    newer = older(save, "Outfits", name)
+    stale = put(own(save, "Outfits", name), b"VF1OUTFT" + bytes(140) + b"stale")
+    os.utime(stale, (1, 1))                                                  # the older place written last
+    result = cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    after = tree_of(save)
+    assert after[f"{layout.DATA}/Outfits/Virtual Families4.ldw.dat"] == newer.read_bytes()
+    assert f"{OWN}/Save 4/Data/Outfits/Virtual Families4.ldw.dat" not in after
+    assert Path(OWN, "Save 1", "Data", "Outfits", name) in result.left_out
+
+
+def test_a_move_onto_a_slot_with_a_stale_file_in_the_other_place(save):
+    """Save 4's own folder holds a stale Children file: the move sets it aside, and Save 4 reads the moved one."""
+    put(own(save, "Children", "Virtual Families4.ldw.dat", 4), b"stale")
+    moved = older(save, "Children", "Virtual Families1.ldw.dat").read_bytes()
+    plan = ms.plan_move(save, 1, 4)
+    ms.move_slot(save, 1, 4, processes=Processes(), now=NOW, expected=plan.signature())
+    assert gen.children_sidecar_path(save, 4).read_bytes() == moved
+
+
+def test_a_restore_puts_back_the_times_of_both_places(save):
+    """G: both places hold the file, the older one routed (written last). After the backup the other copy is written
+    again with the same bytes (newer now, so routed); restoring the slot gives it back its time, so the router reads
+    what it read when the backup was made."""
+    name = "Virtual Families21.ldw.dat"
+    other = put(own(save, "Children", name), b"the other copy")
+    os.utime(other, (1_000_000_000, 1_000_000_000))
+    assert gen.children_sidecar_path(save, 21) == older(save, "Children", name)
+    backup = sb.copy_save_folder(save, NOW).backup_folder
+    other.write_bytes(b"the other copy")                                     # the same bytes, written now
+    assert gen.children_sidecar_path(save, 21) == other
+    (save / "Virtual Families1.ldw").write_bytes(b"changed")                 # something for the restore to put back
+    plan = sb.plan_restore(save, backup, slot=1)
+    assert other.relative_to(save) in plan.unchanged
+    sb.restore_backup(save, backup, slot=1, processes=Processes(), now=LATER)
+    assert gen.children_sidecar_path(save, 21) == older(save, "Children", name)
+

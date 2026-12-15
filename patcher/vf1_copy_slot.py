@@ -729,6 +729,19 @@ def _undo(folder: Path, done: list[Write], made: list[Path], moved: list[tuple[P
     return problems
 
 
+def kind_markers(folder: Path, source: int, target: int) -> list[Path]:
+    """Save <target>'s "Data\\<kind>" folder for each kind whose Save <source> folder is there (vf1_save_layout: a
+    folder that exists, even empty, is where the kind's next file starts), for Copy and Move to make, so the target's
+    files start where the source's do. Never one behind a link (vf1_save_layout.link_in_the_way)."""
+    out = []
+    for kind in layout.KINDS:
+        here, there = layout.kind_folders(folder, kind, source)[1], layout.kind_folders(folder, kind, target)[1]
+        if lp.long_path(here).is_dir() and layout.link_in_the_way(here) is None \
+                and layout.link_in_the_way(there) is None:
+            out.append(there)
+    return out
+
+
 def _make_folders(path: Path, made: list[Path]) -> None:
     missing: list[Path] = []
     parent = path.parent
@@ -811,6 +824,8 @@ def copy_slot(
                               file=options.path))
         done.append(options)
         _write_atomically(folder / options.path, options.data)
+        for marker in kind_markers(folder, source, target):        # an empty Save <S>\Data\<kind> says where its
+            _make_folders(marker / "-", made)                      # file starts: Save <T>'s says the same
         # Read the copy back through the same readers the slot list uses.
         menu = lp.long_path(folder / options.path).read_bytes()
         copied = lp.long_path(rename.save_path(folder, target)).read_bytes()

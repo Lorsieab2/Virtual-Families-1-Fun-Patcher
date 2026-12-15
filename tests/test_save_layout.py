@@ -145,6 +145,70 @@ def test_a_new_place_too_long_for_max_path_is_never_used(tmp_path):
     assert layout.route(old) == old                     # even when only it has the file
 
 
+def test_a_helper_file_follows_its_file_at_the_length_limit(tmp_path):
+    """A new place that fits with the helper names' room: its ".tmp" is longer, but goes where its file goes (the
+    length checked is the file's own, which the room is for). Codex's finding on the Virtual Families 2 router."""
+    room = layout.MAX_PATH - len(str(new_children(tmp_path))) - 32 - 2        # the file fits by 2, its .tmp does not
+    save = tmp_path / ("d" * room)
+    assert layout._fits(new_children(save)) and not layout._fits(str(new_children(save)) + ".tmp")
+    new = put(new_children(save))
+    old = old_children(save)
+    assert layout.route(old) == new
+    assert layout.route(old.with_name(old.name + ".tmp")) == new.with_name(new.name + ".tmp")
+
+
+@pytest.fixture
+def junction(tmp_path):
+    """make(link, target): a directory junction (mklink /J, inside tmp_path); skips when one cannot be made. Each
+    is removed by itself (never recursively) afterwards."""
+    import subprocess
+    made: list[Path] = []
+
+    def make(link: Path, target: Path) -> Path:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        target.mkdir(parents=True, exist_ok=True)
+        result = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True)
+        if result.returncode != 0 or not lp.is_link(link):
+            pytest.skip(f"mklink /J is not available here: {result.stdout}{result.stderr}".strip())
+        made.append(link)
+        return link
+
+    try:
+        yield make
+    finally:
+        for link in reversed(made):
+            if lp.is_link(link):
+                os.rmdir(link)
+
+
+@pytest.mark.parametrize("linked", [("Data", "Children"), ("Data",), ()])
+def test_a_link_on_the_way_to_the_new_place_makes_it_unusable(tmp_path, junction, linked):
+    """A junction at Save 1\\Data\\Children, Save 1\\Data or Save 1 (the FP laptop's review, A): the new place is
+    never used through it (the file behind the link, even written last, is not read; nothing is written there)."""
+    save = tmp_path / "save"
+    new = new_children(save)
+    link = save / OWN / "Save 1"
+    for part in linked:
+        link = link / part
+    junction(link, tmp_path / "Outside")
+    put(new, written_ns=4_000_000_000_000_000_000)          # behind the link
+    old = old_children(save)
+    assert layout.route(old) == old                         # neither has it (but behind the link): the older place
+    put(old, written_ns=1_000_000_000_000_000_000)
+    assert layout.route(old) == old                         # both: never the one behind the link
+    assert layout.both_places(old) == [old]
+    assert layout.places(save, "Children", old.name) == [old]
+    assert layout.link_in_the_way(new) == link and layout.link_in_the_way(old) is None
+
+
+def test_a_backups_file_is_found_whatever_its_length_there(tmp_path, monkeypatch):
+    """In a backup (`stored` given) a file is used where it is, even where the live rule would not use the place."""
+    new = put(new_children(tmp_path))
+    monkeypatch.setattr(layout, "_fits", lambda path: False)
+    assert layout.place(tmp_path, "Children", new.name) == old_children(tmp_path)      # the live folder's rule
+    assert layout.place(tmp_path, "Children", new.name, {}) == new                    # a backup's
+
+
 def test_unicode_names(tmp_path):
     save = tmp_path / "Zoë 日本 👩🏽‍💻" / "LDW" / "Virtual Families"
     assert layout.per_save_place(old_children(save, 41)) == new_children(save, 1, 41)
@@ -244,21 +308,28 @@ def test_every_routed_kind_is_still_written_by_a_dll():
 
 import ast  # noqa: E402
 
-PYTHON_FOLDERS = ("patcher", "tools")
+PYTHON_FOLDERS = ("patcher", "tools", "src")
 ROUTER = "patcher/vf1_save_layout.py"
 # Modules that may name the older layout's folder themselves, each with the reason (keep this short):
 NAMES_THE_FOLDER = {
     # The DLLs' own string literals, listed so the text tools leave them untranslated: text, not a path.
     "tools/vf1_patch_text.py": "a list of the DLLs' string literals",
 }
-# Modules that may call older_place (the older layout's path, never routed), each with the reason:
+# The functions that may call older_place (the older layout's path, never routed), each with the reason:
 OLDER_PLACE = {
     # Slot <S>.ini never moves (vf1_save_layout.NEVER_MOVED); a copy's new Names file, when the source has none, starts
     # in the older layout, which every DLL reads (route's rule 2)
-    "patcher/vf1_copy_slot.py": "Slot <S>.ini; a new Names file",
-    "patcher/vf1_log_tools.py": "Slot <S>.ini",                     # never moves
-    "patcher/vf1_revive_backfill.py": "Before Backfill <date>",      # several saves' copies in one folder: never moves
-    "patcher/vf1_patcher_gui.py": "the folder's name in the Backups window's words",   # shown, never opened
+    ("patcher/vf1_copy_slot.py", "slot_files"): "Slot <S>.ini",
+    ("patcher/vf1_copy_slot.py", "plan_copy"): "a new Names file",
+    ("patcher/vf1_log_tools.py", "_check_slot_ini"): "Slot <S>.ini",                     # never moves
+    ("patcher/vf1_revive_backfill.py", "apply_folder"): "Before Backfill <date>",      # several saves' copies: never moves
+    ("patcher/vf1_patcher_gui.py", "_show_backup_chooser"): "the folder's name in the Backups window's words",  # shown
+}
+# The functions that may take a save's own kind folder (kind_folders(...)[1]) without the router, with the reason:
+OWN_PLACE = {
+    ("patcher/vf1_copy_slot.py", "plan_copy"): "a copy's file goes where the source's is: Save <T>'s own folder",
+    ("patcher/vf1_copy_slot.py", "kind_markers"): "an empty Save <S> kind folder made again for Save <T>",
+    ("patcher/vf1_move_slot.py", "moved_relative"): "a moved file goes where it was: Save <T>'s own folder",
 }
 
 
@@ -279,6 +350,58 @@ def _names_folder(value: str) -> bool:
     return text == folder or text.startswith((folder + "\\", folder + "/"))
 
 
+def _functions(tree: ast.AST) -> dict[int, str]:
+    """The innermost function each node of ``tree`` is in (by id); a node at module level is in none."""
+    out: dict[int, str] = {}
+
+    def visit(node: ast.AST, name: str) -> None:
+        for child in ast.iter_child_nodes(node):
+            inner = child.name if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) else name
+            out[id(child)] = inner
+            visit(child, inner)
+    visit(tree, "")
+    return out
+
+
+def _module_strings(sources: dict[str, ast.AST]) -> dict[str, dict[str, str]]:
+    """Each module's module-level names bound to a string literal: module name -> {name: the string}."""
+    out: dict[str, dict[str, str]] = {}
+    for relative, tree in sources.items():
+        own = out.setdefault(Path(relative).stem, {})
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) \
+                    and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                own[node.targets[0].id] = node.value.value
+    return out
+
+
+def _imported(tree: ast.AST) -> dict[str, str]:
+    """The modules ``tree`` imports: the name it uses -> the module's name."""
+    return {a.asname or a.name: a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+
+
+def _routed_kind(node: ast.AST, relative: str, tree: ast.AST, strings: dict[str, dict[str, str]]) -> bool:
+    """Whether ``node`` is a routed kind's folder name (vf1_save_layout.KINDS): a literal, a name the module binds to
+    one, or `module.NAME` of a module that does."""
+    kinds = {k.casefold() for k in layout.KINDS}
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        value = node.value
+    elif isinstance(node, ast.Name):
+        value = strings.get(Path(relative).stem, {}).get(node.id)
+    elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+        value = strings.get(_imported(tree).get(node.value.id, ""), {}).get(node.attr)
+    else:
+        return False
+    return value is not None and value.casefold() in kinds
+
+
+def _divided(node: ast.AST) -> list[ast.AST]:
+    """The operands of a chain of "/" (a / b / c), left to right."""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        return _divided(node.left) + [node.right]
+    return [node]
+
+
 def python_sources() -> dict[str, ast.AST]:
     out = {}
     for top in PYTHON_FOLDERS:
@@ -291,13 +414,21 @@ def python_sources() -> dict[str, ast.AST]:
 
 def folder_offenders() -> list[str]:
     """Every place a module names the older layout's folder (a literal that is or starts with it, or a name bound to
-    one: `X = "...Patcher Data"`, `Y = module.X`, `Z = X + "\\\\Children"`, the router's own DATA) or calls
-    older_place without a reason in OLDER_PLACE."""
+    one: `X = "...Patcher Data"`, `Y = module.X`, `Z = X + "\\\\Children"`, the router's own DATA, SAVES or SAVE_DATA
+    under any name or imported by name), builds a save's own place of a routed kind itself (`... / "Data" /
+    "Children"`, kind_folders(...)[1] outside OWN_PLACE) or calls older_place outside OLDER_PLACE (each keyed by
+    module and function)."""
     sources = python_sources()
+    routers = {"vf1_save_layout"}           # the names the router is imported under, in any module
+    for tree in sources.values():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                routers |= {a.asname or a.name for a in node.names if a.name == "vf1_save_layout"}
+    strings = _module_strings(sources)
 
-    def router_data(node: ast.AST) -> bool:     # vf1_save_layout.DATA, imported under any name with "layout" in it
-        return isinstance(node, ast.Attribute) and node.attr == "DATA" and isinstance(node.value, ast.Name) \
-            and "layout" in node.value.id
+    def router_data(node: ast.AST) -> bool:     # vf1_save_layout.DATA / SAVES / SAVE_DATA, under any name
+        return isinstance(node, ast.Attribute) and node.attr in ("DATA", "SAVES", "SAVE_DATA") \
+            and isinstance(node.value, ast.Name) and node.value.id in routers
 
     aliases: set[str] = set()
     while True:                         # names bound to the folder, across modules, until nothing new is found
@@ -320,6 +451,7 @@ def folder_offenders() -> list[str]:
         if relative in NAMES_THE_FOLDER:
             continue
         docs = _docstrings(tree)
+        function = _functions(tree)
         local = {n.targets[0].id for n in tree.body if isinstance(n, ast.Assign) and len(n.targets) == 1
                  and isinstance(n.targets[0], ast.Name)} & aliases
         for node in ast.walk(tree):
@@ -332,11 +464,24 @@ def folder_offenders() -> list[str]:
                 out.append(f"{relative}:{line}: uses {node.attr}")
             elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in local:
                 out.append(f"{relative}:{line}: uses {node.id}")
-            elif isinstance(node, ast.Call) and relative not in OLDER_PLACE and (
+            elif isinstance(node, ast.ImportFrom) and node.module == "vf1_save_layout" \
+                    and any(a.name in ("DATA", "SAVES", "SAVE_DATA") for a in node.names):
+                out.append(f"{relative}:{line}: imports the router's folder names")
+            elif isinstance(node, ast.Call) and (relative, function.get(id(node), "")) not in OLDER_PLACE and (
                     (isinstance(node.func, ast.Attribute) and node.func.attr == "older_place")
                     or (isinstance(node.func, ast.Name) and node.func.id == "older_place")):
                 out.append(f"{relative}:{line}: calls older_place")
-    return out
+            elif isinstance(node, ast.Subscript) and isinstance(node.value, ast.Call) \
+                    and getattr(node.value.func, "attr", getattr(node.value.func, "id", "")) == "kind_folders" \
+                    and (relative, function.get(id(node), "")) not in OWN_PLACE:
+                out.append(f"{relative}:{line}: takes a save's own kind folder")
+            elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):     # each pair of a "/" chain
+                operands = _divided(node)
+                for before, after in zip(operands, operands[1:]):
+                    if isinstance(before, ast.Constant) and isinstance(before.value, str) \
+                            and before.value.casefold() == "data" and _routed_kind(after, relative, tree, strings):
+                        out.append(f"{relative}:{line}: builds a save's own Data folder")
+    return sorted(set(out))
 
 
 def test_no_python_module_but_the_router_builds_a_per_save_data_path():
@@ -346,8 +491,11 @@ def test_no_python_module_but_the_router_builds_a_per_save_data_path():
 
 def test_every_allowlisted_module_still_needs_it():
     sources = python_sources()
-    for relative in OLDER_PLACE:
-        assert "older_place(" in ast.unparse(sources[relative]), relative
+    for (relative, name), _reason in {**OLDER_PLACE, **OWN_PLACE}.items():
+        used = [ast.unparse(n) for n in ast.walk(sources[relative])
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name]
+        assert any(("older_place(" if (relative, name) in OLDER_PLACE else "kind_folders(") in u for u in used), \
+            (relative, name)
     for relative in NAMES_THE_FOLDER:
         assert any(isinstance(n, ast.Constant) and isinstance(n.value, str) and _names_folder(n.value)
                    for n in ast.walk(sources[relative])), relative
@@ -368,3 +516,31 @@ def test_the_source_scan_finds_a_module_that_builds_the_path_itself(tmp_path, mo
     assert any("bad.py:1:" in f for f in found) and any("bad.py:4: uses KIND" in f for f in found)
     assert any("bad.py:6:" in f for f in found) and any("bad.py:10: calls older_place" in f for f in found)
     assert not any("bad.py:8:" in f for f in found)       # a sentence that mentions it is not a path
+
+
+def test_the_source_scan_finds_the_paths_the_second_review_named(tmp_path, monkeypatch):
+    """The FP laptop's second review: a save's own Data folder built by hand, the router's names imported by name or
+    under an alias without "layout" in it, kind_folders(...)[1] outside OWN_PLACE, older_place in a function that is
+    not allowlisted (the module is), and a module in src\\."""
+    for top in ("patcher", "src"):
+        (tmp_path / top).mkdir()
+    (tmp_path / "patcher" / "vf1_copy_slot.py").write_text(
+        'import vf1_save_layout as where\n'
+        'from vf1_save_layout import DATA\n'
+        'KIND = "Children"\n'
+        'def a(folder, slot):\n    return slot_root(folder, slot) / "Data" / "Children" / "x.dat"\n'
+        'def b(folder):\n    return folder / where.SAVES / "Save 1" / where.SAVE_DATA / KIND\n'
+        'def c(folder):\n    return where.kind_folders(folder, "Children", 1)[1] / "x.dat"\n'
+        'def d(folder):\n    return where.older_place(folder, "Children", "x.dat")\n'
+        'def e(folder, slot):\n    return slot_root(folder, slot) / "Data" / "Family Trees" / "x.tree"\n',
+        encoding="utf-8")
+    (tmp_path / "src" / "tool.py").write_text('def f(root):\n    return root / "Data" / "Outfits"\n',
+                                              encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    found = "\n".join(folder_offenders())
+    for line in ("vf1_copy_slot.py:2: imports", "vf1_copy_slot.py:5: builds", "vf1_copy_slot.py:7: uses SAVES",
+                 "vf1_copy_slot.py:7: uses SAVE_DATA", "vf1_copy_slot.py:9: takes", "vf1_copy_slot.py:11: calls",
+                 "src/tool.py:2: builds"):
+        assert line in found, line
+    assert "vf1_copy_slot.py:13:" not in found          # a folder of a kind that never moves
+

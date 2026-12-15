@@ -91,7 +91,10 @@ file (`.tmp`, `.unreadable-<k>.dat`) goes with its file. The path is 7 character
 `per_save_place(old)` maps an older-layout path to its place in the save's own folder (names only, nothing is read),
 or None when it does not move (section 3, or not a save's file). `route(old)` is the one place to read AND write it:
 
-1. A new place that does not fit MAX_PATH is never used: the older one stays (see "Fits").
+1. A new place that does not fit MAX_PATH is never used: the older one stays (see "Fits"). Nor is one with a link
+   (a junction or a symbolic link) on the way from the save folder down to it, the file itself included
+   (`link_in_the_way`): it is outside the save folder. A reader uses the older place; a writer that builds a path in
+   the save's own folder by hand asks `link_in_the_way` first, and refuses and logs it.
 2. Only the older place has the file: the older place.
 3. Only the new place has it: the new place.
 4. Both have it (an older patch wrote after the move, or a backup was restored): the one written last; a tie, the new.
@@ -104,12 +107,16 @@ older DLL does not read. The same rule is how a "log" folder is routed in Virtua
 exists"); Virtual Families has no logs in the older layout, so there is nothing else to route.
 
 `both_places(old)` lists every place the file is, older first, for the readers that must see both (Copy, Move,
-Delete, the checks).
+Delete, the checks); a new place with a link on the way is not one of them. A writer that changes a file found in
+both places changes only the one the router reads: changing both would write the other one last, and the router
+would then read it.
 
-**Fits.** A path fits when its length plus 32 (room for the longest helper name) is below MAX_PATH (260), its length
-being the longer of its UTF-16 units (a character outside the Basic Multilingual Plane counts 2, as Windows counts it)
-and its bytes in the ANSI code page (the DLLs build these paths as ANSI strings). The native router must count the
-same way, so both sides always pick the same place.
+**Fits.** A helper file goes where its file goes, so the path checked is the file's own (`Virtual Families1.ldw.dat`
+for its `.tmp`). A path fits when its length plus 32 (room for the longest helper name) is below MAX_PATH (260), its
+length being the longer of its UTF-16 units (a character outside the Basic Multilingual Plane counts 2, as Windows
+counts it) and its bytes in the ANSI code page (the DLLs build these paths as ANSI strings). The native router must
+count the same way, so both sides always pick the same place. In a backup a file is read where it is, whatever the
+length of the backup's own path for it (`place` given the backup's Long Paths map).
 
 ## 6. Decisions (main PC, 2026-12-13)
 

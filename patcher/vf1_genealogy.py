@@ -392,13 +392,14 @@ def children_rekeys(folder: Path, slot: int, saves, prefix: str = vf1_save.SAVE_
     rekey_children_sidecar) before a tool rewrote it. Only this slot's files are looked at; nothing is written
     here. ``prefix`` is the save files' name before their number (each file is named after its save). ``places``:
     where a file is when it is not at its own place in ``folder`` (a backup's long file kept under a short name in
-    its Long Paths folder, vf1_save_backup.backup_contents). A file in both places (vf1_save_layout.places) is
-    re-matched in both, so the router's choice between them never changes."""
+    its Long Paths folder, vf1_save_backup.backup_contents). A file in both places is re-matched only where the
+    router reads it (vf1_save_layout.place): re-matching the other copy too would write it last, and the router would
+    then read that stale one."""
     saves = list(saves)
     out: list[tuple[Path, bytes, bytes]] = []
     for kind in (CHILDREN_KIND, REVIVE_KIND, SKIN_KIND, EVENT_MAIL_KIND, TIME_SKIP_KIND):
         for number in (slot, slot + 20, slot + 40):
-            for path in layout.places(folder, kind, f"{prefix}{number}.ldw.dat", places):
+            for path in [layout.place(folder, kind, f"{prefix}{number}.ldw.dat", places)]:
                 try:
                     data = lp.long_path(path).read_bytes()
                 except OSError:
