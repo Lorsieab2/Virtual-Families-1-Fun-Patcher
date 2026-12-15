@@ -604,7 +604,7 @@ static const MeInfo gMoreEvents[ME_COUNT] = {
     { TR_N(L"The Person They Have Always Been"), 2, 380, -1, 0x8u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x04000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 5, 0, 0, 0, 0, 0 }, 0, 2, gMeP89, 1 },   // P62
     { TR_N(L"Changing Together"), 2, 380, -1, 0x200u, 0x00000000u, { 0x04000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 5, 0, 0, 0, 0, 0, 0, 0 }, 0, 0, gMeP90, 1 },   // P63
     { TR_N(L"New to the Family, New Name"), 2, 380, -1, 0x200u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0, 0, 0, 0, 0, 0 }, 0, 1, gMeP91, 1 },   // P64
-    { TR_N(L"A Bold New Hair Color"), 2, 280, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 6, 0, 6, 0, 6, 0, 0, 0 }, 0, 0, gMeP92, 1 },   // P65
+    { TR_N(L"A Bold New Hair Color"), 2, 280, -1, 0x0u, 0x00000000u, { 0x04000000u, 0x00000000u, 0x04000000u, 0x00000000u, 0x04000000u, 0x00000000u, 0x00000000u, 0x00000000u }, { 6, 0, 6, 0, 6, 0, 0, 0 }, 0, 0, gMeP92, 1 },   // P65
 };
 // Each event's Id ('E' or 'P' << 8 | its number: E21, P41), the name a waiting e-mail's file keeps for it
 // (event_mail.inc EvMailStored), never its place in this list, which an added event moves.

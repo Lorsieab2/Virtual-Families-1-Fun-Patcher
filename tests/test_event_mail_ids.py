@@ -29,9 +29,19 @@ MAIL = (NATIVE / "event_mail.inc").read_text(encoding="utf-8").replace("\r\n", "
 INC = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
 VCVARS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat")
 
-# More Events as every release with Event Mail had it (v1.10 on; ME_COUNT 65, MX_COUNT 3): the places a file of an
-# earlier build keeps
+# More Events as every release with Event Mail had it (v1.13 on; ME_COUNT 65, MX_COUNT 3): the places a file of an
+# earlier build keeps. The unreleased pack builds before the Ids (217a415, ME_COUNT 71) kept places of their own list:
+# a tester's file from one reads its places 65-67 as the mixers (event_mail.inc says so; never a released file)
 RELEASED = "E01 E02 E03 E04 E05 E06 E07 E08 E09 E10 E11 E12 E13 E14 E15 E16 E17 E18 E19 E20 P01 P02 P03 P04 P05 P06 P07 P08 P09 P10 P11 P12 P13 P14 P15 P18 P19 P20 P21 P22 P23 P24 P25 P26 E21 P27 P28 P29 P30 E22 P31 P32 P33 P34 E23 P35 E24 P36 P37 E25 E26 P38 E27 P39 E28 ".split()
+
+
+def test_an_unknown_id_is_logged_as_its_letter_and_number():
+    """The FP review (VF1 finding 5): a refunded entry the build does not know was logged as "event 86081"; an Id
+    (0x10000 | letter << 8 | number) is logged as its letter and number, P65 style; anything else as its number."""
+    tick = MAIL.split("static void EventMailTick() {", 1)[1].split("\n}\n", 1)[0]
+    assert "(m.index & ~0xFFFF) == EV_MAIL_ID && letter >= 'A' && letter <= 'Z'" in tick
+    assert 'LOG_EN(L"Unknown e-mail: kind %d, event %lc%02d")' in tick
+    assert 'LOG_EN(L"Unknown e-mail: kind %d, event %d")' in tick
 
 
 def _code(event_id: str) -> int:

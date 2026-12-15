@@ -211,7 +211,8 @@ MORE_CODES = {"collectible": 15, "tray_item": 16, "remove_sock": 17, "group": 18
 # the person's head row becomes any row of the game's own sheet but the current one (0-49 for each sex, every row
 # fitting every age), drawn with vf1fun.dll's own random numbers. Virtual Families has no separate hair color: the
 # head row is the face and hairstyle, as Change Appearance writes it. If: hair available leaves the outcome out when
-# no other row can be given; it is not tagged with a Content Filter (the main PC's approved plan).
+# no other row can be given. A hair outcome carries Content Filter F27 (vf1_custom_events.EFFECT_FILTERS "hair"), as
+# VV tags anrel30's (the main PC, 2026-12-15): with F27 ticked its choice's other outcome comes.
 HAIRS = {"random": 0}
 EFFECT_CODES = {**ce.EFFECT_CODES, **MORE_CODES}
 
@@ -2642,12 +2643,20 @@ def check_chosen(ev: ce.CustomEvent) -> None:
 
 
 def token_problem(ev: ce.CustomEvent) -> str:
-    """A {...} name the DLL does not fill would show as written ("" when there is none)."""
+    """A {...} name the DLL does not fill would show as written, and so would a (...) placeholder written in the wrong
+    case, such as "(chosen)" or "(CHOSEN)" (with_placeholders replaces only the exact ones; the FP review of {chosen})
+    ("" when there is none)."""
     known = set(PLACEHOLDERS.values())
+    by_fold: dict[str, list[str]] = {}
+    for draft in PLACEHOLDERS:
+        by_fold.setdefault(draft.casefold(), []).append(draft)
     for w in _event_words(ev):
         for token in re.findall(r"\{[^{}]*\}", w):
             if token not in known:
                 return f"{token} is not a name the game fills (write " + ", ".join(PLACEHOLDERS) + ")"
+        for draft in re.findall(r"\([^()]*\)", w):
+            if draft not in PLACEHOLDERS and draft.casefold() in by_fold:
+                return f"{draft} is written in the wrong case: write " + " or ".join(by_fold[draft.casefold()])
     return ""
 
 

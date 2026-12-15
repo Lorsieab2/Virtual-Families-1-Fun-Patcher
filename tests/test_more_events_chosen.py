@@ -135,6 +135,74 @@ def test_unknown_names_are_still_refused():
     assert tokens <= set(me.PLACEHOLDERS.values()) | {"{DESTINATION}", "{SOUVENIR}"}
 
 
+def test_a_mis_cased_placeholder_is_refused():
+    """The FP review of {chosen} (its Virtual Families 2 finding 4, the same here): "(chosen)" or "(CHOSEN)" passed the
+    checks and showed as written. A "(...)" that is a placeholder but for its letters' case is refused; the real
+    ones, both cases of the pronouns among them, pass."""
+    for word, right in (("(chosen)", "(Chosen)"), ("(CHOSEN)", "(Chosen)"), ("(name)", "(Name)"),
+                        ("(SPOUSE)", "(Spouse)"), ("(HE/SHE)", "(he/she)"), ("(His/her)", "(his/her)")):
+        ev = _parse(f"(Name) goes by {word} now.")
+        assert not ev.ok and any(f"{word} is written in the wrong case" in p and right in p
+                                 for p in ev.problems), (word, ev.problems)
+    for word in ("(he/she)", "(He/She)", "(his/her)", "(His/Her)", "(Family)"):
+        assert _parse(f"(Name) says {word} now.").ok, word
+    assert _parse("(Name) waves (a little) at the neighbors.").ok          # words in brackets are no placeholder
+    assert not any(me.token_problem(ev) for ev in me.all_events())
+
+
+def test_an_unknown_sex_is_male_as_vvs():
+    """The FP review (VF1 finding 1, VF2 finding 2): VV's cg_new_name starts female_of at 0, so a sex it cannot know
+    (nobody cast yet, as Pick an Event's description; no spouse at home) is male: same sex draws a man's name, other
+    sex a woman's, the spouse's sex a man's. Only either sex tosses a coin."""
+    draw = _body(MORE, "static void MeDrawChosen(const MeInfo &e, int person) {")
+    assert "const int sex = whose >= 0 && MeFemale(whose) ? 1 : 0;" in draw
+    assert ("const int female = e.chosen == ME_CHOSEN_OTHER ? 1 - sex : e.chosen == ME_CHOSEN_EITHER ? "
+            "(int)CeRandom(2) : sex;") in draw
+    assert draw.count("CeRandom(2)") == 1
+
+
+def test_with_last_names_the_new_name_gets_a_last_name_as_vvs():
+    """The FP review (VF2 finding 1; the main PC: match VV in both games): with Family Members Have Last Names on
+    (vf1last.dll started: LastGive), the drawn name gets a last name as VV's cg_new_name gives one
+    (story_graph.inc 3550-3590; anrel09, anrel10 and anrel19 use "last_name": "same"): same and other sex the
+    person's own, the spouse's sex the spouse's own, either sex (someone the family does not know) any of Last Names'
+    own list (VV's "random"). With it off, the first name only; text only, never written."""
+    draw = _body(MORE, "static void MeDrawChosen(const MeInfo &e, int person) {")
+    assert "if (!gMeChosen[0] || !LastGive) return;" in draw
+    assert "if (e.chosen == ME_CHOSEN_EITHER) MePoolLastName(last, ME_LAST_ROOM);" in draw
+    assert "else if (whose >= 0) MeOwnLastName(whose, last, ME_LAST_ROOM);" in draw
+    own = _body(MORE, "static const wchar_t *MeOwnLastName(int person, wchar_t *buf, int cap) {")
+    assert 'MeCompanion(L"vf1last.dll", "VF1Last_LastOf")' in own and "wcsncpy_s(buf, cap, " in own
+    pool = _body(MORE, "static void MePoolLastName(wchar_t *buf, int cap) {")
+    assert "VF1LastPool[CeRandom(VF1_LAST_POOL_COUNT)]" in pool
+    assert '#include "../vf1last/vf1last_pool.h"' in MORE
+    # {family} still reads the person's own last name the same way
+    assert "MeOwnLastName(person, buf, cap)" in _body(MORE, "static const wchar_t *MeFamily(int person, wchar_t *buf, "
+                                                             "int cap) {")
+    assert "wchar_t gMeChosen[ME_CHOSEN_ROOM + 1 + ME_LAST_ROOM];" in MORE
+    assert "enum { ME_LAST_ROOM = 64 };" in MORE            # VF1Last_LastOf's 64 bytes, its NUL counted
+    for body in (draw, own, pool):
+        for writer in ("WriteFile", "ChangeName", "StoreName", "WritePrivateProfile", "0x2A44) =", "fopen"):
+            assert writer not in body, writer
+
+
+def test_the_new_name_fits_the_first_word_the_family_check_reads():
+    """The FP review's guard (VF2 finding 3): MeNameTaken compares a list name with the first word of each family
+    member's name; the stored field (+0x2A44, 25 bytes) holds a list name and its space whole, so no name is cut
+    short there."""
+    taken = _body(MORE, "static bool MeNameTaken(const char *name, int n) {")
+    assert "NameW((const char *)(Villager(i) + 0x2A44), 0x19)" in taken
+    assert me.chosen_room() + 1 <= 0x19
+
+
+def test_the_names_list_is_read_safely():
+    """The FP review (VF1 finding 2): the game's lists are read where the game keeps them inside __try, as VV copies
+    them (story_graph.inc 3316-3325); a fault gives the built-in lists."""
+    lists = _body(MORE, "static const char *MeNamesList(int female) {")
+    assert "__try {" in lists and "} __except (EXCEPTION_EXECUTE_HANDLER) {" in lists
+    assert "ok = false;" in lists.split("__except", 1)[1] and "return ok ? list : kMeNames[female ? 1 : 0];" in lists
+
+
 def test_a_translation_keeps_the_new_name():
     english = "{name} goes by {chosen} now."
     assert tf.check_translation(english, "{name} s'appelle {chosen} maintenant.", "fr")[0] == []
@@ -178,7 +246,7 @@ def test_the_draw_is_vvs_and_never_writes_a_name():
     in MePlay, before the first page is composed, and forgotten when the event ends."""
     draw = _body(MORE, "static void MeDrawChosen(const MeInfo &e, int person) {")
     assert "MeChosenFrom(MeNamesList(female));" in draw
-    for rule in ("case ME_CHOSEN_SAME:", "case ME_CHOSEN_OTHER:", "case ME_CHOSEN_SPOUSE:", "CeRandom(2)"):
+    for rule in ("ME_CHOSEN_OTHER", "ME_CHOSEN_SPOUSE", "ME_CHOSEN_EITHER", "MeSpouseAtHome(person)", "CeRandom(2)"):
         assert rule in draw, rule
     pick = _body(MORE, "static void MeChosenFrom(const char *list) {")
     assert "for (int pass = 0; pass < 2; ++pass)" in pick and "MeNameTaken(" in pick and "CeRandom(" in pick
@@ -199,7 +267,7 @@ def test_the_draw_is_vvs_and_never_writes_a_name():
     for body in (draw, pick, taken, lists):
         for writer in ("WriteFile", "ChangeName", "StoreName", "WritePrivateProfile", "0x2A44) =", "strcpy", "fopen"):
             assert writer not in body, writer
-    assert "wchar_t gMeChosen[ME_CHOSEN_ROOM + 1];" in MORE
+    assert "wchar_t gMeChosen[ME_CHOSEN_ROOM + 1 + ME_LAST_ROOM];" in MORE
 
 
 def test_the_lists_are_the_games_own():
@@ -221,10 +289,11 @@ def test_the_lists_are_the_games_own():
 
 def test_the_worst_case_fits_the_popup():
     """Every line with the new name in it, each name at its longest (a whole name of the Names file's 1,200 bytes for
-    (Name) and (Spouse), the longest list name for (Chosen)), fits the popup's text and answers (ingame_popup.inc
-    IG_TEXT_BYTES, IG_LABEL_BYTES), and CeWithName gives each {...} room for it."""
+    (Name) and (Spouse), the longest list name and a whole last name for (Chosen)), fits the popup's text and answers
+    (ingame_popup.inc IG_TEXT_BYTES, IG_LABEL_BYTES), and CeWithName gives each {...} room for it."""
     whole = "W" * 1200
-    worst = {"{name}": whole, "{spouse}": whole, "{family}": whole, "{chosen}": "W" * me.chosen_room(),
+    chosen = "W" * me.chosen_room() + " " + "W" * 63                 # ME_LAST_ROOM 64, its NUL counted
+    worst = {"{name}": whole, "{spouse}": whole, "{family}": whole, "{chosen}": chosen,
              "{he}": "she", "{He}": "She", "{his}": "her", "{His}": "Her", "{him}": "her", "{Him}": "Her",
              "{himself}": "herself"}
 
@@ -244,7 +313,7 @@ def test_the_worst_case_fits_the_popup():
                 assert len(filled(o.result)) + 4096 < IG_TEXT_BYTES, (ev.more.id, o.result)
     named = _body(CUSTOM, "static wchar_t *CeWithName(const wchar_t *text, int person) {")
     assert "size_t each = gCeMore ? CE_NAME_CAP : w > 128 ? w : 128;" in named
-    assert me.chosen_room() < 1200 + 8                       # CE_NAME_CAP: VF1_NAME_BOX_BYTES + 8
+    assert len(chosen) < 1200 + 8                            # CE_NAME_CAP: VF1_NAME_BOX_BYTES + 8
 
 
 def test_game_mechanics_says_whose_sex_the_new_name_has():
@@ -273,6 +342,9 @@ extern "C" __declspec(dllexport) const wchar_t *__cdecl T_From(const char *list)
     return gMeChosen;
 }
 extern "C" __declspec(dllexport) const char *__cdecl T_List(int female) { return MeNamesList(female); }
+// Family Members Have Last Names on (vf1last.dll started: LastGive set) or off
+static int __cdecl T_LastGiveStub(int, int, int, int) { return 0; }
+extern "C" __declspec(dllexport) void __cdecl T_LastNames(int on) { LastGive = on ? T_LastGiveStub : 0; }
 extern "C" __declspec(dllexport) int __cdecl T_Count() { return ME_COUNT; }
 // Event k as MePlay shows it: the one draw, its page (MeAsk: text and answers) and every outcome's result (MeTell),
 // each line after a '|'
@@ -427,6 +499,49 @@ def test_the_sex_rule(emu):
         assert _draw(emu, 3, 0) in male and _draw(emu, 3, 1) in female          # the spouse's (Max's, Ann's)
     either = {_draw(emu, 4, 0) for _ in range(40)}
     assert either & only_male and either & only_female                         # either: both lists come
+
+
+def test_an_unknown_sex_draws_as_a_mans(emu):
+    """Nobody cast (Pick an Event's description) or no spouse at home: male, as VV's female_of = 0."""
+    _family(emu)
+    male, female = set(me.FIRST_NAMES[0]), set(me.FIRST_NAMES[1])
+    _villager(emu, 2, "LUNA Lee", 1, age=8 * 20)
+    for _ in range(16):
+        assert _draw(emu, 1, -1) in male and _draw(emu, 2, -1) in female and _draw(emu, 3, -1) in male
+        assert _draw(emu, 3, 2) in male                                       # Luna has no spouse
+
+
+def test_with_last_names_the_new_name_has_a_last_name(emu):
+    """Last Names on: the person's own last name (same and other sex), the spouse's (the spouse's sex), one of Last
+    Names' list (either sex); off: the first name only."""
+    _family(emu)
+    _villager(emu, 1, "Max Fox", 0)
+    _record(emu, 1, 0, 1, {0: "Ann", 1: "Max Fox"})
+    emu.modules["vf1last.dll"] = 0x6C000000
+
+    def last_of(e):                                             # VF1Last_LastOf: the word after the first
+        whole = e.cstr(e.arg(0))
+        last = whole.split(" ", 1)[1] if " " in whole else ""
+        e.write(e.arg(1), last.encode("ascii") + b"\0")
+        return len(last), 0
+    emu.dyn_procs["VF1Last_LastOf"] = last_of
+    pool = re.findall(r'"([^"]+)"', (ROOT / "native" / "vf1last" / "vf1last_pool.h").read_text(encoding="utf-8")
+                      .split("VF1LastPool[VF1_LAST_POOL_COUNT] = {", 1)[1])
+    male, female = set(me.FIRST_NAMES[0]), set(me.FIRST_NAMES[1])
+    emu.call(emu.dll_export("T_LastNames"), (1,))
+    for _ in range(8):
+        first, last = _draw(emu, 1, 2).split(" ")                             # Luna Lee's sex, her last name
+        assert first in female and last == "Lee"
+        first, last = _draw(emu, 2, 2).split(" ")
+        assert first in male and last == "Lee"
+        first, last = _draw(emu, 3, 0).split(" ")                             # Ann's spouse, Max Fox
+        assert first in male and last == "Fox"
+        assert " " not in _draw(emu, 1, 0)                                    # Ann has no last name: none
+        first, last = _draw(emu, 4, 2).split(" ")
+        assert first in male | female and last in pool
+    emu.call(emu.dll_export("T_LastNames"), (0,))
+    for _ in range(8):
+        assert " " not in _draw(emu, 1, 2) and " " not in _draw(emu, 4, 2)
 
 
 def test_the_name_differs_from_every_family_members(emu):

@@ -80,6 +80,7 @@ struct MxPlace {
 #define MX_LEN(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
 #include "more_events_data.inc"
+#include "../vf1last/vf1last_pool.h"   // Last Names' own list: {chosen}'s last name for someone the family does not know
 
 // Pick an Event and the natural roll number the events 0..ME_COUNT-1, then the mixers ME_COUNT..+MX_COUNT-1.
 static int MoreEventCount() { return ME_COUNT + MX_COUNT; }
@@ -161,15 +162,23 @@ static FARPROC MeCompanion(const wchar_t *dll, const char *name) {
     return m ? GetProcAddress(m, name) : 0;
 }
 
-static const wchar_t *MeFamily(int person, wchar_t *buf, int cap) {
+// The person's own last name with Family Members Have Last Names (vf1last.dll started: LastGive is set), "" without.
+static const wchar_t *MeOwnLastName(int person, wchar_t *buf, int cap) {
     buf[0] = 0;
-    // Family Members Have Last Names (vf1last.dll started: LastGive is set): the person's own last name
     MeLastOfFn lastOf = LastGive ? (MeLastOfFn)MeCompanion(L"vf1last.dll", "VF1Last_LastOf") : 0;
     if (lastOf && person >= 0) {
         char last[64] = "";
         if (lastOf((const char *)(Villager(person) + 0x2A44), last, (int)sizeof last) > 0)
-            wcscpy_s(buf, cap, NameW(last, (int)sizeof last));
+            wcsncpy_s(buf, cap, NameW(last, (int)sizeof last), _TRUNCATE);
     }
+    return buf;
+}
+
+// {family}: the person's own last name (Last Names), else the save's family name, else the person's name. The save's
+// family name is the one the family was started with, so it may not be the person's (someone who married in, as
+// P64's): the same as before the packs (the FP review of {chosen}, finding 5: documented, not changed).
+static const wchar_t *MeFamily(int person, wchar_t *buf, int cap) {
+    MeOwnLastName(person, buf, cap);
     unsigned char *gs = (unsigned char *)GameStateGet();
     if (!buf[0] && gs) wcscpy_s(buf, cap, NameW((const char *)(gs + 0x1B12C), 0x1C));   // the family's own name
     if (!buf[0] && person >= 0) wcscpy_s(buf, cap, NameW((const char *)(Villager(person) + 0x2A44), 0x19));
@@ -178,8 +187,10 @@ static const wchar_t *MeFamily(int person, wchar_t *buf, int cap) {
 
 static const wchar_t *MeSpouseName(int person);
 
-// {chosen}: the new name the event shows (MeDrawChosen, below), drawn once as it starts; empty between events.
-static wchar_t gMeChosen[ME_CHOSEN_ROOM + 1];
+// {chosen}: the new name the event shows (MeDrawChosen, below), drawn once as it starts; empty between events. With
+// Last Names on it has a last name after it (VF1Last_LastOf's 64 bytes at most, its NUL counted).
+enum { ME_LAST_ROOM = 64 };
+static wchar_t gMeChosen[ME_CHOSEN_ROOM + 1 + ME_LAST_ROOM];
 
 static const wchar_t *MeToken(const wchar_t *p, int person, size_t *used, wchar_t *buf, int cap) {
     if (wcsncmp(p, L"{family}", 8) == 0) { *used = 8; return MeFamily(person, buf, cap); }
@@ -339,14 +350,21 @@ static bool MeUsesSpouse(const MeInfo &e) {
 // The game's own first names of one sex: the comma lists its new-person routine names from (SetRandomName 0x4896F0:
 // the male at 0x4D6FC8, the female at 0x4D73C8), read where the game keeps them when they are letters and commas
 // ending in one, else the same lists built in (more_events_data.inc kMeNames), as VV's cg_names_list.
+// Read inside __try, as VV copies its lists (story_graph.inc 3316-3325): a fault gives the built-in lists.
 static const char *MeNamesList(int female) {
     const char *list = (const char *)(size_t)(female ? 0x4D73C8 : 0x4D6FC8);
-    int n = 0;
-    for (; n < 2048 && list[n]; ++n) {
-        char c = list[n];
-        if (!(c == ',' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) return kMeNames[female ? 1 : 0];
+    bool ok = false;
+    __try {
+        int n = 0;
+        bool letters = true;
+        for (; n < 2048 && list[n]; ++n) {
+            char c = list[n];
+            if (!(c == ',' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) { letters = false; break; }
+        }
+        ok = letters && n > 0 && n < 2048 && list[0] != ',' && list[n - 1] == ',';
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ok = false;
     }
-    bool ok = n > 0 && n < 2048 && list[0] != ',' && list[n - 1] == ',';
     return ok ? list : kMeNames[female ? 1 : 0];
 }
 
@@ -367,7 +385,9 @@ static bool MeNameTaken(const char *name, int n) {
 }
 
 // One name of the comma list into gMeChosen, each equally likely (CeRandom): first among those no family member has,
-// else among them all (VV's two passes). A name longer than ME_CHOSEN_ROOM is never taken.
+// else among them all (VV's two passes). A name longer than ME_CHOSEN_ROOM is never taken, where VV cuts one to 31
+// letters (cg_stranger_name 3407): the game's own lists have none (Capadocia, 9, is the longest), so only a changed
+// exe's list could (the FP review of {chosen}, VF1 finding 3: documented, not changed).
 static void MeChosenFrom(const char *list) {
     gMeChosen[0] = 0;
     for (int pass = 0; pass < 2; ++pass) {
@@ -397,24 +417,40 @@ static void MeChosenFrom(const char *list) {
 
 static bool MeFemale(int i) { return i >= 0 && *(int *)(Villager(i) + 0x2A38) == 1; }   // the recorded sex
 
+// One of Last Names' own list (vf1last_pool.h), each equally likely: VV's "random" last name.
+static void MePoolLastName(wchar_t *buf, int cap) {
+    buf[0] = 0;
+    const char *pick = VF1LastPool[CeRandom(VF1_LAST_POOL_COUNT)];
+    int n = 0;
+    for (; pick[n] && n < cap - 1; ++n) buf[n] = (wchar_t)(unsigned char)pick[n];
+    buf[n] = 0;
+}
+
 // The event's new name for `person` (-1: no one is cast yet, Pick an Event's description): from the list of the sex
 // its Chosen: line says (the person's, the other one, the spouse's, or either by a coin), recorded sexes (+0x2A38),
-// as the pronouns follow; a sex it cannot know (nobody cast, no spouse at home) is a coin too.
+// as the pronouns follow. VV's cg_new_name reads cg.female, which a presentation role flips (story_graph.inc 3543,
+// cg_word_female 2333); here the recorded sex, as VF1's pronouns (MeToken) follow it (the FP review of {chosen}, VF1
+// finding 1: documented, not changed). A sex it cannot know (nobody cast, no spouse at home) is male, as VV's
+// female_of starts at 0: same sex a man's name, other sex a woman's (the FP review, finding 2 as VF2's).
+// With Family Members Have Last Names on (LastGive), a last name after it as VV's cg_new_name modes give one
+// (story_graph.inc 3550-3590; anrel09, anrel10 and anrel19 use "same"): the person's own for same or other sex, the
+// spouse's own for the spouse's sex, one of Last Names' list for either sex (someone the family does not know). Off:
+// the first name only. Text only: never written to the save, the Names file or any other file.
 static void MeDrawChosen(const MeInfo &e, int person) {
     gMeChosen[0] = 0;
     if (!e.chosen) return;
-    int female;
-    switch (e.chosen) {
-    case ME_CHOSEN_SAME: female = person >= 0 ? MeFemale(person) : (int)CeRandom(2); break;
-    case ME_CHOSEN_OTHER: female = person >= 0 ? !MeFemale(person) : (int)CeRandom(2); break;
-    case ME_CHOSEN_SPOUSE: {
-        int s = person >= 0 ? MeSpouseAtHome(person) : -1;
-        female = s >= 0 ? MeFemale(s) : (int)CeRandom(2);
-        break;
-    }
-    default: female = (int)CeRandom(2); break;
-    }
+    const int whose = e.chosen == ME_CHOSEN_SPOUSE ? (person >= 0 ? MeSpouseAtHome(person) : -1) : person;
+    const int sex = whose >= 0 && MeFemale(whose) ? 1 : 0;
+    const int female = e.chosen == ME_CHOSEN_OTHER ? 1 - sex : e.chosen == ME_CHOSEN_EITHER ? (int)CeRandom(2) : sex;
     MeChosenFrom(MeNamesList(female));
+    if (!gMeChosen[0] || !LastGive) return;
+    wchar_t last[ME_LAST_ROOM];
+    last[0] = 0;
+    if (e.chosen == ME_CHOSEN_EITHER) MePoolLastName(last, ME_LAST_ROOM);
+    else if (whose >= 0) MeOwnLastName(whose, last, ME_LAST_ROOM);
+    if (!last[0]) return;
+    wcscat_s(gMeChosen, L" ");
+    wcscat_s(gMeChosen, last);
 }
 
 // The person needs that are never skipped (Every Random Event Can Happen, Pick an Event's override): "single", "a

@@ -28507,7 +28507,7 @@
   },
   {
    "name": "setting.FamilyEventPacks.description.4",
-   "english": "Nobody is ever renamed by them: eight show a new name drawn from the game's own first names, one no family member has, the same on every line. Five can dress their family member in the other sex's style (the gender presentation; the sex the game records never changes), only while Change Sex and Gender Presentation is installed and started; otherwise another outcome of that choice comes, and Content Filter F27 drops those outcomes. One gives their family member a new hairstyle, any other one of the game's own (as Change Appearance gives it; the game has no separate hair color).",
+   "english": "Nobody is ever renamed by them: eight show a new name drawn from the game's own first names, one no family member has (a sex the DLL cannot know counts as male, as in Virtual Villagers), the same on every line; with Family Members Have Last Names on, a last name after it: the person's own, the spouse's for the spouse's new name, one of Last Names' list for someone the family does not know.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -28515,6 +28515,14 @@
   },
   {
    "name": "setting.FamilyEventPacks.description.5",
+   "english": "Five can dress their family member in the other sex's style (the gender presentation; the sex the game records never changes), only while Change Sex and Gender Presentation is installed and started; otherwise another outcome of that choice comes, and Content Filter F27 drops those outcomes. One gives their family member a new hairstyle, any other one of the game's own (as Change Appearance gives it; the game has no separate hair color), and Content Filter F27 drops that outcome too.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.description.6",
    "english": "They come as More Events' own do: as natural Random Events (the replacement chance) and from Pick an Event, after the game's 71; the Content Filters apply, and Every Random Event Can Happen covers them, but never brings a couple's or a single adult's event to someone it is not true of. With this row off, none of them can come, and Pick an Event does not list them. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
    "room": 1000,
    "where": [

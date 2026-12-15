@@ -11,7 +11,7 @@ Virtual Families 1 has no hair field and no dye: the head row (+0x2A60, 0-49 for
 age) is the face and hairstyle, as Change Appearance and Clothing and Hairstyles write it.
 
 * the event: VV's four answers, three of them giving a new hairstyle, each behind If: hair available with an outcome
-  for when it is not; UNTAGGED (no F27; the main PC's approved plan);
+  for when it is not; its hair outcomes carry F27, as VV's anrel30 (the main PC, 2026-12-15);
 * the codes are the next free ones: effect 21 (after Presentation's 20), condition 6 (after presentation available);
   a player's Custom Events file never holds them;
 * the change is written as Change Appearance writes a head (Original Looks told first, the Family Tree portrait,
@@ -81,16 +81,28 @@ def test_the_event_is_vvs_changing_hair_color():
     assert not re.search(r"(?i)\((?:he/she|his/her|him/her|himself/herself)\)", " ".join(me._event_words(ev)))
 
 
-def test_the_event_is_untagged():
+def test_the_hair_outcomes_carry_f27_as_vvs():
+    """The main PC (2026-12-15): P65 is tagged F27, as VV's anrel30 (VVFP-ref origin/main
+    data/event_collection/content_tags/anthology.json: F27 on the event and its hair outcomes a1, b1, c1). As the
+    pack's other F27 events (the Presentation ones), the tag is the effect's (EFFECT_FILTERS "hair"): with F27 ticked
+    the hair outcomes are left out and each choice's other outcome comes."""
     ev = _event()
-    assert ev.content == [] and ev.tags() == set()
-    assert all(not ce.outcome_tags(o) for c in ev.pages[0].choices for o in c.outcomes)
-    assert "hair" not in ce.EFFECT_FILTERS
-    kept = ce.apply_filters(ev, set(ce.FILTER_IDS)).event                 # every filter ticked: still all of it
+    assert ev.content == [] and ev.tags() == {"F27"}
+    assert ce.EFFECT_FILTERS["hair"] == ("F27",)
+    for c in ev.pages[0].choices:
+        for o in c.outcomes:
+            assert ce.outcome_tags(o) == ({"F27"} if _has_hair(o) else set()), (c.label, o.result)
+    kept = ce.apply_filters(ev, {"F27"}).event                             # F27 ticked: no hair outcome
+    assert kept is not None and not any(_has_hair(o) for c in kept.pages[0].choices for o in c.outcomes)
+    assert len(kept.pages[0].choices) == 4
+    others = set(ce.FILTER_IDS) - {"F27"}
+    kept = ce.apply_filters(ev, others).event                              # every other filter: all of it
     assert kept is not None and sum(_has_hair(o) for c in kept.pages[0].choices for o in c.outcomes) == 3
     row = re.search(r'^    \{ TR_N\(L"A Bold New Hair Color"\), 2, -?\d+, -?\d+, 0x[0-9A-F]+u, (0x[0-9A-F]+u), '
                     r'\{ ([^}]*) \}, .*// P65$', TABLE, re.M)
-    assert row and row.group(1) == "0x00000000u" and set(row.group(2).split(", ")) == {"0x00000000u"}
+    assert row and row.group(1) == "0x00000000u"
+    masks = row.group(2).split(", ")
+    assert masks.count("0x04000000u") == 3 and set(masks) == {"0x04000000u", "0x00000000u"}
 
 
 def test_every_hair_outcome_has_an_if_and_a_fallback_in_its_choice():
