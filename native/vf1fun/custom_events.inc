@@ -764,21 +764,25 @@ static wchar_t *CeResultText(const CeOutcome &o, int person, bool apply, bool en
 static const wchar_t *MeToken(const wchar_t *p, int person, size_t *used, wchar_t *buf, int cap);   // more_events.inc
 
 // "{name}" becomes the person's name (or "someone" with nobody at home); a new string the caller frees. While a More
-// Events event plays, its other names too ({family}, {he}, {his}, {him}, {himself} and their capitals: MeToken).
+// Events event plays, its other names too ({family}, {spouse}, {he}, {his}, {him}, {himself} and their capitals:
+// MeToken). A name is the whole name the Names file keeps (NameW: up to VF1_NAME_BOX_BYTES), so each one has room
+// for that much.
+enum { CE_NAME_CAP = VF1_NAME_BOX_BYTES + 8 };
 static wchar_t *CeWithName(const wchar_t *text, int person) {
     const wchar_t *name = person >= 0 ? NameW((const char *)(Villager(person) + 0x2A44), 0x19) : TR(L"someone");
-    wchar_t who[128];
-    wcscpy_s(who, 128, name ? name : L"");
+    wchar_t who[CE_NAME_CAP];
+    wcsncpy_s(who, CE_NAME_CAP, name ? name : L"", _TRUNCATE);
     size_t n = wcslen(text), w = wcslen(who), count = 0;
     for (const wchar_t *p = wcschr(text, L'{'); p; p = wcschr(p + 1, L'{')) ++count;
-    size_t room = 2 * n + count * 128 + 1;   // a More Events line break is shown as CR LF
+    size_t each = gCeMore ? CE_NAME_CAP : w > 128 ? w : 128;   // what one {...} may become
+    size_t room = 2 * n + count * each + 1;   // a More Events line break is shown as CR LF
     wchar_t *out = (wchar_t *)malloc(room * sizeof(wchar_t));
     if (!out) return 0;
     wchar_t *o = out;
     for (const wchar_t *p = text; *p;) {
         size_t used = 0;
-        wchar_t word[128];
-        const wchar_t *more = gCeMore && *p == L'{' ? MeToken(p, person, &used, word, 128) : 0;
+        wchar_t word[CE_NAME_CAP];
+        const wchar_t *more = gCeMore && *p == L'{' ? MeToken(p, person, &used, word, CE_NAME_CAP) : 0;
         if (wcsncmp(p, L"{name}", 6) == 0) { wcscpy_s(o, w + 1, who); o += w; p += 6; }
         else if (more) { size_t k = wcslen(more); wcscpy_s(o, room - (o - out), more); o += k; p += used; }
         else if (gCeMore && *p == L'\n' && (p == text || p[-1] != L'\r')) { *o++ = L'\r'; *o++ = *p++; }
