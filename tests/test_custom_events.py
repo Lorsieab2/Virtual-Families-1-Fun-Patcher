@@ -258,8 +258,10 @@ def test_stock_filters_empty_the_list_once_and_never_add_to_it():
 def test_the_effect_numbers_and_the_symptoms_agree_with_the_dll():
     enum = re.search(r"enum \{ CE_MONEY = 1, ([^}]*)\}", INC).group(1)
     names = ["CE_MONEY"] + [n.strip() for n in enum.split(",") if n.strip()]
-    assert [n[3:].lower() for n in names] == list(ce.EFFECT_CODES)
-    assert list(ce.EFFECT_CODES.values()) == list(range(1, len(names) + 1))
+    player = {k: v for k, v in ce.EFFECT_CODES.items() if k != "presentation"}   # after More Events' own 15..19
+    assert [n[3:].lower() for n in names] == list(player)
+    assert list(player.values()) == list(range(1, len(names) + 1))
+    assert "enum { CE_PRESENTATION = CE_WEATHER + 1 };" in INC and ce.EFFECT_CODES["presentation"] == 20
     assert "if (x.a == 2 || x.a == 6) SetSymptom(Villager(i) + 0x2AD4, x.a);" in INC
     assert set(ce.SYMPTOMS.values()) == {2, 6}
     assert "ClampStat(*Stat(i, STAT_HEALTH) + x.a, 1)" in INC          # never kills
