@@ -336,6 +336,50 @@ def test_a_failed_repair_moves_an_unreadable_answers_file_back(renamed, monkeypa
     assert _files_outside_backups(renamed) == before
 
 
+def test_a_refused_answers_file_link_is_never_replaced_by_the_rollback(renamed, tmp_path):
+    """The answers file is a symbolic link: keep() refuses to write through it, the Repair fails and puts back what
+    it changed, and the link is left a link, pointing where it did, its target byte for byte. Only a path keep()
+    changed is rolled back; a refused link never is (Codex on #324)."""
+    import vf1_log_tools as lt
+    target = aq.path(renamed, 1)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    elsewhere = tmp_path / "elsewhere.json"
+    elsewhere.write_bytes(b"[]")
+    try:
+        os.symlink(elsewhere, target)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"symbolic links cannot be made here: {exc}")
+    with pytest.raises(lt.LogToolError, match="every file was put back"):
+        lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert target.is_symlink(), "the link is still a link"
+    assert os.path.realpath(target) == os.path.realpath(elsewhere)
+    assert elsewhere.read_bytes() == b"[]"
+
+
+def test_a_refused_answers_file_is_never_rolled_back(renamed, monkeypatch):
+    """The same without symbolic links (Windows without Developer Mode): keep() refuses the answers file as a link
+    in the way, and the failed Repair's rollback never writes it (nothing is written over a path keep() refused)."""
+    import vf1_long_paths
+    import vf1_log_tools as lt
+    target = aq.path(renamed, 1)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(b"[]")
+    real_link, real_write, written = vf1_long_paths.link_in_the_way, lt._write, []
+
+    def link_in_the_way(folder, paths):
+        return target if target in list(paths) else real_link(folder, paths)
+
+    def write(path, data):
+        written.append(path)
+        return real_write(path, data)
+    monkeypatch.setattr(aq.lp, "link_in_the_way", link_in_the_way)
+    monkeypatch.setattr(lt, "_write", write)
+    with pytest.raises(lt.LogToolError, match="every file was put back"):
+        lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert target not in written
+    assert target.read_bytes() == b"[]"
+
+
 def test_aliases_are_never_duplicated_and_a_rename_chain_reaches_the_name_now(folder):
     """Ann -> Beth in one Repair, Beth -> Clara in a later one: an answer kept under Ann is read under Clara. The same
     rename kept again adds nothing, so the file cannot grow without bound; a name given back to an earlier one

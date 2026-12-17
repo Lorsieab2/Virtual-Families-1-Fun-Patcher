@@ -2221,17 +2221,29 @@ def _keep_renames(folder: Path, slot: int, family: str | None, given: set[tuple[
     before = _read(target)
     pattern = target.name + ".unreadable*"
     aside_before = set(lp.glob(target.parent, pattern)) if lp.long_path(target.parent).is_dir() else set()
+    # keep() refuses a link on the way to the file and writes nothing: a refused path is never rolled back, so the
+    # rollback never writes a regular file over the link (Codex on #324).
+    refused = lp.link_in_the_way(folder, [target]) is not None
+    existed = lp.long_path(target).exists()
     try:
         vf1_answered_questions.keep(folder, slot, family, [], {}, renamed=moved)
     finally:
-        # Undone in reverse: the file keep() wrote removed first, then the unreadable one moved back into its place.
-        aside = set(lp.glob(target.parent, pattern)) - aside_before if lp.long_path(target.parent).is_dir() else set()
-        set_aside = next((p for p in aside if _read(p) == before), None) if before is not None else None
-        if set_aside is not None:
-            done.append(Change(target, before, moved_to=set_aside))
-            done.append(Change(target, None))
-        else:
-            done.append(Change(target, before))
+        # Only what keep() changed is rolled back. Undone in reverse: the file keep() wrote removed first, then the
+        # unreadable one moved back into its place.
+        if not refused:
+            aside = (set(lp.glob(target.parent, pattern)) - aside_before if lp.long_path(target.parent).is_dir()
+                     else set())
+            set_aside = next((p for p in aside if _read(p) == before), None) if before is not None else None
+            if set_aside is not None:
+                done.append(Change(target, before, moved_to=set_aside))
+                done.append(Change(target, None))
+            else:
+                try:
+                    changed = lp.long_path(target).exists() != existed or _read(target) != before
+                except OSError:
+                    changed = True          # it cannot be read back: put back as it was all the same
+                if changed:
+                    done.append(Change(target, before))
     return [target] if _read(target) != before else []
 
 
