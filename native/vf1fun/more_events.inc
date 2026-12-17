@@ -32,7 +32,7 @@
 // technically impossible without them: TV Night's TV (its group activity is watching it), and who the event is about:
 // "single", "a same-sex spouse at home" and, for an event that names the spouse ({spouse}), "a spouse at home" (a
 // couple's event never happens to someone it is not true of; MeKeepsPersonNeeds). Content Filters, each outcome's If:,
-// the replacement chance above and the money an event's choice may take (MeCost) are unchanged.
+// the replacement chance above and the money an event's choice may take (MeCostNow) are unchanged.
 //
 // Family Event Packs (setting FamilyEventPacks; the owner, Q62 of 2026-12-14: "the packs get their own row like VV's:
 // off by default, and Owner's Defaults and Select All tick it", the Virtual Villagers patcher's Isola Grand Event
@@ -484,21 +484,6 @@ static bool MePersonFits(const MeInfo &e, int i) {
 
 static int gMeHeld;   // Pick an Event's price, about to be paid: an event or trip is offered only where the rest pays
 
-// The dollars the event's dearest choice or outcome takes (0: none; vf1_more_events.money_needed).
-static int MeCost(const MeInfo &e) {
-    int cost = 0;
-    for (int c = 0; c < e.page->choiceCount; ++c)
-        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) {
-            const CeOutcome &out = e.page->choices[c].outcomes[o];
-            for (int x = 0; x < out.effectCount; ++x) {
-                const CeEffect &f = out.effects[x];
-                int least = f.b < f.a ? f.b : f.a;
-                if (f.code == CE_MONEY && -least > cost) cost = -least;
-            }
-        }
-    return cost;
-}
-
 // The words fix the money of outcome `out` (MeInfo.kept; vf1_more_events.keeps_its_amount): its button names its price
 // ("Buy Ice Cream for Everyone ($15)") or the event's words name a small amount ("a coin under the pillow"), so Random
 // Events Scale With Money leaves it as they say (money_events.inc).
@@ -515,7 +500,8 @@ static bool MeKeepsItsAmount(const MeInfo &e, const CeOutcome &out) {
     return false;
 }
 
-// What it may take now: with Random Events Scale With Money, the dearest loss as it would be scaled (money_events.inc)
+// What it may take now: the dollars the event's dearest choice or outcome takes (0: none; unscaled, it is
+// vf1_more_events.money_needed). With Random Events Scale With Money, that loss as it would be scaled (money_events.inc)
 // from the money left once Pick an Event's price (gMeHeld) is paid, as it will be when the event plays; an amount its
 // words fix stays what they say (MeKeepsItsAmount).
 static int MeCostNow(const MeInfo &e) {
