@@ -2,7 +2,7 @@
 // screen's Upgrades window (details_upgrades.inc, priced in money: the owner, 2026-12-11; not on the Story page).
 // Included after services.inc (it sells at the Time Warp's price) and event_mail.inc (its file is kept as that one's).
 //
-// The Virtual Villagers Fun Patcher's Story / Cheat upgrade of the same name (VVFP-ref, origin/main:
+// The Virtual Villagers Fun Patcher's Story / Cheat upgrade of the same name (VVFP repository:
 // native/vvfp_story_upgrades/story_time_skip.inc; the owner, 2026-10-10: "add a cheat upgrade: Choose Time Skip Amount
 // (costs same as the normal upgrade). Choose a number of years to skip from 1-72."), asked for in Virtual Families by
 // the owner on 2026-12-07: "from vv: pick time warp, time warp etc from tech screen upgrades". Its words, titles and

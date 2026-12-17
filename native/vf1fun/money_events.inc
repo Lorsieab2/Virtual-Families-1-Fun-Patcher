@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------- Random Events Scale With Money (EventsScaleWithMoney)
 // The owner's decision Q55 ("Scale by money only", 2026-12-15): the Virtual Villagers Fun Patcher's "Island Events
-// Scale With Stored Food and Tech Points" (VVFP-ref origin/main native/vvfp_island_events_scale/
+// Scale With Stored Food and Tech Points" (VVFP repository native/vvfp_island_events_scale/
 // vvfp_island_events_scale.c, its STORED rule), with the family's MONEY as the stored amount. A Virtual Families
 // household never passes VV's 25 villagers, so the population rule is not used.
 //
@@ -28,7 +28,7 @@
 // career training, the $5 trainer, the $25 popcorn): the text cannot show another amount. The career pay #7, #8 and
 // #65 bring through AdvanceCareer (0x48F657) is a salary (the Salary slider's). #4's award is $0.
 // More Events (more_events.inc) are the patcher's own events, as VV's More Island Events are scaled by the same rule
-// (VVFP-ref adv_vv1.inc / adv_vv345.inc t_scaled): CeLinesFor scales each money effect while one plays (gCeMore), so
+// (VVFP's adv_vv1.inc / adv_vv345.inc t_scaled): CeLinesFor scales each money effect while one plays (gCeMore), so
 // its effect line, the Family History log's line and the money made agree. An amount the words fix stays what they
 // say, as the game's own: The Family Trip's price (MxTrip), a choice whose button names its price (more_events.inc
 // MeKeepsItsAmount: The Ice Cream Truck's "($15)", Fix-It Afternoon's "Call Somebody ($20)", The Lost Tooth's "Leave

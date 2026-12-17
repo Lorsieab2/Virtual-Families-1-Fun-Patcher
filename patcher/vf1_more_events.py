@@ -207,7 +207,7 @@ MORE_CODES = {"collectible": 15, "tray_item": 16, "remove_sock": 17, "group": 18
               # after Presentation's 20 (custom_events.inc CE_HAIR): a new hairstyle for the person, More Events only
               "hair": 21}
 # Hair: random (A Bold New Hair Color; the owner: "hairstyles can change. same as vv"): the Virtual Villagers patcher's
-# appearance effect with "head": "random" (VVFP-ref origin/main docs/event-collection/cie-v6-binary.md section 22):
+# appearance effect with "head": "random" (that patcher's docs/event-collection/cie-v6-binary.md section 22):
 # the person's head row becomes any row of the game's own sheet but the current one (0-49 for each sex, every row
 # fitting every age), drawn with vf1fun.dll's own random numbers. Virtual Families has no separate hair color: the
 # head row is the face and hairstyle, as Change Appearance writes it. If: hair available leaves the outcome out when
