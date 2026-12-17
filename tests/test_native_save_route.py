@@ -164,7 +164,13 @@ def test_an_earlier_familys_file_is_set_aside_in_the_older_layout():
     """An earlier family's ".earlier-<k>.dat" never moves (docs/per-save-folders.md section 3): set aside beside the
     older layout's place, its folders made when the file was in the save's own folder."""
     slots = body("vf1slots/vf1slots.cpp", "AfterSave")
-    assert 'MoveAside(path, "earlier", gRoute.older)' in slots and "vf1_route_make_older_folders(&gRoute)" in slots
+    assert 'MoveAside(other, "earlier", gRoute.older)' in slots and "vf1_route_make_older_folders(&gRoute)" in slots
+    # both layouts' files (rule 5) are set aside, routed again after each (Codex, PR #319); written where first routed
+    assert "for (int k = 0; k < 2 && there && !ours; ++k)" in slots
+    assert "if (!Paths(state, slot, data, folder, other))" in slots and "gRoute = first;" in slots
+    # vf1kids, vf1revive, vf1skin: the other layout's copy their rotation never reached is set aside too
+    for dll in ("vf1kids/vf1kids.cpp", "vf1revive/vf1revive.cpp", "vf1skin/vf1skin.cpp"):
+        assert "&& SetAsideUnreached(state, slot, path);" in body(dll, "GameStateSave"), dll
     # vf1last's Last Names file goes to the router's older place; the Number Names file (main's vf1numbers, one place
     # only: the save's own folder, never routed) stays beside itself.
     last = body("vf1last/vf1last.cpp", "NewFamily")

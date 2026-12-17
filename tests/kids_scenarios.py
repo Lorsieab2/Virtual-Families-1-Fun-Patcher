@@ -1088,10 +1088,36 @@ def scenario_a_backup_routed_to_the_older_place_gets_its_folder(w: KidsWorld):
     assert not w.fs.exists(own_sidecar_path(w, 21))
 
 
+def scenario_a_new_family_sets_aside_the_other_folders_sidecar(w: KidsWorld):
+    """Codex (PR #319): both layouts hold the sidecar (an older patch wrote after the move) when a new family is
+    saved. The game's rotation takes the one routed to with its save; the other layout's copy is set aside too (never
+    deleted), so the next load never routes to it and gives the earlier family's children to the new one."""
+    w.start_family()
+    w.have_children(8)
+    w.save_content[1] = b"FIRST"
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1
+    first = w.fs.read(w.sidecar_path(1))                                       # the older layout
+    moved(w)
+    w.fs.write(own_sidecar_path(w, 1), first)                                  # the save's own place too
+    w.reset_tree()
+    w.start_family()
+    w.have_children(6)                                                         # a new family, nobody beyond six
+    w.save_content[1] = b"NEW"
+    assert w.save(1) == 1
+    assert w.fs.read(own_sidecar_path(w, 21)) == first                         # went with its save
+    assert not w.fs.exists(w.sidecar_path(1))
+    assert w.fs.read(w.sidecar_path(1)[:-4] + ".unreadable-1.dat") == first    # moved aside, never deleted
+    w.reset_tree()
+    w.start_family()
+    w.have_children(6)
+    assert w.load(1) == 1 and w.extras() == []
+
+
 ROUTED = [scenario_sidecar_in_the_saves_own_folder, scenario_no_saves_own_kind_folder_keeps_the_older_place,
           scenario_both_places_the_one_written_last_is_used, scenario_a_link_on_the_way_keeps_the_older_place,
           scenario_a_helper_file_that_is_a_link_is_never_written_through,
-          scenario_a_backup_routed_to_the_older_place_gets_its_folder]
+          scenario_a_backup_routed_to_the_older_place_gets_its_folder,
+          scenario_a_new_family_sets_aside_the_other_folders_sidecar]
 
 ALL = [
     scenario_six_stock_then_extras, scenario_free_slots_cap, scenario_deaths_count_toward_28,

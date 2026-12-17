@@ -37,6 +37,10 @@ and vf1skin (`SidecarPath`), vf1fun's `outfits.inc` (`OutfitPaths`), `event_mail
 `time_skip.inc` (`TimeSkipPaths`), vf1slots (`Paths`), vf1last (`LastNamesPath`) and vf1text's `names.inc`
 (`NamesPath`). Each caller puts its helper files (`.tmp`, `.unreadable-<k>.dat`) beside the answer; an earlier family's
 `.earlier-<k>.dat` (vf1slots, vf1last) is set aside in the older layout's folder whatever the answer (section 3).
+When both layouts hold the file, a DLL that sets an earlier family's file aside sets aside each copy, routed again
+after each (vf1slots at a save with nothing beyond the eight places, vf1last at a new family), and vf1kids, vf1revive
+and vf1skin set aside, as a foreign one (`.unreadable-<k>.dat`), the other layout's copy their rotation never reached:
+left there, the next load would route to it (PR #319).
 Each writer asks the router for its temporary file too (`vf1_route_temp`, the native twin of the helper check,
 `_link_at`, section 5 rule 1; `vf1_route_helper` gives the same answer from a whole route): beside its file, except
 when the temporary file's own place in the save's own folder is itself a link: then it is written in the older place

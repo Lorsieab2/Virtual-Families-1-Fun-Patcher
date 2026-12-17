@@ -888,6 +888,27 @@ static bool RotateSidecars(int slot, const char *path, const char *save, const c
     return true;
 }
 
+// Both layouts can hold the slot's sidecar (save_route.h rule 5), and RotateSidecars reaches only the one routed to
+// (`path`). Once it is done, a copy still routed to is the other layout's: written before it, never this save's. It is
+// set aside as a foreign one is (never deleted), routed again after each, so no load routes to it later and takes an
+// earlier family's children as a new family's (Codex, PR #319; vf1last's NewFamily does the same). The write still
+// goes to `path`, the router's answer before the rotation. False when one could not be moved (none may be written).
+static bool SetAsideUnreached(void *state, int slot, const char *path) {
+    char other[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap];
+    unsigned n = Length(path);
+    for (int k = 0; k < 2; ++k) {
+        if (!SidecarPath(state, slot, other, sizeof(other), save, folder)) return false;
+        unsigned i = 0;
+        while (i <= n && other[i] == path[i]) ++i;
+        DWORD attributes = 0;
+        if (i > n || vf1_route_probe(other, &attributes, 0) == VF1_ROUTE_ABSENT) return true;   // the same place, or none
+        if (MoveAside(other)) continue;
+        Log("slot %u: a sidecar in the other folder could not be moved aside; it is left as it is", (unsigned)slot);
+        return false;
+    }
+    return true;
+}
+
 static bool __fastcall GameStateSave(void *state, void *, int slot) {
     if (slot <= 0) return OrigSave(state, slot);
     Sweep();
@@ -895,7 +916,8 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
     char backup[kSidecarPathCap], backupSave[MAX_PATH], backupFolder[kSidecarPathCap];
     bool named = SidecarPath(state, slot, path, sizeof(path), save, folder, link)
         && SidecarPath(state, slot + (int)KIDS_SAVE_BACKUP_OFFSET, backup, sizeof(backup), backupSave, backupFolder);
-    bool writable = named && RotateSidecars(slot, path, save, backup, backupSave, backupFolder);
+    bool writable = named && RotateSidecars(slot, path, save, backup, backupSave, backupFolder)
+        && SetAsideUnreached(state, slot, path);
     unsigned char *v = Next.swapped >= 0 ? Villager(Next.swapped) : 0;
     if (v) {
         Copy(AdultImage, v, KIDS_VILLAGER_STRIDE);

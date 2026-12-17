@@ -589,6 +589,25 @@ def test_after_the_move_the_file_is_kept_in_the_saves_own_folder(built):
     assert w.load() == 1 and w.status()["lastLoad"] == 1 and {s: w.tone(s) for s in range(4)} == tones
 
 
+def test_the_other_folders_file_is_set_aside_at_a_save(built):
+    """Codex (PR #319): both layouts hold the slot's file (an older patch wrote after the move). The game's rotation
+    takes the one routed to with its save; the other layout's copy is set aside too (never deleted), so no later load
+    routes to it and gives an earlier family's tones to a new family."""
+    from skin_scenarios import SKIN_DIR
+    w = family(built)
+    assert w.load() == 1
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    first = w.fs.read(f"{SKIN_DIR}\\Virtual Families1.ldw.dat")                # the older layout
+    folder = w.own_folder("Skin Tones", 1)
+    own = f"{folder}\\Virtual Families1.ldw.dat"
+    w.fs.write(own, first)                                                      # the save's own place too, written last
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.fs.read(f"{SKIN_DIR}\\Virtual Families1.ldw.dat") is None
+    assert w.fs.read(f"{SKIN_DIR}\\Virtual Families1.ldw.unreadable-1.dat") == first, "moved aside, never deleted"
+    mine = w.fs.read(own)
+    assert st.read(mine) is not None and gen.sidecar_key(mine) == (gen.fnv1a64(w.save_bytes()), len(w.save_bytes()))
+
+
 def test_a_link_at_the_saves_own_kind_folder_keeps_the_older_place(built):
     from skin_scenarios import SKIN_DIR
     w = family(built)
