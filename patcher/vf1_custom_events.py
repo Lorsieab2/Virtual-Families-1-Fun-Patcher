@@ -418,7 +418,7 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
                 low = value.strip()
                 if raw[:1] in " \t":
                     ev.problems.append(f"{where}: Version: write it at the start of its line")
-                elif not low.isdigit() or int(low) < 1:
+                elif not (low.isascii() and low.isdigit()) or int(low) < 1:   # only 0-9: "²".isdigit() too
                     ev.problems.append(f"{where}: Version: write 1 or {EVENT_VERSION}")
                 elif int(low) > EVENT_VERSION:
                     ev.problems.append(f"{where}: {NEWER_VERSION}")

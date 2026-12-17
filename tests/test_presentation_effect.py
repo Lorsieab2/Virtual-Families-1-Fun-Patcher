@@ -376,6 +376,16 @@ def test_a_newer_version_is_refused_with_the_plain_message(more):
         ["line 2: Version: write it at the start of its line"]
 
 
+@pytest.mark.parametrize("more", [None, me.MoreSyntax], ids=["player file", "More Events"])
+@pytest.mark.parametrize("version", ["²", "①", "٢", "２"], ids=["superscript", "circled", "arabic-indic", "fullwidth"])
+def test_a_version_in_other_digits_is_a_problem_and_the_next_event_is_still_read(more, version):
+    # "²".isdigit() is True but int("²") raises (Codex on #313): only 0-9 are a version, and the next event is read
+    events = ce.parse(f"Event: X\nVersion: {version}\nText: y\nEvent: Z\nVersion: 2\nText: w\n", "t.txt", more=more)
+    assert [e.title for e in events] == ["X", "Z"]
+    assert events[0].problems == ["line 2: Version: write 1 or 2"]
+    assert events[1].ok and events[1].version == 2
+
+
 def test_a_player_event_with_the_new_lines_says_version_2():
     why = ("line 1: an event with Presentation: or If: starts with Version: 2 (older patchers then leave it out "
            "instead of misreading it)")

@@ -48,15 +48,26 @@ def test_every_caller_skips_slots_that_are_not_present():
 
 
 def test_written_event_kept_out_is_listed_marked_and_not_played():
+    # only a written event, kept out by F08 (its sickness) or by F27 (a gender presentation), each named on its own
     kept = _body(CUSTOM, "static bool CeKeptOut(const CeEvent &ev)")
-    assert "ev.written && (gContentFilters & kCeSickFilter) && CeEventSickens(ev)" in kept
+    assert "return CeKeptOutBy(ev) != 0;" in kept
+    by = _body(CUSTOM, "static unsigned CeKeptOutBy(const CeEvent &ev)")
+    assert by.splitlines()[1].strip() == "if (!ev.written) return 0;"
+    assert "if ((gContentFilters & kCeSickFilter) && CeEventSickens(ev)) kept |= kCeSickFilter;" in by
+    assert "if ((gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_PRESENTATION)) kept |= kCeLastingFilter;" in by
     fill = _body(CUSTOM, "static void CeFillList(HWND dlg, int select)")
     assert "CeKeptOut(gCustomEvents[i])" in fill
     assert 'TR(L"kept out by your Content Filters")' in fill   # VF2's words
     assert fill.index("CeKeptOut") < fill.index("LB_ADDSTRING")  # still listed, after the mark
     # an event from the library or queued in the editor is bought in CeBuy: refused there before it waits
     buy = _body(CUSTOM, "static bool CeBuy(HWND owner, int index, int who)")
-    assert buy.index("if (CeKeptOut(ev))") < buy.index("gCustomPending = index + 1")
-    assert "return false;" in buy[buy.index("if (CeKeptOut(ev))"):buy.index("CeRiskOk")]
+    refuse = "if (const unsigned kept = CeKeptOutBy(ev)) {"
+    assert buy.index(refuse) < buy.index("gCustomPending = index + 1")
+    refused = buy[buy.index(refuse):buy.index("CeRiskOk")]
+    assert "return false;" in refused and "CeLogPurchase(PURCHASE_REFUSED" in refused
+    for f in ("(F08)", "(F27)", "(F08, F27)"):                  # the refusal names the filter that keeps it out
+        assert f in refused
     note = _body(CUSTOM, "static wchar_t *CeNotOfferedNote()")
-    assert "CeKeptOut(gCustomEvents[i])" in note                 # and named under "Not offered:" in the library
+    # and named under "Not offered:" in the library, a line for each filter that keeps it out
+    assert "const unsigned kept = CeKeptOutBy(gCustomEvents[i]);" in note
+    assert "keep out (F08)." in note and "keep out (F27)." in note
