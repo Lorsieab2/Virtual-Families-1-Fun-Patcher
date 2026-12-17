@@ -16,7 +16,10 @@ reaches it:
   calls them (whatever that call reaches now).
 
 The DLL's Win32 imports run over the harness's in-memory file system. With `long_names`, vf1text.dll's two whole-name
-functions are stood in for by patcher/vf1_names (the short form) and a dict (the whole names).
+functions are stood in for by patcher/vf1_names (the short form) and a dict (the whole names). With `numbers` (Number
+Duplicate Names Automatically: [Patches] NumberNamesAutomatically=1), vf1numbers.dll's three functions are stood in
+for by NumbersStandIn (the numbering rule in Python; the DLL itself runs in tests/test_number_names_dll.py's native
+harness), which keeps every call.
 """
 from __future__ import annotations
 
@@ -37,11 +40,67 @@ CALLS = {"conception": 0x48EBB2, "adopt_candidate": 0x4365A7, "founder": 0x4368C
          "marry": 0x438337, "visitor_1": 0x418812, "visitor_2": 0x4188C2}
 
 
+class NumbersStandIn:
+    """vf1numbers.dll's VF1Numbers_Next / _Numeral / _Given (native/vf1numbers/number_names.h), in Python: the number
+    after the highest a living namesake or the file's `used` numbers hold. Every call is kept in `calls`."""
+
+    def __init__(self, used=None, loads=True):
+        import vf1_genealogy as gen
+        self.gen = gen
+        self.used = {k: set(v) for k, v in (used or {}).items()}   # name -> numbers the save's file keeps
+        self.loads = loads                                          # False: LoadLibraryW finds no DLL
+        self.calls = []
+
+    def _utf8(self, emu, p):
+        raw = b""
+        while True:
+            c = emu.read(p + len(raw), 1)
+            if c == b"\0":
+                break
+            raw += c
+        return raw.decode("utf-8")
+
+    def next(self, emu):
+        file_p, name_p, living_p, count = emu.arg(0), emu.arg(1), emu.arg(2), s32(emu.arg(3))
+        file = self._utf8(emu, file_p) if file_p else None
+        name = self._utf8(emu, name_p)
+        living = [self._utf8(emu, emu.r32(living_p + 4 * i)) for i in range(count)]
+        self.calls.append(("next", file, name, living))
+        gen = self.gen
+        if gen.unnumbered(name) != name:
+            return 0, 0
+        highest = 0
+        for other in living:
+            if gen.unnumbered(other) == name:
+                value = gen.roman_value(other.rsplit(" ", 1)[-1]) if other != name else 1
+                highest = max(highest, value or 1)
+        if file is not None:
+            highest = max([highest] + list(self.used.get(name, ())))
+        return (highest + 1 if 0 < highest < 3999 else 0), 0
+
+    def numeral(self, emu):
+        n, out = s32(emu.arg(0)), emu.arg(1)
+        text = self.gen.roman(n).encode("ascii")
+        emu.write(out, text + b"\0")
+        return len(text), 0
+
+    def given(self, emu):
+        file_p, name_p, n = emu.arg(0), emu.arg(1), s32(emu.arg(2))
+        file = self._utf8(emu, file_p) if file_p else None
+        name = self._utf8(emu, name_p)
+        self.calls.append(("given", file, name, n))
+        if file is not None:
+            self.used.setdefault(name, set()).add(n)
+        return (1 if file is not None else 0), 0
+
+
 class LastNamesWorld(HistoryWorld):
     """One emulated process: the vanilla Virtual Families executable + the Last Names DLL."""
 
-    def __init__(self, exe, dll, setting=1, seed=12345, long_names=False, **kw):
+    def __init__(self, exe, dll, setting=1, seed=12345, long_names=False, numbers=None, **kw):
         self.long_names = long_names
+        self.numbers = numbers                       # a NumbersStandIn: NumberNamesAutomatically=1
+        self.loaded = []                             # every LoadLibraryW path
         self.wholes: dict[bytes, bytes] = {}         # short form -> whole name (stored bytes), the Names file
         self.random_calls = 0
         super().__init__(exe, dll, setting=setting, **kw)
@@ -54,8 +113,21 @@ class LastNamesWorld(HistoryWorld):
 
         def profile_int(emu):
             key = emu.wstr(emu.arg(1))
+            if key == "NumberNamesAutomatically" and self.numbers is not None:
+                return 1, 16
             return (self.setting if key == "LastNames" and self.setting is not None else emu.arg(2)), 16
-        self.e.imports.update({"GetPrivateProfileIntW": profile_int, "GetTickCount": lambda emu: (777, 0)})
+
+        def load_library(emu):
+            path = emu.wstr(emu.arg(0))
+            self.loaded.append(path)
+            ok = self.numbers is not None and self.numbers.loads and path.lower().endswith("\\vf1numbers.dll")
+            return (0x6E000000 if ok else 0), 4
+        self.e.imports.update({"GetPrivateProfileIntW": profile_int, "GetTickCount": lambda emu: (777, 0),
+                               "LoadLibraryW": load_library})
+        if self.numbers is not None:
+            self.e.dyn_procs["VF1Numbers_Next"] = self.numbers.next
+            self.e.dyn_procs["VF1Numbers_Numeral"] = self.numbers.numeral
+            self.e.dyn_procs["VF1Numbers_Given"] = self.numbers.given
         if self.long_names:
             self.e.modules["vf1text.dll"] = 0x6D000000
             self.e.dyn_procs["VF1Text_FullName"] = self._full_name
@@ -101,7 +173,7 @@ class LastNamesWorld(HistoryWorld):
 
     def status(self):
         st = self.e.dll_export("VF1Last_Status")
-        names = ("magic", "version", "requested", "installed", "given", "kept", "lastHow", "writes")
+        names = ("magic", "version", "requested", "installed", "given", "kept", "lastHow", "writes", "numbered")
         return {n: self.e.r32(st + 4 * i) for i, n in enumerate(names)}
 
     # ------------------------------------------------------------------ the people

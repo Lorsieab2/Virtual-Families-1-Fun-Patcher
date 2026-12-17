@@ -351,6 +351,17 @@
       ]
     },
     {
+      "ids": ["NumberNamesAutomatically"],
+      "guide": [
+        "A baby named like someone at home gets the next number: \"Chip Kenobi\" is born \"Chip Kenobi II\", as in the Virtual Villagers patcher.",
+        "A number is never given twice, even when the namesake has died or left: every number is kept in Virtual Families 1 Patcher\\Save N\\Data\\Number Names.",
+        "The one who had the name first becomes \"I\" when you run Repair Saves & Logs' Number duplicate names.",
+        "A name too long for the game, or one that already ends in a number, is left as it is. A 7th to 28th child (Up to 28 Children) is numbered too.",
+        "Each save can turn it off: untick Number family members who share a name automatically in Repair Saves & Logs.",
+        "Needs Family Members Have Last Names. On by default. Not yet tested in a running game."
+      ]
+    },
+    {
       "ids": ["SkinTones"],
       "guide": [
         "Gives everyone one of eleven skin tones in the game: Default/Base Game (the game's own skin), then S1 Porcelain to S10 Ebony, as in the Virtual Villagers patcher.",
@@ -899,9 +910,9 @@
       "title": "Repair Saves & Logs",
       "guide": [
         "Quit the game first, then pick the save folder and the family; the logs are checked. Only what can be put right safely is offered; Check Saves & Logs lists everything else.",
-        "Tick what to do, then Repair. Your saves are backed up first, as \"Backup <date> (before repair)\", so it can be undone with Restore Saves.",
+        "Tick what to do, then Repair. Your saves are backed up first (\"Backup <date> (before repair)\"); Restore Saves undoes it. Give last names (off until ticked) names anyone in the family tree with none.",
         "Repairs: end cut-off records, set damaged data files aside (never deleted), restore long names the logs prove, and put values the game cannot hold back in its range.",
-        "Restore names the Details screen cut short and number duplicate names (Soda I, Soda II...), ticked when found; Give last names (off until ticked) gives one to anyone in the family tree who has none.",
+        "Restore names the Details screen cut short; number duplicates (Soda I, Soda II...): ticked if found. If on, Number ... automatically (this save's setting) numbers babies too and keeps that row ticked.",
         "Add renamed records: someone a backup or an older copy of the save proves was renamed (same looks, voice and parents; nobody else it could be) gets a record, marked as recorded afterwards.",
         "Add death and revive records: someone the Family Tree shows dead with no Death record gets one, marked as recorded afterwards; those who died with no Revive record get one (this family only).",
         "Answer the questions... asks the read-only reconciliation's questions: any answer but \"Don't know\" is kept, logged, not asked again. \"Give the name back\" renames in the save and logs, after a backup.",
