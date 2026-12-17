@@ -720,6 +720,7 @@ def test_a_start_over_never_replaces_a_file_still_held(built):
     w.save_game(1)
     first = w.sidecar(1)
     w.fs.locked.add(w.fs.key(SIDECAR.format(n=1, rest="")))
+    seams = w.route_seams()                             # vf1slots.log: the set-aside that fails is logged
     w.new_family()
     w.load_game(1)
     w.new_family()                                      # start over while the file is still held
@@ -728,6 +729,9 @@ def test_a_start_over_never_replaces_a_file_still_held(built):
     w.save_game(1)
     assert w.status()["lastSave"] == 4
     assert w.sidecar(1, ".earlier-1") is None
+    held = f"The earlier family's file {SIDECAR.format(n=1, rest='')} could not be set aside (Windows error "
+    lines = [line for line in seams.notes if line.startswith(held)]
+    assert len(lines) == 1 and lines[0].endswith("), so it was kept where it is.\r\n")
     w.fs.locked.clear()
     assert w.sidecar(1) == first
 
