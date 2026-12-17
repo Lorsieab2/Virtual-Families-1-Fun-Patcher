@@ -2150,6 +2150,12 @@ def _given(done: list[Repair]) -> set[tuple[str, str]]:
                        for line in fix.english_lines)
 
 
+def names_given(result: RepairResult) -> set[tuple[str, str]]:
+    """(old, new) of each name a run of ``repair`` gave (the last names, the cut names restored and the names
+    numbered): Repair Saves & Logs' answers follow the family members it renamed (vf1_answered_questions.retarget)."""
+    return _given(result.done)
+
+
 def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list[str]:
     """The Family History log's "Repaired" record of one run of Repair Saves & Logs (the owner, 2026-12-06:
     "everything is important and must be logged"): each repair done ("Repair: <title>") with each of its lines one step

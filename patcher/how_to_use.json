@@ -915,8 +915,8 @@
         "Restore names the Details screen cut short; number duplicates (Soda I, Soda II...): ticked if found. If on, Number ... automatically (this save's setting) numbers babies too and keeps that row ticked.",
         "Add renamed records: someone a backup or an older copy of the save proves was renamed (same looks, voice and parents; nobody else it could be) gets a record, marked as recorded afterwards.",
         "Add death and revive records: someone the Family Tree shows dead with no Death record gets one, marked as recorded afterwards; those who died with no Revive record get one (this family only).",
-        "Answer the questions... asks the read-only reconciliation's questions: any answer but \"Don't know\" is kept and not asked again. Answers change nothing in the save or the logs.",
-        "Every kind is listed; one with nothing to do is grayed out; Show the list... shows a long list. Answered questions... changes or clears an answer. Backups... and Game speed... open those windows."
+        "Answer the questions... asks the read-only reconciliation's questions: any answer but \"Don't know\" is kept, logged, not asked again. \"Give the name back\" renames in the save and logs, after a backup.",
+        "Every kind is listed (grayed out: nothing to do); Show the list... shows a long list. Answered questions... changes or clears an answer. Backups... and Game speed... open those windows."
       ]
     },
     "check_logs_automatically": {
