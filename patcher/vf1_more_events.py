@@ -128,7 +128,7 @@ NEEDS = {
 # then never skips it, so {spouse} always has someone to name).
 SPOUSE_NEEDS = ("a spouse at home", "a same-sex spouse at home")
 # An event whose choice or outcome takes money is offered only when the family can pay the dearest of them, as a
-# trip is (money_needed; the native MeCost). Every Random Event Can Happen never skips the price.
+# trip is (money_needed; the native MeCostNow). Every Random Event Can Happen never skips the price.
 WEATHER_NEEDS = {4, 5, 6}
 CONDITIONS = {             # an outcome's If:, checked when the outcome is drawn (an outcome whose If: fails is left out)
     "at most 5 weeds": 1,
@@ -2737,7 +2737,7 @@ def needs_for(ev: ce.CustomEvent, game: str = GAME) -> tuple[str, ...]:
 
 
 def money_needed(ev: ce.CustomEvent) -> int:
-    """The dollars the event's dearest choice or outcome takes (0: none): the family must have them (MeCost)."""
+    """The dollars the event's dearest choice or outcome takes (0: none): the family must have them (MeCostNow)."""
     costs = [-min(x.a, x.b if x.b else x.a) for page in ev.pages for c in page.choices for o in c.outcomes
              for x in o.effects if x.kind == "money" and min(x.a, x.b if x.b else x.a) < 0]
     return max(costs, default=0)

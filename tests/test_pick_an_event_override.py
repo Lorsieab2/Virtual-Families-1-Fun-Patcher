@@ -232,8 +232,8 @@ extern "C" __declspec(dllexport) int __cdecl T_MeFind(int which) {
     for (int k = 0; k < ME_COUNT; ++k) {
         const MeInfo &e = gMoreEvents[k];
         const unsigned place = (1u << ME_NEED_TV) | (1u << ME_NEED_NIGHT) | (1u << ME_NEED_TWO);
-        if (which == 0 && (e.needs & (1u << ME_NEED_TV)) && !MeCost(e) && MeListed(k)) return k;
-        if (which == 1 && e.ageLow >= 18 * 20 && !(e.needs & place) && !MeCost(e) && MeListed(k)) return k;
+        if (which == 0 && (e.needs & (1u << ME_NEED_TV)) && !MeCostNow(e) && MeListed(k)) return k;
+        if (which == 1 && e.ageLow >= 18 * 20 && !(e.needs & place) && !MeCostNow(e) && MeListed(k)) return k;
     }
     return -1;
 }
@@ -244,7 +244,7 @@ extern "C" __declspec(dllexport) int __cdecl T_MeListed(int k) { return MeListed
 extern "C" __declspec(dllexport) int __cdecl T_MePackFind() {   // a pack event for a teen or an adult that needs nothing
     for (int k = 0; k < ME_COUNT; ++k) {
         const MeInfo &e = gMoreEvents[k];
-        if (e.pack && !e.needs && !MeCost(e) && e.ageLow >= 14 * 20 && e.ageHigh < 0) return k;
+        if (e.pack && !e.needs && !MeCostNow(e) && e.ageLow >= 14 * 20 && e.ageHigh < 0) return k;
     }
     return -1;
 }

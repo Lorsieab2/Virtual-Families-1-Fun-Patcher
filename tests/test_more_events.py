@@ -833,8 +833,9 @@ def test_an_event_that_takes_money_needs_the_family_to_have_it():
     costs = {eid: me.money_needed(ev) for eid, ev in by_id.items() if me.money_needed(ev)}
     assert costs == {"P01": 15, "P20": 20, "P27": 1, "P33": 40, "P36": 10}
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
-    cost = _body(src, "static int MeCost(")
-    assert "f.code == CE_MONEY && -least > cost" in cost
+    assert "static int MeCost(" not in src     # the unscaled twin is gone: MeCostNow is the one price check
+    cost = _body(src, "static int MeCostNow(")
+    assert "if (f.code != CE_MONEY || least >= 0) continue;" in cost and "if (take > cost) cost = take;" in cost
     needs = _body(src, "static bool MeNeedsHold(")
     assert needs.index("(float)cost > CurrentMoney() - (float)gMeHeld") < needs.index("if (MeRelaxed())")
     picked = _body(src, "static void MePlayPicked(")
