@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 import vf1_text
 
 MAGIC = b"ldwg"
@@ -438,7 +439,6 @@ SAVE_PREFIX = "Virtual Families"   # theGameState::GetGameTitle 0x423740 (consta
 _LDW = re.compile(r"^Virtual Families(\d+)\.ldw$", re.IGNORECASE)
 _CHILDREN = re.compile(r"^Virtual Families(\d+)\.ldw(?:\.unreadable-\d+)?\.dat$", re.IGNORECASE)
 _SLOT_INI = re.compile(r"^Slot (\d)\.ini$", re.IGNORECASE)
-PATCHER_DATA = "Virtual Families 1 Patcher Data"
 
 
 def slot_of_save_number(n: int) -> tuple[int, str] | None:
@@ -452,12 +452,22 @@ def slot_of_save_number(n: int) -> tuple[int, str] | None:
     return None
 
 
+# What file_owner calls each kind's files (vf1_save_layout.KINDS): the plain words and whether ".unreadable-<k>"
+# and ".earlier-<k>" names are that kind's.
+_KIND_WORDS = {
+    "Children": "children sidecar", "Revive": "revive sidecar", "Skin Tones": "skin tones file",
+    "Outfits": "outfits sidecar", "Item Slots": "item slots file", "Event Mail": "event mail file",
+    "Time Skip": "time skip file",
+}
+
+
 def file_owner(relative) -> tuple[int, str] | None:
     """(slot, role) of a file in the save folder (relative path), slot 0 = shared by every slot;
-    None for a file the game and the patcher never write."""
+    None for a file the game and the patcher never write. A patcher data file is its slot's in either place
+    (vf1_save_layout): the older layout's folder or the slot's own "Save <S>\\Data" (only its own slot's there)."""
     rel = Path(relative)
     name = rel.name
-    parts = [p.casefold() for p in rel.parts[:-1]]
+    parts = rel.parts[:-1]
     if not parts:
         m = _LDW.match(name)
         if m:
@@ -465,81 +475,34 @@ def file_owner(relative) -> tuple[int, str] | None:
         if name.casefold() == "ldwlog.txt":
             return 0, "engine log"
         return None
-    if parts == [PATCHER_DATA.casefold()]:
+    if len(parts) == 1 and layout.is_older_layout(rel):
         m = _SLOT_INI.match(name)
         if m and 1 <= int(m.group(1)) <= 5:
             return int(m.group(1)), "patcher slot settings"
         return None
-    if parts == [PATCHER_DATA.casefold(), "children"]:
-        m = _CHILDREN.match(name)
-        if m:
-            owner = slot_of_save_number(int(m.group(1)))
-            if owner and owner[0] >= 1:
-                kind = "unreadable children sidecar" if ".unreadable-" in name.lower() else "children sidecar"
-                return owner[0], f"{kind} ({owner[1]})"
+    kind = layout.data_kind(rel)
+    if kind is None:
         return None
-    if parts == [PATCHER_DATA.casefold(), "revive"]:     # vf1revive: the snapshots of the family's dead
-        m = _CHILDREN.match(name)
-        if m:
-            owner = slot_of_save_number(int(m.group(1)))
-            if owner and owner[0] >= 1:
-                kind = "unreadable revive sidecar" if ".unreadable-" in name.lower() else "revive sidecar"
-                return owner[0], f"{kind} ({owner[1]})"
-        return None
-    if parts == [PATCHER_DATA.casefold(), "skin tones"]:  # vf1skin: each family member's skin tone
-        m = _CHILDREN.match(name)
-        if m:
-            owner = slot_of_save_number(int(m.group(1)))
-            if owner and owner[0] >= 1:
-                kind = "unreadable skin tones file" if ".unreadable-" in name.lower() else "skin tones file"
-                return owner[0], f"{kind} ({owner[1]})"
-        return None
-    if parts == [PATCHER_DATA.casefold(), "names"]:      # vf1_names: the whole names of the slot's long names
+    if kind == "Names":                     # vf1_names: the whole names of the slot's long names
         m = re.match(r"^Virtual Families(\d+)\.ldw\.txt$", name, re.IGNORECASE)
-        if m:
-            owner = slot_of_save_number(int(m.group(1)))
-            if owner and owner[0] >= 1:
-                return owner[0], "names file"
-        return None
-    if parts == [PATCHER_DATA.casefold(), "last names"]:  # vf1last / vf1_last_names: the family's last-name rules
+        owner = slot_of_save_number(int(m.group(1))) if m else None
+        role = "names file"
+    elif kind == "Last Names":              # vf1last / vf1_last_names: the family's last-name rules
         m = re.match(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+)?\.dat$", name, re.IGNORECASE)
-        if m:
-            owner = slot_of_save_number(int(m.group(1)))
-            if owner and owner[0] >= 1:
-                return owner[0], "earlier family's last names file" if m.group(2) else "last names file"
+        owner = slot_of_save_number(int(m.group(1))) if m else None
+        role = "earlier family's last names file" if m and m.group(2) else "last names file"
+    else:
+        pattern = (r"^Virtual Families(\d+)\.ldw(\.(?:unreadable|earlier)-\d+)?\.dat$" if kind == "Item Slots"
+                   else _CHILDREN.pattern)  # vf1slots: Scrollable Item Slots' list beyond the tray (and earlier ones)
+        m = re.match(pattern, name, re.IGNORECASE)
+        owner = slot_of_save_number(int(m.group(1))) if m else None
+        low = name.lower()
+        words = _KIND_WORDS[kind]
+        prefix = "unreadable " if ".unreadable-" in low else "earlier " if ".earlier-" in low else ""
+        role = f"{prefix}{words} ({owner[1]})" if owner else ""
+    if not owner or owner[0] < 1:
         return None
-    if parts == [PATCHER_DATA.casefold(), "outfits"]:    # vf1fun outfits.inc (Fix Vanilla Game Bugs)
-        m = _CHILDREN.match(name)
-        if m:
-            owner = slot_of_save_number(int(m.group(1)))
-            if owner and owner[0] >= 1:
-                kind = "unreadable outfits sidecar" if ".unreadable-" in name.lower() else "outfits sidecar"
-                return owner[0], f"{kind} ({owner[1]})"
-        return None
-    if parts == [PATCHER_DATA.casefold(), "item slots"]:  # vf1slots: Scrollable Item Slots' list beyond the tray
-        m = re.match(r"^Virtual Families(\d+)\.ldw(\.(?:unreadable|earlier)-\d+)?\.dat$", name, re.IGNORECASE)
-        if m:
-            owner = slot_of_save_number(int(m.group(1)))
-            if owner and owner[0] >= 1:
-                low = name.lower()
-                kind = ("unreadable item slots file" if ".unreadable-" in low
-                        else "earlier item slots file" if ".earlier-" in low else "item slots file")
-                return owner[0], f"{kind} ({owner[1]})"
-        return None
-    if parts == [PATCHER_DATA.casefold(), "event mail"]:  # vf1fun event_mail.inc: picked e-mails on the computer
-        m = _CHILDREN.match(name)
-        if m:
-            owner = slot_of_save_number(int(m.group(1)))
-            if owner and owner[0] >= 1:
-                kind = "unreadable event mail file" if ".unreadable-" in name.lower() else "event mail file"
-                return owner[0], f"{kind} ({owner[1]})"
-        return None
-    if parts == [PATCHER_DATA.casefold(), "time skip"]:   # vf1fun time_skip.inc: the time skip under way at the save
-        m = _CHILDREN.match(name)
-        if m:
-            owner = slot_of_save_number(int(m.group(1)))
-            if owner and owner[0] >= 1:
-                kind = "unreadable time skip file" if ".unreadable-" in name.lower() else "time skip file"
-                return owner[0], f"{kind} ({owner[1]})"
-        return None
+    if not layout.is_older_layout(rel) and parts[1].casefold() != f"save {owner[0]}":
+        return None                         # in another slot's own folder: no slot's
+    return owner[0], role
     return None

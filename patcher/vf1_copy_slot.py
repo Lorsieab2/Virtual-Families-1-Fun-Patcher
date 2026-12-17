@@ -125,6 +125,7 @@ import vf1_rename_family as rename
 import vf1_text
 import vf1_save as save_format
 import vf1_save_backup as save_backup
+import vf1_save_layout as layout
 import vf1_tree_memory
 from vf1_window_text import T
 
@@ -132,7 +133,6 @@ SLOTS = rename.SLOTS
 BACKUP_LABEL = save_backup.BEFORE_COPY
 OPTIONS_SLOT_USED = 0x1B1FB             # theGameState offset of slot 1's in-use flag (one byte per slot)
 LOGS_ROOT = rename.LOGS_ROOT             # "Virtual Families 1 Patcher"
-DATA = save_format.PATCHER_DATA          # "Virtual Families 1 Patcher Data"
 NOT_COPIED = ("Backups", "Family Tree")  # in Save <S>: its backups, and the tree's page and pictures
 # In Save <S>: the read-only reconciliation's report folder (vf1_reconcile: "Logs\\" + REPORT_FOLDER), written again
 # whenever a family window shows the slot. Neither copied nor moved.
@@ -312,28 +312,42 @@ def slot_files(folder: Path, slot: int, links: list[Path] | None = None) -> list
         name = f"{save_format.SAVE_PREFIX}{number}.ldw"
         if not _linked(folder, Path(name), links) and lp.long_path(folder / name).is_file():
             out.append(Path(name))
-    ini = Path(DATA) / f"Slot {slot}.ini"
+    ini = layout.older_place("", "", f"Slot {slot}.ini")       # never moves (vf1_save_layout)
     if not _linked(folder, ini, links) and lp.long_path(folder / ini).is_file():
         out.append(ini)
     for sub in DATA_FOLDERS:
-        where = folder / DATA / sub
-        if _linked(folder, Path(DATA) / sub, links):
-            continue
-        try:
-            entries = sorted(lp.iterdir(where), key=lambda p: p.name.casefold())
-        except OSError:
-            entries = []
-        for entry in entries:
-            match = data_file_pattern(sub).match(entry.name)
-            if match and int(match.group(1)) in _numbers(slot) and not _linked(where, Path(entry.name), links) \
-                    and lp.long_path(entry).is_file():
-                out.append(Path(DATA) / sub / entry.name)
+        # in both places (vf1_save_layout): the older layout's folder and the slot's own "Save <S>\Data\<kind>"
+        for place in layout.kind_folders("", sub, slot):
+            where = folder / place
+            if _linked(folder, place, links):
+                continue
+            try:
+                entries = sorted(lp.iterdir(where), key=lambda p: p.name.casefold())
+            except OSError:
+                entries = []
+            for entry in entries:
+                match = data_file_pattern(sub).match(entry.name)
+                if match and int(match.group(1)) in _numbers(slot) and not _linked(where, Path(entry.name), links) \
+                        and lp.long_path(entry).is_file():
+                    out.append(place / entry.name)
     root = slot_root(folder, slot)
     if not _linked(folder, root.relative_to(folder), links) and lp.long_path(root).is_dir():
-        # every file there but its Backups folder
+        # every file there but its Backups folder (and the data files listed above)
         for relative in save_backup.files_to_back_up(root, links):
-            out.append(root.relative_to(folder) / relative)
+            inside = root.relative_to(folder) / relative
+            if layout.data_kind(inside) is None:
+                out.append(inside)
     return out
+
+
+def _not_routed(folder: Path, relative: Path, kind: str, files: list[Path]) -> bool:
+    """Whether data file ``relative`` (of ``kind``) is also listed in the other place (``files``) and is not the one
+    the router reads (vf1_save_layout.place): a copy reads and carries only the one the game uses."""
+    same = [f for f in files if f != relative and layout.data_kind(f) == kind
+            and f.name.casefold() == relative.name.casefold()]
+    if not same:
+        return False
+    return str(layout.place(folder, kind, relative.name)).casefold() != str(folder / relative).casefold()
 
 
 def leftovers(folder: Path, slot: int, links: list[Path] | None = None) -> list[Path]:
@@ -534,10 +548,28 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
         sources[number], targets[number] = raw, copy
     newest_history: tuple[int, int] | None = None     # (file number, index in writes)
     copied_numbers: list[int] = []
-    for relative in slot_files(folder, source, plan.links):
+    files = slot_files(folder, source, plan.links)
+    for relative in files:
         parts = relative.parts
+        kind = layout.data_kind(relative)       # a data file, in the older layout's folder or Save <S>\Data
+        if kind is not None and _not_routed(folder, relative, kind, files):
+            plan.left_out.append(relative)                          # the other place's copy: never the one read
+            continue
         if len(parts) == 1:
             dest = relative.with_name(_renumber(relative.name, source, target))
+        elif kind is not None and kind.casefold() == EVENT_MAIL.casefold():
+            plan.left_out.append(relative)                          # paid-for e-mails: never doubled by a copy
+            continue
+        elif kind is not None and kind.casefold() == TIME_SKIP.casefold() \
+                and (skip := time_skip_under_way(_read(folder / relative))) is not None:
+            plan.left_out.append(relative)                          # a paid-for time skip: never doubled by a copy
+            plan.time_skips.append(LeftTimeSkip(relative, *skip))
+            continue
+        elif kind is not None:                                      # a Children / Outfits / Names ... file
+            # where the source's is: the older layout's folder, or Save <T>\Data\<kind> for one in Save <S>\Data
+            renamed = _renumber(relative.name, source, target)
+            dest = relative.with_name(renamed) if layout.is_older_layout(relative) \
+                else layout.kind_folders("", kind, target)[1] / renamed
         elif parts[0].casefold() == LOGS_ROOT.casefold():
             inner = Path(*parts[2:])
             if inner.parts and inner.parts[0].casefold() in (p.casefold() for p in NOT_COPIED) and len(inner.parts) > 1:
@@ -548,17 +580,9 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
                 continue
             renamed = Path(*[_slot_name(p, source, target) for p in inner.parts])
             dest = Path(LOGS_ROOT) / f"Save {target}" / renamed
-        elif len(parts) == 3 and parts[0].casefold() == DATA.casefold() and parts[1].casefold() == EVENT_MAIL.casefold():
-            plan.left_out.append(relative)                          # paid-for e-mails: never doubled by a copy
-            continue
-        elif len(parts) == 3 and parts[0].casefold() == DATA.casefold() and parts[1].casefold() == TIME_SKIP.casefold() \
-                and (skip := time_skip_under_way(_read(folder / relative))) is not None:
-            plan.left_out.append(relative)                          # a paid-for time skip: never doubled by a copy
-            plan.time_skips.append(LeftTimeSkip(relative, *skip))
-            continue
-        elif len(parts) == 2:                                       # Virtual Families 1 Patcher Data\Slot <S>.ini
+        elif len(parts) == 2 and layout.is_older_layout(relative):  # Virtual Families 1 Patcher Data\Slot <S>.ini
             dest = relative.with_name(f"Slot {target}.ini")
-        else:                                                       # a game file, or a Children / Outfits file
+        else:                                                       # nothing else is listed
             dest = relative.with_name(_renumber(relative.name, source, target))
         raw = data if relative == Path(save.name) else _read(folder / relative)
         what = "copied"
@@ -566,11 +590,11 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
             number = int(re.search(r"(\d+)\.ldw$", relative.name).group(1))
             body = targets.get(number, raw)
             what = "renamed" if body != raw else "copied"
-        elif parts[0].casefold() == DATA.casefold() and len(parts) == 3 and parts[1].casefold() in ("children", "revive", "skin tones"):
+        elif kind in (gen.CHILDREN_KIND, gen.REVIVE_KIND, gen.SKIN_KIND):
             body, rebound = _rebind_children(raw, sources, targets)
             what = "matched to the copy" if rebound else "copied"
-        elif parts[0].casefold() == DATA.casefold() and len(parts) == 3 and parts[1] == vf1_names.FOLDER:
-            body = vf1_names.render(target_names) if int(_NAMES.match(parts[2]).group(1)) == source else raw
+        elif kind == vf1_names.FOLDER:
+            body = vf1_names.render(target_names) if int(_NAMES.match(relative.name).group(1)) == source else raw
             what = "copied, with the new name" if body != raw else "copied"
         elif relative.suffix.lower() == ".tree":
             body = _rewrite_tree(raw, relative.name, source, target, new_name)
@@ -593,9 +617,11 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
         newest.data += prefix + history_record(source, old, new_name, when, count).encode("utf-8")
         newest.what = "copied, with a Family Copied record"
 
-    names_dest = vf1_names.names_path(Path(), target)
-    if target_names and all(w.path != names_dest for w in plan.writes):     # the source had no Names file
-        plan.writes.append(Write(names_dest, vf1_names.render(target_names), None, "the whole names"))
+    names_name = vf1_names.file_name(target).casefold()
+    if target_names and not any(layout.data_kind(w.path) == vf1_names.FOLDER and w.path.name.casefold() == names_name
+                                for w in plan.writes):     # the source had no Names file: a new one, older layout
+        plan.writes.append(Write(layout.older_place("", vf1_names.FOLDER, vf1_names.file_name(target)),
+                                 vf1_names.render(target_names), None, "the whole names"))
     menu = rename._with_name(options, menu_at, rename.OPTIONS_NAME_STRIDE, stored)
     menu = menu[:used_at] + b"\x01" + menu[used_at + 1:]
     plan.options = Write(Path(options_file.name), menu, options, "slot menu")
@@ -703,6 +729,19 @@ def _undo(folder: Path, done: list[Write], made: list[Path], moved: list[tuple[P
     return problems
 
 
+def kind_markers(folder: Path, source: int, target: int) -> list[Path]:
+    """Save <target>'s "Data\\<kind>" folder for each kind whose Save <source> folder is there (vf1_save_layout: a
+    folder that exists, even empty, is where the kind's next file starts), for Copy and Move to make, so the target's
+    files start where the source's do. Never one behind a link (vf1_save_layout.link_in_the_way)."""
+    out = []
+    for kind in layout.KINDS:
+        here, there = layout.kind_folders(folder, kind, source)[1], layout.kind_folders(folder, kind, target)[1]
+        if lp.long_path(here).is_dir() and layout.link_in_the_way(here) is None \
+                and layout.link_in_the_way(there) is None:
+            out.append(there)
+    return out
+
+
 def _make_folders(path: Path, made: list[Path]) -> None:
     missing: list[Path] = []
     parent = path.parent
@@ -785,6 +824,8 @@ def copy_slot(
                               file=options.path))
         done.append(options)
         _write_atomically(folder / options.path, options.data)
+        for marker in kind_markers(folder, source, target):        # an empty Save <S>\Data\<kind> says where its
+            _make_folders(marker / "-", made)                      # file starts: Save <T>'s says the same
         # Read the copy back through the same readers the slot list uses.
         menu = lp.long_path(folder / options.path).read_bytes()
         copied = lp.long_path(rename.save_path(folder, target)).read_bytes()

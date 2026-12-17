@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+import vf1_save_layout as layout
 import vf1_long_paths as lp
 import vf1_rename_family as rf
 import vf1_save as vs
@@ -63,10 +64,10 @@ def save(tmp_path):
     (folder / "Virtual Families41.ldw").write_bytes(slot_bytes("Older", filler=0x41))   # slot 1, another name
     (folder / "Virtual Families23.ldw").write_bytes(slot_bytes("Smith", filler=0x23))   # slot 3 (not slot 1)
     (folder / "Virtual Families0.ldw").write_bytes(options_bytes(["Smith", "Jones", "Smith", "", ""]))
-    data = folder / sb.PATCHER_DATA_FOLDER / "Children"
+    data = folder / layout.DATA / "Children"
     data.mkdir(parents=True)
     (data / "Virtual Families1.ldw.dat").write_bytes(b"kids")
-    (folder / sb.PATCHER_DATA_FOLDER / "Slot 1.ini").write_text("[Slot]\nA=1\n")
+    (folder / layout.DATA / "Slot 1.ini").write_text("[Slot]\nA=1\n")
     return folder
 
 
@@ -283,7 +284,7 @@ def test_a_time_skip_under_way_is_re_matched_to_the_renamed_saves(save):
     """The renamed save's bytes change, so its Time Skip files (vf1fun time_skip.inc: bound to the save's hash and size)
     are re-matched to them, as the Children files are: the skip under way goes on at the next load."""
     from test_copy_slot import time_skip_file
-    skips = save / sb.PATCHER_DATA_FOLDER / "Time Skip"
+    skips = save / layout.DATA / "Time Skip"
     skips.mkdir(parents=True)
     one, older = (save / "Virtual Families1.ldw").read_bytes(), (save / "Virtual Families21.ldw").read_bytes()
     (skips / "Virtual Families1.ldw.dat").write_bytes(time_skip_file(one, 20, 6, True))

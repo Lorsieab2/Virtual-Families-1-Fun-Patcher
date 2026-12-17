@@ -601,7 +601,9 @@ def _rewrite_backup_save(backup: Path, path: Path, data: bytes, changed: bytes) 
     times = (found.st_atime_ns, found.st_mtime_ns)
     prefix, number = _save_name(name)
     try:
-        sidecars = genealogy.children_rekeys(backup, number, [(data, changed)], prefix, save_backup.long_places(backup))
+        # every backup is in its save folder's Backups folder: that folder's length rule chooses the copy re-matched
+        sidecars = genealogy.children_rekeys(backup, number, [(data, changed)], prefix, save_backup.long_places(backup),
+                                             backup.parent.parent)
     except OSError as exc:
         raise save_backup.BackupError(f"{name}: its Children files could not be read ({exc}); it was left as it "
                                       "is.") from exc

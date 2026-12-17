@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+import vf1_save_layout as layout
 import vf1_copy_slot as cs
 import vf1_genealogy as gen
 import vf1_last_names as ln
@@ -223,16 +224,16 @@ def test_a_file_that_is_not_a_last_names_file_is_left_alone(tmp_path):
 
 
 def test_the_file_belongs_to_its_slot_and_copy_player_slot_carries_it(tmp_path):
-    rel = Path(vs.PATCHER_DATA) / "Last Names" / "Virtual Families3.ldw.dat"
+    rel = Path(layout.DATA) / "Last Names" / "Virtual Families3.ldw.dat"
     assert vs.file_owner(rel) == (3, "last names file")
-    assert vs.file_owner(Path(vs.PATCHER_DATA) / "Last Names" / "Virtual Families23.ldw.dat") == (3, "last names file")
+    assert vs.file_owner(Path(layout.DATA) / "Last Names" / "Virtual Families23.ldw.dat") == (3, "last names file")
     ln.write(tmp_path, 3, ln.Record("mother"))
     (tmp_path / "Virtual Families3.ldw").write_bytes(b"x")
     assert rel in cs.slot_files(tmp_path, 3)
     import vf1_move_slot as ms
     assert rel in ms.slot_everything(tmp_path, 3), "Move and Delete Player Slot take it with the slot"
     assert cs._renumber(rel.name, 3, 5) == "Virtual Families5.ldw.dat"
-    earlier = Path(vs.PATCHER_DATA) / "Last Names" / "Virtual Families3.ldw.earlier-1.dat"
+    earlier = Path(layout.DATA) / "Last Names" / "Virtual Families3.ldw.earlier-1.dat"
     (tmp_path / earlier).write_bytes(b"VF1 LAST NAMES v1\n")
     assert earlier in cs.slot_files(tmp_path, 3), "an earlier family's file goes with the slot too"
     assert vs.file_owner(earlier) == (3, "earlier family's last names file")
@@ -455,7 +456,7 @@ def test_a_long_name_keeps_its_short_form_in_the_save_and_the_whole_name_in_the_
 def test_the_up_to_28_children_and_skin_tones_files_follow_and_are_re_matched(folder):
     save = (folder / "Virtual Families1.ldw").read_bytes()
     kids = gen.make_children_sidecar(save, 1, 0, 1, [gen.ExtraChild(5, 0, "alive", 21, 22, 40, "Gus")])
-    side = folder / gen.CHILDREN_FOLDER
+    side = folder / layout.older_place("", "Children")
     side.mkdir(parents=True, exist_ok=True)
     (side / "Virtual Families1.ldw.dat").write_bytes(kids)
     buf = bytearray(family_save())

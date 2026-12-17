@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 import vf1_text
 
 NAME_BOX_BYTES = vf1_text.NAME_BOX_BYTES
@@ -40,7 +41,6 @@ MARK = vf1_text.NAME_MARK
 FOLDER = "Names"
 HEADER = "VF1 Names 2"            # what is written: every record carries its CRC-32
 HEADER_V1 = "VF1 Names 1"         # still read: records without a CRC
-PATCHER_DATA = "Virtual Families 1 Patcher Data"
 
 FAMILY_ROOM = 19          # theGameState+0x1B12C: GetText(.., 0x14) keeps 19 bytes
 MEMBER_ROOM = 18          # a family member's name: GetText(.., 0x13) keeps 18 bytes
@@ -54,7 +54,12 @@ class Entry:
 
 
 def names_path(folder: Path, slot: int) -> Path:
-    return Path(folder) / PATCHER_DATA / FOLDER / f"Virtual Families{slot}.ldw.txt"
+    """The slot's Names file, where the router says it is (vf1_save_layout.place): read and written there."""
+    return layout.place(folder, FOLDER, file_name(slot))
+
+
+def file_name(slot: int) -> str:
+    return f"Virtual Families{slot}.ldw.txt"
 
 
 def name_problem(full: str) -> str | None:
@@ -176,6 +181,7 @@ def write(path: Path, entries: list[Entry]) -> None:
             lp.long_path(tmp).unlink()
     if lp.long_path(path).read_bytes() != data:
         raise OSError(f"{path} did not read back as written")
+    layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
 
 
 def short_form(full: str, room: int, taken: dict[str, str]) -> str:

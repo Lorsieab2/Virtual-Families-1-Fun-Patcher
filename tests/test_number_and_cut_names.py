@@ -15,6 +15,7 @@ from datetime import datetime
 
 import pytest
 
+import vf1_save_layout as layout
 import vf1_close_check as cc
 import vf1_cut_names as cn
 import vf1_genealogy as gen
@@ -93,7 +94,7 @@ def make_folder(tmp_path, save: bytes, history: str, older: bytes | None = None)
     hist = where / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Family History"
     hist.mkdir(parents=True)
     (hist / "Family History 1.txt").write_bytes(("Family: Hopkins (Save 1)\r\n" + history).encode("utf-8"))
-    kids = where / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat"
+    kids = where / layout.older_place("", "Children") / "Virtual Families1.ldw.dat"
     kids.parent.mkdir(parents=True)
     kids.write_bytes(gen.make_children_sidecar(save, 2, 0, 0, []))
     return where
@@ -168,7 +169,7 @@ def test_repair_restores_the_whole_name_everywhere_backed_up_and_logged(cut_fold
     assert save.villagers[0].name == FULL and save.villagers[2].parent1_name == FULL
     assert save.family_records[0].children[0].name == FULL and save.family_records[1].parent1.name == FULL
     after = (cut_folder / "Virtual Families1.ldw").read_bytes()
-    kids = (cut_folder / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat").read_bytes()
+    kids = (cut_folder / layout.older_place("", "Children") / "Virtual Families1.ldw.dat").read_bytes()
     assert gen.sidecar_key(kids) == (gen.fnv1a64(after), len(after)), "the Children file re-matched to the save"
     text = log_text(cut_folder)
     assert f"  Family member: {FULL}\r\n" in text and f"  Current spouse of {FULL}: Fay\r\n" in text
@@ -286,7 +287,7 @@ def test_repair_numbers_them_in_the_save_the_logs_and_every_file(twins):
     assert [c.name for c in save.family_records[0].children[:2]] == ["Cid I", "Cid II"]
     assert vs.read_save(twins / "Virtual Families21.ldw").villagers[4].name == "Cid II", "the older copy too"
     after = (twins / "Virtual Families1.ldw").read_bytes()
-    kids = (twins / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat").read_bytes()
+    kids = (twins / layout.older_place("", "Children") / "Virtual Families1.ldw.dat").read_bytes()
     assert gen.sidecar_key(kids) == (gen.fnv1a64(after), len(after))
     text = log_text(twins)
     assert "  Child: Cid I\r\n" in text and "  Child: Cid II\r\n" in text and "  Family member: Cid I\r\n" in text
