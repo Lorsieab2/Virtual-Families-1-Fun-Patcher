@@ -304,9 +304,14 @@ def test_a_backup_routed_to_the_older_place_gets_its_folder(built):
     w.route_seams().link(own_copy)
     older = f"{rb_save_dir()}\\Virtual Families 1 Patcher Data\\Revive"
     assert w.fs.key(older) not in w.fs.dirs
+    from route_seams import watch_moves
+    moves = watch_moves(w.e, w.fs)
     assert w.save_game() == 1 and w.status()["lastSave"] == 1
-    copy = w.sidecar(w.slot + 20)                                                # the older place
-    assert copy is not None and copy == first
+    # the game's rotation: the save's own sidecar went with its save to the older copy's place (Save(slot + 20)
+    # writes that copy's own sidecar again afterwards)
+    assert (w.fs.key(own), w.fs.key(f"{older}\\Virtual Families{w.slot + 20}.ldw.dat"), 1) in moves
+    copy = rb.read_sidecar(w.sidecar(w.slot + 20))                               # the older place
+    assert copy is not None and copy.save_hash == gen.fnv1a64(w.save_bytes(w.slot + 20))
     side = rb.read_sidecar(w.fs.read(own))
     assert side is not None and side.save_hash == gen.fnv1a64(w.save_bytes())
 

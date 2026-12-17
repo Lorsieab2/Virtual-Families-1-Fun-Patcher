@@ -620,8 +620,13 @@ def test_a_backup_routed_to_the_older_place_gets_its_folder(built):
     assert first is not None and w.fs.read(own_copy) is not None
     w.route_seams().link(own_copy)
     assert w.fs.key(SKIN_DIR) not in w.fs.dirs
+    from route_seams import watch_moves
+    moves = watch_moves(w.e, w.fs)
     assert w.save_game() == 1 and w.status()["lastSave"] == 1
-    assert w.fs.read(f"{SKIN_DIR}\\Virtual Families21.ldw.dat") == first          # the older place
+    # the game's rotation: the save's own file went with its save to the older copy's place (Save(21) writes that
+    # copy's own file again afterwards)
+    assert (w.fs.key(own), w.fs.key(f"{SKIN_DIR}\\Virtual Families21.ldw.dat"), 1) in moves
+    assert st.read(w.fs.read(f"{SKIN_DIR}\\Virtual Families21.ldw.dat")) is not None   # the older place
     mine = w.fs.read(own)
     assert st.read(mine) is not None and gen.sidecar_key(mine) == (gen.fnv1a64(w.save_bytes()), len(w.save_bytes()))
 
