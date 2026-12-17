@@ -81,7 +81,7 @@ def test_every_effect_only_outcome_gets_its_lines():
     line = CUSTOM.split("static void CeEffectLine(", 1)[1].split("\n}\n", 1)[0]
     for name in ("CE_MONEY", "CE_FOOD", "CE_FOOD_SET", "CE_HAPPINESS", "CE_HEALTH", "CE_ENERGY", "CE_FED", "CE_SICK",
                  "CE_CURE", "CE_PROMOTE", "CE_HOUSE_MESS", "CE_WEEDS", "CE_CLEAN_HOUSE", "CE_CLEAN_YARD",
-                 "CE_COLLECTIBLE", "CE_TRAY_ITEM", "CE_REMOVE_SOCK", "CE_GROUP"):
+                 "CE_COLLECTIBLE", "CE_TRAY_ITEM", "CE_REMOVE_SOCK", "CE_GROUP", "CE_PRESENTATION"):
         assert f"case {name}" in line, name
 
 
@@ -265,3 +265,52 @@ def test_a_line_longer_than_its_buffer_is_cut_never_written_past(emu):
     emu.write(fmt, ("x" * 2990 + " %d").encode("utf-16-le") + b"\0\0")
     got = emu.wstr(emu.call(emu.dll_export("T_Linef"), (fmt, 7)))
     assert got == "x" * 1023
+
+
+# ---- the gender presentation (tests/test_presentation_effect.py): vf1gender.dll's writer, or none
+REFUSED = "The change to {name}'s style could not be made."
+
+
+def _gender(e, present):
+    """vf1gender.dll in the game (a stand-in writer that records each call) or not."""
+    calls = []
+    default = e.imports["GetModuleHandleW"]
+
+    def handle(emu):
+        if emu.arg(0) and emu.wstr(emu.arg(0)).lower() == "vf1gender.dll":
+            return (0x6F000000 if present else 0), 4
+        return default(emu)
+
+    e.imports["GetModuleHandleW"] = handle
+    if present:
+        e.dyn_procs.update({
+            "VF1Gender_SetPresentation": lambda emu: (calls.append((emu.arg(0), emu.arg(1))) or 1, 0),
+            "VF1Gender_Presentation": lambda emu: (0, 0),
+            "VF1Gender_Now": lambda emu: (0, 0),
+        })
+    return calls
+
+
+def test_the_presentation_lines(emu):
+    _villager(emu, 0)
+    _gender(emu, False)
+    assert _line(emu, "presentation", 1, b=1) == "{name} now dresses in the other style."
+    assert _line(emu, "presentation", 0, b=1) == "{name} is back to their own style."
+    assert _line(emu, "presentation", 1, b=-1) == REFUSED
+    assert _line(emu, "presentation", 1, b=0) == REFUSED                     # not in the game: never made
+    assert _page(emu, [("presentation", 1, 0, 0), ("happiness", 5, 5, 0)], apply=True) == \
+        REFUSED + "\n{name} gains 5 happiness."
+
+
+def test_the_presentation_writer_is_called_once_with_the_person(emu):
+    _villager(emu, 0)
+    _villager(emu, 1)
+    calls = _gender(emu, True)
+    assert _line(emu, "presentation", 1, b=0) == "{name} now dresses in the other style."
+    assert _page(emu, [("presentation", 1, 0, 0)]) == "{name} now dresses in the other style."   # the panel's size
+    assert calls == []                                                       # nothing made without apply
+    assert _page(emu, [("presentation", 1, 0, 0), ("happiness", 5, 5, 0)], person=1, apply=True) == \
+        "{name} now dresses in the other style.\n{name} gains 5 happiness."
+    assert calls == [(1, 1)]
+    assert _page(emu, [("presentation", 0, 0, 0)], apply=True) == "{name} is back to their own style."
+    assert calls == [(1, 1), (0, 0)]

@@ -180,7 +180,16 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   pages that branch (never in a loop), with only effects the game's own Random
   Events already have (money, food, happiness, health, energy, fed, allergies
   or an upset stomach, a cure, a career promotion, house mess, weeds,
-  cleaning). The patcher checks every file at Enable/Disable Patches (the
+  cleaning), plus the Virtual Villagers patcher's gender presentation:
+  `Presentation: other` dresses the person in the other sex's style (the
+  recorded sex stays) and `Presentation: own` brings their own style back,
+  through Change Sex and Gender Presentation (without that row the change is
+  not made and the outcome says so; Content Filter F27 drops such an
+  outcome). An outcome with `If: presentation available` comes only while
+  that row is on, and another outcome of its choice comes otherwise. An event
+  with either line has `Version: 2` under its `Event:` line, so an older
+  patcher leaves it out instead of reading it wrongly. The
+  patcher checks every file at Enable/Disable Patches (the
   row's **Settings...** window lists each event and why one is not used) and
   compiles the accepted ones into the game. The picked one pops up as soon as
   the Upgrades menu is closed, for $2,000 (Pick an Event's price; free with
