@@ -39,7 +39,10 @@ and vf1skin (`SidecarPath`), vf1fun's `outfits.inc` (`OutfitPaths`), `event_mail
 `.earlier-<k>.dat` (vf1slots, vf1last) is set aside in the older layout's folder whatever the answer (section 3).
 An unreadable file's `.unreadable-<k>.dat` is never routed and never replaces anything (no MOVEFILE_REPLACE_EXISTING);
 a set-aside that fails is never silent: `vf1_route_aside_failed` logs the file, Windows' error (its number and words)
-and that the file was kept where it is, in the DLL's own log.
+and that the file was kept where it is, in the DLL's own log. The same goes for an earlier family's `.earlier-<k>.dat`
+(vf1last's Last Names and Number Names files, vf1slots' list): `vf1_route_earlier_aside_failed` logs "The earlier
+family's file ... could not be set aside ..." in vf1last.log or vf1slots.log. vf1stats (`.unreadable-<stamp>-<k>`) and
+the looks DLLs (`.other-<k>.dat`) have no log of their own, so their set-asides are not logged.
 When both layouts hold the file, a DLL that sets an earlier family's file aside sets aside each copy, routed again
 after each (vf1slots at a save with nothing beyond the eight places, vf1last at a new family), and vf1kids, vf1revive
 and vf1skin set aside, as a foreign one (`.unreadable-<k>.dat`), the other layout's copy their rotation never reached:

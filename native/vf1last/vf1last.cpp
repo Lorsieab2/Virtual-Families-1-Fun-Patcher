@@ -1033,28 +1033,36 @@ static int __fastcall AdoptCandidateHook(void *manager, void *, int voice, int g
 // The set-aside Last Names file never moves (docs/per-save-folders.md section 3): it goes to the older layout's folder
 // (`route`'s older place) whichever place the file was in, so no wipe of the save's own folder reaches it. The Number
 // Names file has one place, the save's own folder, so its earlier copy stays beside it (`route` null).
-static void MoveAside(const char *path, const Vf1Route *route) {
+// True when no file is left at `path` (none was there, or it moved); false leaves it exactly where it was, and
+// vf1last.log says why (save_route.h vf1_route_earlier_aside_failed: a set-aside that fails is never silent).
+static bool MoveAside(const char *path, const Vf1Route *route) {
     char aside[MAX_PATH + 160];
-    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return;
+    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return true;
     const char *base = route ? route->older : path;
     unsigned n = Len(base);
-    if (n < 4 || n + 16 >= sizeof aside) return;
-    if (route && route->own) vf1_route_make_older_folders(route);
-    for (unsigned k = 1; k < 1000; ++k) {
-        Copy(aside, base, n - 4);
-        unsigned m = n - 4;
-        static const char mid[] = ".earlier-";
-        Copy(aside + m, mid, sizeof mid - 1);
-        m += sizeof mid - 1;
-        char digits[8];
-        unsigned d = 0, v = k;
-        do { digits[d++] = (char)('0' + v % 10); v /= 10; } while (v);
-        while (d) aside[m++] = digits[--d];
-        Copy(aside + m, ".dat", 5);
-        if (GetFileAttributesA(aside) != INVALID_FILE_ATTRIBUTES) continue;
-        MoveFileExA(path, aside, 0);
-        return;
+    DWORD error = ERROR_FILENAME_EXCED_RANGE;
+    if (n >= 4 && n + 16 < sizeof aside) {
+        if (route && route->own) vf1_route_make_older_folders(route);
+        error = ERROR_ALREADY_EXISTS;                    // every name up to .earlier-999 is taken
+        for (unsigned k = 1; k < 1000; ++k) {
+            Copy(aside, base, n - 4);
+            unsigned m = n - 4;
+            static const char mid[] = ".earlier-";
+            Copy(aside + m, mid, sizeof mid - 1);
+            m += sizeof mid - 1;
+            char digits[8];
+            unsigned d = 0, v = k;
+            do { digits[d++] = (char)('0' + v % 10); v /= 10; } while (v);
+            while (d) aside[m++] = digits[--d];
+            Copy(aside + m, ".dat", 5);
+            if (GetFileAttributesA(aside) != INVALID_FILE_ATTRIBUTES) continue;
+            if (MoveFileExA(path, aside, 0)) return true;
+            error = GetLastError();
+            if (error != ERROR_ALREADY_EXISTS && error != ERROR_FILE_EXISTS) break;
+        }
     }
+    vf1_route_earlier_aside_failed(path, error);   // the file, Windows' error, and that it was kept where it is
+    return false;
 }
 
 static void NewFamily() {
@@ -1063,9 +1071,10 @@ static void NewFamily() {
     if (!slot) return;
     // Both layouts can hold a file (section 5 rule 5): each is set aside, or the next read would route to the one left
     // and carry the earlier family's rules and used names into the new one. Routed again after each, as a read is.
+    // One that cannot be moved is logged once (MoveAside) and left: the next try would only fail again.
     for (int k = 0; k < 2 && LastNamesPath(slot, path, sizeof path, data, folder)
                      && GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES; ++k)
-        MoveAside(path, &Route);
+        if (!MoveAside(path, &Route)) break;
     if (NumbersPath(slot, path, sizeof path)) MoveAside(path, nullptr);
 }
 

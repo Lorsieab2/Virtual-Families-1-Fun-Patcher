@@ -508,6 +508,30 @@ def test_a_start_over_sets_the_earlier_familys_file_aside_without_hidden_items(b
     assert w.status()["hidden"] == 0 and w.has(25) == 0
 
 
+def test_an_earlier_familys_file_that_cannot_be_set_aside_is_logged_and_kept(built):
+    """Another program holds the earlier family's file open (it can be read, not renamed): the start over's set-aside
+    fails, vf1slots.log names the file, Windows' error and its words, and says it was kept where it is (once); the file
+    is left byte for byte, nothing is made beside it, and no list is written over it."""
+    from route_seams import earlier_aside_line, held_open
+    w = world(built)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    w.save_game(1)
+    first = w.sidecar(1)
+    path = SIDECAR.format(n=1, rest="")
+    seams = w.route_seams()
+    refused = held_open(seams, path)
+    w.new_family()                                      # start over in the same slot
+    for item in range(40, 50):
+        w.add(item)
+    w.save_game(1)
+    assert w.status()["lastSave"] == 4
+    assert [to for _from, to in refused] == [SIDECAR.format(n=1, rest=".earlier-1")]
+    assert seams.notes.count(earlier_aside_line(path, 32)) == 1
+    assert w.sidecar(1) == first and w.sidecar(1, ".earlier-1") is None
+
+
 def test_after_the_move_the_list_is_kept_in_the_saves_own_folder(built):
     w = world(built)
     folder = OWN_FOLDER.format(n=1)

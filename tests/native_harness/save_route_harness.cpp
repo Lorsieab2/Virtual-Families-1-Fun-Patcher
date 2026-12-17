@@ -14,6 +14,9 @@
 //                                                        "moved", or "kept <Windows' error>" after the line of
 //                                                        vf1_route_aside_failed is appended to the log
 //   save_route_harness asideerror <file> <error>         that line for this error number, appended to the log
+//   save_route_harness earlieraside                      "aside" for an earlier family's file: the line of
+//                                                        vf1_route_earlier_aside_failed when the rename fails
+//   save_route_harness earliererror <file> <error>       that line for this error number, appended to the log
 //
 // The arguments are the ANSI strings the DLLs build (the game's own paths are ANSI). Exit code 2: the router refused.
 #include "../../native/common/save_route.h"
@@ -22,7 +25,8 @@
 #include <string.h>
 
 int main(int argc, char **argv) {
-    if (argc == 2 && strcmp(argv[1], "aside") == 0) {
+    int earlier = argc == 2 && strcmp(argv[1], "earlieraside") == 0;
+    if (argc == 2 && (earlier || strcmp(argv[1], "aside") == 0)) {
         static char line[2 * VF1_ROUTE_CAP];
         char *name;
         if (!fgets(line, sizeof line, stdin)) return 1;
@@ -34,13 +38,18 @@ int main(int argc, char **argv) {
             printf("moved\n");
         } else {
             DWORD error = GetLastError();
-            vf1_route_aside_failed(line, error);
+            if (earlier) vf1_route_earlier_aside_failed(line, error);
+            else vf1_route_aside_failed(line, error);
             printf("kept %lu\n", error);
         }
         return 0;
     }
     if (argc == 4 && strcmp(argv[1], "asideerror") == 0) {
         vf1_route_aside_failed(argv[2], (DWORD)strtoul(argv[3], 0, 10));
+        return 0;
+    }
+    if (argc == 4 && strcmp(argv[1], "earliererror") == 0) {
+        vf1_route_earlier_aside_failed(argv[2], (DWORD)strtoul(argv[3], 0, 10));
         return 0;
     }
     int helper = argc == 6 && strcmp(argv[1], "helper") == 0;

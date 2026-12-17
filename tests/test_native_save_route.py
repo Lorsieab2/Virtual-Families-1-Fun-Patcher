@@ -167,7 +167,7 @@ def test_an_earlier_familys_file_is_set_aside_in_the_older_layout():
     """An earlier family's ".earlier-<k>.dat" never moves (docs/per-save-folders.md section 3): set aside beside the
     older layout's place, its folders made when the file was in the save's own folder."""
     slots = body("vf1slots/vf1slots.cpp", "AfterSave")
-    assert 'MoveAside(other, "earlier", gRoute.older)' in slots and "vf1_route_make_older_folders(&gRoute)" in slots
+    assert 'MoveAside(other, "earlier", gRoute.older, &error)' in slots and "vf1_route_make_older_folders(&gRoute)" in slots
     # both layouts' files (rule 5) are set aside, routed again after each (Codex, PR #319); written where first routed
     assert "for (int k = 0; k < 2 && there && !ours; ++k)" in slots
     assert "if (!Paths(state, slot, data, folder, other))" in slots and "gRoute = first;" in slots
@@ -179,7 +179,7 @@ def test_an_earlier_familys_file_is_set_aside_in_the_older_layout():
     last = body("vf1last/vf1last.cpp", "NewFamily")
     # both layouts' files (rule 5) are set aside: routed again after each, as the next read would be
     assert "for (int k = 0; k < 2 && LastNamesPath(slot, path, sizeof path, data, folder)" in last
-    assert "        MoveAside(path, &Route);" in last
+    assert "        if (!MoveAside(path, &Route)) break;" in last
     assert "if (NumbersPath(slot, path, sizeof path)) MoveAside(path, nullptr);" in last
     aside = body("vf1last/vf1last.cpp", "MoveAside")
     assert "const char *base = route ? route->older : path;" in aside and "Copy(aside, base, n - 4);" in aside
@@ -215,13 +215,14 @@ SET_ASIDES = [("vf1kids/vf1kids.cpp", "MoveAside"), ("vf1revive/vf1revive.cpp", 
               ("vf1skin/vf1skin.cpp", "MoveAside"), ("vf1fun/outfits.inc", "OutfitMoveAside")]
 
 
-def silent_set_aside_failures(code: str) -> list[str]:
+def silent_set_aside_failures(code: str, logger: str = "vf1_route_aside_failed") -> list[str]:
     """Every way out of a set-aside function `code` (its body) that leaves the file where it was without logging it:
-    each `return false` must come right after vf1_route_aside_failed."""
+    each `return false` must come right after `logger` (vf1_route_aside_failed; an earlier family's file:
+    vf1_route_earlier_aside_failed)."""
     lines = [line.strip() for _n, line in code_lines(code) if line.strip()]
     return [line for i, line in enumerate(lines)
             if re.search(r"\breturn false;", line)
-            and not (i > 0 and re.fullmatch(r"vf1_route_aside_failed\(path, \w+\);", lines[i - 1]))]
+            and not (i > 0 and re.fullmatch(re.escape(logger) + r"\(path, \w+\);", lines[i - 1]))]
 
 
 @pytest.mark.parametrize("relative, function", SET_ASIDES, ids=[s[0] for s in SET_ASIDES])
@@ -245,6 +246,28 @@ def test_the_item_slots_set_aside_that_fails_is_never_silent():
     load = body("vf1slots/vf1slots.cpp", "AfterLoad")
     asked = load.index('MoveAside(path, "unreadable", 0, &error)')
     assert re.search(r"\} else \{\s*vf1_route_aside_failed\(path, error\);", load[asked:])
+
+
+def test_an_earlier_familys_set_aside_that_fails_is_never_silent():
+    """The same rule for an earlier family's file (".earlier-<k>.dat", set aside in the older layout's folder and never
+    moved again): a rename that fails is logged with vf1_route_earlier_aside_failed (the file, Windows' error and its
+    words, kept where it is), in vf1last.log (its Last Names and Number Names files) and vf1slots.log."""
+    move = body("vf1last/vf1last.cpp", "MoveAside")
+    assert re.findall(r"MoveFileExA\(([^()]*)\)", move) == ["path, aside, 0"]
+    assert ".earlier-" in move and "static bool MoveAside(" in text("vf1last/vf1last.cpp")
+    assert silent_set_aside_failures(move, "vf1_route_earlier_aside_failed") == []
+    assert move.count("vf1_route_earlier_aside_failed(path, ") == 1
+    # a quiet "return" (none left to set aside) is only the "no file" one
+    quiet = [line.strip() for _n, line in code_lines(move) if re.search(r"\breturn\b(?! false)", line)]
+    assert quiet == ["if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return true;",
+                     "if (MoveFileExA(path, aside, 0)) return true;"]
+    # the new family's loop stops at the first failure: logged once, not once for each try
+    family = body("vf1last/vf1last.cpp", "NewFamily")
+    assert "if (!MoveAside(path, &Route)) break;" in family
+    save = body("vf1slots/vf1slots.cpp", "AfterSave")
+    asked = save.index('MoveAside(other, "earlier", gRoute.older, &error)')
+    assert re.match(r"MoveAside\(other, \"earlier\", gRoute.older, &error\)\) \{\s*vf1_route_earlier_aside_failed\("
+                    r"other, error\);", save[asked:])
 
 
 def test_event_mail_and_time_skip_set_aside_only_through_outfits():
@@ -666,3 +689,24 @@ def test_the_error_words_are_windows_own(harness, tmp_path):
     other = 1224                    # not in the table: a user-mapped section
     assert logged(harness, "asideerror", str(file), str(other))[1] == aside_line(
         file, other, ctypes.FormatError(other).rstrip(". "))
+
+
+def earlier_line(path: Path, error: int) -> str:
+    return (f"The earlier family's file {path} could not be set aside (Windows error {error}: {WORDS[error]}), so it "
+            "was kept where it is.\r\n")
+
+
+def test_an_earlier_familys_file_that_cannot_be_set_aside_is_logged_and_kept(harness, tmp_path):
+    """A REAL failing rename of an earlier family's file (vf1last, vf1slots: "<name>.earlier-<k>.dat"): another program
+    holds it open, MoveFileExA fails with 32, and vf1_route_earlier_aside_failed names the file, the error and its words,
+    and says it was kept where it is; the file is still there, byte for byte, and nothing was made beside it."""
+    file = put(older(tmp_path / "save", "Last Names", 3))
+    data = b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n"
+    file.write_bytes(data)
+    earlier = file.with_name(file.name[:-len(".dat")] + ".earlier-1.dat")
+    with open(file, "rb"):
+        out, line = logged(harness, "earlieraside", stdin=f"{file}\t{earlier}\n")
+    assert out == "kept 32"
+    assert line == earlier_line(file, 32)
+    assert file.read_bytes() == data and not earlier.exists()
+    assert logged(harness, "earliererror", str(file), "206")[1] == earlier_line(file, 206)

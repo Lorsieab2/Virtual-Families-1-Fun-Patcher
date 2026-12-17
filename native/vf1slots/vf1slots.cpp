@@ -578,7 +578,9 @@ static void AfterSave(void *state, int slot) {
     Append(other, 0, path);
     for (int k = 0; k < 2 && there && !ours; ++k) {
         if (gRoute.own) vf1_route_make_older_folders(&gRoute);
-        if (!MoveAside(other, "earlier", gRoute.older)) {
+        DWORD error = 0;
+        if (!MoveAside(other, "earlier", gRoute.older, &error)) {
+            vf1_route_earlier_aside_failed(other, error);    // never silent: vf1slots.log names the file and the error
             gShut[slot] = true;
             VF1Slots_Status.lastSave = 4;
             return;

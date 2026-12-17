@@ -459,10 +459,10 @@ static __inline const char *vf1_route_error_words(DWORD error, char *out, unsign
    own log, as vf1_route_note_at's lines are:
        The unreadable file <path> could not be set aside (Windows error <number>: <Windows' words>), so it was kept
        where it is.
-   The file is then left exactly as it was. */
-static __inline void vf1_route_aside_failed(const char *path, DWORD error) {
-    static const char file[] = "The unreadable file ", could[] = " could not be set aside (Windows error ",
-                      kept[] = "), so it was kept where it is.\r\n";
+   The file is then left exactly as it was. `file` is how the line names it (vf1_route_aside_failed,
+   vf1_route_earlier_aside_failed). */
+static __inline void vf1_route_set_aside_failed(const char *file, const char *path, DWORD error) {
+    static const char could[] = " could not be set aside (Windows error ", kept[] = "), so it was kept where it is.\r\n";
     char line[VF1_ROUTE_CAP + 400], number[12], words[256];
     unsigned m = 0, k = 0;
     DWORD v = error;
@@ -476,4 +476,17 @@ static __inline void vf1_route_aside_failed(const char *path, DWORD error) {
         || !vf1_route_puts(line, &m, sizeof line, kept))
         return;
     vf1_route_log(line, m);
+}
+
+/* A save's unreadable file ("<name less .dat>.unreadable-<k>.dat") that could not be set aside. */
+static __inline void vf1_route_aside_failed(const char *path, DWORD error) {
+    vf1_route_set_aside_failed("The unreadable file ", path, error);
+}
+
+/* The same rule for an earlier family's file, set aside when a new family starts ("<name less .dat>.earlier-<k>.dat",
+   in the older layout's folder, never moved again: vf1last's Last Names and Number Names files, vf1slots' list):
+       The earlier family's file <path> could not be set aside (Windows error <number>: <Windows' words>), so it was
+       kept where it is. */
+static __inline void vf1_route_earlier_aside_failed(const char *path, DWORD error) {
+    vf1_route_set_aside_failed("The earlier family's file ", path, error);
 }

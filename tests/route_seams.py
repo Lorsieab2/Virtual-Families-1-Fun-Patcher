@@ -193,6 +193,14 @@ def aside_line(path: str, error: int) -> str:
             "so it was kept where it is.\r\n")
 
 
+def earlier_aside_line(path: str, error: int) -> str:
+    """The line a DLL logs when it could not set an earlier family's file `path` aside (".earlier-<k>.dat": vf1last,
+    vf1slots; save_route.h vf1_route_earlier_aside_failed): the file, Windows' error and its words, and that it was
+    kept where it is."""
+    return (f"The earlier family's file {path} could not be set aside (Windows error {error}: {ASIDE_WORDS[error]}), "
+            "so it was kept where it is.\r\n")
+
+
 def held_open(seams: RouteSeams, path: str) -> list[tuple[str, str]]:
     """`path` held open by another program that lets it be read but not renamed (no FILE_SHARE_DELETE): from now on
     every MoveFileExA of it fails with ERROR_SHARING_VIOLATION, as Windows answers, and nothing moves. Returns the
