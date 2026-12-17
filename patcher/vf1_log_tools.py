@@ -1532,8 +1532,12 @@ class LostQuestion:
     body: str
     babies: int
     father: tuple | None
-    ages: list                     # her age at death as each of them says it (None: not said)
+    ages: list                     # her age at death as each record that might have been hers says it (None: not said)
     why: object                    # why(tr): why the records cannot settle it
+    # Of the records that might have been hers (`ages`), the ones still asked about, each by its place there, in
+    # `records` order (None: all of them). Each Yes keeps the words the question about all of them gives it, so an
+    # answer names the same record whichever of them a "Lost before birth" record leaves asked about (Codex on #320).
+    shown: list | None = None
 
     def question(self, tr=T) -> str:
         babies = (tr("log_tools.lost_ask_one", "1 baby") if self.babies == 1
@@ -1554,7 +1558,7 @@ class LostQuestion:
             while words in out:
                 words = tr("log_tools.lost_yes_another", "{choice} (another)", choice=words)
             out.append(words)
-        return out
+        return out if self.shown is None else [out[i] for i in self.shown]
 
     def yes(self, tr=T) -> str:
         return self.yes_choices(tr)[0]
@@ -1680,8 +1684,9 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
     def died_at(rec: _Record) -> int | None:
         return _whole_years(rec.entry.get("Age at death"))
 
-    def hers(key: tuple, recs: list[_Record]) -> tuple[list[_Record], _Record | None]:
-        """The Death records that may be hers, and the one that ended her last open Conception (None: none did). As
+    def hers(key: tuple, recs: list[_Record]) -> tuple[list[_Record], _Record | None, list[_Record]]:
+        """The Death records that may be hers, the one that ended her last open Conception (None: none did), and the
+        records that might have been hers before any "Lost before birth" record said which (the question's id). As
         VV's plan_lost: every record of her name and looks, but "a namesake with her looks who was gone before this
         conception is not her" (one that died before it, or younger than she was at it; one that ended a Conception
         of its own is that namesake's); the one her "Lost before birth" record follows is hers."""
@@ -1694,18 +1699,23 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
         else:
             base = None
         done = [r for r in recs if id(r) in recorded]
-        return (done or recs), base
+        return (done or recs), base, recs
 
     def namesakes(tr):
         return tr("log_tools.lost_why_namesakes", "more than one record with her name and looks says she died")
 
-    def ask(key: tuple, recs: list[_Record], base: _Record | None, babies: int, why) -> None:
-        """Ask about ``recs`` (or carry out the answer already given)."""
+    def ask(key: tuple, recs: list[_Record], base: _Record | None, babies: int, why, every: list[_Record]) -> None:
+        """Ask about ``recs`` (or carry out the answer already given). The question's id names ``every`` record that
+        might have been hers, not only ``recs``: the Lost before birth record a Yes adds narrows ``recs`` to the one it
+        named, and the kept Yes must still be found when her Nursing line alone goes missing (Codex on VF2 #773). Each
+        Yes keeps the words the question about ``every`` record gives it ("..., age 40 (another)"), so an answer names
+        the same record asked either way (Codex on #320); a Yes naming a record no longer hers is no answer."""
         father, when = (conceived[id(base)][0], conceived[id(base)][3]) if base is not None else (None, "(unknown)")
         who = (key[0], _qid_number(key[1]), _qid_number(key[2]))
-        question = LostQuestion(f"{LOST_QID}|{who!r}|conceived {when}|died "
-                                + ", ".join(str(r.entry.when) for r in recs),
-                                recs, *key, babies, father, [died_at(r) for r in recs], why)
+        qid = f"{LOST_QID}|{who!r}|conceived {when}|died " + ", ".join(str(r.entry.when) for r in every)
+        place = {id(r): i for i, r in enumerate(every)}
+        question = LostQuestion(qid, recs, *key, babies, father, [died_at(r) for r in every], why,
+                                [place[id(r)] for r in recs])
         answer = answers.get(question.qid)
         rec = question.chosen(answer)
         if rec is not None:
@@ -1716,9 +1726,9 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             questions.append(question)
 
     for key, babies in expecting.items():
-        recs, base = hers(key, deaths.get(key, []))
+        recs, base, every = hers(key, deaths.get(key, []))
         if len(recs) > 1:
-            ask(key, recs, base, babies, namesakes)
+            ask(key, recs, base, babies, namesakes, every)
             continue
         if not recs:
             continue
@@ -1742,9 +1752,9 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
                            "Birth after it, but the save says she was not expecting when she died, so nothing is "
                            "added", name=key[0], head=key[1], body=key[2]))
             continue
-        recs, _base = hers(key, [r for r in deaths.get(key, []) if r is rec or id(r) not in conceived])
+        recs, _base, every = hers(key, [r for r in deaths.get(key, []) if r is rec or id(r) not in conceived])
         if len(recs) > 1:
-            ask(key, recs, rec, babies, namesakes)
+            ask(key, recs, rec, babies, namesakes, every)
             continue
         # The log alone: asked, with the Virtual Villagers patcher's reasons (plan_lost's `why`).
         died = died_at(recs[0])
@@ -1759,7 +1769,7 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             def why(tr):
                 return tr("log_tools.lost_why_log_only", "she died before they were due, but the save no longer holds "
                           "her record to prove it")
-        ask(key, recs, rec, babies, why)
+        ask(key, recs, rec, babies, why, every)
     found.sort(key=lambda p: (p.record.file, p.record.start))
     return found, notes, questions
 
@@ -2143,6 +2153,12 @@ def _given(done: list[Repair]) -> set[tuple[str, str]]:
     import vf1_retro_renames as retro
     return retro.given(line for fix in done if fix.id == "tree_last_names" or fix.renames
                        for line in fix.english_lines)
+
+
+def names_given(result: RepairResult) -> set[tuple[str, str]]:
+    """(old, new) of each name a run of ``repair`` gave (the last names, the cut names restored and the names
+    numbered): Repair Saves & Logs' answers follow the family members it renamed (vf1_answered_questions.retarget)."""
+    return _given(result.done)
 
 
 def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list[str]:

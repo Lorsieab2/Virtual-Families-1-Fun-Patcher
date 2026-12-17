@@ -48,15 +48,20 @@ def test_every_caller_skips_slots_that_are_not_present():
 
 
 def test_written_event_kept_out_is_listed_marked_and_not_played():
-    kept = _body(CUSTOM, "static bool CeKeptOut(const CeEvent &ev)")
-    assert "ev.written && (gContentFilters & kCeSickFilter) && CeEventSickens(ev)" in kept
+    assert "return CeKeptOutBy(ev) != 0;" in _body(CUSTOM, "static bool CeKeptOut(const CeEvent &ev)")
+    kept = _body(CUSTOM, "static unsigned CeKeptOutBy(const CeEvent &ev)")
+    assert kept.index("if (!ev.written) return 0;") < kept.index("kept |=")   # only a written event is kept out
+    assert "if ((gContentFilters & kCeSickFilter) && CeEventSickens(ev)) kept |= kCeSickFilter;" in kept   # F08
+    assert ("if ((gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_PRESENTATION)) kept |= kCeLastingFilter;"
+            in kept)                                                                                     # F27
     fill = _body(CUSTOM, "static void CeFillList(HWND dlg, int select)")
     assert "CeKeptOut(gCustomEvents[i])" in fill
     assert 'TR(L"kept out by your Content Filters")' in fill   # VF2's words
     assert fill.index("CeKeptOut") < fill.index("LB_ADDSTRING")  # still listed, after the mark
     # an event from the library or queued in the editor is bought in CeBuy: refused there before it waits
     buy = _body(CUSTOM, "static bool CeBuy(HWND owner, int index, int who)")
-    assert buy.index("if (CeKeptOut(ev))") < buy.index("gCustomPending = index + 1")
-    assert "return false;" in buy[buy.index("if (CeKeptOut(ev))"):buy.index("CeRiskOk")]
+    refuse = "if (const unsigned kept = CeKeptOutBy(ev))"                 # the refusal names each filter
+    assert buy.index(refuse) < buy.index("gCustomPending = index + 1")
+    assert "return false;" in buy[buy.index(refuse):buy.index("CeRiskOk")]
     note = _body(CUSTOM, "static wchar_t *CeNotOfferedNote()")
-    assert "CeKeptOut(gCustomEvents[i])" in note                 # and named under "Not offered:" in the library
+    assert "CeKeptOutBy(gCustomEvents[i])" in note               # and named under "Not offered:" in the library
