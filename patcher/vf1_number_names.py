@@ -164,11 +164,17 @@ def pending(folder: Path, slot: int, order: str = "appearance") -> Numbering:
 # "used<TAB><name without its number><TAB><n>" for every number ever used for the name.
 SETTING_HEADER = "VF1 NUMBER NAMES v1"
 AUTO_ON, AUTO_OFF = "on", "off"
+# A new family whose earlier family's file vf1last.dll could not set aside (held open, access denied) starts a fresh
+# file beside it, "<name>.new-family.dat" (the owner, 2026-12-17, "Start a fresh file"): it is the family's file while
+# it is there, and the earlier family's is never read or written for the new family (docs/NUMBER_NAMES.md).
+NEW_FAMILY = ".new-family.dat"
 
 
 def setting_path(folder: Path, slot: int) -> Path:
-    return (Path(folder) / gen.PATCHER_FOLDER / f"Save {slot}" / "Data" / "Number Names"
+    path = (Path(folder) / gen.PATCHER_FOLDER / f"Save {slot}" / "Data" / "Number Names"
             / f"Virtual Families 1 Number Names - Save {slot}.dat")
+    fresh = path.with_name(path.stem + NEW_FAMILY)
+    return fresh if lp.long_path(fresh).is_file() else path
 
 
 def link_to(folder: Path, slot: int) -> Path | None:

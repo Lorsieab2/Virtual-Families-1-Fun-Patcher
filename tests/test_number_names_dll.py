@@ -225,6 +225,46 @@ def test_a_new_family_moves_the_earlier_familys_number_names_file_aside_with_num
     assert w.fs.files[w.fs.key(path[:-len(".dat")] + ".earlier-1.dat")] == old, "moved aside, never deleted"
 
 
+def test_a_number_names_file_that_cannot_be_set_aside_gives_the_new_family_a_fresh_one(built):
+    """The owner (2026-12-17, "Start a fresh file"), as for the Last Names file: the earlier family's Number Names file
+    held open by another program stays exactly as it was, the new family's numbers go to a fresh file beside it,
+    "<name>.new-family.dat", and after a restart that fresh file is still the one vf1numbers.dll is given."""
+    from last_names_scenarios import SAVE_DIR, LastNamesWorld
+    from route_seams import earlier_aside_line, held_open
+    numbers = stand_in()
+    w = LastNamesWorld(built["exe"], built["dll"], numbers=numbers)
+    path = SAVE_DIR + "\\" + NUMBERS_FILE
+    fresh = path[:-len(".dat")] + ".new-family.dat"
+    old = b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid Hunter\t2\n"
+    w.fs.write(path, old)
+    held_open(w.route_seams(), path)
+    w.set_family_name("Hopkins")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # the Family Tree was empty: a new family
+    assert w.fs.read(path) == old and w.fs.read(fresh) == b"VF1 NUMBER NAMES v1\n"
+    notes = w.route_seams().notes
+    assert earlier_aside_line(path, 32) in notes
+    assert (f"So the new family starts a fresh file, {fresh}: {path} is never read or written for the new family.\r\n"
+            in notes)
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    born(w)
+    assert numbers.calls and {c[1].lower() for c in numbers.calls} == {fresh.lower()}
+
+    numbers = stand_in()                                # the game closed and started again, the file still held
+    again = LastNamesWorld(built["exe"], built["dll"], numbers=numbers)
+    again.fs.files.update(w.fs.files)
+    again.fs.dirs |= w.fs.dirs
+    held_open(again.route_seams(), path)
+    again.set_family_name("Hopkins")
+    again.start_family(0, "Ann Hopkins", 1, 26)
+    again.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert again.marry(0, 1) == 1
+    born(again)
+    assert numbers.calls and {c[1].lower() for c in numbers.calls} == {fresh.lower()}
+    assert again.fs.read(path) == old
+
+
 def test_without_the_dll_nothing_is_numbered(built):
     w = family(built, stand_in(loads=False))
     w.add_child(2, "Cid Hunter", 0)

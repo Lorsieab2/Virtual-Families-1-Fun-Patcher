@@ -320,7 +320,7 @@ static char FileBuf[64 * 1024 + 2];
 static unsigned FileLen;
 static bool FileGood;           // the file is there and starts with the header
 static bool FileMissing;        // there is no file
-static char FilePath[MAX_PATH + 64];
+static char FilePath[VF1_ROUTE_CAP + 32];
 static const char Header[] = "VF1 LAST NAMES v1";
 
 // The router's last answer (LastNamesPath): the older layout's place, where an earlier family's file is set aside, and
@@ -380,10 +380,14 @@ static int StoredToUtf8(const char *s, char *out, unsigned cap) {
     return (int)m;
 }
 
+// The file the slot's family's lines of `kind` are read from and written to (below, before NewFamily): its own, or
+// the new family's fresh file while the earlier family's could not be set aside.
+enum { KIND_LAST = 0, KIND_NUMBERS = 1 };
+static bool InUse(int kind, int slot, char *out, unsigned cap, bool *fresh);
+
 static void ReadFileFor(int slot) {
     FileLen = 0; FileGood = false; FileMissing = false; FilePath[0] = 0;
-    char data[MAX_PATH + 64], folder[MAX_PATH + 64];
-    if (!LastNamesPath(slot, FilePath, sizeof FilePath, data, folder)) { FilePath[0] = 0; return; }
+    if (!InUse(KIND_LAST, slot, FilePath, sizeof FilePath, nullptr)) { FilePath[0] = 0; return; }
     HANDLE h = CreateFileA(FilePath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
                            FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) { FileMissing = GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND; return; }
@@ -540,25 +544,45 @@ static void AddUsed(int slot, const char *lastStored) {
     WriteOut(slot, out, m);
 }
 
-// The slot's file replaced by `out` (m bytes), through a temporary file moved over the old one.
-static void WriteOut(int slot, const char *out, unsigned m) {
-    char data[MAX_PATH + 64], folder[MAX_PATH + 64], path[MAX_PATH + 64];
-    if (!LastNamesPath(slot, path, sizeof path, data, folder)) return;
-    EnsureFolder(data);
-    EnsureFolder(folder);
+// `path` becomes `out` (m bytes), through its temporary file moved over it (or, `replace` false, only where no file is
+// there); `link` the link the router found for it, or "". 0, or Windows' error (nothing changed then).
+static DWORD PutWhole(const char *path, const char *link, const char *out, unsigned m, bool replace) {
     // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
-    char temp[MAX_PATH + 72], helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
-    if (!vf1_route_temp(path, Route.link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) return;
+    char temp[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM + 32], helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    if (!vf1_route_temp(path, link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink))
+        return ERROR_FILENAME_EXCED_RANGE;
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return;
-    DWORD written = 0;
+    if (h == INVALID_HANDLE_VALUE) return GetLastError();
+    DWORD written = 0, error = 0;
     BOOL ok = WriteFile(h, out, m, &written, 0) && written == m;
     if (ok) ok = FlushFileBuffers(h);
+    if (!ok) error = GetLastError();
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileA(temp); return; }
-    ++VF1Last_Status.writes;
-    vf1_route_note(&Route);              // a link on the way to the save's own folder: written at the older place
+    if (ok && !MoveFileExA(temp, path, (replace ? MOVEFILE_REPLACE_EXISTING : 0) | MOVEFILE_WRITE_THROUGH)) {
+        ok = FALSE;
+        error = GetLastError();
+    }
+    if (!ok) { DeleteFileA(temp); return error ? error : ERROR_WRITE_FAULT; }
     vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
+    return 0;
+}
+
+// The slot's file replaced by `out` (m bytes), through a temporary file moved over the old one: the family's own, or
+// its fresh file while the earlier family's could not be set aside (InUse; in the older layout's folder, never routed).
+static void WriteOut(int slot, const char *out, unsigned m) {
+    char path[VF1_ROUTE_CAP + 32];
+    bool fresh = false;
+    if (!InUse(KIND_LAST, slot, path, sizeof path, &fresh)) return;
+    if (fresh) {
+        vf1_route_make_older_folders(&Route);
+    } else {
+        EnsureFolder(Route.parent);
+        EnsureFolder(Route.folder);
+    }
+    const char *link = fresh ? "" : Route.link;
+    if (PutWhole(path, link, out, m, true)) return;
+    ++VF1Last_Status.writes;
+    if (!fresh) vf1_route_note(&Route);  // a link on the way to the save's own folder: written at the older place
 }
 
 // ---------------------------------------------------------------- giving a name
@@ -875,7 +899,7 @@ static bool IsSibling(const unsigned char *v) {
 }
 static void NumberBorn(unsigned char *child, bool inTree) {
     if (!NumbersNext || !NumbersNumeral || !NumbersGiven || !child) return;
-    static char whole[WholeCap], u[4 * WholeCap], file[MAX_PATH + 128], numeral[24];
+    static char whole[WholeCap], u[4 * WholeCap], file[MAX_PATH + 160], numeral[24];
     Whole((const char *)(child + VName), NameField, whole);
     if (!whole[0] || !NumbersUtf8(whole, u, sizeof u)) return;
     const char *living[Households];
@@ -890,7 +914,7 @@ static void NumberBorn(unsigned char *child, bool inTree) {
             living[count] = NumbersLiving[count], ++count;
     }
     int slot = CurrentSlot();
-    bool known = slot && NumbersPath(slot, file, sizeof file);
+    bool known = slot && InUse(KIND_NUMBERS, slot, file, sizeof file, nullptr);   // the fresh file while one waits
     int number = NumbersNext(known ? file : 0, u, living, count);
     if (number < 2 || NumbersNumeral(number, numeral, sizeof numeral) <= 0) return;
     static char named[VF1_NAME_BOX_BYTES + 32];
@@ -1034,11 +1058,14 @@ static int __fastcall AdoptCandidateHook(void *manager, void *, int voice, int g
 // (`route`'s older place) whichever place the file was in, so no wipe of the save's own folder reaches it. The Number
 // Names file has one place, the save's own folder, so its earlier copy stays beside it (`route` null).
 // True when no file is left at `path` (none was there, or it moved); false leaves it exactly where it was, and
-// vf1last.log says why (save_route.h vf1_route_earlier_aside_failed: a set-aside that fails is never silent).
-static bool MoveAside(const char *path, const Vf1Route *route) {
+// vf1last.log says why (save_route.h vf1_route_earlier_aside_failed: a set-aside that fails is never silent), unless
+// `say` is false (a try again after it was said once: InUse). `as`, when given, is the file whose ".earlier-<k>.dat"
+// names are used (a new family's fresh file is set aside among its family file's); `moved` gets the name it took.
+static bool MoveAside(const char *path, const Vf1Route *route, const char *as = nullptr, char *moved = nullptr,
+                      unsigned movedCap = 0, bool say = true) {
     char aside[MAX_PATH + 160];
     if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return true;
-    const char *base = route ? route->older : path;
+    const char *base = as ? as : route ? route->older : path;
     unsigned n = Len(base);
     DWORD error = ERROR_FILENAME_EXCED_RANGE;
     if (n >= 4 && n + 16 < sizeof aside) {
@@ -1056,26 +1083,175 @@ static bool MoveAside(const char *path, const Vf1Route *route) {
             while (d) aside[m++] = digits[--d];
             Copy(aside + m, ".dat", 5);
             if (GetFileAttributesA(aside) != INVALID_FILE_ATTRIBUTES) continue;
+            if (moved && Len(aside) < movedCap) Copy(moved, aside, Len(aside) + 1);
             if (MoveFileExA(path, aside, 0)) return true;
             error = GetLastError();
             if (error != ERROR_ALREADY_EXISTS && error != ERROR_FILE_EXISTS) break;
         }
     }
-    vf1_route_earlier_aside_failed(path, error);   // the file, Windows' error, and that it was kept where it is
+    if (say) vf1_route_earlier_aside_failed(path, error);   // the file, Windows' error, and that it was kept where it is
     return false;
+}
+
+// ---------------------------------------------------------------- a new family's fresh file
+// The owner (2026-12-17, "Start a fresh file"): when the earlier family's Last Names file or Number Names file cannot be
+// set aside (another program holds it open, access is denied...), the new family never keeps using it. The new family
+// starts a fresh file instead,
+//     "<the file less .dat>.new-family.dat"
+// (the Last Names one in the older layout's Last Names folder, as an ".earlier-<k>.dat": no wipe of the save's own
+// folder reaches it, and it is found whatever the router answers; the Number Names one beside its file), and the
+// earlier family's file stays where it is, byte for byte: it is never read or written for the new family. The fresh
+// file is the family's while it is there, so the next session reads it too (patcher/vf1_last_names.record_path and
+// vf1_number_names.setting_path read it as well). Each time the file is wanted the set-aside is tried again (said once
+// a session in vf1last.log); once the earlier family's file is gone, the fresh file is moved into its place. Every
+// step is logged in plain words.
+static const char NewFamilyTail[] = ".new-family.dat";
+static const char NumbersHeader[] = "VF1 NUMBER NAMES v1";      // vf1numbers.cpp NN_HEADER
+static bool Blocked[2][6];         // the slot's family uses its fresh file (in memory too: one that cannot be written)
+static bool WaitLogged[2][6];      // the failed set-aside was said this session
+static bool MoveLogged[2][6];      // the fresh file that could not take the file's place was said this session
+
+static bool Exists(const char *path) { return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES; }
+
+static bool Put(char *out, unsigned cap, const char *s) {
+    unsigned n = Len(s);
+    if (n + 1 > cap) return false;
+    Copy(out, s, n + 1);
+    return true;
+}
+
+// "<`path` less .dat><tail>" into `out`.
+static bool Beside(const char *path, const char *tail, char *out, unsigned cap) {
+    unsigned n = Len(path), t = Len(tail);
+    if (n < 4 || n - 4 + t + 1 > cap) return false;
+    Copy(out, path, n - 4);
+    Copy(out + n - 4, tail, t + 1);
+    return true;
+}
+
+// One line in vf1last.log, the pieces in order.
+static void Say(const char *a, const char *b = "", const char *c = "", const char *d = "", const char *e = "",
+                const char *f = "", const char *g = "") {
+    static char line[4 * VF1_ROUTE_CAP + 600];
+    const char *parts[] = { a, b, c, d, e, f, g, "\r\n" };
+    unsigned m = 0;
+    for (unsigned i = 0; i < sizeof parts / sizeof parts[0]; ++i)
+        if (!vf1_route_puts(line, &m, sizeof line, parts[i])) return;
+    vf1_route_log(line, m);
+}
+
+// "Windows error <number>: <Windows' words>" (save_route.h vf1_route_error_words), into `out`.
+static const char *ErrorText(DWORD error, char *out, unsigned cap) {
+    char number[12], words[256];
+    unsigned k = 0, m = 0;
+    DWORD v = error;
+    do { number[k++] = (char)('0' + v % 10); v /= 10; } while (v && k < sizeof number);
+    out[0] = 0;
+    if (!vf1_route_puts(out, &m, cap, "Windows error ")) return out;
+    while (k) if (!vf1_route_put(out, &m, cap, &number[--k], 1)) return out;
+    if (vf1_route_puts(out, &m, cap, ": ")) vf1_route_puts(out, &m, cap, vf1_route_error_words(error, words, sizeof words));
+    return out;
+}
+
+// The slot's file of `kind` where it is read (`path`: the router's answer for the Last Names file, which sets Route)
+// and the new family's fresh file (`fresh`).
+static bool KindPaths(int kind, int slot, char *path, unsigned cap, char *fresh, unsigned freshCap) {
+    if (kind == KIND_NUMBERS) return NumbersPath(slot, path, cap) && Beside(path, NewFamilyTail, fresh, freshCap);
+    char data[VF1_ROUTE_CAP], folder[VF1_ROUTE_CAP];
+    return LastNamesPath(slot, path, cap, data, folder) && Beside(Route.older, NewFamilyTail, fresh, freshCap);
+}
+
+// Every earlier family's file of `kind` set aside: both layouts' Last Names files (section 5 rule 5: the next read
+// would route to the one left and carry the earlier family's rules and used names into the new one), routed again
+// after each, as a read is. True when none is left. False at the first that cannot be moved: it is left exactly as it
+// was (said when `say`), and `stuck` names it. `moved` gets the name the last one moved took ("" when none moved).
+static bool SetAsideAll(int kind, int slot, bool say, char *stuck, unsigned stuckCap, char *moved, unsigned movedCap) {
+    char path[VF1_ROUTE_CAP + 32], fresh[VF1_ROUTE_CAP + 32];
+    moved[0] = stuck[0] = 0;
+    for (int k = 0; k < 2 && KindPaths(kind, slot, path, sizeof path, fresh, sizeof fresh) && Exists(path); ++k) {
+        Put(stuck, stuckCap, path);
+        if (!MoveAside(path, kind == KIND_LAST ? &Route : nullptr, nullptr, moved, movedCap, say)) return false;
+        if (kind == KIND_NUMBERS) break;                 // one place only: the save's own folder
+    }
+    return true;
+}
+
+// The fresh file started (just the header), never over a file that is there. Said when `say`.
+static void StartFresh(int kind, const char *fresh, const char *stuck, bool say) {
+    char out[32], why[300];
+    const char *header = kind == KIND_LAST ? Header : NumbersHeader;
+    unsigned n = Len(header);
+    Copy(out, header, n);
+    out[n++] = '\n';
+    if (kind == KIND_LAST) vf1_route_make_older_folders(&Route);
+    DWORD error = PutWhole(fresh, "", out, n, false);
+    if (!say) return;
+    if (!error)
+        Say("So the new family starts a fresh file, ", fresh, ": ", stuck,
+            " is never read or written for the new family.");
+    else
+        Say("The new family's fresh file ", fresh, " could not be made (", ErrorText(error, why, sizeof why),
+            "), so the new family's names are not kept yet; ", stuck,
+            " is still never read or written for the new family.");
+}
+
+// The file the slot's family's lines of `kind` are read from and written to, into `out`: its own (`*fresh` false), or
+// the fresh file while the earlier family's could not be set aside (`*fresh` true). False: no path.
+static bool InUse(int kind, int slot, char *out, unsigned cap, bool *fresh) {
+    char path[VF1_ROUTE_CAP + 32], held[VF1_ROUTE_CAP + 32], stuck[VF1_ROUTE_CAP + 32], moved[VF1_ROUTE_CAP + 32];
+    if (fresh) *fresh = false;
+    if (slot < 1 || slot > 5 || !KindPaths(kind, slot, path, sizeof path, held, sizeof held)) return false;
+    bool queued = Exists(held);
+    if (!queued && !Blocked[kind][slot]) return Put(out, cap, path);
+    bool said = WaitLogged[kind][slot];
+    if (!SetAsideAll(kind, slot, !said, stuck, sizeof stuck, moved, sizeof moved)) {
+        WaitLogged[kind][slot] = Blocked[kind][slot] = true;
+        if (!queued) StartFresh(kind, held, stuck, !said);   // gone (a wipe, by hand) or never made: made again
+        if (fresh) *fresh = true;
+        return Put(out, cap, held);
+    }
+    if (moved[0]) Say("The earlier family's file ", stuck, " was set aside as ", moved, " at last.");
+    if (!KindPaths(kind, slot, path, sizeof path, held, sizeof held)) return false;   // the file's place now
+    if (queued) {
+        if (kind == KIND_LAST && Route.own) { EnsureFolder(Route.parent); EnsureFolder(Route.folder); }
+        if (!MoveFileExA(held, path, MOVEFILE_WRITE_THROUGH)) {      // never over a file that is there
+            char why[300];
+            DWORD error = GetLastError();
+            if (!MoveLogged[kind][slot])
+                Say("The new family's file ", held, " could not be moved to ", path, " yet (",
+                    ErrorText(error, why, sizeof why), "), so it is still read and written where it is.");
+            MoveLogged[kind][slot] = Blocked[kind][slot] = true;
+            if (fresh) *fresh = true;
+            return Put(out, cap, held);
+        }
+        Say("The new family's file ", held, " is now ", path, ".");
+    }
+    Blocked[kind][slot] = WaitLogged[kind][slot] = MoveLogged[kind][slot] = false;
+    return Put(out, cap, path);
 }
 
 static void NewFamily() {
     int slot = CurrentSlot();
-    char data[MAX_PATH + 64], folder[MAX_PATH + 64], path[MAX_PATH + 128];
     if (!slot) return;
-    // Both layouts can hold a file (section 5 rule 5): each is set aside, or the next read would route to the one left
-    // and carry the earlier family's rules and used names into the new one. Routed again after each, as a read is.
-    // One that cannot be moved is logged once (MoveAside) and left: the next try would only fail again.
-    for (int k = 0; k < 2 && LastNamesPath(slot, path, sizeof path, data, folder)
-                     && GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES; ++k)
-        if (!MoveAside(path, &Route)) break;
-    if (NumbersPath(slot, path, sizeof path)) MoveAside(path, nullptr);
+    for (int kind = KIND_LAST; kind <= KIND_NUMBERS; ++kind) {
+        char path[VF1_ROUTE_CAP + 32], fresh[VF1_ROUTE_CAP + 32], stuck[VF1_ROUTE_CAP + 32], moved[VF1_ROUTE_CAP + 32];
+        if (!KindPaths(kind, slot, path, sizeof path, fresh, sizeof fresh)) continue;
+        // The family before used a fresh file: it is an earlier family's file now, set aside among its family file's
+        // ".earlier-<k>.dat" names (the older layout's for the Last Names file).
+        if (Exists(fresh)) {
+            const char *as = kind == KIND_LAST ? Route.older : path;
+            if (MoveAside(fresh, nullptr, as, moved, sizeof moved))
+                Say("A new family began while the family before it still used its fresh file ", fresh,
+                    "; that file was set aside as ", moved, ".");
+        }
+        Blocked[kind][slot] = WaitLogged[kind][slot] = false;
+        // Every earlier family's file set aside; one that cannot be moved is said once (MoveAside) and left exactly
+        // as it was, and the new family starts a fresh file.
+        if (SetAsideAll(kind, slot, true, stuck, sizeof stuck, moved, sizeof moved)) continue;
+        WaitLogged[kind][slot] = Blocked[kind][slot] = true;
+        KindPaths(kind, slot, path, sizeof path, fresh, sizeof fresh);
+        StartFresh(kind, fresh, stuck, true);
+    }
 }
 
 static bool __fastcall FounderHook(void *tree, void *, void *villager) {
