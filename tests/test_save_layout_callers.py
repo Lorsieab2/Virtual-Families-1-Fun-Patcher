@@ -540,5 +540,89 @@ def test_the_run_log_shows_the_line(save, link_at):
         link, _outside = link_at("Names", 2)
         write_names(save)
     finally:
-        layout.LOG.removeHandler(gui.ROUTER_LINES)
+        gui.stop_router_lines(window)
     assert window.log_text.text == link_line(save, link, older(save, "Names", "Virtual Families3.ldw.txt")) + "\n"
+
+
+class RunLog:
+    """A window's Run Log as _append_log sees it (insert, configure, see)."""
+
+    def __init__(self):
+        self.text = ""
+
+    def insert(self, _where, text):
+        self.text += text
+
+    def configure(self, **_options):
+        pass
+
+    def see(self, _where):
+        pass
+
+
+def run_log_window():
+    import vf1_patcher_gui as gui
+    window = type("Window", (), {"_append_log": gui.VF1PatcherGUI._append_log})()
+    window.log_text = RunLog()
+    return window
+
+
+def warn_on_a_thread(text: str) -> None:
+    """A router line logged off the main thread (a tool behind "Please wait"): it waits for the next Run Log line."""
+    import threading
+    thread = threading.Thread(target=layout.LOG.warning, args=(text,))
+    thread.start()
+    thread.join()
+
+
+def test_a_line_left_for_an_earlier_window_is_not_shown_in_the_next():
+    # the handler is never taken off by a window that is simply replaced: a line still waiting for the first window
+    # (another run's, another test's) must not open the next window's Run Log
+    import vf1_patcher_gui as gui
+    first, second = run_log_window(), run_log_window()
+    gui.show_router_lines(first)
+    try:
+        warn_on_a_thread("the first window's line")
+        gui.show_router_lines(second)
+        second._append_log("the second window's own line\n")
+    finally:
+        gui.stop_router_lines(second)
+    assert second.log_text.text == "the second window's own line\n"
+    assert first.log_text.text == ""
+
+
+def test_a_closed_run_log_lets_go_of_the_router():
+    # the Run Log built by _build_log_section takes the handler off when it is destroyed: a later line (a later
+    # test's, or after the window closed) neither waits for it nor reaches it
+    tk = pytest.importorskip("tkinter")
+    import vf1_patcher_gui as gui
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        pytest.skip(f"no Tk display: {exc}")
+    try:
+        root.withdraw()
+        window = type("Window", (), {"_append_log": gui.VF1PatcherGUI._append_log})()
+        gui.VF1PatcherGUI._build_log_section(window, root)
+        assert gui.ROUTER_LINES.window is window and gui.ROUTER_LINES in layout.LOG.handlers
+        warn_on_a_thread("a line nobody showed")
+        window.log_text.destroy()
+        assert gui.ROUTER_LINES.window is None
+        assert gui.ROUTER_LINES not in layout.LOG.handlers
+        assert gui.ROUTER_LINES.take() == ""
+    finally:
+        gui.stop_router_lines(window)
+        root.destroy()
+
+
+def test_another_windows_close_leaves_the_router_alone():
+    import vf1_patcher_gui as gui
+    first, second = run_log_window(), run_log_window()
+    gui.show_router_lines(first)
+    gui.show_router_lines(second)
+    try:
+        gui.stop_router_lines(first)                    # the first window closes after the second was built
+        assert gui.ROUTER_LINES.window is second and gui.ROUTER_LINES in layout.LOG.handlers
+    finally:
+        gui.stop_router_lines(second)
+    assert gui.ROUTER_LINES not in layout.LOG.handlers
