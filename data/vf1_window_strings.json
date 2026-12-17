@@ -2,6 +2,38 @@
  "comment": "Written by tools/vf1_window_strings.py from the patcher's window modules and manifest; do not edit.",
  "strings": [
   {
+   "name": "answers.game_running",
+   "english": "{exe} is running. Close the game first (quit it normally from its menu): your answers are written in its Family History log. No answer was kept.",
+   "room": 432,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.give_back_failed",
+   "english": "The name(s) could not be given back ({error}).",
+   "room": 138,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.give_back_not_living",
+   "english": "The name(s) could not be given back ({name}, head {head}, body {body}, is not one living member of the family in Save {slot}). Nothing was changed.",
+   "room": 441,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.give_back_two_names",
+   "english": "The name(s) could not be given back: your answers give {name} (head {head}, body {body}) two names, {first} and {second}. Choose one of them and answer the other \"Don't know (leave it)\". Nothing was changed.",
+   "room": 621,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
    "name": "answers.link_in_the_way",
    "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link, so no answer was kept.",
    "room": 399,
@@ -29,6 +61,14 @@
    "name": "answers.log_cleared",
    "english": "Answer cleared (asked again): {question} -- was: {answer}",
    "room": 171,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.not_checked",
+   "english": "Could not check whether {exe} is running, so no answer was kept ({error}).",
+   "room": 222,
    "where": [
     "patcher/vf1_answered_questions.py"
    ]
@@ -1090,6 +1130,14 @@
    ]
   },
   {
+   "name": "custom_event_library.chances.when_not",
+   "english": ", {chance} when {condition}",
+   "room": 81,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.changes.add",
    "english": "Add a change",
    "room": 80,
@@ -1362,6 +1410,22 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.presentation_other",
+   "english": "The event's family member dresses in the other style",
+   "room": 156,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.presentation_own",
+   "english": "The event's family member is back to their own style",
+   "room": 156,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.promote",
    "english": "Promote {who} (only someone with a career)",
    "room": 126,
@@ -1477,6 +1541,14 @@
    "name": "custom_event_library.effect_name.money",
    "english": "Add or take money",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.presentation",
+   "english": "Change the gender presentation",
+   "room": 90,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1778,6 +1850,14 @@
    ]
   },
   {
+   "name": "custom_event_library.form.presentation",
+   "english": "Needs Change Sex and Gender Presentation; the recorded sex stays. Without it the change is not made, and the outcome says so. Content filter F27.",
+   "room": 435,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.form.range",
    "english": "From {low} to {high}.",
    "room": 80,
@@ -1797,6 +1877,14 @@
    "name": "custom_event_library.form.stat_range",
    "english": "From -100 to +100, not 0; kept within 0 to 100.",
    "room": 141,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.style",
+   "english": "Style:",
+   "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -2210,6 +2298,22 @@
    ]
   },
   {
+   "name": "custom_event_library.presentation.other",
+   "english": "The other style (the other sex's look)",
+   "room": 114,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.presentation.own",
+   "english": "Their own style again",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.problem.in_its_file",
    "english": "in its file, {why}. The editor cannot show that line, so Save will not write the event over it: fix it in the file with a text editor, or use Save As... to keep your changes as a new event",
    "room": 564,
@@ -2394,9 +2498,41 @@
    ]
   },
   {
+   "name": "custom_event_library.summary.not_condition",
+   "english": "not {condition}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.summary.nothing",
    "english": "nothing happens",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.only_when",
+   "english": ", only when {condition}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.presentation_available",
+   "english": "the gender presentation can be made",
+   "room": 105,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.presentation_unavailable",
+   "english": "the gender presentation cannot be made",
+   "room": 114,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -6726,7 +6862,7 @@
   },
   {
    "name": "gui.answered_intro",
-   "english": "{who} (Save {slot}): every question you answered, with your answer. An answer is never asked again; only \"Don't know\" is. Change an answer, or tick Clear to be asked again. Nothing changes until you press Repair: a question still found is asked again with your new answer chosen, and the Run Log lists every change. Your answers change nothing in the save or the logs.",
+   "english": "{who} (Save {slot}): every question you answered, with your answer. An answer is never asked again; only \"Don't know\" is. Change an answer, or tick Clear to be asked again. Nothing changes until you press Repair: a question still found is asked again with your new answer chosen, and the Run Log and the Family History log's Repaired record list every change. Only \"give the name back\" renames anyone, after a backup.",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -6797,25 +6933,49 @@
    ]
   },
   {
-   "name": "gui.answers_kept",
-   "english": "The reconciliation's questions you answered: {count} (kept, and not asked again; see Answered questions; listed in the Run Log). Your answers changed nothing in the save or the logs.",
-   "room": 546,
+   "name": "gui.answers_kept_given_record",
+   "english": "The reconciliation's questions you answered: {count} (kept, and not asked again; see Answered questions; listed in the Run Log and the Family History log's Repaired record). Only the names given back changed anything else.",
+   "room": 666,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
   },
   {
-   "name": "gui.answers_kept_log",
-   "english": "Repair Saves & Logs: {who}: the reconciliation's answers, kept in {file} (nothing in the save or the logs was changed):",
-   "room": 357,
+   "name": "gui.answers_kept_given_record_log",
+   "english": "Repair Saves & Logs: {who}: the reconciliation's answers, kept in {file} (the names given back are listed above; nothing else in the save was changed):",
+   "room": 453,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
   },
   {
-   "name": "gui.answers_kept_status",
-   "english": "Repair Saves & Logs: {who}: {count} answer(s) kept, changed or cleared; nothing else was changed.",
+   "name": "gui.answers_kept_record",
+   "english": "The reconciliation's questions you answered: {count} (kept, and not asked again; see Answered questions; listed in the Run Log and the Family History log's Repaired record). Your answers changed nothing in the save.",
+   "room": 645,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_kept_record_log",
+   "english": "Repair Saves & Logs: {who}: the reconciliation's answers, kept in {file} (nothing in the save was changed):",
+   "room": 321,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_kept_record_status",
+   "english": "Repair Saves & Logs: {who}: {count} answer(s) kept, changed or cleared; the save was not changed.",
    "room": 291,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_no_record_log",
+   "english": "Repair Saves & Logs: {who}: the slot has no Family History log, so no Repaired record of the answers was written (a log is never started).",
+   "room": 414,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -6832,6 +6992,22 @@
    "name": "gui.answers_not_kept_log",
    "english": "Repair Saves & Logs: {who}: your answers were not kept ({error}).",
    "room": 195,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_record_failed_log",
+   "english": "Repair Saves & Logs: {who}: the Family History log's Repaired record of the answers could not be written ({error}); the answers are kept.",
+   "room": 411,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_record_log",
+   "english": "Repair Saves & Logs: {who}: the answers are written in the Family History log's Repaired record ({file}).",
+   "room": 315,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -7167,6 +7343,14 @@
   {
    "name": "gui.category_sliders",
    "english": "Difficulty Sliders",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.changed_file_log",
+   "english": "  Changed: {file}",
    "room": 80,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -8213,6 +8397,14 @@
    ]
   },
   {
+   "name": "gui.giving_names_back_wait",
+   "english": "Giving the names back…\n\nThe save folder is backed up first.",
+   "room": 183,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.how_to_use.guide_title",
    "english": "How to Use",
    "room": 80,
@@ -8757,6 +8949,22 @@
    ]
   },
   {
+   "name": "gui.logs_and_parents_mark",
+   "english": " (not a living family member: the logs, and in the save {fields})",
+   "room": 195,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.logs_only_mark",
+   "english": " (the logs only: not a living family member; the save was not changed)",
+   "room": 210,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.lost_answers_kept",
    "english": "Your answers about babies lost with their mother: {count} (kept, and not asked again; see Answered questions; listed in the Run Log).",
    "room": 399,
@@ -9032,6 +9240,46 @@
    "name": "gui.moving_wait",
    "english": "Moving the slot…\n\nThe save folder is backed up first.",
    "room": 165,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_given_back",
+   "english": "Names given back, as you answered: {names}. The save and the logs were changed; the save folder was backed up first, into {backup}.",
+   "room": 393,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_given_back_log",
+   "english": "Repair Saves & Logs: {who}: names given back, as you answered, in the save and the logs ({count} file(s) changed and read back; the save folder was backed up first, into {backup}):",
+   "room": 540,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_given_back_status",
+   "english": "Repair Saves & Logs: {who}: {names} name(s) given back; {count} answer(s) kept, changed or cleared.",
+   "room": 297,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_not_given_back",
+   "english": "{error} Your answers changed nothing and none was kept; every question will be asked again.",
+   "room": 273,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_not_given_back_log",
+   "english": "Repair Saves & Logs: {who}: the names were not given back ({error}); your answers changed nothing and none was kept.",
+   "room": 348,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -9805,9 +10053,17 @@
    ]
   },
   {
-   "name": "gui.repair_answers_intro",
-   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. Your answers change nothing in the save or the logs (an answer such as \"give the name back\" is kept, not carried out).",
-   "room": 864,
+   "name": "gui.repair_answers_intro.1",
+   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. \"Give the name back\" is carried out: the save folder is backed up first, then that family member gets the name back in the save and the logs (someone who is not a living family member: in the logs, and as the parent's name in each living child's record at home, or the father a mother at home is expecting by). Every other answer changes nothing in the save.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_answers_intro.2",
+   "english": "Every answer kept is written in the Family History log's Repaired record, with the game closed.",
+   "room": 285,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -9941,9 +10197,9 @@
    ]
   },
   {
-   "name": "gui.repair_questions_heading",
-   "english": "Contradictions the read-only reconciliation found (asked; your answers are kept, and nothing in the save or the logs changes)",
-   "room": 375,
+   "name": "gui.repair_questions_heading_record",
+   "english": "Contradictions the read-only reconciliation found (asked; your answers are kept and written in the Family History log; only \"give the name back\" renames anyone, after a backup)",
+   "room": 528,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
