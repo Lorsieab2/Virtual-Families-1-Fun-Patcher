@@ -155,7 +155,12 @@ def test_repair_gives_the_name_back_and_lists_it_in_the_run_log(app, renamed):
     checklist._vf1_answers[RENAME] = GIVE_BACK
     checklist._vf1_start()
     assert "Penny" in names_in_save(renamed)
-    assert [p.name for p in (renamed / sb.BACKUPS_FOLDER).iterdir()][0].endswith("(before last names)")
+    # The backup every Repair makes first, then the give-back's own "(before last names)": checked by kind, never by
+    # the order a folder listing gives (it differs between file systems).
+    backups = sorted(p.name for p in (renamed / sb.BACKUPS_FOLDER).iterdir())
+    assert len(backups) == 2, backups
+    assert sum(name.endswith("(before last names)") for name in backups) == 1, backups
+    assert sum(name.endswith("(before repair)") for name in backups) == 1, backups
     assert aq.answered(renamed, 1) == {RENAME: GIVE_BACK}
     log = app.log_text.get("1.0", "end")
     assert "names given back, as you answered" in log and "  Pennella -> Penny\n" in log
