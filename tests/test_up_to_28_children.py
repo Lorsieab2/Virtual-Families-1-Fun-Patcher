@@ -230,7 +230,8 @@ MUTATIONS = [
     ("an unvalidated sidecar rotated", "    if (mine == FILE_OK) {\n        if (clear) {\n            EnsureFolders(",
      "    if (mine == FILE_OK || mine == FILE_FOREIGN) {\n        if (clear) {\n            EnsureFolders(",
      "scenario_foreign_backup_is_set_aside"),
-    ("the backup's folder not made", "            EnsureFolders(backupFolder);\n", "",
+    ("the backup's folder not made", "            EnsureFolders(backupFolder);\n",
+     "            (void)backupFolder;\n",                        # /W4 /WX: C4100 if the parameter goes unused
      "scenario_a_backup_routed_to_the_older_place_gets_its_folder"),
     ("no retry of a shut file", "    return e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED;",
      "    return e == 0xFFFFu;", "scenario_shut_sidecar_is_retried_never_set_aside"),

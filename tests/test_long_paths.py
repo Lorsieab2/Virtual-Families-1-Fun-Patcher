@@ -72,10 +72,15 @@ def test_a_deep_modded_folder_builds_backs_up_and_restores(vanilla_unchanged, tm
 
 
 @pytest.mark.parametrize("dry_run", [False, True])
-def test_a_modded_folder_too_deep_for_the_game_is_refused_up_front(vanilla_unchanged, tmp_path, dry_run, capsys):
+def test_a_modded_folder_too_deep_for_the_game_is_refused_up_front(vanilla_unchanged, workdir, dry_run, capsys):
+    # The refused run writes patch_error_log.json beside its manifest: a copy in tmp (conftest's workdir), never the
+    # repository's patcher/ folder, where the file would be left for every later test to find.
+    manifest = workdir / "patcher" / "manifest.json"
+    repo_log = vp.DEFAULT_MANIFEST.with_name("patch_error_log.json")
+    repo_log_before = repo_log.stat().st_mtime_ns if repo_log.exists() else None
     longest = max(len(rel) for rel in vp.vanilla_rel_files(vanilla_unchanged))
-    out = deep_folder(tmp_path, vp.MAX_GAME_PATH - longest)        # that vanilla file would be 260 characters
-    args = ["--exe", str(vanilla_unchanged / vp.VANILLA_EXE), "--output-dir", str(out)]
+    out = deep_folder(workdir / "out", vp.MAX_GAME_PATH - longest)   # that vanilla file would be 260 characters
+    args = ["--manifest", str(manifest), "--exe", str(vanilla_unchanged / vp.VANILLA_EXE), "--output-dir", str(out)]
     assert apply(*args, *(["--dry-run"] if dry_run else [])) == 2
     message = capsys.readouterr().err
     assert "too long for the game" in message and "Nothing was changed" in message
@@ -83,6 +88,8 @@ def test_a_modded_folder_too_deep_for_the_game_is_refused_up_front(vanilla_uncha
     assert over >= 1 and f"at least {over} character{'' if over == 1 else 's'} shorter" in message
     assert "\\\\?\\" not in message
     assert not vp.long_path(out).exists()                            # nothing written, no backup
+    assert json.loads(manifest.with_name("patch_error_log.json").read_text(encoding="utf-8"))["status"] == "failure"
+    assert (repo_log.stat().st_mtime_ns if repo_log.exists() else None) == repo_log_before
 
 
 def test_reconfiguring_checks_the_files_it_would_write(tmp_path):
