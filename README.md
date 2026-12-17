@@ -733,10 +733,34 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Virtual Villagers patcher's Log Decisions format, kind `reconcile`) and the question is not asked again: the
     reconciliation shows it as a note, "You answered: ...". **Answered questions...** lists every answer kept, newest
     first, with its date and whether it matches a question now; an answer may be changed or cleared (asked again).
-    Answering writes only that file (no backup is needed: the save, its copies and every log are left as they are;
-    an answer such as "give the name back" is kept, not carried out), and the Run Log lists every answer kept,
-    changed or cleared. The module is `patcher/vf1_answered_questions.py`, tested in
-    `tests/test_answered_questions.py`.
+    One answer is carried out as the Virtual Villagers patcher carries it out (the owner's answer to Q59,
+    2026-12-14; its `vv_log_tools.approve_repair` and `vv_reconcile.remember` / `give_names_back`): "<the record's
+    name> is right (give the name back)" to a rename question. Then the save folder is backed up first ("(before
+    last names)"), and a living family member gets the name back in the save, its older copies, the data files
+    matched to them, every Family History line naming them with their looks (and one "Last names given" record, How
+    "Repair Saves & Logs (your answer: the name given back)"), the Family Tree Maker's files, the Names file and the
+    Last Names file (Family Members Have Last Names' renames, `vf1_last_names.give_last_names`). Someone who is not
+    a living family member gets it in the Family History log, never a Death or Left Home record, and in the save
+    only as the father's or mother's name (record +0x3C / +0x56, char[26]; `docs/vf1-save-format.md` 2.4) in each
+    living child's record at home, and as the father a living mother at home is expecting by (record +0x84,
+    char[0x1C]; VV's "expecting" field), that names them by name and looks, the data files matched to the save again;
+    their own records are untouched (VV's renames with `dead=False`: its `src/vv_last_names.py` rewrites every
+    living villager's parent and expecting-father names that name the renamed person; the owner's answer to Q59,
+    "Match VV"; `vf1_last_names.give_names_in_logs`). The "Last names given" record has an "In the save" line per
+    field changed and How "... in the logs and as a parent's name in the save: not a living family member" ("... in
+    the logs only: ..." when no field named them); the Run Log lists the fields too. Only then is every answer kept,
+    each name given back with it as an `answered_alias` entry (VV's Log Decisions alias kind), so an answer follows
+    the family member it renamed; a file without the
+    kind reads as before. A rename that fails (the backup failing, a file that changed) changes nothing and keeps no
+    answer: every question is asked again. Every other answer leaves the save and its copies as they are, with no
+    backup. Every answer kept, changed or cleared is written in the Family History log's "Repaired" record ("Checked:
+    ...", one "Answered: <question> -- <answer>" line each, "How: Repair Saves & Logs", the backup when one was made;
+    VV writes them in its Repairs log), so the answers are kept only while the game is closed. The Run Log lists
+    every name given back, every file changed, the backup and every answer kept, changed or cleared. (Until
+    2026-12-14 this said: "Answering writes only that file (no backup is needed: the save, its copies and every log
+    are left as they are; an answer such as "give the name back" is kept, not carried out)".) The module is
+    `patcher/vf1_answered_questions.py`, tested in `tests/test_answered_questions.py` and
+    `tests/test_name_answers.py`.
     The checklist's **Babies lost with their mother** row asks one question of its own beside them, as the Virtual
     Villagers patcher's `plan_lost` does (the owner's answer to Q47, 2026-12-14: "Ask like VV"): when only the Family
     History log hints that a mother died expecting (her Conception with no Birth, then her Death, and no record of
