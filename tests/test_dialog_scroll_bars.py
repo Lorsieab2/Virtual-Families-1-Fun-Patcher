@@ -9,10 +9,13 @@ windows that use the windows dialogs have scroll bars, horizontal and vertical t
   rest;
 * built for real (MSVC, the toolchain native/build.bat uses), every page's template opens with both bars shown and
   grayed at its opening size, a sizing border, and shrunk to its smallest size the vertical bar comes alive and
-  scrolling to the end brings Close (or Cancel) into view; and on a smaller screen (a work area 816 and 600 pixels
-  tall, made up for scroll_both.h, where this screen's is taller: the Virtual Villagers patcher's
-  dialog_kit_harness.c checks), a page taller than it opens as tall as the work area and wholly inside it, title
-  bar too, with the vertical bar live and its last control reachable, and one that fits opens exactly as here."""
+  scrolling to the end brings Close (or Cancel) into view; and on a smaller screen (a work area made up for
+  scroll_both.h, where this screen's is taller: 1040, 816, 768, 720 and 600 pixels, and each page's own edges --
+  1 px shorter than the page, shorter by exactly its bottom margin, and by 1 px more -- so the edges are checked
+  whatever this screen is; the Virtual Villagers patcher's dialog_kit_harness.c checks), a page taller than it opens
+  as tall as the work area and wholly inside it, title bar too: with a control cut off, the vertical bar is live
+  and its last control reachable; with only the empty bottom margin cut (every control in view, and scroll_both.h
+  never counts the margin as content), the bar is shown grayed. One that fits opens exactly as here."""
 import hashlib
 import json
 import os
@@ -193,9 +196,22 @@ static HWND LastControl(HWND dlg) {
     return best;
 }
 
+// How far down the deepest shown control reaches, in client pixels (the content at its origin)
+static LONG Deepest(HWND dlg) {
+    LONG deepest = 0;
+    for (HWND c = GetWindow(dlg, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
+        if (!(GetWindowLongW(c, GWL_STYLE) & WS_VISIBLE)) continue;
+        RECT r; GetWindowRect(c, &r); MapWindowPoints(0, dlg, (POINT *)&r, 2);
+        if (r.bottom > deepest) deepest = r.bottom;
+    }
+    return deepest;
+}
+
 // A page on a smaller screen (a work area `height` px tall, made up for scroll_both.h): one taller than that opens
-// as tall as the work area, wholly inside it (its title bar too), with the vertical bar live and its last control
-// reachable; one that fits opens exactly as it does on this screen.
+// as tall as the work area and wholly inside it (its title bar too). If a control is cut off, the vertical bar is
+// live and the last control is reachable; if only the template's empty bottom margin is cut (every control still
+// in view: scroll_both.h never counts the margin as content), the bar is shown grayed. One that fits opens exactly
+// as it does on this screen.
 static int gSmall;
 static void SmallScreen(const Page &p, int height) {
     HWND dlg = CreateDialogIndirectParamW(GetModuleHandleW(0), p.get().Get(), 0, Stand, 0);
@@ -223,13 +239,21 @@ static void SmallScreen(const Page &p, int height) {
               "%s: work area %d px tall: window (%ld,%ld,%ld,%ld) not inside the work area (%ld,%ld,%ld,%ld)", p.name,
               height, now.left, now.top, now.right, now.bottom, mi.rcWork.left, mi.rcWork.top, mi.rcWork.right,
               mi.rcWork.bottom);
-        CHECK(Live(dlg, OBJID_VSCROLL), "%s: work area %d px tall: cut to the work area, yet the vertical bar is not live",
-              p.name, height);
+        RECT client; GetClientRect(dlg, &client);
+        LONG deepest = Deepest(dlg);
+        if (deepest > client.bottom) {
+            CHECK(Live(dlg, OBJID_VSCROLL),
+                  "%s: work area %d px tall: a control (to %ld) is cut off by the %ld px client, yet the vertical bar "
+                  "is not live", p.name, height, deepest, client.bottom);
+        } else {
+            CHECK(Grayed(dlg, OBJID_VSCROLL),
+                  "%s: work area %d px tall: only the margin is cut (controls to %ld, client %ld), yet the vertical bar "
+                  "is not shown grayed", p.name, height, deepest, client.bottom);
+        }
         HWND last = LastControl(dlg);
         if (last) {
             SendMessageW(dlg, WM_VSCROLL, SB_BOTTOM, 0);
             Pump();
-            RECT client; GetClientRect(dlg, &client);
             RECT end; GetWindowRect(last, &end); MapWindowPoints(0, dlg, (POINT *)&end, 2);
             CHECK(end.bottom <= client.bottom, "%s: work area %d px tall: scrolled to the end, control %d still cut off",
                   p.name, height, GetDlgCtrlID(last));
@@ -283,9 +307,25 @@ int main() {
               b.left, b.top, b.right, b.bottom, client.right, client.bottom);
         printf("%s: ok at %ldx%ld\n", p.name, wr.right - wr.left, wr.bottom - wr.top);
         DestroyWindow(dlg);
-        static const int kSmall[] = { 816, 600 };
-        for (int s : kSmall) {
-            if (s < work.bottom - work.top) SmallScreen(p, s);   // only smaller than this screen's own
+        // common screens' work areas, and this page's own edges, whatever this screen is: cut by 1 px (only the
+        // margin, if it has one), cut by exactly its margin (every control just in view), and by 1 px more (the
+        // deepest control cut off by 1 px)
+        LONG fullH = 0, margin = 0;
+        dlg = CreateDialogIndirectParamW(GetModuleHandleW(0), p.get().Get(), 0, Stand, 0);
+        if (dlg) {
+            GetWindowRect(dlg, &wr); GetClientRect(dlg, &client);
+            fullH = wr.bottom - wr.top;
+            margin = client.bottom - Deepest(dlg);
+            DestroyWindow(dlg);
+        }
+        int heights[] = { 1040, 816, 768, 720, 600, (int)fullH - 1, (int)(fullH - margin), (int)(fullH - margin - 1) };
+        for (int i = 0; i < (int)(sizeof heights / sizeof *heights); ++i) {
+            int s = heights[i];
+            bool again = false;
+            for (int j = 0; j < i; ++j) again = again || heights[j] == s;
+            // only smaller than this screen's own (a made-up work area can only cut one), and never below the
+            // smallest size scroll_both.h allows
+            if (!again && s >= 160 && s < work.bottom - work.top) SmallScreen(p, s);
         }
     }
     printf("small screens: %d checks\n", gSmall);
