@@ -8,14 +8,17 @@ Layers (nothing here starts the game):
   vf1slots, vf1last, vf1text's names.inc) asks the router for its own kind and extension, and one caller per kind the
   Python router moves; no native source but the router names the older layout's folder for a kind that moves; every
   writer logs a link; an earlier family's file is set aside in the older layout; the router's names and numbers are
-  the Python router's;
+  the Python router's; every set-aside of an unreadable file (".unreadable-<k>.dat": unrouted, never over another
+  file) that fails is logged (vf1_route_aside_failed: the file, Windows' error, and that it was kept where it is);
 * with the MSVC toolchain: tests/native_harness/save_route_harness.cpp (the router, built with /W4 /WX) runs on the
   real file system in tmp_path and gives the Python router's answer in every case -- one place, both (the one written
   last, a tie), neither (the save's own kind folder there or not), too long by one, just fitting, a junction at
   "Virtual Families 1 Patcher", Save <S>, its Data or its kind folder, a folder where a file should be, not one save's
   file, the older copies S + 20 and S + 40, a Names file, a non-ASCII save folder, a helper file (".tmp", ".new")
   beside its file and one whose own place is a real junction or symbolic link (vf1_route_helper) -- and its log line
-  is the Python writer's (vf1_save_layout.log_written), word for word.
+  is the Python writer's (vf1_save_layout.log_written), word for word; a set-aside rename that REALLY fails (the file
+  held open by another program; a folder, a read-only file or a junction at the name) logs its line, keeps the file
+  byte for byte and writes nothing through the link, and the error words are Windows' own.
 
 The DLLs themselves run on routed files under emulation in their own test files (test_up_to_28_children,
 test_revive, test_skin_tones, test_outfit_pictures, test_time_skip, test_scrollable_item_slots, test_last_names_dll,
@@ -191,6 +194,59 @@ def test_the_link_line_is_the_python_routers():
     native = (pieces.group(1) + "{link}" + pieces.group(2) + "{file}" + pieces.group(3) + "{older}"
               + pieces.group(4).replace("\\r\\n", ""))
     assert native == layout.LINK_WRITTEN
+
+
+# Every set-aside of an unreadable file ("<name>.unreadable-<k>.dat", the main PC's ruling): (source, function).
+# event_mail.inc and time_skip.inc set theirs aside through outfits.inc's OutfitMoveAside.
+SET_ASIDES = [("vf1kids/vf1kids.cpp", "MoveAside"), ("vf1revive/vf1revive.cpp", "MoveAside"),
+              ("vf1skin/vf1skin.cpp", "MoveAside"), ("vf1fun/outfits.inc", "OutfitMoveAside")]
+
+
+def silent_set_aside_failures(code: str) -> list[str]:
+    """Every way out of a set-aside function `code` (its body) that leaves the file where it was without logging it:
+    each `return false` must come right after vf1_route_aside_failed."""
+    lines = [line.strip() for _n, line in code_lines(code) if line.strip()]
+    return [line for i, line in enumerate(lines)
+            if re.search(r"\breturn false;", line)
+            and not (i > 0 and re.fullmatch(r"vf1_route_aside_failed\(path, \w+\);", lines[i - 1]))]
+
+
+@pytest.mark.parametrize("relative, function", SET_ASIDES, ids=[s[0] for s in SET_ASIDES])
+def test_a_set_aside_that_fails_is_never_silent(relative, function):
+    """The main PC's ruling: the set-aside stays unrouted (beside the file, where it was read) and never replaces
+    anything (no MOVEFILE_REPLACE_EXISTING), but a rename that fails is logged: vf1_route_aside_failed names the file,
+    Windows' error (its number and words) and says the file was kept where it is, in the DLL's own log."""
+    code = body(relative, function)
+    assert re.findall(r"MoveFileExA\(([^()]*)\)", code) == ["path, aside, 0"]
+    assert ".unreadable-" in code and "vf1_route_" not in code.replace("vf1_route_aside_failed(", "")
+    assert silent_set_aside_failures(code) == []
+    assert code.count("vf1_route_aside_failed(path, ") == 1
+
+
+def test_the_item_slots_set_aside_that_fails_is_never_silent():
+    """vf1slots' MoveAside also sets an earlier family's file aside (".earlier-<k>.dat", its own rule): the unreadable
+    one's failure is logged where it is asked for, with the error MoveAside gives back."""
+    move = body("vf1slots/vf1slots.cpp", "MoveAside")
+    assert re.findall(r"MoveFileExA\(([^()]*)\)", move) == ["path, aside, 0"]
+    assert move.count("if (error) *error = ") == 2
+    load = body("vf1slots/vf1slots.cpp", "AfterLoad")
+    asked = load.index('MoveAside(path, "unreadable", 0, &error)')
+    assert re.search(r"\} else \{\s*vf1_route_aside_failed\(path, error\);", load[asked:])
+
+
+def test_event_mail_and_time_skip_set_aside_only_through_outfits():
+    for relative in ("vf1fun/event_mail.inc", "vf1fun/time_skip.inc"):
+        code = "\n".join(line for _n, line in code_lines(text(relative)))
+        assert "OutfitMoveAside(path)" in code and ".unreadable-" not in code, relative
+
+
+def test_the_silent_set_aside_scan_finds_a_silent_one():
+    assert silent_set_aside_failures(
+        "    if (n < 4) return false;\n"
+        "        if (MoveFileExA(path, aside, 0)) return true;\n"
+        "        if (GetLastError() != ERROR_ALREADY_EXISTS) return false;\n"
+        "    vf1_route_aside_failed(path, error);\n"
+        "    return false;\n") == ["if (n < 4) return false;", "if (GetLastError() != ERROR_ALREADY_EXISTS) return false;"]
 
 
 # ===================================================================== the router on the real file system
@@ -485,3 +541,115 @@ def test_a_non_ascii_save_folder(harness, tmp_path):
     save = tmp_path / name
     put(own(save, "Skin Tones", 3))
     assert agree(harness, save, "Skin Tones", 3)["own"] == "1"
+
+
+# ---------------------------------------------------------------- a set-aside that fails (the main PC's ruling)
+# Windows' own English words for the errors a rename beside the file gives (save_route.h vf1_route_error_words).
+WORDS = {
+    2: "The system cannot find the file specified",
+    3: "The system cannot find the path specified",
+    5: "Access is denied",
+    19: "The media is write protected",
+    21: "The device is not ready",
+    32: "The process cannot access the file because it is being used by another process",
+    33: "The process cannot access the file because another process has locked a portion of the file",
+    80: "The file exists",
+    123: "The filename, directory name, or volume label syntax is incorrect",
+    161: "The specified path is invalid",
+    183: "Cannot create a file when that file already exists",
+    206: "The filename or extension is too long",
+}
+
+
+def aside_line(path: Path, error: int, words: str | None = None) -> str:
+    return (f"The unreadable file {path} could not be set aside (Windows error {error}: "
+            f"{WORDS[error] if words is None else words}), so it was kept where it is.\r\n")
+
+
+def logged(exe: Path, *args: str, stdin: str = "") -> tuple[str, str]:
+    """What the harness printed and the line(s) it appended to its log ("<exe>.log", as a DLL's own log)."""
+    log = exe.with_suffix(".log")
+    before = log.read_bytes() if log.exists() else b""
+    r = subprocess.run([str(exe), *args], input=stdin.encode("mbcs"), capture_output=True)
+    assert r.returncode == 0, (r.returncode, r.stderr)
+    return r.stdout.decode("mbcs").strip(), (log.read_bytes() if log.exists() else b"")[len(before):].decode("mbcs")
+
+
+def damaged(tmp_path: Path) -> tuple[Path, bytes]:
+    file = put(older(tmp_path / "save", "Children", 1))
+    data = b"VF1KIDS damaged \x00\xff" * 7
+    file.write_bytes(data)
+    return file, data
+
+
+def aside_name(file: Path, k: int = 1) -> Path:
+    return file.with_name(file.name[:-len(".dat")] + f".unreadable-{k}.dat")
+
+
+def test_a_set_aside_of_a_file_another_program_holds_is_logged_and_kept(harness, tmp_path):
+    """A REAL failing rename: another program holds the unreadable file open (no FILE_SHARE_DELETE), so the DLLs'
+    MoveFileExA(file, "<name>.unreadable-1.dat", 0) fails. The line names the file, Windows' error 32 and its words,
+    and says it was kept where it is; the file is still there, byte for byte, and nothing was made beside it."""
+    file, data = damaged(tmp_path)
+    with open(file, "rb"):
+        out, line = logged(harness, "aside", stdin=f"{file}\t{aside_name(file)}\n")
+    assert out == "kept 32"
+    assert line == aside_line(file, 32)
+    assert file.read_bytes() == data and not aside_name(file).exists()
+
+
+@pytest.mark.parametrize("what", ["folder", "read-only file", "junction"])
+def test_a_set_aside_name_that_is_taken_is_never_written_over_or_through(harness, tmp_path, junction, what):
+    """A folder, a read-only file or a junction (to a folder outside) already at "<name>.unreadable-1.dat": the
+    rename refuses (Windows error 183: the DLLs then try the next number), the refusal's line is logged, the file
+    stays where it was, byte for byte, and nothing was written over the name or through the link."""
+    file, data = damaged(tmp_path)
+    name = aside_name(file)
+    outside = tmp_path / "Outside"
+    if what == "folder":
+        name.mkdir()
+    elif what == "read-only file":
+        name.write_bytes(b"kept")
+        os.chmod(name, 0o444)
+    else:
+        junction(name, outside)
+    try:
+        out, line = logged(harness, "aside", stdin=f"{file}\t{name}\n")
+        assert out == "kept 183"
+        assert line == aside_line(file, 183)
+        assert file.read_bytes() == data
+        if what == "folder":
+            assert name.is_dir() and not any(name.iterdir())
+        elif what == "read-only file":
+            assert name.read_bytes() == b"kept"
+        else:
+            assert lp.is_link(name) and not any(outside.iterdir())
+    finally:
+        if what == "read-only file":
+            os.chmod(name, 0o666)
+
+
+def test_a_set_aside_that_works_logs_nothing(harness, tmp_path):
+    file, data = damaged(tmp_path)
+    out, line = logged(harness, "aside", stdin=f"{file}\t{aside_name(file)}\n")
+    assert (out, line) == ("moved", "") and aside_name(file).read_bytes() == data and not file.exists()
+
+
+def windows_speaks_english() -> bool:
+    import ctypes
+    return ctypes.FormatError(5) == "Access is denied."
+
+
+def test_the_error_words_are_windows_own(harness, tmp_path):
+    """The router's table is Windows' own English words (FormatMessage), without the final period; an error not in
+    it gets FormatMessage's words."""
+    import ctypes
+    if not windows_speaks_english():
+        pytest.skip("Windows here does not give its error words in English")
+    file = tmp_path / "Virtual Families1.ldw.dat"
+    for error, words in WORDS.items():
+        assert words == ctypes.FormatError(error).rstrip(". ")
+        assert logged(harness, "asideerror", str(file), str(error))[1] == aside_line(file, error)
+    other = 1224                    # not in the table: a user-mapped section
+    assert logged(harness, "asideerror", str(file), str(other))[1] == aside_line(
+        file, other, ctypes.FormatError(other).rstrip(". "))

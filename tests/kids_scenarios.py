@@ -925,10 +925,37 @@ def scenario_long_path_set_aside(w: KidsWorld):
     w.fs.max_path = len(w.sidecar_path(1))
     assert w.load(1) == 1 and w.status()["lastLoad"] == 7
     assert w.fs.read(w.sidecar_path(1)) == b"damaged again"
+    from route_seams import aside_line
+    assert w.route.notes == [aside_line(w.sidecar_path(1), 206)]               # never silent
     w.have_children(2, first_slot=8)
     assert w.save(1) == 1 and w.status()["lastSave"] == 4
     assert w.fs.read(w.sidecar_path(1)) == b"damaged again", "a damaged file that cannot be set aside is kept"
     assert good != b"damaged again"
+
+
+def scenario_a_set_aside_that_fails_is_logged_and_kept(w: KidsWorld):
+    """Another program holds the damaged sidecar open (it can be read, not renamed): the set-aside fails, vf1kids.log
+    names the file, Windows' error and its words, and says it was kept where it is; the file is left byte for byte,
+    nothing is made beside it, and the next save does not replace it. The long path's failure is logged too."""
+    from route_seams import aside_line, held_open
+    w.start_family()
+    w.have_children(8)
+    assert w.save(1) == 1
+    raw = bytearray(w.fs.read(w.sidecar_path(1)))
+    raw[60] ^= 0xFF
+    w.fs.files[w.fs.key(w.sidecar_path(1))] = bytes(raw)
+    refused = held_open(w.route, w.sidecar_path(1))
+    w.reset_tree()
+    w.start_family()
+    w.have_children(6)
+    assert w.load(1) == 1 and w.status()["lastLoad"] == 7
+    assert [to for _from, to in refused] == [_aside(w, 1)]                    # unrouted, beside the file
+    assert w.route.notes == [aside_line(w.sidecar_path(1), 32)]
+    assert w.route.note_logs == [DLL_PATH[:-4] + ".log"]
+    assert w.fs.read(w.sidecar_path(1)) == bytes(raw) and not w.fs.exists(_aside(w, 1))
+    w.have_children(2, first_slot=8)
+    assert w.save(1) == 1 and w.status()["lastSave"] == 4
+    assert w.fs.read(w.sidecar_path(1)) == bytes(raw)
 
 
 def scenario_revive_gives_an_extra_child_their_place_back(w: KidsWorld):
@@ -1074,7 +1101,8 @@ ALL = [
     scenario_unreadable_backup_is_set_aside,
     scenario_foreign_backup_is_set_aside,
     scenario_shut_sidecar_is_retried_never_set_aside,
-    scenario_long_path_set_aside, scenario_revive_gives_an_extra_child_their_place_back,
+    scenario_long_path_set_aside, scenario_a_set_aside_that_fails_is_logged_and_kept,
+    scenario_revive_gives_an_extra_child_their_place_back,
 ] + ROUTED
 FACTORY = [scenario_births_near_the_limit, scenario_stock_odds_unchanged, scenario_limit_counts_lifetime_births]
 

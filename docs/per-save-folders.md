@@ -37,6 +37,9 @@ and vf1skin (`SidecarPath`), vf1fun's `outfits.inc` (`OutfitPaths`), `event_mail
 `time_skip.inc` (`TimeSkipPaths`), vf1slots (`Paths`), vf1last (`LastNamesPath`) and vf1text's `names.inc`
 (`NamesPath`). Each caller puts its helper files (`.tmp`, `.unreadable-<k>.dat`) beside the answer; an earlier family's
 `.earlier-<k>.dat` (vf1slots, vf1last) is set aside in the older layout's folder whatever the answer (section 3).
+An unreadable file's `.unreadable-<k>.dat` is never routed and never replaces anything (no MOVEFILE_REPLACE_EXISTING);
+a set-aside that fails is never silent: `vf1_route_aside_failed` logs the file, Windows' error (its number and words)
+and that the file was kept where it is, in the DLL's own log.
 Each writer asks the router for its temporary file too (`vf1_route_temp`, the native twin of the helper check,
 `_link_at`, section 5 rule 1; `vf1_route_helper` gives the same answer from a whole route): beside its file, except
 when the temporary file's own place in the save's own folder is itself a link: then it is written in the older place

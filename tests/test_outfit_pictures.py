@@ -466,6 +466,23 @@ def test_damaged_sidecar_is_moved_aside_never_overwritten(emu):
     assert drawn(emu) == {3: 12, 4: 12, 5: 40}
 
 
+def test_damaged_sidecar_that_cannot_be_moved_aside_is_logged_and_kept(emu):
+    """Another program holds the damaged sidecar open (it can be read, not renamed): the set-aside fails, vf1fun.log
+    names the file, Windows' error and its words, and says it was kept where it is; the file is left byte for byte.
+    (Event Mail and Time Skip set theirs aside through the same OutfitMoveAside.)"""
+    from route_seams import aside_line, held_open
+    emu.call(emu.dll_export("T_Install"))
+    scenario(emu)
+    state = fake_state(emu)
+    emu.files.disk[SIDECAR] = b"not a sidecar"
+    refused = held_open(emu.route, SIDECAR)
+    load(emu, state, saved_state(emu))
+    aside = SIDECAR[:-4] + ".unreadable-1.dat"
+    assert [to for _from, to in refused] == [aside]
+    assert emu.route.notes.count(aside_line(SIDECAR, 32)) == 1
+    assert emu.files.disk[SIDECAR] == b"not a sidecar" and aside not in emu.files.disk
+
+
 def test_tampered_sidecar_is_moved_aside(emu):
     emu.call(emu.dll_export("T_Install"))
     scenario(emu)
