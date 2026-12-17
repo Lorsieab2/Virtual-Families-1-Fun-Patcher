@@ -165,9 +165,14 @@ def test_an_earlier_familys_file_is_set_aside_in_the_older_layout():
     older layout's place, its folders made when the file was in the save's own folder."""
     slots = body("vf1slots/vf1slots.cpp", "AfterSave")
     assert 'MoveAside(path, "earlier", gRoute.older)' in slots and "vf1_route_make_older_folders(&gRoute)" in slots
+    # vf1last's Last Names file goes to the router's older place; the Number Names file (main's vf1numbers, one place
+    # only: the save's own folder, never routed) stays beside itself.
     last = body("vf1last/vf1last.cpp", "NewFamily")
-    assert "const char *older = Route.older;" in last and "Copy(aside, older, n - 4);" in last
-    assert "if (Route.own) vf1_route_make_older_folders(&Route);" in last
+    assert "if (LastNamesPath(slot, path, sizeof path, data, folder)) MoveAside(path, &Route);" in last
+    assert "if (NumbersPath(slot, path, sizeof path)) MoveAside(path, nullptr);" in last
+    aside = body("vf1last/vf1last.cpp", "MoveAside")
+    assert "const char *base = route ? route->older : path;" in aside and "Copy(aside, base, n - 4);" in aside
+    assert "if (route && route->own) vf1_route_make_older_folders(route);" in aside
 
 
 def test_the_router_keeps_the_python_routers_names_and_numbers():

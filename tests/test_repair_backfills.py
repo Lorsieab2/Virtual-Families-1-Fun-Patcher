@@ -680,8 +680,13 @@ def test_the_checklist_always_opens_and_shows_every_kind(app, tmp_path):
         [family_record(peep("Ann Testfamily", sex=1, head=43, body=3, slot=0, index=-1), peep(used=0), [])]))
     checklist = open_checklist(app)
     assert not any(kind == "showinfo" for kind, _a in app.shown), "no \"nothing to repair\" box"
-    assert [kind_id for kind_id, _t in checklist._vf1_rows] == [k.id for k in lt.KINDS]
-    assert [kind_id for kind_id, tick in checklist._vf1_rows if not tick.instate(["disabled"])] == []
+    # Every kind's row, and the numbering setting's own tick just before Number duplicate names (always
+    # changeable: it is a setting, not a repair)
+    rows = [kind_id for kind_id, _t in checklist._vf1_rows]
+    assert rows.index("number_names_auto") + 1 == rows.index("number_names")
+    assert [kind_id for kind_id in rows if kind_id != "number_names_auto"] == [k.id for k in lt.KINDS]
+    assert [kind_id for kind_id, tick in checklist._vf1_rows if not tick.instate(["disabled"])] == \
+        ["number_names_auto"]
     assert checklist._vf1_ticks == []
     shown = texts(checklist)
     assert "Reset values the game cannot hold: 0 found" in shown
