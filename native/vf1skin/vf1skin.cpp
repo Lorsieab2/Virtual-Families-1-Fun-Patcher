@@ -2936,8 +2936,11 @@ static bool __fastcall GameStateLoad(void *state, void *, int slot) {
     return loaded;
 }
 
-// vf1kids.cpp RotateSidecars, for this folder (a save while the loaded save's file is shut never comes here).
-static bool RotateSidecars(const char *path, const char *save, const char *backup, const char *backupSave) {
+// vf1kids.cpp RotateSidecars, for this folder (a save while the loaded save's file is shut never comes here). The
+// backup, routed on its own, may be in the other layout: its folder is made, and a file that still cannot be moved is
+// never replaced.
+static bool RotateSidecars(const char *path, const char *save, const char *backup, const char *backupSave,
+                           const char *backupFolder) {
     int mine = Classify(path, save, &MineFile);
     bool backups = mine == FILE_FOREIGN && Describes(MineFile, backupSave) == FILE_OK;
     if (mine == FILE_SHUT) return false;
@@ -2946,7 +2949,13 @@ static bool RotateSidecars(const char *path, const char *save, const char *backu
     if (old == FILE_OK) clear = DeleteFileA(backup) != 0;
     else if (old == FILE_DAMAGED || old == FILE_FOREIGN) clear = MoveAside(backup);
     if (mine == FILE_OK) {
-        if (clear) MoveFileExA(path, backup, 0);
+        if (clear) {
+            EnsureFolders(backupFolder);
+            if (!MoveFileExA(path, backup, 0)) {
+                Log("a skin tones file could not go with its save's older copy; it is left as it is");
+                return false;
+            }
+        }
     } else if (backups) {
         DeleteFileA(path);
     } else if (mine == FILE_DAMAGED || mine == FILE_FOREIGN) {
@@ -2962,10 +2971,10 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
         return NextSave(state, slot);
     }
     char path[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap], link[kSidecarPathCap];
-    char backup[kSidecarPathCap], backupSave[MAX_PATH];
+    char backup[kSidecarPathCap], backupSave[MAX_PATH], backupFolder[kSidecarPathCap];
     bool named = SidecarPath(state, slot, path, sizeof(path), save, folder, link)
-        && SidecarPath(state, slot + (int)SKIN_SAVE_BACKUP_OFFSET, backup, sizeof(backup), backupSave, 0);
-    bool writable = named && RotateSidecars(path, save, backup, backupSave);
+        && SidecarPath(state, slot + (int)SKIN_SAVE_BACKUP_OFFSET, backup, sizeof(backup), backupSave, backupFolder);
+    bool writable = named && RotateSidecars(path, save, backup, backupSave, backupFolder);
     bool saved = NextSave(state, slot);
     if (!saved || !named) return saved;
     if (!writable) { VF1Skin_Status.lastSave = 4; return saved; }

@@ -168,7 +168,9 @@ def test_an_earlier_familys_file_is_set_aside_in_the_older_layout():
     # vf1last's Last Names file goes to the router's older place; the Number Names file (main's vf1numbers, one place
     # only: the save's own folder, never routed) stays beside itself.
     last = body("vf1last/vf1last.cpp", "NewFamily")
-    assert "if (LastNamesPath(slot, path, sizeof path, data, folder)) MoveAside(path, &Route);" in last
+    # both layouts' files (rule 5) are set aside: routed again after each, as the next read would be
+    assert "for (int k = 0; k < 2 && LastNamesPath(slot, path, sizeof path, data, folder)" in last
+    assert "        MoveAside(path, &Route);" in last
     assert "if (NumbersPath(slot, path, sizeof path)) MoveAside(path, nullptr);" in last
     aside = body("vf1last/vf1last.cpp", "MoveAside")
     assert "const char *base = route ? route->older : path;" in aside and "Copy(aside, base, n - 4);" in aside

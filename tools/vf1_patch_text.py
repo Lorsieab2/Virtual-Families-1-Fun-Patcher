@@ -104,6 +104,7 @@ UNSEEN_CALLS = (
     "LooksProc", "LoadLooksCompanion",   # looks_page.inc: a companion DLL's exports and its startup export
     "CeGenderProc",         # custom_events.inc: vf1gender.dll's exports (the gender presentation effect)
     "LOG_EN",               # the Family History log's own words (vf1logs.dll writes the log in English)
+    "vf1_route_sidecar", "vf1_route_temp",   # a sidecar's folder name and file endings (native/common/save_route.h)
 )
 
 # Exact texts that are not shown although they are not in a call above; the reason is in the comment.

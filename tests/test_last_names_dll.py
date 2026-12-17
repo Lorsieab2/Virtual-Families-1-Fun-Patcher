@@ -348,6 +348,22 @@ def test_a_new_family_sets_a_moved_file_aside_in_the_older_layout(built):
     assert w.fs.read(own) == b"VF1 LAST NAMES v1\nused\tHopkins\n" and w.rules_text() is None
 
 
+def test_a_new_family_sets_aside_the_file_in_both_layouts(built):
+    """Both layouts hold a Last Names file (section 5 rule 5): a new family sets each aside, so no read after it routes
+    to the one left and carries the earlier family's rules and used names into the new family."""
+    w = world(built)
+    w.set_family_name("Hopkins")
+    own = own_file(w)
+    w.fs.write(w.file_path(), b"VF1 LAST NAMES v1\nrule\tfather\nused\tOlder\n")
+    w.fs.write(own, b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # the Family Tree was empty: a new family
+    earlier = {w.fs.read(w.file_path().replace(".ldw.dat", f".ldw.earlier-{k}.dat")) for k in (1, 2)}
+    assert earlier == {b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n",
+                       b"VF1 LAST NAMES v1\nrule\tfather\nused\tOlder\n"}, "both moved aside, never deleted"
+    assert w.fs.read(own) == b"VF1 LAST NAMES v1\nused\tHopkins\n" and w.rules_text() is None
+
+
 def test_a_link_at_the_saves_own_folder_keeps_the_older_place(built):
     w = family(built)
     own = own_file(w)

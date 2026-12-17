@@ -605,6 +605,27 @@ def test_a_link_at_the_saves_own_kind_folder_keeps_the_older_place(built):
                            link_line(folder, f"{SKIN_DIR}\\Virtual Families21.ldw.dat")]
 
 
+def test_a_backup_routed_to_the_older_place_gets_its_folder(built):
+    """The older copy's file in the save's own Skin Tones folder is a link, so that copy is routed to the older layout,
+    whose Skin Tones folder is not there yet: the game's rotation still takes the file to it (the folder is made), and
+    the save's own file is never replaced before it has gone with its save."""
+    from skin_scenarios import SKIN_DIR
+    w = family(built)
+    folder = w.own_folder("Skin Tones", 1)
+    assert w.load() == 1
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    own, own_copy = f"{folder}\\Virtual Families1.ldw.dat", f"{folder}\\Virtual Families21.ldw.dat"
+    first = w.fs.read(own)
+    assert first is not None and w.fs.read(own_copy) is not None
+    w.route_seams().link(own_copy)
+    assert w.fs.key(SKIN_DIR) not in w.fs.dirs
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.fs.read(f"{SKIN_DIR}\\Virtual Families21.ldw.dat") == first          # the older place
+    mine = w.fs.read(own)
+    assert st.read(mine) is not None and gen.sidecar_key(mine) == (gen.fnv1a64(w.save_bytes()), len(w.save_bytes()))
+
+
 def test_a_helper_file_that_is_a_link_is_never_written_through(built):
     """The file's ".tmp" in the save's own Skin Tones folder is a junction (vf1_route_helper): the file is still
     written in the save's own place, its temporary file in the older place, never opened through the link, and logged

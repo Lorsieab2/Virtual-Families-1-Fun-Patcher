@@ -1061,7 +1061,11 @@ static void NewFamily() {
     int slot = CurrentSlot();
     char data[MAX_PATH + 64], folder[MAX_PATH + 64], path[MAX_PATH + 128];
     if (!slot) return;
-    if (LastNamesPath(slot, path, sizeof path, data, folder)) MoveAside(path, &Route);
+    // Both layouts can hold a file (section 5 rule 5): each is set aside, or the next read would route to the one left
+    // and carry the earlier family's rules and used names into the new one. Routed again after each, as a read is.
+    for (int k = 0; k < 2 && LastNamesPath(slot, path, sizeof path, data, folder)
+                     && GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES; ++k)
+        MoveAside(path, &Route);
     if (NumbersPath(slot, path, sizeof path)) MoveAside(path, nullptr);
 }
 

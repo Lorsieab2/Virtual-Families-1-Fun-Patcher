@@ -663,8 +663,10 @@ static bool __fastcall GameStateLoad(void *state, void *, int slot) {
 
 // vf1kids.cpp RotateSidecars, for this folder: only a sidecar that validated and belongs to its save is rotated with
 // it (or removed with it); a damaged or foreign one is set aside; a shut one is left as it is, and while this slot's is
-// shut none is written for it.
-static bool RotateSidecars(int slot, const char *path, const char *save, const char *backup, const char *backupSave) {
+// shut none is written for it. The backup, routed on its own, may be in the other layout: its folder is made, and a
+// sidecar that still cannot be moved is never replaced.
+static bool RotateSidecars(int slot, const char *path, const char *save, const char *backup, const char *backupSave,
+                           const char *backupFolder) {
     int mine = Classify(path, save, &MineFile);
     bool backups = mine == FILE_FOREIGN && Describes(MineFile, backupSave) == FILE_OK;
     if (ShutSlot == slot && mine != FILE_SHUT) {
@@ -681,7 +683,13 @@ static bool RotateSidecars(int slot, const char *path, const char *save, const c
     if (old == FILE_OK) clear = DeleteFileA(backup) != 0;
     else if (old == FILE_DAMAGED || old == FILE_FOREIGN) clear = MoveAside(backup);
     if (mine == FILE_OK) {
-        if (clear) MoveFileExA(path, backup, 0);
+        if (clear) {
+            EnsureFolders(backupFolder);
+            if (!MoveFileExA(path, backup, 0)) {
+                Log("slot %u: a sidecar could not go with its save's older copy; it is left as it is", (unsigned)slot);
+                return false;
+            }
+        }
     } else if (backups) {
         DeleteFileA(path);
     } else if (mine == FILE_DAMAGED || mine == FILE_FOREIGN) {
@@ -700,10 +708,10 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
     if (Generations() < GenerationsSeen) ClearEntries();
     GenerationsSeen = Generations();
     char path[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap], link[kSidecarPathCap];
-    char backup[kSidecarPathCap], backupSave[MAX_PATH];
+    char backup[kSidecarPathCap], backupSave[MAX_PATH], backupFolder[kSidecarPathCap];
     bool named = SidecarPath(state, slot, path, sizeof(path), save, folder, link)
-        && SidecarPath(state, slot + (int)REV_SAVE_BACKUP_OFFSET, backup, sizeof(backup), backupSave, 0);
-    bool writable = named && RotateSidecars(slot, path, save, backup, backupSave);
+        && SidecarPath(state, slot + (int)REV_SAVE_BACKUP_OFFSET, backup, sizeof(backup), backupSave, backupFolder);
+    bool writable = named && RotateSidecars(slot, path, save, backup, backupSave, backupFolder);
     bool saved = NextSave(state, slot);
     if (!saved || !named) return saved;
     if (!writable) { VF1Revive_Status.lastSave = 4; return saved; }
