@@ -2533,7 +2533,11 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Families 1 Patcher\\Save <N>\\Data\\Log Checks\\Virtual Families 1 Log Decisions - Save <N>.json",
         "  (through a temporary file beside it; one that cannot be read is moved beside itself as <name>.unreadable,",
         "  never written over), and the Run Log lists each. Answering writes nothing else: the save, its copies and",
-        "  every log are never changed.",
+        "  every log are never changed. The one exception is the \"Babies lost with their mother\" row's question (asked",
+        "  when only the Family History log hints that a mother died expecting, or namesakes share her name and",
+        "  looks): \"Yes\" adds her Death record's Nursing line and a Lost before birth record after it to the Family",
+        "  History log, as Repair Saves & Logs does below (backup first, game closed), and only then is the answer kept",
+        "  in the file above; \"Don't know\" writes nothing.",
         "- Repair Saves & Logs: only while the game is closed, and only what you tick. First copies the whole save folder",
         "  into Backups\\Backup <date> (before repair). Then, each through a temporary file beside it and read back: ends",
         "  a cut-off line at the end of a Family History file (NUL bytes at its end taken off); moves a damaged",
@@ -2543,9 +2547,14 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Mail and Time Skip files re-matched to the changed save); restores names the original Details screen cut",
         "  short and numbers duplicate names (Soda I, Soda II), renaming those family members in Virtual",
         "  Families<N>.ldw and its older copies, the Children, Revive, Skin Tones and Time Skip files (re-matched to",
-        "  the changed save), the Family History log, the Family",
-        "  Tree Maker's tree and edits files, and the Names and Last Names files. If anything fails, every file is put",
-        "  back. One \"Repaired\" record goes in the Family History log, and the same lines in the patcher's Run Log.",
+        "  the changed save), the Family History log, the Family Tree Maker's tree and edits files, and the Names and",
+        "  Last Names files, and keeping every number then in use in",
+        "  Virtual Families 1 Patcher\\Save <N>\\Data\\Number Names\\Virtual Families 1 Number Names - Save <N>.dat",
+        "  (so none is given again). If anything fails, every file is put back. One \"Repaired\" record goes in the",
+        "  Family History log, and the same lines in the patcher's Run Log. Its tick Number family members who share a",
+        "  name automatically, when changed, rewrites only the \"auto\" line of that same Number Names file, after the",
+        "  backup (made even when that tick is the only change, as every Repair; the numbers it keeps are kept; refused",
+        "  while the game runs; a file that is not the patcher's, or one behind a link, is never replaced).",
         "- Check logs automatically (the box beside them, on by default; written into the game when it is patched):",
         "  settings.ini [CheckLogs] Automatic=1, with the path of the Python that runs the patcher and of the",
         "  patcher's own folder. When the game starts, vf1logs.dll (the Family History log's DLL) starts",
@@ -2608,6 +2617,15 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
             f"- Only while {settings['LastNames'].label} is on (vf1last.dll), beside the saves: a \"used\" line in",
             "  Virtual Families 1 Patcher Data\\Last Names\\Virtual Families<N>.ldw.dat for each last name it gives",
             "  (only ever added to, through a temporary file; a file that is not a Last Names file is never touched).",
+        ]
+    if "NumberNamesAutomatically" in settings:
+        lines += [
+            f"- Only while {settings['NumberNamesAutomatically'].label} is on (vf1numbers.dll, asked by vf1last.dll),",
+            "  beside the saves: a \"used\" line in Virtual Families 1 Patcher\\Save <N>\\Data\\Number Names\\",
+            "  Virtual Families 1 Number Names - Save <N>.dat for each number it gives a baby (the file made, with its",
+            "  folders, when there is none; only ever added to, through a temporary file; a file that is not a Number",
+            "  Names file is never touched). A new family in the slot moves the earlier family's file aside as",
+            "  <name>.earlier-<k>.dat (never deleted).",
         ]
     if "FamilyHistory" in settings:
         lines += [

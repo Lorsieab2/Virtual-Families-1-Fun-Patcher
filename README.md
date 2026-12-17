@@ -100,14 +100,17 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     window, a warning line under the boxes says so (every value may be 0).
   - **Owned Upgrades...**: a tick box for every one-time upgrade the family can
     own: the 15 Home Improvements, the Anti-spam Software and (with Add visible
-    mobile version purchases) the Brokerage Account, Food Club, Health Plan, Lucky
-    Rock, Maid and Gardener. Ticked means owned; the boxes open showing what the
-    family owns now. Apply asks first (Yes / No, No the default), listing every
-    change and what turning it back does not undo (the Brokerage Account's rate
-    goes to 1% when removed; the Food Club's first delivery and the trophies a
-    Home Improvement counts stay), then writes each one the game's own way.
-    Turning one on is free. Not listed: the career rooms (levels), the pets, the
-    repairs A Box of Tools and Parts makes permanent, services and consumables.
+    mobile version purchases) the Brokerage Account, Food Club, Health Plan,
+    Lucky Rock, Maid and Gardener. Ticked means owned; the boxes open showing
+    what the family owns now. Apply asks first (Yes / No, No the default): each
+    upgrade turned off on its own, "Remove X? It is not refunded, and you can
+    buy it again later.", and once it is gone "X was removed. No refund was
+    issued."; then one question listing every upgrade turned on. Each says what
+    turning it back does not undo (the Brokerage Account's rate goes to 1% when
+    removed; the Food Club's first delivery and the trophies a Home Improvement
+    counts stay). It writes each one the game's own way. Turning one on is free.
+    Not listed: the career rooms (levels), the pets, the repairs A Box of Tools
+    and Parts makes permanent, services and consumables.
 - **Patcher Achievements:** the Virtual Families 2 patcher's achievements that
   fit this game, with the same names (Lucky 70's, Great 80's, Mighty 90's,
   Centenarian, Oldest Person in History, Return of the Rainbow, Spiky!,
@@ -149,6 +152,26 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Software is installed). Its text and effect (nothing) are the game's own.
   With More Events on too, the added events skip their age limits and needs
   (anyone at home, day or night), except TV Night, which still needs a TV.
+- **Random Events Scale With Money** (off by default and in Owner's Defaults,
+  as Virtual Villagers'; Select All Patches ticks it), the Virtual Villagers Fun Patcher's Island
+  Events Scale With Stored Food and Tech Points, with the family's money as
+  what is stored: a Random Event's money gain or loss becomes the game's own
+  amount plus a tenth of the family's money at that moment, rounded down, and
+  never less than the game's own amount (with $5,000, a $50 gift becomes $550
+  and a $50 fee becomes $550). It scales the events whose words show their
+  amount, the Scratch-Off Lottery Ticket's prize, The Rare Bird's bill and The
+  Broken Window; the popups show the scaled amount and the Family History log
+  writes it. A price an event names before you choose (the $20 lottery
+  ticket, the $100 C.O.D., the cleaning services and the like) stays as its
+  words say, and so does the pay a career brings after Professional Network,
+  Professional Association Award or Professional Career Training. More
+  Events grow the same way, but not an amount their words fix: a price their
+  button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The
+  Lost Tooth's dollar), a small amount their words name (Lost Tooth's coin
+  under the pillow, Lost Cat Found's small thank-you, the Yard Sale's loose
+  change, the library's forgiven late fee, The Big Game's ice cream after a
+  loss) or The Family Trip's price; Custom Events keep their own amounts. Nothing is saved, so it can be ticked or unticked at any
+  time.
 - **Custom Events** (patch Custom Events, on by default): events you write
   yourself in plain text files in the patcher's **Custom Events** folder
   (beside How to Use.txt; the example file there is off and only shows the
@@ -220,6 +243,15 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   lists them, the Family History log records them, and the Content Filters
   apply to them. Every Random Event Can Happen skips their age limits and
   needs (TV Night still needs a TV).
+- **Family Event Packs** (patch Family Event Packs, off by default; Owner's
+  Defaults and Select All tick it; needs More Events): a row of its own
+  for More Events' two family-friendly packs (owner items #10 and #27, the
+  Virtual Villagers patcher's Isola Grand Event Collection row): 6 events (1
+  Email Event, 5 Popup Events) about families of every kind, chosen names
+  and coming out, adapted from the owner's anthology. Nobody is ever renamed
+  by them. The table marks each pack event and vf1fun.dll reads the
+  `FamilyEventPacks` value: without it none of them is drawn, listed by Pick
+  an Event or played from a waiting pick.
 - **Content Filters** (off by default, in Owner's Defaults and in Select All Patches; its **Settings...** window holds the
   Virtual Villagers Fun Patcher's 28 filters) keep the ticked kinds of
   content out: a game event whose own words touch one no longer happens (up
@@ -241,13 +273,13 @@ Difficulty Sliders other than 0.1-10x Sickness Speed and 0.1-10x Food Eaten
 Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones,
 Change Sex and Gender Presentation, Revive a Family Member, All Children Collect
 Together, All Three Pets at Once, Sharp Full Screen Picture (AI 4K Filter), Use Unicode
-Font, Up to 28 Children, Every Random Event Can Happen, More Events, Content Filters,
-Content Notes and the eleven Difficulty Sliders: of the 54 settings, 27 are on and 27
-off) and sets
+Font, Up to 28 Children, Every Random Event Can Happen, Random Events Scale With Money,
+More Events, Content Filters, Content Notes and the eleven Difficulty Sliders: of the 55
+settings, 27 are on and 28 off) and sets
 every Difficulty Slider back to 1x (the bank to the game's 10%); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
 with In-Game Fonts is ticked instead), Content Filters, Learning Skills Never
-Fails, and ticks Sharp Full Screen Picture (AI 4K Filter) with the AI 4K Filter style at Strength 50 and black bars (Big Game Window
+Fails and Random Events Scale With Money, and ticks Sharp Full Screen Picture (AI 4K Filter) with the AI 4K Filter style at Strength 50 and black bars (Big Game Window
 stays ticked), and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
@@ -411,6 +443,21 @@ Six settings change the base game on their own (plus the optional ones below):
   `Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat`, set in the Tools tab's **Last Names...**
   window, which also gives living family members a last name in the save and every log (with a backup). Its own
   DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
+
+- **Number Duplicate Names Automatically** (a Main Patch, on by default; needs Family Members Have Last Names), the
+  Virtual Villagers Fun Patcher's "Number villagers who share a name automatically": a baby named like a living
+  family member takes the next number as it is named ("Chip Kenobi" is born "Chip Kenobi II"; with a Chip Kenobi I
+  and III at home, IV), right after its last name, so the Family Tree, the Family History log and Skin Tones see the
+  numbered name. A number is never given twice: every number given, and every number Repair Saves & Logs' Number
+  duplicate names gives, is kept in `Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1
+  Number Names - Save <N>.dat`. The namesake who already had the name becomes "I" at the next Repair Saves & Logs;
+  a name too long for the game or one already numbered is left for Repair Saves & Logs; a 7th to 28th child (Up to 28
+  Children) is numbered too, through the game's ChangeName as its last name is. Each save's own setting is Repair Saves &
+  Logs' **Number family members who share a name automatically** tick (the file's `auto` line, as the Virtual
+  Villagers patcher's tick): off, that save's babies are not numbered and the Number duplicate names row is not held
+  ticked. Its
+  own DLL, `vf1numbers.dll`, holds no game address: `vf1last.dll` loads it and asks it for each baby's number.
+  **Not live tested yet** -- see `docs/NUMBER_NAMES.md`.
 
 - **Skin Tones** (a Main Patch, off by default and in Select All Patches; Owner's Defaults ticks it): every family member
   drawn in one of eleven skin tones, Default/Base Game (the game's own skin) then S1 Porcelain to S10 Ebony, looking
@@ -679,6 +726,13 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     an answer such as "give the name back" is kept, not carried out), and the Run Log lists every answer kept,
     changed or cleared. The module is `patcher/vf1_answered_questions.py`, tested in
     `tests/test_answered_questions.py`.
+    The checklist's **Babies lost with their mother** row asks one question of its own beside them, as the Virtual
+    Villagers patcher's `plan_lost` does (the owner's answer to Q47, 2026-12-14: "Ask like VV"): when only the Family
+    History log hints that a mother died expecting (her Conception with no Birth, then her Death, and no record of
+    her in the save), or when more than one Death record has her name and looks (one "Yes" per record, as VV asks),
+    "Yes: her Death record" adds the Nursing line and the Lost before birth record (backup first,
+    noted as your answer) and then keeps the answer in the same file, so it is not asked again; "Don't know (add
+    nothing)" adds nothing and asks again (`vf1_log_tools.LostQuestion`; tests: `tests/test_repair_backfills.py`).
     Two more rows rename family members, each ticked when it finds something (the Virtual Villagers patcher's
     `vv_cut_names.py` and `vv_number_names.py`): **Restore names the Details screen cut short** gives a living family
     member whose name the original game's Details screen cut ("Bartholomew Christopher" became "Bartholomew") the
@@ -1095,6 +1149,7 @@ copies as arguments.
   `native\build_logs.bat` builds `build\vf1logs.dll` (the Family History Log) and
   `native\build_revive.bat` builds `build\vf1revive.dll` (Revive a Family Member) and
   `native\build_last.bat` builds `build\vf1last.dll` (Family Members Have Last Names) and
+  `native\build_numbers.bat` builds `build\vf1numbers.dll` (Number Duplicate Names Automatically) and
   `native\build_gender.bat` builds `build\vf1gender.dll` (Change Sex and Gender Presentation) and
   `native\build_origlook.bat` builds `build\vf1origlook.dll` (Original Looks) and
   `native\build_headlook.bat` builds `build\vf1headlook.dll` (Upgrades Button on the Details Screen's head look) and
@@ -1120,6 +1175,31 @@ copies as arguments.
   Families folder (or `VF1_VANILLA_EXE` to its executable, for the
   executable-only tests), then run `pytest tests`. The tests only read that
   folder. Install the test tools with `pip install -r requirements-dev.txt`.
+
+### Live checks: everything outside Documents\LDW
+
+Every live check runs through `tools/vf1_live_check.py` (the owner, Q65: "VF live tests keep everything outside
+Documents\LDW (Documents redirected to a scratch folder)"). It copies the patched game folder into
+`<scratch>\Game` (the source is only read), picks `<scratch>\Documents` as that copy's Custom Save Folder (its
+`VF1 Save Folder.txt`), and runs the copy with TEMP and TMP at `<scratch>\Temp`. The save folder companion then
+answers every Documents lookup of the game's process with `<scratch>\Documents`, so the saves, `ldwLog.txt` and every
+companion's files land in `<scratch>\Documents\LDW\<game name>`. A per-process USERPROFILE override is not used: the
+game resolves Documents from the user's shell folders, so the harness could not prove it.
+
+    python tools/vf1_live_check.py --game <patched game folder> --scratch <scratch folder> --plan
+    python tools/vf1_live_check.py --game <patched game folder> --scratch <scratch folder>
+
+`--plan` prints every path it would write and the launch, and writes nothing. The harness asks Windows where the real
+Documents is at run time and **refuses** (exit 2, nothing copied or launched) when it cannot prove the redirect: no
+Documents found, a scratch folder that is or overlaps Documents or the game folder (or holds files it did not make,
+or, reused, holds a link, a junction or a hard-linked file the copy would write through), a save root the companion could not use, an executable without this patcher's WinMain loader, a `vf1fun.dll` that
+does not start the companion, or no `VF1 Save Folder.dll` (`--companion` copies a built one into the scratch copy).
+While the game runs it **stops it at once** (exit 3) if the companion is not loaded within `--proof-seconds`, if the
+companion's log changes at all (it logs only when it cannot redirect; a log past 256 KiB is emptied first, so a
+shorter log counts), or if the real `Documents\LDW` or any file or folder in the real `Documents\LDW\<game name>`
+changes (every name, size and time there is compared at each check: an overwritten file changes no folder's time);
+after the run it makes the same comparison once more (read only). `tests/test_live_check.py` checks all of it without
+launching the game.
 
 ### Running the tests in parallel
 

@@ -8853,6 +8853,38 @@
    ]
   },
   {
+   "name": "gui.lost_answers_kept",
+   "english": "Your answers about babies lost with their mother: {count} (kept, and not asked again; see Answered questions; listed in the Run Log).",
+   "room": 399,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.lost_answers_kept_log",
+   "english": "Repair Saves & Logs: {who}: your answers about babies lost with their mother, kept in {file} (what they added is in the repair above):",
+   "room": 402,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.lost_answers_not_kept",
+   "english": "Your answers about babies lost with their mother could not be kept ({error}); what they added stays added.",
+   "room": 318,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.lost_answers_not_kept_log",
+   "english": "Repair Saves & Logs: {who}: your answers about babies lost with their mother were not kept ({error}); what they added is in the repair above.",
+   "room": 423,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.male",
    "english": "male",
    "room": 80,
@@ -9304,6 +9336,38 @@
    "name": "gui.nothing_to_delete",
    "english": "No slot of this save folder has any file to delete.",
    "room": 153,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto",
+   "english": "Number family members who share a name automatically (Soda I, Soda II...), in the game and the logs",
+   "room": 297,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_not_kept",
+   "english": "The numbering setting was not kept. {error}",
+   "room": 129,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_off",
+   "english": "Number family members who share a name automatically: off.",
+   "room": 174,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_on",
+   "english": "Number family members who share a name automatically: on.",
+   "room": 171,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -9845,6 +9909,14 @@
    ]
   },
   {
+   "name": "gui.repair_answers_rows",
+   "english": "A \"Yes\" to a row's question (Babies lost with their mother) is different: Repair adds what it says to the Family History log, the save folder backed up first, and then keeps your answer.",
+   "room": 558,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.repair_answers_title",
    "english": "Repair Saves & Logs: your answers",
    "room": 99,
@@ -9949,6 +10021,14 @@
    ]
   },
   {
+   "name": "gui.repair_question_kind",
+   "english": "{kind}: {question}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.repair_questions_failed",
    "english": "The reconciliation could not run: {error}",
    "room": 123,
@@ -9965,6 +10045,14 @@
    ]
   },
   {
+   "name": "gui.repair_questions_no_contradiction",
+   "english": "No contradiction waits for your answer.",
+   "room": 117,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.repair_questions_none",
    "english": "No question waits for your answer.",
    "room": 102,
@@ -9976,6 +10064,14 @@
    "name": "gui.repair_questions_note",
    "english": "{count} contradiction(s) between the save, its older copies and the Family History log. Answer them with the button below; \"Don't know (leave it)\" changes nothing and asks again next time.",
    "room": 564,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_row_questions",
+   "english": "The rows above ask {count} question(s) too, with the same button: only \"Yes\" adds anything, when you press Repair (the save folder is backed up first).",
+   "room": 453,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -11809,7 +11905,8 @@
    "english": "Backup: {folder}",
    "room": 80,
    "where": [
-    "patcher/vf1_log_tools.py"
+    "patcher/vf1_log_tools.py",
+    "patcher/vf1_patcher_gui.py"
    ]
   },
   {
@@ -12157,6 +12254,38 @@
    ]
   },
   {
+   "name": "log_tools.lost_answered_missing",
+   "english": "{count} mother(s) your answers say lost babies with them lack them in the log: {names}. Repair Saves & Logs can add them.",
+   "room": 363,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_ask_n",
+   "english": "{count} babies",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_ask_one",
+   "english": "1 baby",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_asked",
+   "english": "{question} Repair Saves & Logs asks you; nothing is added until you answer.",
+   "room": 225,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.lost_babies",
    "english": "{name} (head {head}, body {body}): died expecting {babies}; {what}",
    "room": 198,
@@ -12173,17 +12302,25 @@
    ]
   },
   {
-   "name": "log_tools.lost_line_only",
-   "english": "Death {number} gets its Nursing line",
-   "room": 108,
+   "name": "log_tools.lost_by_answer",
+   "english": "{what} (your answer)",
+   "room": 80,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
   },
   {
-   "name": "log_tools.lost_log_only",
-   "english": "{name} (head {head}, body {body}) may have been expecting when she died (a Conception has no Birth after it); this can't be proved from the logs, so nothing is added",
-   "room": 495,
+   "name": "log_tools.lost_dont_know",
+   "english": "Don't know (add nothing)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_line_only",
+   "english": "Death {number} gets its Nursing line",
+   "room": 108,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -12200,14 +12337,6 @@
    "name": "log_tools.lost_n_babies",
    "english": "{count} babies",
    "room": 80,
-   "where": [
-    "patcher/vf1_log_tools.py"
-   ]
-  },
-  {
-   "name": "log_tools.lost_namesakes",
-   "english": "{name} (head {head}, body {body}) died expecting, and the log has {count} Death records of that name and looks; which one is hers cannot be told, so nothing is added",
-   "room": 495,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -12237,6 +12366,22 @@
    ]
   },
   {
+   "name": "log_tools.lost_question",
+   "english": "{name} (head {head}, body {body}) was expecting {babies}, and no Birth follows; {why}. Were the babies lost with her, never born?",
+   "room": 387,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_questions_note",
+   "english": "nothing is added unless you answer \"Yes\" (Answer the questions... below); \"Don't know\" adds nothing and asks again.",
+   "room": 345,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.lost_record_only",
    "english": "a Lost before birth record goes after Death {number}",
    "room": 156,
@@ -12245,9 +12390,57 @@
    ]
   },
   {
-   "name": "log_tools.lost_too_late",
-   "english": "{name} (head {head}, body {body}): a Conception has no Birth after it, but her Death record does not show she died before the babies were due (they may have been born with no Birth record), so nothing is added",
-   "room": 627,
+   "name": "log_tools.lost_why_late",
+   "english": "she died {years} year(s) after it, after the baby was due (its Birth may be missing)",
+   "room": 252,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_why_log_only",
+   "english": "she died before they were due, but the save no longer holds her record to prove it",
+   "room": 246,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_why_namesakes",
+   "english": "more than one record with her name and looks says she died",
+   "room": 174,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_why_no_age",
+   "english": "her records do not say how old she was",
+   "room": 114,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_yes",
+   "english": "Yes: her Death record",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_yes_age",
+   "english": "Yes: her Death record, age {age}",
+   "room": 96,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_yes_another",
+   "english": "{choice} (another)",
+   "room": 80,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -12597,6 +12790,22 @@
    ]
   },
   {
+   "name": "log_tools.number_auto_link",
+   "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link, so the setting was not kept.",
+   "room": 417,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.number_auto_not_ours",
+   "english": "{file} is not this patcher's file, so it was not changed.",
+   "room": 171,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.number_names_found",
    "english": "{count} family {count: one=member shares | other=members share} a name with another; Repair Saves & Logs can number them in the save and the logs: {names}.",
    "room": 465,
@@ -12760,6 +12969,14 @@
    "name": "log_tools.row_found",
    "english": "{label}: {count} found",
    "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.row_questions",
+   "english": ", {count} question(s) for you",
+   "room": 87,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -15949,6 +16166,30 @@
    ]
   },
   {
+   "name": "mechanics.events.scale_with_money.1",
+   "english": "A Random Event's money gain or loss becomes its own amount plus a tenth of the family's money at that moment, rounded down, and never less than its own amount (with {money}, a {gain} gift becomes {scaled}).",
+   "room": 618,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.events.scale_with_money.2",
+   "english": "It scales the events above that show their amount, the Scratch-Off Lottery Ticket's prize, The Rare Bird's bill and The Broken Window, and their popups show the scaled amount; a price an event names before the choice (the lottery ticket, the C.O.D., the contest, the cleaning services, the career training, the trainer, the popcorn) stays as its words say, and so does the pay a career brings after Professional Network, Professional Association Award or Professional Career Training.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.events.scale_with_money.3",
+   "english": "More Events grow the same way, but not an amount their words fix: a price their button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The Lost Tooth's dollar), a small amount their words name (Lost Tooth's coin under the pillow, Lost Cat Found's small thank-you, the Yard Sale's loose change, the library's forgiven late fee, The Big Game's ice cream after a loss) or The Family Trip's price; Custom Events keep their own amounts.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
    "name": "mechanics.events.the_71_random_events",
    "english": "The 71 Random Events (what the first and second choices do, money as a range):",
    "room": 234,
@@ -17613,6 +17854,14 @@
    ]
   },
   {
+   "name": "mechanics.more_events.family_event_packs",
+   "english": "With More Events on too, {packs} more Random Events, family-friendly ones in two packs, can come the same way (each marked \"only with Family Event Packs\" below); with it off, none of them comes or is listed.",
+   "room": 621,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
    "name": "mechanics.more_events.total_more_random_events.1",
    "english": "{total} more Random Events ({emails} Email Events, {popups} Popup Events; {mixers} of them put together from the owner's lines each time). When a natural event is due, the replacement chance (the slider in More Events' Settings... window, 0 to 100%: {percent}% by default, {owners_percent}% in Owner's Defaults) is the chance that one of these comes instead, of the same kind (an e-mail for the e-mail, a popup for the popup), each that can happen now equally likely; when none can, the game's own event comes. The game's own events keep their odds among themselves; Roll the Dice is never replaced.",
    "room": 1000,
@@ -18070,15 +18319,15 @@
   },
   {
    "name": "mechanics.patcher_menu.story_cheat_upgrades_page.1",
-   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the family owns.",
-   "room": 885,
+   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the family owns. Apply asks first (Yes / No, No the default): each one turned off on its own (not refunded), then one question listing those turned on.",
+   "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
   },
   {
    "name": "mechanics.patcher_menu.story_cheat_upgrades_page.2",
-   "english": "Apply asks first (Yes / No, No the default), listing every change, then writes each one where the game keeps it: a Home Improvement's own byte (the one the store's purchase sets, and the trophies its purchase counts), the Anti-spam Software's installed byte, and each Special Upgrade as its page buys or removes it (the Brokerage Account +2% a purchase until it is above 10%, removed to 1%; the Food Club's delivery; the Maid's and Gardener's first visit a game hour later, game time). Turning one on there is free; No changes nothing (checked).",
+   "english": "It writes each one where the game keeps it: a Home Improvement's own byte (the one the store's purchase sets, and the trophies its purchase counts), the Anti-spam Software's installed byte, and each Special Upgrade as its page buys or removes it (the Brokerage Account +2% a purchase until it is above 10%, removed to 1%; the Food Club's delivery; the Maid's and Gardener's first visit a game hour later, game time). Turning one on there is free; No changes nothing (checked).",
    "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
@@ -28234,8 +28483,8 @@
   },
   {
    "name": "setting.CheatUpgrades.description.3",
-   "english": "Its Owned Upgrades window turns any one-time upgrade on or off for free (Home Improvements, Anti-spam Software, Special Upgrades), asking first. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
-   "room": 840,
+   "english": "Its Owned Upgrades window turns any one-time upgrade on or off for free (Home Improvements, Anti-spam Software, Special Upgrades), asking first; one turned off is not refunded. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
+   "room": 936,
    "where": [
     "patcher/manifest.json"
    ]
@@ -28450,6 +28699,54 @@
    ]
   },
   {
+   "name": "setting.EventsScaleWithMoney.description.1",
+   "english": "Random Events' money gains and losses grow with what the family has: each amount becomes the game's own amount plus a tenth of the family's money at that moment, rounded down, and never less than the game's own amount. For example, with $5,000 a gain of $50 becomes $550, and a loss of $50 becomes a loss of $550.",
+   "room": 939,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.2",
+   "english": "The money of 29 of the game's events is scaled: every Random Event whose words show its amount (the bills, fees, gifts and prizes of the e-mails, The Neighborhood Children's Association, The Neighborhood Aesthetic Society, The Birdwatcher Society, The Photo Contest, The Community Association, The Talent Scout's advance, The Mysterious Collector's offer, the Scratch-Off Lottery Ticket's prize and The Rare Bird's bill) and The Broken Window. Their popups show the scaled amount (they print the amount the game set).",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.3",
+   "english": "A price an event's words name before you choose (the $20 lottery ticket, the $100 C.O.D., the $10 contest entry and its $100 prize, the cleaning services, the career training, the trainer and the popcorn) stays the game's own, as its words say, and so does the pay a career brings after Professional Network, Professional Association Award or Professional Career Training (the Salary slider's).",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.4",
+   "english": "More Events' money gains and losses grow the same way, and their lines show the scaled amount; an amount their words fix stays what they say: a price a button names (The Ice Cream Truck's $15, Fix-It Afternoon's $20 call, The Lost Tooth's dollar), a small amount the words name (Lost Tooth's coin under the pillow, Lost Cat Found's small thank-you, the Yard Sale's loose change, the library's forgiven late fee, The Big Game's ice cream after a loss) and The Family Trip's price. Custom Events keep their own amounts.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.description.5",
+   "english": "A loss still never takes the money below $0, and the Family History log writes the money each event gave or took. Nothing is saved, so the patch can be ticked or unticked at any time. Off by default and in Owner's Defaults, as the Virtual Villagers Fun Patcher's; Select All Patches ticks it. Not yet tested in a running game. **Needs no other patch.**",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.EventsScaleWithMoney.label",
+   "english": "Random Events Scale With Money",
+   "room": 90,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
    "name": "setting.EveryEventCanHappen.description.1",
    "english": "The Virtual Villagers Fun Patcher's Every Island Event Can Happen, for Virtual Families' Random Events. The one Random Event the game has but never lets happen, the spam e-mail \"Funny\" (Random Event 4: a joke a friend forwards), can now come like the other four spam e-mails: as an Email Event, chosen by the game's own random draw, Roll the Dice and Pick an Event like any other, and never again once the Anti-spam Software is installed. Its text and its effect (nothing) are the game's own.",
    "room": 1000,
@@ -28469,6 +28766,30 @@
    "name": "setting.EveryEventCanHappen.label",
    "english": "Every Random Event Can Happen",
    "room": 87,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.description.1",
+   "english": "The Virtual Villagers Fun Patcher's Isola Grand Event Collection, for Virtual Families 1's More Events: 6 family-friendly Random Events (1 Email Event and 5 Popup Events) adapted from the owner's anthology in the Virtual Villagers patcher, in two packs. Families of Every Kind: a child asks why people fall in love, and the neighbors throw one big wedding party for several couples, same-sex couples among them. Names, Coming Out and Presentation: a new name that fits, a private truth told to one trusted person, a friend who needed time, and a parent who wants to understand.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.description.2",
+   "english": "Nobody is ever renamed by them: a new name stays in the story, and no look changes. They come as More Events' own do: as natural Random Events (the replacement chance) and from Pick an Event, after the game's 71; the Content Filters apply, and Every Random Event Can Happen covers them. With this row off, none of them can come, and Pick an Event does not list them. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.label",
+   "english": "Family Event Packs",
+   "room": 80,
    "where": [
     "patcher/manifest.json"
    ]
@@ -28844,7 +29165,7 @@
   },
   {
    "name": "setting.MoreEvents.description.3",
-   "english": "Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home; with Every Random Event Can Happen on, only TV Night's TV is still needed. Pick an Event lists them, the Family History log writes them, the Content Filters apply, and their text scrolls, never cut. Off by default; Owner's Defaults and Select All tick it.",
+   "english": "Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home; with Every Random Event Can Happen on, only TV Night's TV is still needed. Pick an Event lists them, the Family History log writes them, the Content Filters apply, and their text scrolls, never cut. Family Event Packs, a row of its own, adds family-friendly ones about families of every kind, chosen names and coming out. Off by default; Owner's Defaults and Select All tick it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -28854,6 +29175,46 @@
    "name": "setting.MoreEvents.label",
    "english": "More Events",
    "room": 80,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.1",
+   "english": "A baby named like a living family member is numbered as it is named, as the Virtual Villagers Fun Patcher's villagers are: when someone at home already has the baby's whole name (\"Chip Kenobi\", or a numbered \"Chip Kenobi II\"), the baby takes the next number after the highest one of them holds, an unnumbered one counting as I (\"Chip Kenobi\" is born \"Chip Kenobi II\"; with a Chip Kenobi I and a Chip Kenobi III at home, \"Chip Kenobi IV\").",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.2",
+   "english": "A number is never given twice: every number given, and every number Repair Saves & Logs' Number duplicate names gives, is kept in a small file beside each save (Virtual Families 1 Patcher\\Save N\\Data\\Number Names), so a baby named like a namesake who died or left takes the number after theirs too. The number is given the moment the baby is named, right after its last name, so the Family Tree, the Family History log and Skin Tones see the numbered name, and it is part of the name the game saves.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.3",
+   "english": "The family member who already had the name keeps it until Repair Saves & Logs' Number duplicate names makes them \"I\" (in the save and every log, with a backup first). A baby whose name already ends in a numeral is left as it is, and so is a numbered name too long for the game: the 18 letters it keeps of a name, or up to 1,200 bytes with Render Unicode with In-Game Fonts or Use Unicode Font on. A 7th to 28th child (Up to 28 Children) is numbered too. Each save can turn it off: Repair Saves & Logs' Number family members who share a name automatically.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.4",
+   "english": "On by default, as in the Virtual Villagers Fun Patcher. Not yet tested in a running game. Installs its own small DLL, vf1numbers.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Needs Family Members Have Last Names: its DLL names each baby and asks this one for the number.**",
+   "room": 945,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.label",
+   "english": "Number Duplicate Names Automatically",
+   "room": 108,
    "where": [
     "patcher/manifest.json"
    ]
