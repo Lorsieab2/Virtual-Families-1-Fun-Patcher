@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from conftest import ROOT
+import vf1_save_layout as layout  # noqa: E402
 
 NATIVE = ROOT / "native" / "vf1fun"
 WRAP = (NATIVE / "ingame_wrap.h").read_text(encoding="utf-8")
@@ -288,13 +289,13 @@ def test_the_patchers_slot_tools_know_the_mail_files(tmp_path):
     sys.path.insert(0, str(ROOT / "patcher"))
     import vf1_copy_slot as cs
     import vf1_save as vs
-    assert vs.file_owner(Path(f"{vs.PATCHER_DATA}/Event Mail/Virtual Families3.ldw.dat"))[0] == 3
+    assert vs.file_owner(Path(f"{layout.DATA}/Event Mail/Virtual Families3.ldw.dat"))[0] == 3
     folder = tmp_path
     (folder / "Virtual Families2.ldw").write_bytes(b"x")
-    mail = folder / vs.PATCHER_DATA / "Event Mail"
+    mail = folder / layout.DATA / "Event Mail"
     mail.mkdir(parents=True)
     (mail / "Virtual Families2.ldw.dat").write_bytes(mail_file(1, 0, [(1, 5, 2000)]))
-    assert Path(vs.PATCHER_DATA) / "Event Mail" / "Virtual Families2.ldw.dat" in cs.slot_files(folder, 2)
+    assert Path(layout.DATA) / "Event Mail" / "Virtual Families2.ldw.dat" in cs.slot_files(folder, 2)
 
 
 
@@ -308,7 +309,7 @@ def test_rename_family_and_game_speed_carry_the_mail_file_along(tmp_path):
     import vf1_save as vs
     before, after = b"save before" * 50, b"save after!" * 51
     folder = tmp_path
-    mail = folder / vs.PATCHER_DATA / "Event Mail"
+    mail = folder / layout.DATA / "Event Mail"
     mail.mkdir(parents=True)
     path = mail / "Virtual Families3.ldw.dat"
     data = mail_file(_fnv(before), 1, [(1, 12, 2000), (2, 70, 2000)], len(before))

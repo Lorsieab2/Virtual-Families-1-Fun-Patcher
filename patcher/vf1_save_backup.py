@@ -82,15 +82,15 @@ from pathlib import Path, PureWindowsPath
 from typing import Iterator, Protocol
 
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 from vf1_window_text import T
 
 # The folder the backups go into, inside each save folder.
 BACKUPS_FOLDER = "Backups"
 BACKUP_PREFIX = "Backup "
 
-# The stock save folder / executable name of Virtual Families, and the patcher's own data folder.
+# The stock save folder / executable name of Virtual Families.
 GAME_NAME = "Virtual Families"
-PATCHER_DATA_FOLDER = "Virtual Families 1 Patcher Data"
 PATCHER_SAVE_FOLDER = f"{GAME_NAME} - Modded"
 
 HASH_CHUNK = 1024 * 1024
@@ -621,7 +621,7 @@ def _rematch_children(staging: Path, result: BackupResult, paused_saves: list[tu
         if match is None:
             continue
         for path, old, new in gen.children_rekeys(staging, int(match.group(2)), [(original, paused)], match.group(1),
-                                                  places):
+                                                  places, result.save_folder):
             sidecar = own.get(path) or path.relative_to(staging)
             _write_save(path, new, old)
             if gen.sidecar_key(lp.long_path(path).read_bytes()) != (gen.fnv1a64(paused), len(paused)):
@@ -924,7 +924,7 @@ _BACKUP_NAME = re.compile(
 # "Virtual Families3.ldw" (the slot save), its sidecar "...3.ldw.dat" and "...3.ldw.unreadable-K.dat".
 # Files N+20 and N+40 are the game's two older autosave copies of slot N, so they belong to
 # slot N; 0 is the shared options file (never rotated: the game rotates only n > 0); 20 and 40 are never written, so they name no slot.
-_SLOT_LDW = re.compile(r"^(?:.*\D)?(\d+)\.ldw(?:\.dat|\.unreadable-\d+\.dat)?$", re.IGNORECASE)
+_SLOT_LDW = re.compile(r"^(?:.*\D)?(\d+)\.ldw(?:\.dat|\.txt|\.(?:unreadable|earlier)-\d+\.dat)?$", re.IGNORECASE)
 # The patcher's per-save files: "Slot 3.ini", "Slot 3 Achievements.ini" ...
 _SLOT_NAMED = re.compile(r"^Slot (\d+)\b.*$", re.IGNORECASE)
 ENGINE_LOG = "ldwLog.txt"
@@ -986,7 +986,9 @@ def _parse_backup_name(name: str) -> tuple[datetime, int, str] | None:
 
 
 def file_slot(relative: Path) -> int | str:
-    """The save slot a file belongs to, "engine log", or "unknown" (a file that names no slot)."""
+    """The save slot a file belongs to, "engine log", or "unknown" (a file that names no slot). A data file is its
+    save's by its name in either place (vf1_save_layout): the Names file's ".ldw.txt" and an earlier family's
+    ".earlier-<k>.dat" too, so a one-slot restore takes them with the slot."""
     name = relative.name
     if name.casefold() == ENGINE_LOG.casefold():
         return "engine log"
@@ -1150,6 +1152,7 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
             plan.add.append(relative)
         else:
             plan.remove.append(relative)
+    _replace_for_the_router(plan)
     if slot is not None and not any(file_slot(p) == slot for p in in_backup):
         raise RestoreRefused(T("save_backup.nothing_for_slot", "This backup holds nothing for Save {slot}.",
                                slot=slot))
@@ -1170,6 +1173,40 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
             raise RestoreRefused(T("save_backup.not_inside", "This backup cannot be restored: {file} is not a place "
                                    "inside {folder}. Nothing was changed.", file=relative, folder=save_folder.name))
     return plan
+
+
+def _replace_for_the_router(plan: RestorePlan) -> None:
+    """A file of a kind that moves (vf1_save_layout) that the backup holds in both of its places: the router reads the
+    one written last (route; a tie: the save's own). The restore gives each copy it writes the backup's time (_place),
+    but a copy it would leave unchanged keeps its live time, which may be newer than the backup's (written again with
+    the same bytes), and the router would then read a different copy from the one it read when the backup was made.
+    Such a copy (one whose time is not the backup's) is replaced from the backup (the same bytes, the backup's time),
+    so the router chooses as it did then, also when no file's bytes changed (the plan counts it: a restore is never
+    "nothing to restore" while the router would read another copy)."""
+    unchanged = {relative: relative for relative in plan.unchanged}     # its name as the save folder spells it
+    restored = set(unchanged) | set(plan.replace) | set(plan.add)
+
+    def written(relative: Path, live: bool) -> int:
+        source = plan.save_folder / relative if live else plan.sources.get(relative, plan.backup / relative)
+        return os.stat(lp.long_path(source)).st_mtime_ns
+
+    for relative in list(plan.sources):
+        kind = layout.data_kind(relative)
+        if kind is None or not layout.is_older_layout(relative) or not re.fullmatch(
+                r"Virtual Families\d+\.ldw" + re.escape(layout.KINDS[kind]), relative.name, re.IGNORECASE):
+            continue                       # each save file's pair once, from its older place (a helper file follows)
+        pair = layout.relative_places(kind, relative.name)
+        if len(pair) < 2 or not all(p in restored for p in pair) or not any(p in unchanged for p in pair):
+            continue
+        older, own = pair
+        then = written(older, False) > written(own, False)
+        if (written(older, older in unchanged) > written(own, own in unchanged)) == then:
+            continue
+        for copy in pair:
+            if copy in unchanged and written(copy, True) != written(copy, False):
+                plan.unchanged.remove(unchanged[copy])
+                plan.replace.append(unchanged[copy])
+    plan.replace.sort(key=lambda p: str(p).casefold())
 
 
 def _place(source: Path, target: Path) -> None:

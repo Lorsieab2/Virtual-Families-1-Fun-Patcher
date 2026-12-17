@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+import vf1_save_layout as layout
 import vf1_patcher_gui as gui
 import vf1_save_backup as sb
 from save_snapshots import without_reconciliation_reports
@@ -38,11 +39,11 @@ def tk_root():
 def documents(tmp_path):
     docs = tmp_path / "Documents"
     save = docs / "LDW" / "Virtual Families - Modded"
-    (save / sb.PATCHER_DATA_FOLDER / "Children").mkdir(parents=True)
+    (save / layout.DATA / "Children").mkdir(parents=True)
     (save / "Virtual Families - Modded1.ldw").write_bytes(b"slot one " * 20)
     (save / "Virtual Families - Modded2.ldw").write_bytes(b"slot two " * 20)
-    (save / sb.PATCHER_DATA_FOLDER / "Slot 1.ini").write_text("[Slot]\nA=1\n")
-    (save / sb.PATCHER_DATA_FOLDER / "Children" / "Virtual Families - Modded1.ldw.dat").write_bytes(b"kids")
+    (save / layout.DATA / "Slot 1.ini").write_text("[Slot]\nA=1\n")
+    (save / layout.DATA / "Children" / "Virtual Families - Modded1.ldw.dat").write_bytes(b"kids")
     return docs
 
 
@@ -389,7 +390,7 @@ def test_copy_player_slot_says_a_time_skip_under_way_was_not_copied(app, save, m
     import vf1_copy_slot as cs
     from test_copy_slot import time_skip_file
     copy_form_saves(save)
-    skips = save / sb.PATCHER_DATA_FOLDER / "Time Skip"
+    skips = save / layout.DATA / "Time Skip"
     skips.mkdir()
     (skips / "Virtual Families2.ldw.dat").write_bytes(time_skip_file((save / "Virtual Families2.ldw").read_bytes(),
                                                                      20, 6, True))

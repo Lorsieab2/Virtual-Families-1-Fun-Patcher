@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 import make_vf1_save_fixtures as fx
+import vf1_save_layout as layout
 import vf1_genealogy as gen
 import vf1_log_tools as lt
 import vf1_names
@@ -184,10 +185,10 @@ def test_the_log_against_the_save(folder):
 
 def test_a_damaged_sidecar_is_wrong_and_a_stale_one_a_note(folder):
     data = (folder / "Virtual Families1.ldw").read_bytes()
-    kids = folder / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat"
+    kids = folder / layout.older_place("", "Children") / "Virtual Families1.ldw.dat"
     kids.parent.mkdir(parents=True)
     kids.write_bytes(gen.make_children_sidecar(data[:-1] + b"\x01", 6, 0, 0, []))      # another version of the save
-    revive = folder / gen.REVIVE_FOLDER / "Virtual Families1.ldw.dat"
+    revive = folder / layout.older_place("", "Revive") / "Virtual Families1.ldw.dat"
     revive.parent.mkdir(parents=True)
     revive.write_bytes(b"VF1REVV\0 not a revive file")
     result = lt.check(folder, 1)
@@ -225,7 +226,7 @@ def test_two_whole_names_for_one_short_form_are_not_guessed(folder):
 
 
 def test_a_file_that_is_not_a_last_names_file_is_wrong_and_not_repairable(folder):
-    path = folder / vs.PATCHER_DATA / "Last Names" / "Virtual Families1.ldw.dat"
+    path = folder / layout.DATA / "Last Names" / "Virtual Families1.ldw.dat"
     path.parent.mkdir(parents=True)
     path.write_bytes(b"garbage\n")
     result = lt.check(folder, 1)
@@ -287,7 +288,7 @@ def test_reset_values_clamps_and_rematches_the_sidecars(folder):
     data = with_value(with_value(fixture_save(), 0, 0x0C, 150), 4, 0x3C, -900)
     path = folder / "Virtual Families1.ldw"
     path.write_bytes(data)
-    kids = folder / gen.CHILDREN_FOLDER / "Virtual Families1.ldw.dat"
+    kids = folder / layout.older_place("", "Children") / "Virtual Families1.ldw.dat"
     kids.parent.mkdir(parents=True)
     kids.write_bytes(gen.make_children_sidecar(data, 6, 0, 0, []))
     lt.repair(folder, 1, {"reset_values"}, processes=Processes(), now=NOW)
@@ -354,7 +355,7 @@ def test_a_repair_numbers_its_record_after_the_earlier_ones_and_never_starts_a_l
 
 
 def test_set_aside_never_deletes(folder):
-    revive = folder / gen.REVIVE_FOLDER / "Virtual Families1.ldw.dat"
+    revive = folder / layout.older_place("", "Revive") / "Virtual Families1.ldw.dat"
     revive.parent.mkdir(parents=True)
     revive.write_bytes(b"VF1REVV\0 not a revive file")
     lt.repair(folder, 1, {"set_aside"}, processes=Processes(), now=NOW)

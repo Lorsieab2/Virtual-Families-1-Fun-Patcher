@@ -70,6 +70,7 @@ import vf1_names
 import vf1_rename_family as rename
 import vf1_save as save_format
 import vf1_save_backup as save_backup
+import vf1_save_layout as layout
 import vf1_text
 import vf1_tree_memory
 from vf1_window_text import T, W
@@ -79,7 +80,6 @@ BACKUP_LABEL = save_backup.BEFORE_MOVE
 REPLACED = "Replaced by move"            # Backups\Replaced by move <date> - Save <T> - <old name>
 SLOTS = cs.SLOTS
 LOGS_ROOT = cs.LOGS_ROOT
-DATA = cs.DATA
 
 
 class MoveError(cs.CopyError):
@@ -147,12 +147,12 @@ def slot_of_relative(relative: Path, slot: int) -> bool:
     top = parts[0].casefold()
     if top == LOGS_ROOT.casefold():                                     # Virtual Families 1 Patcher\Save <S>\...
         return len(parts) >= 3 and parts[1].casefold() == f"save {slot}"
-    if top != DATA.casefold():
+    if not layout.is_older_layout(relative):
         return False
     if len(parts) == 2:                                                 # ...Patcher Data\Slot <S>.ini
         return parts[1].casefold() == f"slot {slot}.ini"
-    sub = next((s for s in cs.DATA_FOLDERS if s.casefold() == parts[1].casefold()), None)
-    match = cs.data_file_pattern(sub).match(parts[2]) if sub is not None and len(parts) == 3 else None
+    sub = next((s for s in cs.DATA_FOLDERS if s.casefold() == (layout.data_kind(relative) or "").casefold()), None)
+    match = cs.data_file_pattern(sub).match(parts[2]) if sub is not None else None
     return match is not None and int(match.group(1)) in numbers
 
 
@@ -166,6 +166,13 @@ def moved_relative(relative: Path, source: int, target: int) -> Path:
     parts = relative.parts
     if len(parts) == 1:                                                 # Virtual Families<n>.ldw
         return Path(cs._renumber(parts[0], source, target))
+    kind = layout.data_kind(relative)
+    if kind is not None and not layout.is_older_layout(relative):      # ...Patcher\Save <S>\Data\<kind>\<file>
+        sub = next((s for s in cs.DATA_FOLDERS if s.casefold() == kind.casefold()), None)
+        match = cs.data_file_pattern(sub).match(parts[-1]) if sub is not None else None
+        own = match is not None and int(match.group(1)) in cs._numbers(source)
+        # only the slot's own files are renumbered: a stray one (another save's number) keeps its name
+        return layout.kind_folders("", kind, target)[1] / (cs._renumber(parts[-1], source, target) if own else parts[-1])
     if parts[0].casefold() == LOGS_ROOT.casefold():                     # Virtual Families 1 Patcher\Save <S>\...
         inner = [cs._slot_name(p, source, target) for p in parts[2:]]
         return Path(LOGS_ROOT, f"Save {target}", *inner)
@@ -653,6 +660,8 @@ def move_slot(
                               file=options_file.name))
         done.options = True
         cs._write_atomically(options_file, plan.options_after)
+        for marker in cs.kind_markers(folder, source, target):     # an empty Save <S>\Data\<kind> says where its
+            cs._make_folders(marker / "-", done.made)              # file starts: Save <T>'s says the same
         _remove_empty_folders(plan, done)
         verify(plan)
     except Exception as exc:  # noqa: BLE001 -- every failure is rolled back

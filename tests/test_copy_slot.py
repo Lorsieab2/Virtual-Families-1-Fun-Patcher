@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+import vf1_save_layout as layout
 import vf1_copy_slot as cs
 import vf1_family_history as fh
 import vf1_genealogy as gen
@@ -22,7 +23,7 @@ from test_game_speed import NORMAL_SAVE, PAUSED_SAVE, fixture
 from test_rename_family import options_bytes
 
 NOW = datetime(2026, 10, 31, 14, 5, 9)
-DATA = sb.PATCHER_DATA_FOLDER
+DATA = layout.DATA
 
 
 class Processes:

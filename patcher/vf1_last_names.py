@@ -51,10 +51,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 import vf1_text
 from vf1_window_text import T, W
 
-PATCHER_DATA = "Virtual Families 1 Patcher Data"
 FOLDER = "Last Names"
 HEADER = "VF1 LAST NAMES v1"
 ROOM = 18                                   # stored bytes the game keeps of a name typed in its boxes (GetText
@@ -269,7 +269,8 @@ class Record:
 
 
 def record_path(folder: Path, slot: int) -> Path:
-    return Path(folder) / PATCHER_DATA / FOLDER / f"Virtual Families{slot}.ldw.dat"
+    """The slot's Last Names file, where the router says it is (vf1_save_layout.place): read and written there."""
+    return layout.place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat")
 
 
 def usable_last_name(last: str) -> bool:
@@ -368,6 +369,7 @@ def write(folder: Path, slot: int, rec: Record) -> Path:
             lp.long_path(tmp).unlink()
     if lp.long_path(path).read_bytes() != data:
         raise OSError(T("last_names.not_read_back", "{file} did not read back as written", file=path))
+    layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
     return path
 
 
@@ -867,11 +869,11 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
 
     def revive(data: bytes, renames: dict, whole) -> bytes:
         return rename_revive_file(data, renames, whole_renames, whole)
-    for sub, fix in ((gen.CHILDREN_FOLDER, children), (gen.REVIVE_FOLDER, revive),
-                     (gen.SKIN_FOLDER, rename_skin_file), (gen.TIME_SKIP_FOLDER, None),
-                     (gen.EVENT_MAIL_FOLDER, None)):
+    for kind, fix in ((gen.CHILDREN_KIND, children), (gen.REVIVE_KIND, revive),
+                      (gen.SKIN_KIND, rename_skin_file), (gen.TIME_SKIP_KIND, None),
+                      (gen.EVENT_MAIL_KIND, None)):
         for extra in GENERATIONS:
-            path = folder / sub / f"{save_format.SAVE_PREFIX}{slot + extra}.ldw.dat"
+            path = layout.place(folder, kind, f"{save_format.SAVE_PREFIX}{slot + extra}.ldw.dat")
             try:
                 data = lp.long_path(path).read_bytes()
             except OSError:
