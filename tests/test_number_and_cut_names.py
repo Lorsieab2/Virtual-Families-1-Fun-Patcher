@@ -718,6 +718,28 @@ def test_the_setting_is_never_written_through_a_link(twins, tmp_path):
     assert nn.setting_path(twins, 1) not in [c.path for c in fix.changes], "nor by the numbering"
 
 
+def test_the_numbers_in_use_are_never_written_through_a_link(tmp_path):
+    # Codex on #305: every Repair keeps the numbers in use (_used_change), and a junction on the way would put the file
+    # (or replace one, never backed up) outside the save: a Repair with nothing ticked, and one of another kind.
+    history = birth(1, FULL, "Male", 11, 12) + birth(2, "Dee II", "Female", 13, 14) + DEATH_ANN + marriage(CUT)
+    folder = make_folder(tmp_path / "save", family(cid=CUT, dee=("Dee II", 1, 13, 14)), history,
+                         older=family(cid=FULL, dee=("Dee II", 1, 13, 14)))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    data = nn.setting_path(folder, 1).parent
+    data.parent.mkdir(parents=True, exist_ok=True)
+    junction(data, elsewhere)
+    lt.back_up(folder, processes=Processes(), slot=1, now=NOW)
+    assert list(elsewhere.iterdir()) == [], "nothing written where the link points"
+    done = lt.repair(folder, 1, {cn.KIND_ID}, processes=Processes(), now=datetime(2026, 12, 13, 12, 5, 0))
+    assert [f.id for f in done.done] == [cn.KIND_ID]
+    assert list(elsewhere.iterdir()) == [], "nor by a repair of another kind"
+    (elsewhere / nn.setting_path(folder, 1).name).write_bytes(b"VF1 NUMBER NAMES v1\nauto\ton\n")
+    lt.back_up(folder, processes=Processes(), slot=1, now=datetime(2026, 12, 13, 12, 10, 0))
+    assert (elsewhere / nn.setting_path(folder, 1).name).read_bytes() == b"VF1 NUMBER NAMES v1\nauto\ton\n", \
+        "a file where the link points is never replaced"
+
+
 def checklist_for(tk_root, tmp_path, monkeypatch, folder):
     import vf1_patcher_gui as gui
     monkeypatch.setattr(gui, "local_settings_path", lambda base_dir=None: tmp_path / "local.json")

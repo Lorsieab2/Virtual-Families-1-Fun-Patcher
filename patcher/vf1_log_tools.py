@@ -2029,9 +2029,12 @@ def save_number_auto(folder: Path, slot: int, on: bool,
 def _used_change(folder: Path, slot: int) -> Change | None:
     """The save's Number Names file keeping every number a family member now carries (the Virtual Villagers patcher's
     record_used, which every Repair runs when the numbering does not), so vf1numbers.dll never gives one again, even
-    once that family member is gone. None: nothing to add, the save could not be read, or the file is not this
-    patcher's (never replaced)."""
+    once that family member is gone. None: nothing to add, the save could not be read, the file is not this
+    patcher's (never replaced), or a link (a junction or a symbolic link) is on the way to it: nothing is ever written
+    through one (vf1_number_names.link_to, as save_number_auto and file_after; Codex on #305)."""
     path = vf1_number_names.setting_path(folder, slot)
+    if vf1_number_names.link_to(folder, slot) is not None:
+        return None
     before = _read(path)
     if before is not None and vf1_number_names.read_lines(folder, slot) is None:
         return None
