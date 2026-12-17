@@ -15,6 +15,7 @@ from unittest import mock
 import pytest
 
 import make_vf1_save_fixtures as fx
+import vf1_save_layout as layout
 import vf1_game_speed as gs
 import vf1_save_backup as sb
 
@@ -54,7 +55,7 @@ def folder(tmp_path):
     (save / "Virtual Families5.ldw").write_bytes(b"ldwg not a save")              # unreadable
     (save / "Virtual Families21.ldw").write_bytes(fixture(NORMAL_SAVE))           # an older autosave copy
     (save / "Virtual Families0.ldw").write_bytes(b"options")
-    data = save / sb.PATCHER_DATA_FOLDER / "Slot 1.ini"
+    data = save / layout.DATA / "Slot 1.ini"
     data.parent.mkdir()
     data.write_text("children", encoding="utf-8")
     for path in save.rglob("*"):
@@ -92,7 +93,7 @@ def test_a_backup_holds_paused_saves_and_the_originals_are_untouched(folder):
     for slot in (1, 2):
         assert gs.read_state((copy / f"Virtual Families{slot}.ldw").read_bytes()).label == "Paused"
     for name in ("Virtual Families3.ldw", "Virtual Families4.ldw", "Virtual Families5.ldw",
-                 "Virtual Families21.ldw", "Virtual Families0.ldw", f"{sb.PATCHER_DATA_FOLDER}/Slot 1.ini"):
+                 "Virtual Families21.ldw", "Virtual Families0.ldw", f"{layout.DATA}/Slot 1.ini"):
         assert (copy / name).read_bytes() == originals[name], name     # left byte for byte
     assert sorted(made.paused_slots) == ["Virtual Families1.ldw", "Virtual Families2.ldw"]
     assert [name for name, _why in made.not_paused] == ["Virtual Families4.ldw", "Virtual Families5.ldw"]

@@ -11,12 +11,13 @@ from pathlib import Path
 
 import pytest
 
+import vf1_save_layout as layout
 import vf1_genealogy as gen
 import vf1_revive_backfill as rb
 import vf1_save as vs
 from test_vf1_save import build_save, family_record, peep, villager_record
 
-DATA = vs.PATCHER_DATA
+DATA = layout.DATA
 NOW = datetime(2026, 11, 26, 12, 0, 0)
 
 

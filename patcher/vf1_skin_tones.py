@@ -242,9 +242,11 @@ class GameRunning(SkinToneError):
 
 
 def sidecar_path(folder: Path, number: int) -> Path:
-    """The tones file of save file ``number`` (vf1skin.cpp SidecarPath)."""
+    """The tones file of save file ``number`` (vf1skin.cpp SidecarPath), where the router says it is
+    (vf1_save_layout.place): read and written there."""
     import vf1_save
-    return Path(folder) / vf1_save.PATCHER_DATA / FOLDER / f"{vf1_save.SAVE_PREFIX}{number}.ldw.dat"
+    import vf1_save_layout as layout
+    return layout.place(folder, FOLDER, f"{vf1_save.SAVE_PREFIX}{number}.ldw.dat")
 
 
 def describes(tones: TonesFile, save: bytes) -> bool:
@@ -561,6 +563,8 @@ def _write_atomically(path: Path, data: bytes) -> None:
         raise
     if lp.long_path(path).read_bytes() != data:
         raise SkinToneError(f"{path.name} did not read back as written.")
+    import vf1_save_layout as layout
+    layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
 
 
 _CHANGED = re.compile(r"^\[[^\]]*\] Appearance changed (\d+)\r?$", re.MULTILINE)

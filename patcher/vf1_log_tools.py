@@ -133,6 +133,7 @@ import vf1_number_names
 import vf1_rename_family as rename
 import vf1_save as save_format
 import vf1_save_backup as save_backup
+import vf1_save_layout as layout
 import vf1_text
 from vf1_window_text import E, T, W
 
@@ -144,7 +145,7 @@ SLOTS = (1, 2, 3, 4, 5)
 BACKUP_LABEL = save_backup.BEFORE_REPAIR
 RECORDS_PER_FILE = 2000                       # vf1logs.cpp kRecordsPerFile
 STATISTICS_HEADER = "VF FAMILY STATISTICS v1 game=1"   # docs/FAMILY_STATISTICS.md, the state file's first line
-LOGS = save_format.PATCHER_DATA.replace(" Data", "")   # "Virtual Families 1 Patcher" (each slot's own folder)
+LOGS = gen.PATCHER_FOLDER                    # "Virtual Families 1 Patcher" (each slot's own folder)
 
 # The ranges the game's own setters keep each value in (docs/vf1-save-format.md section 2.7, VERIFIED in the
 # vanilla exe): (offset in CVillagerState, what it is, lowest, highest). The six needs and moods have the same
@@ -163,9 +164,9 @@ RANGES = (
 )
 
 SIDECARS = (
-    (gen.CHILDREN_FOLDER, W("log_tools.sidecar.children", "Up to 28 Children file")),
-    (gen.REVIVE_FOLDER, W("log_tools.sidecar.revive", "Revive file")),
-    (gen.SKIN_FOLDER, W("log_tools.sidecar.skin_tones", "Skin Tones file")),
+    (gen.CHILDREN_KIND, W("log_tools.sidecar.children", "Up to 28 Children file")),
+    (gen.REVIVE_KIND, W("log_tools.sidecar.revive", "Revive file")),
+    (gen.SKIN_KIND, W("log_tools.sidecar.skin_tones", "Skin Tones file")),
 )
 # The kinds' names (the checklist's rows, and the "Repair:" lines of the "Repaired" record, in English: E).
 RESET_VALUES_LABEL = W("log_tools.kind.reset_values", "Reset values the game cannot hold")
@@ -772,10 +773,11 @@ def _check_names(report: Report, folder: Path, slot: int, data: bytes, log: _Log
 
 def _check_sidecars(report: Report, folder: Path, slot: int, saves: dict[int, bytes]) -> Repair | None:
     repair = Repair("set_aside", T(SET_ASIDE_LABEL), log_title=E(SET_ASIDE_LABEL), log_lines=[])
-    for sub, what in SIDECARS:
+    for kind, what in SIDECARS:
         what = T(what)
-        for number in (slot, slot + 20, slot + 40):
-            path = Path(folder) / sub / f"{save_format.SAVE_PREFIX}{number}.ldw.dat"
+        # each file wherever it is (vf1_save_layout.places): the older layout's folder, the save's own, or both
+        for number, path in ((n, p) for n in (slot, slot + 20, slot + 40)
+                             for p in layout.places(folder, kind, f"{save_format.SAVE_PREFIX}{n}.ldw.dat")):
             label = _rel(folder, path)
             try:
                 data = _read(path)
@@ -806,11 +808,12 @@ def _check_sidecars(report: Report, folder: Path, slot: int, saves: dict[int, by
                                             "{save} (one written before it, or a backup), so the game does not use it "
                                             "for this save; it is left as it is.", what=what,
                                             save=save_path(folder, number).name))
-        aside = sorted(p.name for p in lp.glob(Path(folder) / sub, f"{save_format.SAVE_PREFIX}{slot}.ldw.unreadable-*.dat"))
-        if aside:
-            report.add(_rel(folder, Path(folder) / sub), "NOTE", T(
-                "log_tools.set_aside_earlier", "{count} damaged file(s) set aside earlier are kept, never deleted: "
-                "{names}.", count=len(aside), names=_names(aside, 4)))
+        for where in layout.kind_folders(folder, kind, slot):
+            aside = sorted(p.name for p in lp.glob(where, f"{save_format.SAVE_PREFIX}{slot}.ldw.unreadable-*.dat"))
+            if aside:
+                report.add(_rel(folder, where), "NOTE", T(
+                    "log_tools.set_aside_earlier", "{count} damaged file(s) set aside earlier are kept, never deleted: "
+                    "{names}.", count=len(aside), names=_names(aside, 4)))
     return repair if repair.changes else None
 
 
@@ -878,7 +881,7 @@ def _check_statistics(report: Report, folder: Path, slot: int) -> None:
 
 
 def _check_slot_ini(report: Report, folder: Path, slot: int) -> None:
-    path = Path(folder) / save_format.PATCHER_DATA / f"Slot {slot}.ini"
+    path = layout.older_place(folder, "", f"Slot {slot}.ini")        # never moves (vf1_save_layout)
     label = _rel(folder, path)
     try:
         raw = _read(path)
@@ -1318,7 +1321,8 @@ REVIVE_ADDS = W("log_tools.adds.revive_records", "Add revive records of family m
 
 def _kind_revive(ctx: Context) -> Repair | None:
     import vf1_revive_backfill as revive
-    label = T("log_tools.file_revive", "{folder} (family members who died)", folder=gen.REVIVE_FOLDER)
+    label = T("log_tools.file_revive", "{folder} (family members who died)",
+              folder=_rel(ctx.folder, revive.sidecar_path(ctx.folder, ctx.slot).parent))
     if ctx.save is None:
         ctx.notes[REVIVE_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
@@ -1995,6 +1999,7 @@ def _write(path: Path, data: bytes) -> None:
             lp.long_path(temporary).unlink()
     if lp.long_path(path).read_bytes() != data:
         raise LogToolError(T("log_tools.not_read_back", "{file} did not read back as written.", file=path.name))
+    layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
 
 
 def save_number_auto(folder: Path, slot: int, on: bool,

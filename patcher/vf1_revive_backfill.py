@@ -50,6 +50,7 @@ import vf1_genealogy as gen
 import vf1_long_paths as lp
 import vf1_names
 import vf1_save
+import vf1_save_layout as layout
 import vf1_text
 from vf1_window_text import T, W
 
@@ -113,7 +114,8 @@ class BackfillError(Exception):
 
 # ---------------------------------------------------------------------------------------------- the sidecar
 def sidecar_path(folder: Path, number: int) -> Path:
-    return Path(folder) / vf1_save.PATCHER_DATA / FOLDER / f"{vf1_save.SAVE_PREFIX}{number}.ldw.dat"
+    """Save file ``number``'s Revive file, where the router says it is (vf1_save_layout.place)."""
+    return layout.place(folder, FOLDER, f"{vf1_save.SAVE_PREFIX}{number}.ldw.dat")
 
 
 @dataclass
@@ -617,6 +619,7 @@ def _replace(path: Path, data: bytes) -> None:
             lp.long_path(temp).unlink()
     if lp.long_path(path).read_bytes() != data:
         raise BackfillError(T("revive_backfill.not_read_back", "{file} did not read back as written", file=path.name))
+    layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
 
 
 def apply_folder(result: FolderResult, now: datetime | None = None, writer=_replace) -> FolderResult:
@@ -624,7 +627,8 @@ def apply_folder(result: FolderResult, now: datetime | None = None, writer=_repl
     if not result.planned:
         return result
     stamp = (now or datetime.now()).strftime("%Y-%m-%d %H-%M-%S")
-    backup = Path(result.folder) / vf1_save.PATCHER_DATA / FOLDER / f"Before Backfill {stamp}"
+    # several saves' copies in one folder: never moved (vf1_save_layout), so always in the older layout's Revive
+    backup = layout.older_place(result.folder, FOLDER, f"Before Backfill {stamp}")
     done: list[Planned] = []
     try:
         for p in result.planned:

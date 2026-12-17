@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+import vf1_save_layout as layout
 import vf1_backup_details as details
 import vf1_copy_slot as cs
 import vf1_delete_slot as ds
@@ -179,7 +180,7 @@ def test_a_long_slot_save_is_paused_and_read_where_it_is(deep_saves, monkeypatch
     record = next(c for c in result.files if c.relative == Path("Virtual Families1.ldw"))
     assert (record.size, record.sha256) == sb._hash_file(stored)
     assert "Virtual Families1.ldw.dat" in result.rematched_children
-    kids = places[Path(sb.PATCHER_DATA_FOLDER, "Children", "Virtual Families1.ldw.dat")]
+    kids = places[Path(layout.DATA, "Children", "Virtual Families1.ldw.dat")]
     import vf1_genealogy as gen
     assert gen.sidecar_key(L(kids).read_bytes()) == (gen.fnv1a64(copy), len(copy))
     assert L(folder / "Virtual Families1.ldw").read_bytes() == live                # the live save untouched
@@ -247,7 +248,7 @@ def test_delete_player_slot_finds_a_backups_long_files(medium, monkeypatch):
 
 
 def test_a_long_file_is_the_slots_by_its_own_place():
-    data = Path(sb.PATCHER_DATA_FOLDER)
+    data = Path(layout.DATA)
     for relative, slot in ((Path("Virtual Families21.ldw"), 1), (LOG2, 2), (data / "Slot 3.ini", 3),
                            (data / "Children" / "Virtual Families44.ldw.dat", 4),
                            (data / "Names" / "Virtual Families5.ldw.txt", 5),

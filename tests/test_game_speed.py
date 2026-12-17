@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 import make_vf1_save_fixtures as fx
+import vf1_save_layout as layout
 import vf1_game_speed as gs
 import vf1_save as vs
 import vf1_save_backup as sb
@@ -241,7 +242,7 @@ def test_a_speed_change_re_matches_the_slots_time_skip_file(folder):
     """Game Speed rewrites the save, so a time skip under way (vf1fun time_skip.inc: bound to the save's hash and size)
     is re-matched to the new bytes, and goes on at the next load."""
     from test_copy_slot import time_skip_file
-    skips = folder / sb.PATCHER_DATA_FOLDER / "Time Skip"
+    skips = folder / layout.DATA / "Time Skip"
     skips.mkdir(parents=True)
     before = (folder / "Virtual Families1.ldw").read_bytes()
     (skips / "Virtual Families1.ldw.dat").write_bytes(time_skip_file(before, 30, 2, True))
@@ -336,7 +337,7 @@ def old_backup(folder: Path, name: str = "Backup 2026-01-02 03-04-05") -> Path:
     (backup / "Virtual Families2.ldw").write_bytes(normal)
     (backup / "Virtual Families22.ldw").write_bytes(normal)
     (backup / "Virtual Families0.ldw").write_bytes(b"options")
-    kids = backup / sb.PATCHER_DATA_FOLDER / "Children" / "Virtual Families2.ldw.dat"
+    kids = backup / layout.DATA / "Children" / "Virtual Families2.ldw.dat"
     kids.parent.mkdir(parents=True)
     kids.write_bytes(gen.make_children_sidecar(normal, 2, 0, 0, [gen.ExtraChild(9, 1, "gone", 3, 4, 20, "Zed")]))
     return backup
@@ -356,7 +357,7 @@ def test_a_backups_save_is_set_to_paused_and_only_that_copy_and_its_children_fil
     assert done.changed == [("Virtual Families2.ldw", "Normal", "Paused")] and not done.skipped
     after = files(backup)
     changed = {k for k in after if after[k] != before[k]}
-    kids = f"{sb.PATCHER_DATA_FOLDER}/Children/Virtual Families2.ldw.dat"
+    kids = f"{layout.DATA}/Children/Virtual Families2.ldw.dat"
     assert changed == {"Virtual Families2.ldw", kids}
     assert gs.read_state(after["Virtual Families2.ldw"]).label == "Paused"
     assert after["Virtual Families2.ldw"] == sb.pause_save_bytes(before["Virtual Families2.ldw"])
@@ -372,7 +373,7 @@ def test_a_backups_time_skip_follows_its_save_set_to_paused(folder):
     time skip under way goes on)."""
     from test_copy_slot import time_skip_file
     backup = old_backup(folder)
-    skip = backup / sb.PATCHER_DATA_FOLDER / "Time Skip" / "Virtual Families2.ldw.dat"
+    skip = backup / layout.DATA / "Time Skip" / "Virtual Families2.ldw.dat"
     skip.parent.mkdir(parents=True)
     skip.write_bytes(time_skip_file((backup / "Virtual Families2.ldw").read_bytes(), 15, 4, True))
     gs.set_backup_speed(folder, backup, gs.PAUSED, 2)

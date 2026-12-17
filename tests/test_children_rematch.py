@@ -9,6 +9,7 @@ Every test works on a save folder built in tmp_path from the real-save fixtures,
 save, game or process is touched.
 """
 import json
+import os
 import struct
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +17,7 @@ from pathlib import Path
 import pytest
 
 import make_vf1_save_fixtures as fx
+import vf1_save_layout as layout
 import vf1_game_speed as gs
 import vf1_genealogy as gen
 import vf1_rename_family as rf
@@ -26,7 +28,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures" / "vf1_saves"
 NOW = datetime(2026, 10, 31, 10, 0, 0)
 NORMAL_SAVE = "pregnant_unborn_baby"      # gs 10, clock 10
 PAUSED_SAVE = "generation6_left_home"     # gs 1009, clock 0 / 10
-CHILDREN = Path(vs.PATCHER_DATA) / "Children"
+CHILDREN = Path(layout.DATA) / "Children"
 KIDS = [gen.ExtraChild(10 + k, k % 2, state, 1, 1, 20, f"Kid{7 + k}")
         for k, state in enumerate(["alive", "alive", "gone", "dead", "gone", "alive"])]
 EVERYONE = sorted(k.name for k in KIDS)
@@ -216,6 +218,29 @@ def test_the_backups_children_file_matches_its_paused_copy(folder):
         assert sb._hash_file(at(backup, copied.relative)) == (copied.size, copied.sha256)
 
 
+def test_a_backup_rematches_the_copy_a_too_long_save_folder_reads(folder, monkeypatch):
+    """Codex on #314 (vf1_save_layout.py:240): both places hold slot 1's Children file and the save's own copy was
+    written last, but the save's own place is too long for MAX_PATH, so the DLLs read the older copy. The backup
+    re-matches that one to its paused save, so a restore keeps every child."""
+    own = layout.per_save_place(folder / CHILDREN / "Virtual Families1.ldw.dat")
+    own.parent.mkdir(parents=True)
+    own.write_bytes(sidecar((folder / "Virtual Families1.ldw").read_bytes()))
+    older = folder / CHILDREN / "Virtual Families1.ldw.dat"
+    os.utime(older, ns=(1_000_000_000_000_000_000,) * 2)
+    os.utime(own, ns=(2_000_000_000_000_000_000,) * 2)                  # the unused copy written last
+    monkeypatch.setattr(layout, "_fits", lambda path: layout.SAVES.casefold() not in str(path).casefold())
+    assert layout.route(older) == older                                      # the live folder reads the older copy
+    backup = sb.back_up_save_folder(folder, processes=Processes(), now=NOW).backup_folder
+    assert matches(backup, 1)                                                # the copy the DLLs will read
+    live = folder / "Virtual Families1.ldw"
+    newer = live.read_bytes()[:-2] + b"\x01\x02"
+    live.write_bytes(newer)
+    older.write_bytes(sidecar(newer))
+    sb.restore_backup(folder, backup, None, processes=Processes(), now=datetime(2026, 10, 31, 11, 0, 0))
+    assert layout.route(older) == older
+    assert matches(folder, 1) and simulated_load(folder, 1) == EVERYONE
+
+
 def test_a_backup_leaves_a_children_file_that_did_not_match(folder):
     path = folder / CHILDREN / "Virtual Families1.ldw.dat"
     foreign = sidecar(b"another save")
@@ -267,7 +292,7 @@ def test_a_failed_restore_puts_the_children_file_back_as_it_was(folder, monkeypa
 def test_the_slots_patcher_folder_belongs_to_the_slot():
     assert sb.file_slot(Path("Virtual Families 1 Patcher/Save 3/Logs/Family History/Family History 1.txt")) == 3
     assert sb.file_slot(Path("Virtual Families 1 Patcher/Save 2/Data/Family Tree/x.tree")) == 2
-    assert sb.file_slot(Path(f"{vs.PATCHER_DATA}/Outfits/Virtual Families4.ldw.dat")) == 4
+    assert sb.file_slot(Path(f"{layout.DATA}/Outfits/Virtual Families4.ldw.dat")) == 4
     assert sb.file_slot(Path("Virtual Families 1 Patcher/Save 9/x.txt")) == "unknown"
     assert sb.file_slot(Path("Elsewhere/Save 3/x.txt")) == "unknown"
 
@@ -275,7 +300,7 @@ def test_the_slots_patcher_folder_belongs_to_the_slot():
 def test_a_one_slot_restore_restores_the_slots_logs_and_outfits_and_nothing_of_another_slot(folder):
     logs1 = folder / rf.LOGS_ROOT / "Save 1" / "Logs" / "Family History"
     logs2 = folder / rf.LOGS_ROOT / "Save 2" / "Logs" / "Family History"
-    outfits = folder / vs.PATCHER_DATA / "Outfits"
+    outfits = folder / layout.DATA / "Outfits"
     for where in (logs1, logs2, outfits):
         where.mkdir(parents=True, exist_ok=True)
     (logs1 / "Family History 1.txt").write_bytes(b"old 1\r\n")

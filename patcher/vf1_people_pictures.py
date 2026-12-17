@@ -51,6 +51,7 @@ from pathlib import Path
 
 import vf1_picture_image as pi
 import vf1_save
+import vf1_save_layout as layout
 import vf1_skin_art as skin
 import vf1_skin_tones as tones
 from vf1_window_text import E, T, W
@@ -1134,7 +1135,7 @@ def save_slots(folder: Path) -> list[Slot]:
 GS_INVENTORY, GS_TOOL_TRAY = vf1_save.GS_INVENTORY, vf1_save.GS_TOOL_TRAY
 MALE_OUTFIT, FEMALE_OUTFIT = 64, 65
 TRAY_PLACES = 8
-OUTFITS_FOLDER = Path(vf1_save.PATCHER_DATA) / "Outfits"
+OUTFITS_KIND = "Outfits"                  # vf1fun outfits.inc OutfitPaths (vf1_save_layout.KINDS)
 
 
 def _gs(payload: bytes, gs: int) -> int:
@@ -1144,7 +1145,7 @@ def _gs(payload: bytes, gs: int) -> int:
 def outfit_sidecar(folder: Path, save_path: Path, payload: bytes) -> list[int] | None:
     """The outfit fix's pictures for the tray's eight places (native/vf1fun/outfits.inc), when its sidecar
     is sound and describes exactly this save's tray and outfit fields; else None (the stock game's)."""
-    path = Path(folder) / OUTFITS_FOLDER / f"{save_path.name}.dat"
+    path = layout.place(folder, OUTFITS_KIND, f"{save_path.name}.dat")
     try:
         data = path.read_bytes()
     except OSError:
@@ -1200,14 +1201,13 @@ KIND_TREE = W("people_pictures.kind_tree", "family tree")
 KIND_OUTFIT = W("people_pictures.kind_outfit", "outfit")
 SEXES = {True: W("people_pictures.female", "female"), False: W("people_pictures.male", "male")}
 OUTFIT_SEXES = {True: W("people_pictures.outfit_female", "Female"), False: W("people_pictures.outfit_male", "Male")}
-SKIN_FOLDER = Path(vf1_save.PATCHER_DATA) / tones.FOLDER
 
 
 def skin_file(folder: Path, save_path: Path) -> tones.TonesFile | None:
     """The Skin Tones file of a save (vf1skin.cpp SidecarPath: "<save folder>\\Virtual Families 1 Patcher Data\\
     Skin Tones\\<save file>.dat"), as the DLL reads it, or None.  Only read."""
     try:
-        return tones.read((Path(folder) / SKIN_FOLDER / f"{save_path.name}.dat").read_bytes())
+        return tones.read(layout.place(folder, tones.FOLDER, f"{save_path.name}.dat").read_bytes())
     except OSError:
         return None
 
