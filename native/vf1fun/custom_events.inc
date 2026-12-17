@@ -30,6 +30,10 @@
 // VF1Gender_SetPresentation, as the Villager Cheats' Looks area does (looks_page.inc SetPresentationLogged): only that
 // DLL's Gender Presentation file is written, never the save. The DLL is found with GetModuleHandle and GetProcAddress,
 // never loaded here; without it the change is not made and the outcome's line says so (CePresentationMake).
+// A new hairstyle (CE_HAIR, More Events' "Hair: random"; the owner: "hairstyles can change. same as vv") is the
+// Virtual Villagers patcher's appearance effect with "head": "random" (VVFP-ref origin/main
+// docs/event-collection/cie-v6-binary.md section 22; story_graph.inc CG_LOOK_RANDOM, CGE_APPEARANCE): the person's head
+// row becomes any row of the game's own sheet but the current one, written as Change Appearance writes it (CeHairMake).
 
 // Each stock event's filters as bits (bit k = F(k+1)); 0 for every event not listed.
 static unsigned StockEventFilters(int index) {
@@ -93,6 +97,9 @@ enum { CE_COLLECTIBLE = CE_CLEAN_YARD + 1, CE_TRAY_ITEM, CE_REMOVE_SOCK, CE_GROU
 // The gender presentation (vf1_custom_events.EFFECT_CODES "presentation"): a = 1 the other sex's style, 0 their own
 // again; b = 0 in a file (CeLinesFor keeps 1 made / -1 refused there while the outcome is shown). Both lists have it.
 enum { CE_PRESENTATION = CE_WEATHER + 1 };
+// A new hairstyle for the event's person (vf1_more_events.MORE_CODES "hair", More Events only: a player's
+// Custom Events.dat never holds it, the reader stops at it); b as CE_PRESENTATION's: 1 made, -1 refused (CeLinesFor).
+enum { CE_HAIR = CE_PRESENTATION + 1 };
 // An outcome's If: (vf1_custom_events.CONDITIONS): the presentation can be made for the event's person now
 // (CePresentationReady).
 enum { CE_IF_PRESENTATION = 5 };
@@ -495,6 +502,37 @@ static bool CePresentationMake(int person, int on) {
     return SetPresentationLogged(person, on ? 1 : 0) == 1;
 }
 
+// ---- a new hairstyle (CE_HAIR): the Virtual Villagers patcher's "head": "random". Virtual Families 1 has no hair field
+// and no dye: the head row (+0x2A60) is the face and hairstyle, one of AppearanceRows (0-49) of the person's own sex's
+// sheet, and every row fits every age (vf1fun.cpp Head). VV's rule (story_graph.inc CGE_APPEARANCE): any row of the
+// game's count but the villager's current one -- the roll k in 0 .. rows - 2, taken one up from the current row on.
+// The rows `now` may change to among `rows` (0: none).
+static int CeHairChoices(int rows, int now) { return rows < 1 ? 0 : rows - (now >= 0 && now < rows ? 1 : 0); }
+// The row roll `roll` (0 .. CeHairChoices - 1) gives: never `now`.
+static int CeHairRow(int now, int roll) { return now >= 0 && roll >= now ? roll + 1 : roll; }
+// If: hair available -- another hairstyle can be given to `person` now: a living family member at home with a row
+// other than their own to change to.
+static bool CeHairReady(int person) {
+    return person >= 0 && person < VillagerSlots && VillagerPresent(person)
+        && CeHairChoices(AppearanceRows, *Head(person)) > 0;
+}
+// The new hairstyle, drawn with this DLL's own random numbers (never the game's rand()) and written as Change
+// Appearance writes a head: Original Looks told first (the patcher's change, never folded into the original look),
+// then the Family Tree portrait, Last Names and the Family History log's "Appearance changed" record. The body, the
+// head look (vf1headlook.dll) and the skin tone are never touched. False: not made (nobody, or no other row).
+static bool CeHairMake(int person) {
+    if (!CeHairReady(person)) return false;
+    int choices = CeHairChoices(AppearanceRows, *Head(person));
+    int row = CeHairRow(*Head(person), (int)CeRandom((unsigned)choices));
+    LooksPatcherChange(person);   // Original Looks: the patcher's change, not the game's
+    int oldHead = *Head(person), oldBody = *Body(person);
+    *Head(person) = row;
+    SyncTreeLook(person);
+    LastNamesLook(person, oldHead, oldBody);
+    LogLook(person, oldHead, oldBody, LOG_EN("Random Event"));
+    return true;
+}
+
 // One effect on one family member at home.
 static void CeApplyToVillager(const CeEffect &x, int i) {
     switch (x.code) {
@@ -534,6 +572,9 @@ static void CeApply(const CeEffect &x, int person) {
         return;
     case CE_PRESENTATION:   // made where its line is written (CeLinesFor: b 1 or -1); else here
         if (!x.b) CePresentationMake(person, x.a);
+        return;
+    case CE_HAIR:
+        if (!x.b) CeHairMake(person);
         return;
     }
     if (x.target == CE_TARGET_EVERYONE || x.target == CE_TARGET_OTHERS) {
@@ -647,6 +688,13 @@ static void CeEffectLine(const CeEffect &x, int person, wchar_t *out, int cap) {
             CeLineCopy(out, cap, x.a ? TR(L"{name} now dresses in the other style.")
                                      : TR(L"{name} is back to their own style."));
         return;
+    // VV's "<R>'s head changes." (story_graph.inc CG_AUTO_LINES "head"), for a hairstyle; b as the presentation's
+    case CE_HAIR:
+        if (x.b < 0 || (x.b == 0 && !CeHairReady(person)))
+            CeLineCopy(out, cap, TR(L"The change to {name}'s hairstyle could not be made."));
+        else
+            CeLineCopy(out, cap, TR(L"{name}'s hairstyle changes."));
+        return;
     }
     // CE_WEATHER: Virtual Families 1 has no weather (MeApplyHouse): no line
 }
@@ -705,6 +753,7 @@ static void CeLinesFor(CeEffect *fx, int n, int person, bool draw, wchar_t *text
         if (x.code == CE_MONEY && gCeMore) x.a = MsMore(x.a);   // Random Events Scale With Money (money_events.inc)
         if (ranged) x.b = x.a;
         if (x.code == CE_PRESENTATION && draw && !x.b) x.b = CePresentationMake(person, x.a) ? 1 : -1;   // made once
+        if (x.code == CE_HAIR && draw && !x.b) x.b = CeHairMake(person) ? 1 : -1;
         wchar_t line[CE_LINE_CAP];
         CeEffectLine(x, person, line, CE_LINE_CAP);                // before anything is made: who it reaches now
         if (!line[0]) continue;

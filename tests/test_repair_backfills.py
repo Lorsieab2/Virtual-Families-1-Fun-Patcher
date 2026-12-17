@@ -669,6 +669,51 @@ def test_a_kept_yes_cleared_while_another_mother_is_answered_yes_is_not_undone_b
     assert text.count("Nursing: yes, 2 babies") == 1 and "Nursing: yes" in text[text.index("] Death 2\r\n"):]
 
 
+def test_a_kept_yes_follows_her_name_given_back(tmp_path):
+    """A Yes kept under her old name, then her name given back ("give the name back": her records renamed, and the
+    rename kept as an alias entry beside the answers): the kept Yes is found through the alias, as the reconciliation
+    finds its own (vf1_answered_questions.canon_qid), so it is carried out, not asked again (Codex on VF2 #773; the
+    same here)."""
+    import vf1_answered_questions as aq
+    folder = make_folder(tmp_path)
+    log = write_log(folder, BIRTH + conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
+    asked = aq.log_questions(lt.check(folder, 1))
+    aq.keep(folder, 1, "Testfamily", asked, {QID: YES_26}, now=NOW)
+    aq.keep(folder, 1, "Testfamily", [], {}, now=NOW, renamed={(ZOE, 6, 6): "Zoey"})
+    assert aq.aliases(folder, 1) == {(ZOE, 6, 6): ("Zoey", 6, 6)}
+    log.write_bytes(vf1_text.decode_lines(log.read_bytes()).replace(ZOE, "Zoey").encode("utf-8"))
+    result = lt.check(folder, 1)
+    assert result.questions == [], "the Yes kept under her old name is used, not asked again"
+    fix = next(f for f in result.repairs if f.id == lt.LOST_ID)
+    assert fix.found == 1 and fix.lines[0].startswith("Zoey (head 6, body 6)")
+    assert fix.lines[0].endswith("(your answer)")
+    lt.repair(folder, 1, {lt.LOST_ID}, processes=Processes(), now=NOW)
+    text = vf1_text.decode_lines(log.read_bytes())
+    assert text.count("] Lost before birth 1\r\n  Mother: Zoey\r\n") == 1 and text.count("Nursing: yes, 2 babies") == 1
+    assert lt.check(folder, 1).questions == []
+
+
+def test_a_kept_yes_cleared_after_her_name_was_given_back_is_not_carried_out(tmp_path):
+    """Her kept Yes sits under her old name and her name was given back; clearing it in Answered questions passes the
+    clear ("Don't know") under the id it was kept under. The answers given in this Repair go through the same alias
+    mapping as the kept ones and win over them, so the cleared Yes is not carried out (Codex on #321)."""
+    import vf1_answered_questions as aq
+    folder = make_folder(tmp_path)
+    log = write_log(folder, BIRTH + conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
+    asked = aq.log_questions(lt.check(folder, 1))
+    aq.keep(folder, 1, "Testfamily", asked, {QID: YES_26}, now=NOW)
+    aq.keep(folder, 1, "Testfamily", [], {}, now=NOW, renamed={(ZOE, 6, 6): "Zoey"})
+    log.write_bytes(vf1_text.decode_lines(log.read_bytes()).replace(ZOE, "Zoey").encode("utf-8"))
+    cleared = {QID: "Don't know (add nothing)"}
+    result = lt.check(folder, 1, answers=cleared)
+    assert lt.LOST_ID not in [f.id for f in result.repairs], "the cleared Yes is not offered as a repair"
+    assert len(result.questions) == 1, "she is asked again"
+    before = log.read_bytes()
+    with pytest.raises(lt.LogToolError, match="nothing to repair"):
+        lt.repair(folder, 1, {lt.LOST_ID}, processes=Processes(), now=NOW, answers=cleared)
+    assert log.read_bytes() == before
+
+
 # ------------------------------------------------------------------ every kind is a row
 
 
@@ -746,8 +791,8 @@ def test_the_checklist_always_opens_and_shows_every_kind(app, tmp_path):
     assert "Reset values the game cannot hold: 0 found" in shown
     assert "Reset values the game cannot hold: every family member's values are within the game's ranges." in shown
     assert "Backups…" in shown and "Game speed…" in shown
-    checklist._vf1_start()
-    assert app.shown[-1][0] == "showinfo" and "Tick at least one" in app.shown[-1][1][1]
+    checklist._vf1_start()                  # nothing ticked: backed up, as the Virtual Villagers patcher's Repair
+    assert app.shown[-1][0] == "showinfo" and app.shown[-1][1][1].startswith("Backup: ")
 
 
 def test_found_rows_are_ticked_and_repaired(app, folder):
@@ -847,9 +892,10 @@ def test_the_window_dont_know_adds_nothing_keeps_nothing_and_asks_again(app, fol
     checklist = lost_checklist(app, folder)
     before = log_path(folder).read_bytes()
     checklist._vf1_start()
-    assert app.shown[-1][0] == "showinfo" and "Tick at least one" in app.shown[-1][1][1]
+    # a Repair always runs, as VV's does: the save folder backed up first, and nothing else (Don't know adds nothing)
+    assert app.shown[-1][0] == "showinfo" and app.shown[-1][1][1].startswith("Backup: ")
     assert log_path(folder).read_bytes() == before and not aq.path(folder, 1).exists()
-    assert not (folder / sb.BACKUPS_FOLDER).exists()
+    assert (folder / sb.BACKUPS_FOLDER).is_dir()
     assert QID in [q.qid for q in open_checklist(app)._vf1_asked]
 
 
@@ -861,7 +907,7 @@ def test_the_window_unticked_row_leaves_its_answer_unused_and_unkept(app, folder
         var.set(False)
     before = log_path(folder).read_bytes()
     checklist._vf1_start()
-    assert app.shown[-1][0] == "showinfo" and "Tick at least one" in app.shown[-1][1][1]
+    assert app.shown[-1][0] == "showinfo" and app.shown[-1][1][1].startswith("Backup: ")   # the backup alone
     assert log_path(folder).read_bytes() == before and not aq.path(folder, 1).exists()
 
 
@@ -910,7 +956,7 @@ def test_the_window_a_kept_yes_cleared_in_answered_questions_adds_nothing(app, f
     assert app.shown[-1][0] == "showinfo", app.shown[-1]
     text = vf1_text.decode_lines(log_path(folder).read_bytes())
     assert "] Lost before birth 1\r\n" not in text and ZOE_LINE not in text, "the cleared Yes added nothing"
-    assert not (folder / sb.BACKUPS_FOLDER).exists(), "nothing was repaired, so no backup"
+    assert (folder / sb.BACKUPS_FOLDER).is_dir(), "nothing was repaired, but every Repair backs up first"
     assert QID not in aq.answered(folder, 1)
     assert "Answer cleared (asked again): " in app.log_text.get("1.0", "end")
     assert QID in [q.qid for q in open_checklist(app)._vf1_asked]

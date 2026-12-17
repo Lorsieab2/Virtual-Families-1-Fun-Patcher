@@ -52,9 +52,9 @@ count)`, `VF1Numbers_Numeral(number, out, cap)` and `VF1Numbers_Given(file, name
   Repair Saves & Logs, here "Number family members..."): the same file line, the same hold of the Number duplicate
   names row (auto_number_tick, ported), kept after the repairs. As there, Repair with only the tick changed is a
   Repair all the same (the main PC, 2026-12-13: Virtual Families matches the Virtual Villagers patcher here): the
-  save folder is backed up first, then the setting is kept, and the report and the Run Log give both. Still as before:
-  Repair with nothing ticked and the tick unchanged asks to tick something (the Virtual Villagers Repair makes a
-  backup and reports nothing to change).
+  save folder is backed up first, then the setting is kept, and the report and the Run Log give both. Repair with
+  nothing ticked and the tick unchanged backs up too and reports the backup, as the Virtual Villagers Repair does;
+  with only answers to the reconciliation's questions, the backup comes first and then the answers are kept.
 * **Numbered at the conception**, where Virtual Families 1 names its babies (CVillager::Impregnate), not at the
   delivery.
 * **A 7th to 28th child (Up to 28 Children) is numbered too** (the main PC, 2026-12-13), with no new executable

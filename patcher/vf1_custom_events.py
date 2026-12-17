@@ -165,8 +165,10 @@ SYMPTOMS = {"upset stomach": 2, "allergies": 6}   # the Power Failure's and Alle
 # Presentation: other (1, the other sex's style) or own (0, their own again); on / off are the same words.
 PRESENTATIONS = {"other": 1, "own": 0, "on": 1, "off": 0}
 # The sickness effect carries F08 (as the Virtual Villagers patcher's EFFECT_FILTERS "sick"); a gender presentation
-# F27, "Lasting changes to a villager" (the Virtual Villagers patcher tags its appearance outcomes so).
-EFFECT_FILTERS = {"sick": ("F08",), "presentation": ("F27",)}
+# F27, "Lasting changes to a villager" (the Virtual Villagers patcher tags its appearance outcomes so), and so does More
+# Events' new hairstyle ("hair", vf1_more_events.MORE_CODES; a player's file never has it): VV's "The Changing Hair
+# Color" (anrel30) is F27 on its hair outcomes (the main PC, 2026-12-15).
+EFFECT_FILTERS = {"sick": ("F08",), "presentation": ("F27",), "hair": ("F27",)}
 # An outcome's If: in a player's file (More Events have these and their own: vf1_more_events.CONDITIONS), with the
 # number custom_events.inc reads (CE_IF_PRESENTATION; more_events.inc ME_IF_PRESENTATION is the same).
 CONDITIONS = {"presentation available": 5}
@@ -416,7 +418,7 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
                 low = value.strip()
                 if raw[:1] in " \t":
                     ev.problems.append(f"{where}: Version: write it at the start of its line")
-                elif not low.isdigit() or int(low) < 1:
+                elif not (low.isascii() and low.isdigit()) or int(low) < 1:   # only 0-9: "²".isdigit() too
                     ev.problems.append(f"{where}: Version: write 1 or {EVENT_VERSION}")
                 elif int(low) > EVENT_VERSION:
                     ev.problems.append(f"{where}: {NEWER_VERSION}")

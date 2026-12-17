@@ -182,7 +182,10 @@ static bool EvMailPaths(void *state, int slot, char *save, char *folder, char *f
 // event). The Id is 0x10000 | its letter << 8 | its number: an event's from its table (kMeIds: E21, P41), a mixer's
 // 'M' and its number (M01..M03). A file of an earlier build keeps the place in a released list, which every release
 // with Event Mail had the same: More Events' first 65 events (kept first and in order: tests/test_event_mail_ids.py),
-// then its 3 mixers.
+// then its 3 mixers. For testers only (the FP review of {chosen}, VF1 finding 4): the unreleased Family Event Packs
+// builds before the Ids (217a415 and its like, 71 events) kept the place in their own list, so a file one of them
+// wrote reads its places 65-67 (pack events there) as the three mixers; any later place is refunded as unknown.
+// Released v1.13 and v1.14 files are read right.
 enum { EV_MAIL_ID = 0x10000, EV_MAIL_V1_EVENTS = 65, EV_MAIL_V1_MIXERS = 3 };
 
 // What the file keeps for e-mail `m`'s event: a game event's number, a More Events event's Id (-1: none).
@@ -284,7 +287,13 @@ static void EventMailTick() {
         for (int i = 0; i < gMailUnknownLaterCount; ++i) {
             const EvMail &m = gMailUnknownLater[i];
             wchar_t s[100];
-            swprintf(s, 100, LOG_EN(L"Unknown e-mail: kind %d, event %d"), m.kind & ~EV_MAIL_OVERRIDE, m.index);
+            // a More Events Id this build does not have as its letter and number (X99), as the lists write it
+            const int base = m.kind & ~EV_MAIL_OVERRIDE, letter = (m.index >> 8) & 0xFF;
+            if ((m.index & ~0xFFFF) == EV_MAIL_ID && letter >= 'A' && letter <= 'Z')
+                swprintf(s, 100, LOG_EN(L"Unknown e-mail: kind %d, event %lc%02d"), base, (wchar_t)letter,
+                         m.index & 0xFF);
+            else
+                swprintf(s, 100, LOG_EN(L"Unknown e-mail: kind %d, event %d"), base, m.index);
             LogPickLines(PURCHASE_REFUNDED, s, m.cost, LOG_EN(L"Its event is not in this patcher's event list."),
                          (m.kind & EV_MAIL_OVERRIDE) != 0);
         }

@@ -246,10 +246,21 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 - **Family Event Packs** (patch Family Event Packs, off by default; Owner's
   Defaults and Select All tick it; needs More Events): a row of its own
   for More Events' two family-friendly packs (owner items #10 and #27, the
-  Virtual Villagers patcher's Isola Grand Event Collection row): 6 events (1
-  Email Event, 5 Popup Events) about families of every kind, chosen names
-  and coming out, adapted from the owner's anthology. Nobody is ever renamed
-  by them. The table marks each pack event and vf1fun.dll reads the
+  Virtual Villagers patcher's Isola Grand Event Collection row): 28 events (2
+  Email Events, 26 Popup Events) about families of every kind, chosen names,
+  coming out and presentation, adapted from the owner's anthology. Nobody is
+  ever renamed by them: eight show a new name (`Chosen:`) drawn once from the
+  game's own first names, one no family member has, the same on every line.
+  Three are for a same-sex couple at home and two for a
+  single adult only; Every Random Event Can Happen never changes who they are
+  about. Five can dress their family member in the other sex's style
+  (`Presentation: other`; the recorded sex never changes), only while Change
+  Sex and Gender Presentation is installed and started (`If: presentation
+  available`): otherwise another outcome of that choice comes, and Content
+  Filter F27 drops those outcomes. One gives its family member a new
+  hairstyle (`Hair: random`: any other head row of the game's own, as Change
+  Appearance writes it; the game has no separate hair color) whenever another
+  can be given (`If: hair available`); it carries no Content Filter. The table marks each pack event and vf1fun.dll reads the
   `FamilyEventPacks` value: without it none of them is drawn, listed by Pick
   an Event or played from a waiting pick.
 - **Content Filters** (off by default, in Owner's Defaults and in Select All Patches; its **Settings...** window holds the
@@ -741,9 +752,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     each name given back with it as an `answered_alias` entry (VV's Log Decisions alias kind), so an answer follows
     the family member it renamed; a file without the
     kind reads as before. A rename that fails (the backup failing, a file that changed) changes nothing and keeps no
-    answer: every question is asked again. Every other answer leaves the save and its copies as they are, with no
-    backup. Every answer kept, changed or cleared is written in the Family History log's "Repaired" record ("Checked:
-    ...", one "Answered: <question> -- <answer>" line each, "How: Repair Saves & Logs", the backup when one was made;
+    answer: every question is asked again. Every other answer leaves the save and its copies as they are (the save
+    folder is backed up first all the same, as by every Repair: the Virtual Villagers patcher's `approve_repair`
+    backs up whatever is ticked or answered). Every answer kept, changed or cleared is written in the Family History
+    log's "Repaired" record ("Checked: ...", one "Answered: <question> -- <answer>" line each, "How: Repair Saves & Logs", the backup when one was made;
     VV writes them in its Repairs log), so the answers are kept only while the game is closed. The Run Log lists
     every name given back, every file changed, the backup and every answer kept, changed or cleared. (Until
     2026-12-14 this said: "Answering writes only that file (no backup is needed: the save, its copies and every log

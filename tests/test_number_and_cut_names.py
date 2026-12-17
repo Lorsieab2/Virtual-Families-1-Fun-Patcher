@@ -568,6 +568,95 @@ def test_a_repair_of_the_setting_alone_backs_the_save_folder_up_first(twins):
     assert done.backup_folder.is_dir() and any(done.backup_folder.rglob("*.*"))
 
 
+class StartsDuringBackup(Processes):
+    """The game is not running when Repair starts, and is started while the backup is made."""
+    def __init__(self):
+        super().__init__()
+        self.calls = 0
+
+    def find(self, exe_name):
+        self.calls += 1
+        return [4242] if self.calls > 1 else []
+
+
+@pytest.fixture
+def numbered(tmp_path):
+    """A family with a numbered name in the save (Dee II), no Number Names file and nobody to number."""
+    history = birth(1, "Cid", "Male", 11, 12) + birth(2, "Dee II", "Female", 13, 14) + DEATH_ANN + marriage("Cid")
+    return make_folder(tmp_path, family(dee=("Dee II", 1, 13, 14)), history)
+
+
+def test_every_repair_keeps_every_number_in_use_after_the_backup(numbered):
+    # As the Virtual Villagers patcher's Repair (record_used when the numbering does not run): a number a family member
+    # carries is kept in the save's Number Names file, so vf1numbers.dll never gives it again, even once they are gone.
+    path = nn.setting_path(numbered, 1)
+    assert not path.exists()
+    lt.back_up(numbered, processes=Processes(), slot=1)
+    assert path.read_bytes() == b"VF1 NUMBER NAMES v1\nauto\ton\nused\tDee\t2\n"
+    path.write_bytes(b"VF1 NUMBER NAMES v1\nauto\toff\nused\tSoda\t4\n")
+    lt.back_up(numbered, processes=Processes(), slot=1, now=NOW)
+    assert path.read_bytes() == b"VF1 NUMBER NAMES v1\nauto\toff\nused\tDee\t2\nused\tSoda\t4\n", "the setting kept"
+    path.write_bytes(b"something else\n")
+    lt.back_up(numbered, processes=Processes(), slot=1, now=datetime(2026, 12, 13, 12, 5, 0))
+    assert path.read_bytes() == b"something else\n", "a file that is not the patcher's is never replaced"
+
+
+def test_a_repair_of_another_kind_keeps_every_number_in_use_too(tmp_path):
+    history = birth(1, FULL, "Male", 11, 12) + birth(2, "Dee II", "Female", 13, 14) + DEATH_ANN + marriage(CUT)
+    folder = make_folder(tmp_path, family(cid=CUT, dee=("Dee II", 1, 13, 14)), history,
+                         older=family(cid=FULL, dee=("Dee II", 1, 13, 14)))
+    done = lt.repair(folder, 1, {cn.KIND_ID}, processes=Processes(), now=NOW)
+    assert [f.id for f in done.done] == [cn.KIND_ID]
+    assert nn.setting_path(folder, 1).read_bytes() == b"VF1 NUMBER NAMES v1\nauto\ton\nused\tDee\t2\n"
+
+
+def test_a_game_started_during_the_backup_stops_the_repair_with_the_backup_kept(numbered):
+    # As the Virtual Villagers patcher's approve_repair: the game checked again once the backup is made, before any
+    # change (the numbers, the setting or the answers).
+    with pytest.raises(lt.GameRunning):
+        lt.back_up(numbered, processes=StartsDuringBackup(), slot=1, now=NOW)
+    assert len(sb.list_backups(numbered)) == 1, "the backup is kept"
+    assert not nn.setting_path(numbered, 1).exists(), "nothing changed"
+
+
+def test_a_ticked_repair_with_nothing_left_to_do_changes_nothing_and_says_so(numbered):
+    before = files(numbered)
+    with pytest.raises(lt.NothingToRepair):
+        lt.repair(numbered, 1, {nn.KIND_ID}, processes=Processes(), now=NOW)
+    assert issubclass(lt.NothingToRepair, lt.LogToolError)
+    assert files(numbered) == before and sb.list_backups(numbered) == []
+
+
+def test_a_ticked_repair_that_turns_out_empty_still_backs_up_and_keeps_the_setting(tk_root, tmp_path, monkeypatch):
+    # The Virtual Villagers patcher's Repair has no such refusal: it backs up and keeps the setting all the same.
+    import vf1_patcher_gui as gui
+    history = birth(1, "Cid", "Male", 11, 12) + birth(2, "Cid", "Female", 13, 14)
+    folder = make_folder(tmp_path, family(dee=("Cid", 1, 13, 14)), history)
+    monkeypatch.setattr(gui, "local_settings_path", lambda base_dir=None: tmp_path / "local.json")
+    monkeypatch.setattr(gui, "guess_game_dir", lambda: "")
+    monkeypatch.setattr(sb, "documents_folder", lambda: folder.parents[1])
+    monkeypatch.setattr(sb, "WindowsProcesses", Processes)
+    shown = []
+    for name in ("showinfo", "showerror"):
+        monkeypatch.setattr(gui.messagebox, name, lambda *a, _n=name, **k: shown.append((_n, a)))
+    app = gui.VF1PatcherGUI(tk_root)
+    app._open_work_wait = lambda label: None
+    dialog = app.repair_saves_and_logs()
+    dialog._vf1_start()
+    checklist = next(w for w in walk(tk_root) if hasattr(w, "_vf1_ticks"))
+    checklist._vf1_number_auto.set(False)
+    for fix_id, var in checklist._vf1_ticks:
+        var.set(fix_id == nn.KIND_ID)
+    # Before Repair is pressed, the duplicate is gone (renamed in the game): the ticked numbering has nothing to do.
+    (folder / "Virtual Families1.ldw").write_bytes(family(dee=("Dee", 1, 13, 14)))
+    checklist._vf1_start()
+    kind, (_title, report) = shown[-1]
+    assert kind == "showinfo", shown[-1]
+    assert report.startswith("Number family members who share a name automatically: off.\nBackup: "), report
+    assert len(sb.list_backups(folder)) == 1 and sb.list_backups(folder)[0].label.endswith("(before repair)")
+    assert nn.read_auto(folder, 1) is False
+
+
 def test_the_checklist_holds_the_numbering_while_automatic_and_keeps_the_setting(tk_root, tmp_path, monkeypatch):
     import vf1_patcher_gui as gui
     history = birth(1, "Cid", "Male", 11, 12) + birth(2, "Cid", "Female", 13, 14)
@@ -628,6 +717,28 @@ def test_the_setting_is_never_written_through_a_link(twins, tmp_path):
     assert list(elsewhere.iterdir()) == [], "nothing written where the link points"
     fix = next(f for f in lt.check(twins, 1).repairs if f.id == nn.KIND_ID)
     assert nn.setting_path(twins, 1) not in [c.path for c in fix.changes], "nor by the numbering"
+
+
+def test_the_numbers_in_use_are_never_written_through_a_link(tmp_path):
+    # Codex on #305: every Repair keeps the numbers in use (_used_change), and a junction on the way would put the file
+    # (or replace one, never backed up) outside the save: a Repair with nothing ticked, and one of another kind.
+    history = birth(1, FULL, "Male", 11, 12) + birth(2, "Dee II", "Female", 13, 14) + DEATH_ANN + marriage(CUT)
+    folder = make_folder(tmp_path / "save", family(cid=CUT, dee=("Dee II", 1, 13, 14)), history,
+                         older=family(cid=FULL, dee=("Dee II", 1, 13, 14)))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    data = nn.setting_path(folder, 1).parent
+    data.parent.mkdir(parents=True, exist_ok=True)
+    junction(data, elsewhere)
+    lt.back_up(folder, processes=Processes(), slot=1, now=NOW)
+    assert list(elsewhere.iterdir()) == [], "nothing written where the link points"
+    done = lt.repair(folder, 1, {cn.KIND_ID}, processes=Processes(), now=datetime(2026, 12, 13, 12, 5, 0))
+    assert [f.id for f in done.done] == [cn.KIND_ID]
+    assert list(elsewhere.iterdir()) == [], "nor by a repair of another kind"
+    (elsewhere / nn.setting_path(folder, 1).name).write_bytes(b"VF1 NUMBER NAMES v1\nauto\ton\n")
+    lt.back_up(folder, processes=Processes(), slot=1, now=datetime(2026, 12, 13, 12, 10, 0))
+    assert (elsewhere / nn.setting_path(folder, 1).name).read_bytes() == b"VF1 NUMBER NAMES v1\nauto\ton\n", \
+        "a file where the link points is never replaced"
 
 
 def checklist_for(tk_root, tmp_path, monkeypatch, folder):

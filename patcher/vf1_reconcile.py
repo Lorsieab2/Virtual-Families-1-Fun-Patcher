@@ -490,7 +490,10 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
                 continue
             lost.append(s)
         if len(lost) >= LOST_MANY:
-            b.ask("lost", f"lost-many|{a.path.name}|{c.path.name}", lambda tr, lost=tuple(lost), a=a, c=c: tr(
+            # The id names who (their keys, in order): an answer about them never answers for others lost between
+            # copies of the same names.
+            who = "|".join(sorted(str(s.key) for s in lost))
+            b.ask("lost", f"lost-many|{a.path.name}|{c.path.name}|{who}", lambda tr, lost=tuple(lost), a=a, c=c: tr(
                 "reconcile.lost_many", "{count} family members are in {before} but not in {after}, and no Death, Left "
                 "Home or Divorce record says what became of them: {names}. Possibly lost.", count=len(lost),
                 before=a.path.name, after=c.path.name, names=", ".join(described(s, tr) for s in lost)),

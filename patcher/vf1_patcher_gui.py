@@ -5453,23 +5453,22 @@ class VF1PatcherGUI:
                 ids.remove(log_tools.LOST_ID)       # its repair was only the answers now changed or cleared
             given = {**pending, **given}
             numbering_now["on"] = vf1_number_names.read_auto(folder, info.slot)
-            if not ids and not answering() and auto_var.get() == numbering_now["on"]:
-                messagebox.showinfo(title, T("gui.tick_one_repair_or_answer", "Tick at least one thing to repair, or "
-                                             "answer a question."), parent=window)
-                return
             done = None
-            ran = False                         # a backup made: by the repairs, or for the setting alone
+            backup = None
             message = []
             if ids:
                 try:
                     done = self._run_with_wait(T("gui.repairing_wait", "Repairing…\n\nThe save folder is backed up "
                                                  "first."), lambda: log_tools.repair(folder, info.slot, ids,
                                                                                       answers=given))
+                except log_tools.NothingToRepair:
+                    done = None             # what was ticked has nothing left to do: a Repair all the same, below
                 except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
                     self._regrab(window)
                     self.status_var.set(T("gui.repair_nothing_repaired", "Repair Saves & Logs: nothing was repaired."))
                     messagebox.showerror(title, patcher.shown_path(exc), parent=window)
                     return
+            if done is not None:
                 report = log_tools.describe(done)
                 kept = keep_auto()              # after the repairs, as the Virtual Villagers patcher keeps it
                 if kept:
@@ -5482,14 +5481,14 @@ class VF1PatcherGUI:
                 self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), done.backup.links)
                 self._log_history_links(E("gui.repair_logs", "Repair Saves & Logs"), folder, [info.slot])
                 message.append(report)
-                ran = True
-            elif auto_var.get() != numbering_now["on"]:
-                # Only the setting changed (and perhaps answers): a Repair as the Virtual Villagers patcher's (its
-                # Repair runs whatever is ticked): the save folder backed up first, then the setting kept, and both
-                # reported.
+            else:
+                # Nothing ticked, or nothing left to do in what was: a Repair as the Virtual Villagers patcher's (its
+                # Repair always runs, whatever is ticked or answered: vv_log_tools.approve_repair backs up first): the
+                # save folder backed up first, the game checked again and every number in use kept, then the setting
+                # kept if it changed and the answers below kept, and all of it reported.
                 try:
                     backup = self._run_with_wait(T("gui.repairing_wait", "Repairing…\n\nThe save folder is backed up "
-                                                   "first."), lambda: log_tools.back_up(folder))
+                                                   "first."), lambda: log_tools.back_up(folder, slot=info.slot))
                 except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
                     self._regrab(window)
                     self.status_var.set(T("gui.repair_nothing_repaired", "Repair Saves & Logs: nothing was repaired."))
@@ -5501,8 +5500,8 @@ class VF1PatcherGUI:
                 self.status_var.set(T("gui.repair_done_status", "Repair Saves & Logs: {who}: {count} repair(s) done.",
                                       who=_who(info), count=0))
                 self._append_log(T("gui.repair_run_log", "Repair Saves & Logs: {report}", report=report) + "\n")
+                self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), backup.links)
                 message.append(report)
-                ran = True
             if done is not None and given:
                 # The answers carried out are kept once the repair is done (a repair that fails keeps none): in the
                 # slot's Log Decisions file, not asked again, and in the Run Log.
@@ -5529,7 +5528,8 @@ class VF1PatcherGUI:
                                          "Run Log).", count=len(lines)))
             failed = None
             if answering():
-                # The answers, carried out as the Virtual Villagers patcher's are (its vv_log_tools.approve_repair):
+                # The answers, after the backup every Repair makes first, carried out as the Virtual Villagers
+                # patcher's are (its vv_log_tools.approve_repair):
                 # "<the record's name> is right (give the name back)" first -- the save folder backed up first, then
                 # the save and the logs, or (someone who is not a living family member) the logs and the parent's
                 # name in each living child's record at home
@@ -5538,8 +5538,10 @@ class VF1PatcherGUI:
                 # questions are not among them: only their ticked row's repair, once done, keeps those (above; Codex on
                 # VF2 #773; the same here).
                 family = reconciled.family if reconciled else None
-                made = (done.backup.backup_folder.name if done is not None
-                        else backup.backup_folder.name if ran else None)   # one backup per Repair
+                # One backup per Repair, made above whatever was ticked: a name given back uses it and makes no
+                # "(before last names)" of its own, and the Run Log and the "Repaired" record name it (the Virtual
+                # Villagers patcher's Repair makes one backup; the VF chat's parity call, 2026-12-17).
+                made = done.backup if done is not None else backup
                 # The repairs just run may have renamed a family member a question names (Give last names to everyone
                 # in the family tree...): the name is given back to them under their new name (Codex on #307).
                 reconciling = [q for q in asked if q.qid not in lost_ids]
@@ -5596,7 +5598,8 @@ class VF1PatcherGUI:
                                      + "".join(E("gui.changed_file_log", "  Changed: {file}", file=p) + "\n"
                                                for p in changed_files))
                     for made_backup in given_back.backups:
-                        self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), made_backup.links)
+                        if made_backup is not made:     # the Repair's own backup's links are listed above
+                            self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), made_backup.links)
                     message.insert(len(message) - (failed is not None), T(
                         "gui.names_given_back", "Names given back, as you answered: {names}. The save and the logs "
                         "were changed; the save folder was backed up first, into {backup}.", names="; ".join(pairs),
@@ -5642,15 +5645,15 @@ class VF1PatcherGUI:
                                          "in the Run Log and the Family History log's Repaired record). Only the names "
                                          "given back changed anything else.",
                                          count=len(lines)))
-                    if not ran and given_back is None:
+                    if done is None and given_back is None:
                         self.status_var.set(T("gui.answers_kept_record_status", "Repair Saves & Logs: {who}: "
                                               "{count} answer(s) kept, changed or cleared; the save was not changed.",
                                               who=_who(info), count=len(lines)))
-                    elif not ran:
+                    elif done is None:
                         self.status_var.set(T("gui.names_given_back_status", "Repair Saves & Logs: {who}: {names} "
                                               "name(s) given back; {count} answer(s) kept, changed or cleared.",
                                               who=_who(info), names=len(given_back.renamed), count=len(lines)))
-            if failed is not None and not ran:
+            if failed is not None and done is None:
                 self._regrab(window)
                 messagebox.showerror(title, "\n\n".join(message), parent=window)
                 return
