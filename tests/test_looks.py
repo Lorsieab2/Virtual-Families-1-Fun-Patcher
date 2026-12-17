@@ -593,7 +593,7 @@ def _build(tmp: Path, source: str, name: str) -> Path:
     bat = tmp / f"{name}.bat"
     bat.write_text("@echo off\r\n"
                    f'call "{VCVARS}" >nul || exit /b 1\r\n'
-                   f'cl /nologo /EHsc /W4 /WX /wd4505 /wd4996 /utf-8 "{src}" /Fo"{tmp}\\\\" '
+                   f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /EHsc /W4 /WX /wd4505 /wd4996 /utf-8 "{src}" /Fo"{tmp}\\\\" '
                    f'/Fe"{exe}" /link kernel32.lib user32.lib /SAFESEH:NO || exit /b 1\r\n', encoding="ascii")
     build = subprocess.run(["cmd", "/c", str(bat)], capture_output=True, text=True)
     assert build.returncode == 0, build.stdout + build.stderr

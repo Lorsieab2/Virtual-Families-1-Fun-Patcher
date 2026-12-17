@@ -686,7 +686,7 @@ def _wipe_harness(build: Path) -> Path:
     (build / "build.bat").write_text(
         "@echo off\r\n"
         f'call "{VCVARS}" >nul || exit /b 1\r\n'
-        f'cl /nologo /O2 /MT /EHsc /W4 /WX /I "{SRC}" wipe_harness.cpp /Fewipe_harness.exe /link kernel32.lib '
+        f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W4 /WX /I "{SRC}" wipe_harness.cpp /Fewipe_harness.exe /link kernel32.lib '
         "|| exit /b 1\r\n", encoding="ascii")
     r = subprocess.run(["cmd.exe", "/c", str(build / "build.bat")], cwd=build, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr          # /W4 /WX

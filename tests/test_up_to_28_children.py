@@ -263,7 +263,7 @@ def _build_variant(source: str, out_dir: Path) -> Path:
     (out_dir / "build.bat").write_text(
         "@echo off\r\n"
         f'call "{VCVARS}" >nul || exit /b 1\r\n'
-        "cl /nologo /O2 /MT /EHsc /W4 /WX /DVF1KIDS_TEST /LD /GS vf1kids.cpp /Fevf1kids_test.dll "
+        "cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W4 /WX /DVF1KIDS_TEST /LD /GS vf1kids.cpp /Fevf1kids_test.dll "
         "/link kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1\r\n", encoding="ascii")
     r = subprocess.run(["cmd.exe", "/c", str(out_dir / "build.bat")], cwd=out_dir, capture_output=True, text=True,
                        env=_env())
@@ -324,10 +324,10 @@ def loader_harness(tmp_path_factory):
     script.write_text(
         "@echo off\r\n"
         f'call "{VCVARS}" >nul || exit /b 1\r\n'
-        f'cl /nologo /O2 /MT /EHsc /W3 loader.cpp /Feloader_harness.exe '
+        f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W3 loader.cpp /Feloader_harness.exe '
         "/link user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib || exit /b 1\r\n"
-        "cl /nologo /O2 /MT /LD stand_in_on.cpp /Festand_in_on.dll || exit /b 1\r\n"
-        "cl /nologo /O2 /MT /LD stand_in_off.cpp /Festand_in_off.dll || exit /b 1\r\n", encoding="ascii")
+        "cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /LD stand_in_on.cpp /Festand_in_on.dll || exit /b 1\r\n"
+        "cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /LD stand_in_off.cpp /Festand_in_off.dll || exit /b 1\r\n", encoding="ascii")
     r = subprocess.run(["cmd", "/c", str(script)], cwd=tmp, capture_output=True, text=True, env=_env())
     assert r.returncode == 0, r.stdout + r.stderr
     return tmp

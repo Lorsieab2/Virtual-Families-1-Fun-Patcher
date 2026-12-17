@@ -131,7 +131,7 @@ def native(work: Path) -> tuple[float, float]:
     src = work / "lookup.c"
     src.write_text(NATIVE)
     exe = work / "lookup.exe"
-    compile_line(work, f'cl /nologo /O2 "{src}" /Fe"{exe}" /Fo"{work}\\lookup.obj"')
+    compile_line(work, f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 "{src}" /Fe"{exe}" /Fo"{work}\\lookup.obj"')
     before, after = subprocess.run([str(exe)], capture_output=True, text=True).stdout.split()
     return float(before), float(after)
 

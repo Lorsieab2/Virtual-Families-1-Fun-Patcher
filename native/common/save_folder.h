@@ -18,6 +18,55 @@
 #include <windows.h>
 #include <shlobj.h>
 
+#ifdef VF1_TEST_DOCUMENTS_ROOT
+/* TEST HARNESS BUILDS ONLY. The tests compile every native harness with /DVF1_TEST_DOCUMENTS_ROOT (tests/*.py); no
+   native\build*.bat defines it, so the shipped DLLs are built exactly as without this block. In a harness:
+   * Documents is the folder the VF1_TEST_DOCUMENTS_ROOT environment variable names (tests/conftest.py gives each test
+     a fresh one under its tmp folder); with none named there is no Documents at all, never the real one instead.
+   * Every real Documents lookup written below this header in the harness is trapped: it prints that it ran and ends
+     the process at once with exit code 0x7D0C, before Windows is asked (tests/test_documents_seam.py). */
+#define VF_TEST_REAL_DOCUMENTS_EXIT 0x7D0C
+static __inline void vf_test_real_documents_lookup(int which) {
+    static const char said[] = "VF1_TEST_DOCUMENTS_ROOT: a real Documents lookup was called in a test harness (trap ";
+    static const char end[] = "); the harness ends here\r\n";
+    char digit = (char)('0' + which);
+    DWORD written;
+    HANDLE err = GetStdHandle(STD_ERROR_HANDLE);
+    WriteFile(err, said, (DWORD)(sizeof said - 1), &written, NULL);
+    WriteFile(err, &digit, 1, &written, NULL);
+    WriteFile(err, end, (DWORD)(sizeof end - 1), &written, NULL);
+    ExitProcess(VF_TEST_REAL_DOCUMENTS_EXIT);
+}
+#define VF_TEST_TRAP_(which, result) (vf_test_real_documents_lookup(which), (result))
+#define SHGetSpecialFolderPathW(a, b, c, d) ((void)sizeof(a), (void)sizeof(b), (void)sizeof(c), (void)sizeof(d), \
+                                             VF_TEST_TRAP_(1, FALSE))
+#define SHGetSpecialFolderPathA(a, b, c, d) ((void)sizeof(a), (void)sizeof(b), (void)sizeof(c), (void)sizeof(d), \
+                                             VF_TEST_TRAP_(2, FALSE))
+#define SHGetFolderPathW(a, b, c, d, e) ((void)sizeof(a), (void)sizeof(b), (void)sizeof(c), (void)sizeof(d), \
+                                         (void)sizeof(e), VF_TEST_TRAP_(3, E_FAIL))
+#define SHGetFolderPathA(a, b, c, d, e) ((void)sizeof(a), (void)sizeof(b), (void)sizeof(c), (void)sizeof(d), \
+                                         (void)sizeof(e), VF_TEST_TRAP_(4, E_FAIL))
+#define SHGetKnownFolderPath(a, b, c, d) ((void)sizeof(a), (void)sizeof(b), (void)sizeof(c), (void)sizeof(d), \
+                                          VF_TEST_TRAP_(5, E_FAIL))
+#define SHGetKnownFolderIDList(a, b, c, d) ((void)sizeof(a), (void)sizeof(b), (void)sizeof(c), (void)sizeof(d), \
+                                            VF_TEST_TRAP_(6, E_FAIL))
+#define SHGetFolderLocation(a, b, c, d, e) ((void)sizeof(a), (void)sizeof(b), (void)sizeof(c), (void)sizeof(d), \
+                                            (void)sizeof(e), VF_TEST_TRAP_(7, E_FAIL))
+#define SHGetSpecialFolderLocation(a, b, c) ((void)sizeof(a), (void)sizeof(b), (void)sizeof(c), \
+                                             VF_TEST_TRAP_(8, E_FAIL))
+
+/* The harness's Documents: the folder VF1_TEST_DOCUMENTS_ROOT names (made, as SHGetSpecialFolderPathW(..., TRUE)
+   makes Documents), or 0 when none is named. */
+static __inline int vf_test_documents_w(wchar_t *docs) {
+    DWORD n = GetEnvironmentVariableW(L"VF1_TEST_DOCUMENTS_ROOT", docs, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) {
+        return 0;
+    }
+    CreateDirectoryW(docs, NULL);
+    return 1;
+}
+#endif
+
 /* The game's name: this process's executable file name, cut at its FIRST dot (the game's MakePath). */
 static __inline int vf_save_exe_stem(wchar_t *out, int cap) {
     wchar_t exe[MAX_PATH];
@@ -47,9 +96,15 @@ static __inline int vf_save_exe_stem(wchar_t *out, int cap) {
 static __inline int vf_save_folder_w(wchar_t *out, int cap, int make) {
     wchar_t docs[MAX_PATH], stem[MAX_PATH];
     int nd, ns, i;
+#ifdef VF1_TEST_DOCUMENTS_ROOT
+    if (!vf_test_documents_w(docs) || !vf_save_exe_stem(stem, MAX_PATH)) {
+        return 0;
+    }
+#else
     if (!SHGetSpecialFolderPathW(NULL, docs, CSIDL_PERSONAL, TRUE) || !vf_save_exe_stem(stem, MAX_PATH)) {
         return 0;
     }
+#endif
     nd = lstrlenW(docs);
     ns = lstrlenW(stem);
     while (nd > 3 && docs[nd - 1] == L'\\') {

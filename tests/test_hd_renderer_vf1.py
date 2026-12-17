@@ -112,7 +112,7 @@ def test_the_stock_bytes(vanilla_dir):
 def _build_harness(out: Path) -> Path:
     exe = out / "hd_unit_harness.exe"
     build = subprocess.run(
-        f'call "{VCVARS}" >nul && cl /nologo /Fo"{out}\\\\" /O2 /W4 /WX "{HD / "hd_unit_harness.c"}" /Fe"{exe}"',
+        f'call "{VCVARS}" >nul && cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /Fo"{out}\\\\" /O2 /W4 /WX "{HD / "hd_unit_harness.c"}" /Fe"{exe}"',
         shell=True, capture_output=True, text=True, cwd=out, timeout=600)
     assert build.returncode == 0, build.stdout + build.stderr
     return exe

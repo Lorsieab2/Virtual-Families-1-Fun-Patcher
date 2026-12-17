@@ -32,6 +32,15 @@ def _own_picture_studio_pictures(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("VF1_PICTURE_STUDIO_PICTURES", str(tmp_path_factory.mktemp("pss") / "Picture Studio Pictures"))
 
 
+@pytest.fixture(autouse=True)
+def _own_documents_folder(tmp_path_factory, monkeypatch):
+    """The test-only Documents seam (native/common/save_folder.h, VF1_TEST_DOCUMENTS_ROOT): every native harness is
+    compiled with /DVF1_TEST_DOCUMENTS_ROOT, and its Documents is then the folder this variable names, a fresh one
+    under the run's tmp folder for each test, never the real Documents (no harness ever asks Windows for it; one
+    that tried would end at once, tests/test_documents_seam.py). The shipped DLLs are built without the define."""
+    monkeypatch.setenv("VF1_TEST_DOCUMENTS_ROOT", str(tmp_path_factory.mktemp("documents")))
+
+
 @pytest.fixture(scope="session")
 def vanilla_dir() -> Path:
     value = os.environ.get("VF1_VANILLA_DIR")
