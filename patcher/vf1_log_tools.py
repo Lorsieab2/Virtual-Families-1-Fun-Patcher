@@ -1838,9 +1838,20 @@ def _kind_lost_babies(ctx: Context) -> Repair | None:
         return None
     book = vf1_names.Book(ctx.folder)
     # The player's answers: the ones kept in the slot's Log Decisions file (vf1_answered_questions), then the ones given
-    # in this Repair (the Virtual Villagers patcher's remembered_answers, then the answers given).
+    # in this Repair (the Virtual Villagers patcher's remembered_answers, then the answers given). One kept under a
+    # mother's older name is found under the name "give the name back" gave her (its alias entries in the same file),
+    # as the reconciliation finds its own (canon_qid); one kept under her name now wins (Codex on VF2 #773). The
+    # answers given, changed or cleared in this Repair go through the same mapping (Answered questions passes a change
+    # or clear under the id it was kept under) and win over every kept one; one given under her name now wins over one
+    # passed under her older name (Codex on #321).
     import vf1_answered_questions
-    answers = {**vf1_answered_questions.answered(ctx.folder, ctx.slot), **ctx.answers}
+    kept = vf1_answered_questions.answered(ctx.folder, ctx.slot)
+    renamed = vf1_answered_questions.aliases(ctx.folder, ctx.slot)
+
+    def canon(given: dict[str, str]) -> dict[str, str]:
+        return {**{vf1_answered_questions.canon_qid(qid, renamed): answer for qid, answer in given.items()}, **given}
+
+    answers = {**canon(kept), **canon(ctx.answers)}
     planned, notes, questions = plan_lost_babies([vf1_text.decode_lines(raw) for raw in raws], ctx.save.villagers,
                                                  lambda s: book.full(ctx.slot, s), answers)
     for note in notes:
