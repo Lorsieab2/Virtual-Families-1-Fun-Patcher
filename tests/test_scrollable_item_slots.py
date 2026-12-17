@@ -39,6 +39,8 @@ GS_VTABLE, GS_LOAD, GS_SAVE = 0x4B5E50, 0x424A50, 0x423790
 SAVE_DIR = "C:\\Users\\Tester\\Documents\\LDW\\VF1 Slots Test"
 DLL_PATH = "C:\\Game\\Virtual Families 1 Patcher Files\\vf1slots.dll"
 SIDECAR = SAVE_DIR + "\\Virtual Families 1 Patcher Data\\Item Slots\\Virtual Families{n}.ldw{rest}.dat"
+# the save's own place (native/common/save_route.h), once the player's move made Save <S>\Data\Item Slots
+OWN_FOLDER = SAVE_DIR + "\\Virtual Families 1 Patcher\\Save {n}\\Data\\Item Slots"
 FILE_SIZE = 6252
 SDL = 0x6C000000
 INVALID = 0xFFFFFFFF
@@ -294,6 +296,11 @@ class SlotsWorld:
     def sidecar(self, slot=1, rest=""):
         return self.fs.read(SIDECAR.format(n=slot, rest=rest))
 
+    def route_seams(self):
+        """The per-save router's link and log questions (tests/route_seams.py), bound after every other import."""
+        from route_seams import over_history_files
+        return over_history_files(self.e, self.fs, DLL_PATH)
+
 
 def world(built, **kw):
     return SlotsWorld(built, **kw)
@@ -499,6 +506,101 @@ def test_a_start_over_sets_the_earlier_familys_file_aside_without_hidden_items(b
     w.new_family()
     w.load_game(1)
     assert w.status()["hidden"] == 0 and w.has(25) == 0
+
+
+def test_after_the_move_the_list_is_kept_in_the_saves_own_folder(built):
+    w = world(built)
+    folder = OWN_FOLDER.format(n=1)
+    w.fs.mkdirs(folder)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    shown = w.tray()
+    assert w.save_game(1) == 1 and w.status()["lastSave"] == 1
+    data = w.fs.read(folder + "\\Virtual Families1.ldw.dat")
+    assert data is not None and data[:8] == b"VF1SLOTS" and w.sidecar(1) is None
+    assert not any("patcher data" in d for d in w.fs.dirs)
+    w.new_family()
+    assert w.load_game(1) == 1 and w.status()["lastLoad"] == 1 and w.tray() == shown and w.has(30) == 1
+
+
+def test_an_earlier_familys_file_is_set_aside_in_the_older_layout_after_the_move(built):
+    """An earlier family's ".earlier-<k>.dat" never moves (docs/per-save-folders.md section 3): a start over sets the
+    file aside in the older layout's folder (made for it), out of the save's own folder that a wipe empties."""
+    w = world(built)
+    folder = OWN_FOLDER.format(n=1)
+    w.fs.mkdirs(folder)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    w.save_game(1)
+    first = w.fs.read(folder + "\\Virtual Families1.ldw.dat")
+    w.new_family()                                      # start over in the same slot
+    w.save_game(1)
+    assert w.status()["lastSave"] == 2
+    assert w.sidecar(1, ".earlier-1") == first
+    assert w.fs.under(folder) == []
+
+
+def test_a_start_over_sets_aside_the_file_in_both_layouts(built):
+    """Codex (PR #319): both layouts hold an Item Slots file (save_route.h rule 5) and the new family has nothing beyond
+    the eight places: each copy is set aside (routed again after each), so the next load routes to neither and never
+    brings the earlier family's hidden items back."""
+    w = world(built)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    w.save_game(1)
+    first = w.sidecar(1)
+    folder = OWN_FOLDER.format(n=1)
+    w.fs.mkdirs(folder)
+    own = folder + "\\Virtual Families1.ldw.dat"
+    w.fs.write(own, first)                              # the same list in the save's own place too, written last
+    w.new_family()                                      # start over in the same slot
+    w.save_game(1)
+    assert w.status()["lastSave"] == 2
+    assert w.sidecar(1) is None and w.fs.read(own) is None
+    assert w.sidecar(1, ".earlier-1") == first and w.sidecar(1, ".earlier-2") == first, "both moved aside, never deleted"
+    w.new_family()
+    w.load_game(1)
+    assert w.status()["hidden"] == 0 and w.has(25) == 0
+
+
+def test_a_link_at_the_saves_own_folder_keeps_the_older_place(built):
+    w = world(built)
+    folder = OWN_FOLDER.format(n=1)
+    w.fs.mkdirs(folder)
+    seams = w.route_seams()
+    link = SAVE_DIR + "\\Virtual Families 1 Patcher\\Save 1"
+    seams.link(link)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    assert w.save_game(1) == 1 and w.status()["lastSave"] == 1
+    assert w.sidecar(1) is not None and w.fs.under(folder) == []
+    from route_seams import link_line
+    assert seams.notes == [link_line(link, SIDECAR.format(n=1, rest=""))]
+
+
+def test_a_helper_file_that_is_a_link_is_never_written_through(built):
+    """The list's ".tmp" in the save's own Item Slots folder is a junction (vf1_route_helper): the list is still
+    written in the save's own place, its temporary file in the older place, never opened through the link, and
+    logged in the Python writer's words."""
+    from route_seams import helper_line, helper_link
+    w = world(built)
+    folder = OWN_FOLDER.format(n=1)
+    w.fs.mkdirs(folder)
+    seams = w.route_seams()
+    own_file = folder + "\\Virtual Families1.ldw.dat"
+    own_tmp, created = helper_link(seams, w.fs.mkdirs, own_file)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    assert w.save_game(1) == 1 and w.status()["lastSave"] == 1
+    older = SIDECAR.format(n=1, rest="")
+    assert w.fs.read(own_file) is not None and w.fs.read(older) is None
+    assert w.fs.key(own_tmp) not in {w.fs.key(p) for p in created} and w.fs.read(older + ".tmp") is None
+    assert seams.notes == [helper_line(own_tmp, older)]
 
 
 def test_a_damaged_file_is_moved_aside(built):

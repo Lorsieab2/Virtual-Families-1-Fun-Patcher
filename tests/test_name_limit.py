@@ -851,6 +851,64 @@ def test_the_names_file_is_read_again_after_a_restart(dll, vanilla_dir):
     assert vf1_text.decode(w2.e.cstr(full).encode("latin-1")) == FULL
 
 
+def test_after_the_move_the_names_file_is_read_and_written_in_the_saves_own_folder(dll, vanilla_dir):
+    """Save 2\\Data\\Names is there (the player's move made it): a whole name is written there, never in the older
+    layout, and read back from there after a restart."""
+    import kids_emu as K
+    w = make_world(dll, vanilla_dir)
+    w.dirs.add(w.own_names_file(2).rsplit("\\", 1)[0])
+    ctl, impl = name_box(w, 0x435AFB, 0x12)
+    w.type_text(impl, FULL)
+    dlg = w.e.alloc(0x100)
+    w.e.w32(dlg + 0x54, ctl)
+    villager = w.e.alloc(0x2C00)
+    w.run_window(0x43681A, 0x43684D, {K.UC_X86_REG_ECX: w.gs, K.UC_X86_REG_EBP: dlg, K.UC_X86_REG_ESI: villager,
+                                       K.UC_X86_REG_EDI: 0}, esp=w.frame())
+    stored = w.e.read(villager + 0x2A44, 0x19).split(b"\0", 1)[0]
+    assert w.own_names_file(2) in w.fs and w.names_file(2) not in w.fs
+    assert not any("Patcher Data" in d for d in w.dirs)
+    w2 = make_world(dll, vanilla_dir, fs=w.fs)
+    full = w2.e.call(w2.e.dll_export("VF1Text_FullName"), (w2.cstr(stored),))
+    assert vf1_text.decode(w2.e.cstr(full).encode("latin-1")) == FULL
+
+
+def test_a_link_on_the_way_keeps_the_names_file_in_the_older_place(dll, vanilla_dir):
+    import kids_emu as K
+    w = make_world(dll, vanilla_dir)
+    w.dirs.add(w.own_names_file(2).rsplit("\\", 1)[0])
+    link = w.own_names_file(2).rsplit("\\", 2)[0]       # ...\\Save 2\\Data
+    w.route.link(link)
+    ctl, impl = name_box(w, 0x435AFB, 0x12)
+    w.type_text(impl, FULL)
+    dlg = w.e.alloc(0x100)
+    w.e.w32(dlg + 0x54, ctl)
+    w.run_window(0x43681A, 0x43684D, {K.UC_X86_REG_ECX: w.gs, K.UC_X86_REG_EBP: dlg,
+                                       K.UC_X86_REG_ESI: w.e.alloc(0x2C00), K.UC_X86_REG_EDI: 0}, esp=w.frame())
+    assert w.names_file(2) in w.fs and w.own_names_file(2) not in w.fs
+    from route_seams import link_line
+    assert w.route.notes == [link_line(link, w.names_file(2))]
+
+
+def test_a_names_helper_file_that_is_a_link_is_never_written_through(dll, vanilla_dir):
+    """The Names file's ".tmp" in Save 2\\Data\\Names is a junction (vf1_route_helper): the Names file is still
+    written in the save's own place, its temporary file in the older place, never opened through the link, and
+    logged in the Python writer's words."""
+    import kids_emu as K
+    from route_seams import helper_line, helper_link
+    w = make_world(dll, vanilla_dir)
+    w.dirs.add(w.own_names_file(2).rsplit("\\", 1)[0])
+    own_tmp, created = helper_link(w.route, w.dirs.add, w.own_names_file(2))
+    ctl, impl = name_box(w, 0x435AFB, 0x12)
+    w.type_text(impl, FULL)
+    dlg = w.e.alloc(0x100)
+    w.e.w32(dlg + 0x54, ctl)
+    w.run_window(0x43681A, 0x43684D, {K.UC_X86_REG_ECX: w.gs, K.UC_X86_REG_EBP: dlg,
+                                       K.UC_X86_REG_ESI: w.e.alloc(0x2C00), K.UC_X86_REG_EDI: 0}, esp=w.frame())
+    assert w.own_names_file(2) in w.fs and w.names_file(2) not in w.fs
+    assert own_tmp not in created and w.names_file(2) + ".tmp" not in w.fs
+    assert w.route.notes == [helper_line(own_tmp, w.names_file(2))]
+
+
 def full_of(w, stored: bytes) -> bytes:
     p = w.e.call(w.e.dll_export("VF1Text_FullName"), (w.cstr(stored),))
     return w.e.read(p, 4000).split(b"\0", 1)[0]

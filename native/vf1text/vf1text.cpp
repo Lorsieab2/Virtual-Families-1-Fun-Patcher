@@ -839,6 +839,7 @@ struct TextControl {               // ldwTextControlImpl, the fields the stock h
 #define TC_B(c, off) ((c)->raw[(off)])
 #define TC_P(c, off) (*(char **)((c)->raw + (off)))
 
+#include "../common/save_route.h"     // one folder per save: where the Names file is (names.inc)
 #include "names.inc"
 #include "wrap.inc"
 #include "screen.inc"

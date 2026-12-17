@@ -29,6 +29,7 @@
 #include <windows.h>
 
 #include "vf1kids_sites.h"
+#include "../common/save_route.h"
 
 struct KidsStatus {
     unsigned magic;
@@ -582,7 +583,10 @@ static const unsigned kSidecarPathCap = MAX_PATH + 64;
 
 static unsigned Length(const char *s) { unsigned n = 0; while (s[n]) ++n; return n; }
 
-static bool SidecarPath(void *state, int slot, char *out, unsigned cap, char *saveOut, char *folder) {
+// The slot's sidecar where the router (native/common/save_route.h) puts it: the older layout's "Virtual Families 1
+// Patcher Data\Children\<save file>.dat" or the save's own "Virtual Families 1 Patcher\Save <S>\Data\Children\...",
+// and its folder. `link` (when given) is the link the router found on the way to the save's own place.
+static bool SidecarPath(void *state, int slot, char *out, unsigned cap, char *saveOut, char *folder, char *link = 0) {
     if (!state) return false;
     void **vtable = *(void ***)state;
     const char *save = ((MakePathFn)vtable[KIDS_LDW_PATH_VSLOT / 4])(state, slot);
@@ -590,20 +594,13 @@ static bool SidecarPath(void *state, int slot, char *out, unsigned cap, char *sa
     unsigned n = Length(save);
     if (n == 0 || n + 1 >= MAX_PATH) return false;
     if (saveOut) Copy(saveOut, save, n + 1);
-    unsigned cut = n;
-    while (cut > 0 && save[cut - 1] != '\\' && save[cut - 1] != '/') --cut;
-    if (cut == 0 || cut == n) return false;
-    static const char middle[] = "Virtual Families 1 Patcher Data\\Children\\";
-    unsigned m = sizeof(middle) - 1;
-    if (n + m + 5 >= cap) return false;
-    Copy(out, save, cut);
-    Copy(out + cut, middle, m);
-    if (folder) {
-        Copy(folder, out, cut + m - 1);
-        folder[cut + m - 1] = 0;
-    }
-    Copy(out + cut + m, save + cut, n - cut);
-    Copy(out + cut + m + (n - cut), ".dat", 5);
+    static Vf1Route route;
+    if (!vf1_route_sidecar(&route, save, "Children", ".dat")) return false;
+    unsigned p = Length(route.path);
+    if (Length(route.older) + 1 >= cap || p + 1 >= cap) return false;
+    Copy(out, route.path, p + 1);
+    if (folder) Copy(folder, route.folder, Length(route.folder) + 1);
+    if (link) Copy(link, route.link, Length(route.link) + 1);
     return true;
 }
 
@@ -669,7 +666,8 @@ static int ReadSidecar(const char *path, Sidecar *out) {
     return 1;
 }
 
-static bool WriteSidecar(const char *path, const char *folder, unsigned long long saveHash, unsigned saveSize) {
+static bool WriteSidecar(const char *path, const char *folder, const char *link, unsigned long long saveHash,
+                         unsigned saveSize) {
     unsigned char *rec = CurrentFamily();
     unsigned size = kHeader + ExtraCount * kEntry + 8;
     Zero(FileBuffer, size);
@@ -699,11 +697,9 @@ static bool WriteSidecar(const char *path, const char *folder, unsigned long lon
     Put32(FileBuffer + size - 8, (unsigned)sum);
     Put32(FileBuffer + size - 4, (unsigned)(sum >> 32));
     EnsureFolders(folder);
-    char temp[kSidecarPathCap + 8];
-    unsigned n = Length(path);
-    if (n + 5 > sizeof(temp)) return false;
-    Copy(temp, path, n);
-    Copy(temp + n, ".tmp", 5);
+    // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
+    char temp[kSidecarPathCap + 8], helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    if (!vf1_route_temp(path, link, ".tmp", temp, sizeof(temp), helperLink, sizeof(helperLink))) return false;
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD written = 0;
@@ -712,6 +708,7 @@ static bool WriteSidecar(const char *path, const char *folder, unsigned long lon
     CloseHandle(h);
     if (!ok) { DeleteFileA(temp); return false; }
     if (!MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING)) { DeleteFileA(temp); return false; }
+    vf1_route_note_at(helperLink, temp);     // its temporary file written in the older place because of a link
     return true;
 }
 
@@ -849,7 +846,10 @@ static bool __fastcall GameStateLoad(void *state, void *, int slot) {
 // save to it), the two sidecars are checked. Only a sidecar that validated and belongs to its save is
 // rotated with it (or removed with it); a damaged or foreign one is set aside; a shut one is left as it is,
 // and while this slot's is shut no sidecar is written for it. Returns false when none may be written.
-static bool RotateSidecars(int slot, const char *path, const char *save, const char *backup, const char *backupSave) {
+// The backup is routed on its own (save_route.h): its path is one byte longer, so it can be in the other layout,
+// whose folder may not be there yet; it is made, and a sidecar that still cannot be moved is never replaced.
+static bool RotateSidecars(int slot, const char *path, const char *save, const char *backup, const char *backupSave,
+                           const char *backupFolder) {
     static Sidecar mineFile, oldFile;
     int mine = Classify(path, save, &mineFile);
     // Written with the save now at slot + 20 (a save was made while it was shut): it goes with that save.
@@ -870,7 +870,13 @@ static bool RotateSidecars(int slot, const char *path, const char *save, const c
     else if (old == FILE_DAMAGED || old == FILE_FOREIGN) clear = MoveAside(backup);
     // old == FILE_SHUT: the backup's sidecar is left as it is
     if (mine == FILE_OK) {
-        if (clear) MoveFileExA(path, backup, 0);
+        if (clear) {
+            EnsureFolders(backupFolder);
+            if (!MoveFileExA(path, backup, 0)) {
+                Log("slot %u: a sidecar could not go with its save's older copy; it is left as it is", (unsigned)slot);
+                return false;
+            }
+        }
     } else if (backups) {
         DeleteFileA(path);                                       // validated, and its save is removed now
     } else if (mine == FILE_DAMAGED || mine == FILE_FOREIGN) {
@@ -882,14 +888,36 @@ static bool RotateSidecars(int slot, const char *path, const char *save, const c
     return true;
 }
 
+// Both layouts can hold the slot's sidecar (save_route.h rule 5), and RotateSidecars reaches only the one routed to
+// (`path`). Once it is done, a copy still routed to is the other layout's: written before it, never this save's. It is
+// set aside as a foreign one is (never deleted), routed again after each, so no load routes to it later and takes an
+// earlier family's children as a new family's (Codex, PR #319; vf1last's NewFamily does the same). The write still
+// goes to `path`, the router's answer before the rotation. False when one could not be moved (none may be written).
+static bool SetAsideUnreached(void *state, int slot, const char *path) {
+    char other[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap];
+    unsigned n = Length(path);
+    for (int k = 0; k < 2; ++k) {
+        if (!SidecarPath(state, slot, other, sizeof(other), save, folder)) return false;
+        unsigned i = 0;
+        while (i <= n && other[i] == path[i]) ++i;
+        DWORD attributes = 0;
+        if (i > n || vf1_route_probe(other, &attributes, 0) == VF1_ROUTE_ABSENT) return true;   // the same place, or none
+        if (MoveAside(other)) continue;
+        Log("slot %u: a sidecar in the other folder could not be moved aside; it is left as it is", (unsigned)slot);
+        return false;
+    }
+    return true;
+}
+
 static bool __fastcall GameStateSave(void *state, void *, int slot) {
     if (slot <= 0) return OrigSave(state, slot);
     Sweep();
-    char path[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap];
-    char backup[kSidecarPathCap], backupSave[MAX_PATH];
-    bool named = SidecarPath(state, slot, path, sizeof(path), save, folder)
-        && SidecarPath(state, slot + (int)KIDS_SAVE_BACKUP_OFFSET, backup, sizeof(backup), backupSave, 0);
-    bool writable = named && RotateSidecars(slot, path, save, backup, backupSave);
+    char path[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap], link[kSidecarPathCap];
+    char backup[kSidecarPathCap], backupSave[MAX_PATH], backupFolder[kSidecarPathCap];
+    bool named = SidecarPath(state, slot, path, sizeof(path), save, folder, link)
+        && SidecarPath(state, slot + (int)KIDS_SAVE_BACKUP_OFFSET, backup, sizeof(backup), backupSave, backupFolder);
+    bool writable = named && RotateSidecars(slot, path, save, backup, backupSave, backupFolder)
+        && SetAsideUnreached(state, slot, path);
     unsigned char *v = Next.swapped >= 0 ? Villager(Next.swapped) : 0;
     if (v) {
         Copy(AdultImage, v, KIDS_VILLAGER_STRIDE);
@@ -902,8 +930,9 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
     if (!ExtraCount) { VF1Kids_Status.lastSave = 2; return saved; }
     unsigned long long hash = 0;
     unsigned size = 0;
-    if (HashFile(save, &hash, &size) == FILE_OK && WriteSidecar(path, folder, hash, size)) {
+    if (HashFile(save, &hash, &size) == FILE_OK && WriteSidecar(path, folder, link, hash, size)) {
         VF1Kids_Status.lastSave = 1;
+        vf1_route_note_at(link, path);       // a link on the way to the save's own folder: written at the older place
     } else {
         VF1Kids_Status.lastSave = 3;
         Log("slot %u: the sidecar could not be written", (unsigned)slot);

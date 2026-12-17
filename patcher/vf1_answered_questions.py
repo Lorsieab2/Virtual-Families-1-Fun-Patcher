@@ -407,11 +407,19 @@ def _keep(folder: Path, slot: int, family: str | None, asked: list[Question], an
         else:
             lines.append(E("answers.log_answered", "Answered: {question} -- {answer}", question=_short(q.english),
                            answer=verdict))
+    # The renames, as alias entries: one per (name, head, body), so the file never grows by a rename kept again. A new
+    # one for a name replaces the older one; and a family member renamed to a name an alias of the file carries away
+    # (Ann -> Beth kept, then Beth -> Ann) has that name now, so that alias goes (Codex on VF2 #773; the same here). A
+    # chain across Repairs (Ann -> Beth, then Beth -> Clara) stays as its links, which forward follows to the name now.
     known = _aliases_of(out)
-    added = [{"kind": ALIAS_KIND, "family": family, "name": key[0], "head": key[1], "body": key[2], "field": new,
-              "verdict": "renamed", "edited": False, "date": when}
+    fresh = {tuple(key[:3]): {"kind": ALIAS_KIND, "family": family, "name": key[0], "head": key[1], "body": key[2],
+                              "field": new, "verdict": "renamed", "edited": False, "date": when}
              for key, new in sorted((renamed or {}).items(), key=lambda kv: (str(kv[0]), kv[1]))
-             if new and new != key[0] and known.get(tuple(key[:3])) != (new, key[1], key[2])]
+             if new and new != key[0] and known.get(tuple(key[:3])) != (new, key[1], key[2])}
+    added = list(fresh.values())
+    gone = set(fresh) | {(d["field"], d["head"], d["body"]) for d in added}
+    out = [d for d in out
+           if not (d.get("kind") == ALIAS_KIND and (d.get("name"), d.get("head"), d.get("body")) in gone)]
     out += added
     if lines or added:
         _write(target, out)
@@ -502,6 +510,87 @@ def retarget(folder: Path, slot: int, asked: list[Question], given: set[tuple[st
             if now is not None:
                 q = dataclasses.replace(q, rename=None if now == old else (now, head, body, sex, old))
         out.append(q)
+    return out
+
+
+def followed(folder: Path, slot: int, asked: list[Question], given: set[tuple[str, str]]) -> dict[tuple, str]:
+    """The renames the repairs just run made (``given``: (old, new) of each name given, vf1_log_tools.names_given) of
+    the family members ``asked``'s question ids name, as ``keep``'s ``renamed`` ((old name, head, body) -> the new
+    name): kept beside answers kept under the names as asked, as alias entries, so each answer follows its family
+    member to the new name (Codex on VF2 #773: a lost-babies Yes answered in the Repair that gave the mother a last
+    name). A member is followed, through every rename in turn, only to the one name the renames lead to that the Family
+    History log now names with their head and body, when it no longer names them by the old one (as retarget follows
+    someone not living). Reads only."""
+    if not given:
+        return {}
+    import vf1_last_names as last_names
+    logged = None
+    out: dict[tuple, str] = {}
+    for q in asked:
+        for m in _KEY_IN_ID.finditer(q.qid):
+            try:
+                name, head, body = ast.literal_eval(m.group(0))
+            except (ValueError, SyntaxError, TypeError):
+                continue
+            if (name, head, body) in out:
+                continue
+            reach, todo = set(), [name]
+            while todo:
+                was = todo.pop()
+                for a, b in given:
+                    if a == was and b not in reach:
+                        reach.add(b)
+                        todo.append(b)
+            reach.discard(name)
+            if not reach:
+                continue
+            if logged is None:
+                logged = last_names.logged_people(Path(folder), slot)
+            looks = (str(head), str(body))
+            named = [n for n in reach if (n, *looks) in logged]
+            if len(named) == 1 and (name, *looks) not in logged:
+                out[(name, head, body)] = named[0]
+    return out
+
+
+def logged_renames(folder: Path, slot: int, given: set[tuple[str, str]]) -> dict[tuple, str]:
+    """Every rename of ``given`` ((old, new) of each name the repairs just run gave, vf1_log_tools.names_given) as
+    ``keep``'s ``renamed`` ((old name, head, body) -> the new name), for every Repair that renames anyone to keep as
+    alias entries (Codex on VF2 #773; the same here). Each old name is followed, through every rename in turn, to the
+    one name the renames lead to that the Family History log now names with a head and body it no longer names by the
+    old name (as ``followed`` and ``retarget`` follow someone). Reads only."""
+    if not given:
+        return {}
+    import vf1_last_names as last_names
+    logged = last_names.logged_people(Path(folder), slot)
+    looks_of: dict[str, set] = {}
+    for name, head, body in logged:
+        looks_of.setdefault(name, set()).add((head, body))
+
+    def number(value):
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return value
+
+    out: dict[tuple, str] = {}
+    for old in sorted({a for a, _b in given}):
+        reach, todo = set(), [old]
+        while todo:
+            was = todo.pop()
+            for a, b in given:
+                if a == was and b not in reach:
+                    reach.add(b)
+                    todo.append(b)
+        reach.discard(old)
+        named: dict[tuple, set] = {}
+        for new in reach:
+            for looks in looks_of.get(new, ()):
+                if (old, *looks) not in logged:
+                    named.setdefault(looks, set()).add(new)
+        for (head, body), names in sorted(named.items()):
+            if len(names) == 1:
+                out[(old, number(head), number(body))] = next(iter(names))
     return out
 
 

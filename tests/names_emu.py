@@ -129,9 +129,26 @@ class NamesWorld(text_emu.TextWorld):
         e.imports.update({"CreateFileA": create, "WriteFile": write, "CloseHandle": close, "MoveFileExA": move,
                           "DeleteFileA": delete, "CreateDirectoryA": mkdir,
                           "GetTickCount": lambda em: (self.ticks & 0xFFFFFFFF, 0)})
+        # the per-save router's questions (native/common/save_route.h) over the same files: a folder made, or one a
+        # file is in, is there
+        from route_seams import RouteSeams
+
+        def kind_of(path):
+            if path in self.fs:
+                return "file"
+            inside = path + "\\"
+            if path in self.dirs or any(d.startswith(inside) for d in self.dirs) \
+                    or any(f.startswith(inside) for f in self.fs):
+                return "dir"
+            return None
+        self.route = RouteSeams(e, kind_of, lambda code: None, size=lambda path: len(self.fs[path]))
 
     def names_file(self, slot: int) -> str:
         return f"{SAVES}Virtual Families 1 Patcher Data\\Names\\Virtual Families{slot}.ldw.txt"
+
+    def own_names_file(self, slot: int) -> str:
+        """The Names file in its save's own folder (native/common/save_route.h)."""
+        return f"{SAVES}Virtual Families 1 Patcher\\Save {slot}\\Data\\Names\\Virtual Families{slot}.ldw.txt"
 
     def set_slot(self, slot: int):
         self.e.w32(self.gs + GS_SLOT, slot)

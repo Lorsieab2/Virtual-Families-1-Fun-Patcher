@@ -84,7 +84,7 @@ def test_vf1fun_loads_the_companion_only_with_the_setting():
     assert 'L"vf1kids.dll"' in cpp and '"VF1Kids_Startup"' in cpp and '"VF1Kids_Children"' in cpp
     kids = (SRC / "vf1kids.cpp").read_text(encoding="utf-8")
     assert 'L"UpTo28Children"' in kids and 'L"settings.ini"' in kids
-    assert "Virtual Families 1 Patcher Data\\\\Children\\\\" in kids
+    assert 'vf1_route_sidecar(&route, save, "Children", ".dat")' in kids     # native/common/save_route.h
 
 
 def test_the_source_has_no_hard_coded_game_address():
@@ -227,9 +227,11 @@ MUTATIONS = [
      "scenario_foreign_backup_is_set_aside"),
     ("backup removed without being read", "    int old = Classify(backup, backupSave, &oldFile);",
      "    int old = (DeleteFileA(backup), FILE_MISSING); (void)&oldFile;", "scenario_unreadable_backup_is_set_aside"),
-    ("an unvalidated sidecar rotated", "    if (mine == FILE_OK) {\n        if (clear) MoveFileExA(path, backup, 0);",
-     "    if (mine == FILE_OK || mine == FILE_FOREIGN) {\n        if (clear) MoveFileExA(path, backup, 0);",
+    ("an unvalidated sidecar rotated", "    if (mine == FILE_OK) {\n        if (clear) {\n            EnsureFolders(",
+     "    if (mine == FILE_OK || mine == FILE_FOREIGN) {\n        if (clear) {\n            EnsureFolders(",
      "scenario_foreign_backup_is_set_aside"),
+    ("the backup's folder not made", "            EnsureFolders(backupFolder);\n", "",
+     "scenario_a_backup_routed_to_the_older_place_gets_its_folder"),
     ("no retry of a shut file", "    return e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED;",
      "    return e == 0xFFFFu;", "scenario_shut_sidecar_is_retried_never_set_aside"),
     ("a shut file is judged damaged",
@@ -255,6 +257,8 @@ def _build_variant(source: str, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "vf1kids.cpp").write_text(source, encoding="utf-8", newline="\n")
     shutil.copyfile(SRC / "vf1kids_sites.h", out_dir / "vf1kids_sites.h")
+    (out_dir.parent / "common").mkdir(exist_ok=True)             # the source's "../common/save_route.h"
+    shutil.copyfile(ROOT / "native" / "common" / "save_route.h", out_dir.parent / "common" / "save_route.h")
     (out_dir / "build.bat").write_text(
         "@echo off\r\n"
         f'call "{VCVARS}" >nul || exit /b 1\r\n'

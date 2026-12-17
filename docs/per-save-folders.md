@@ -18,8 +18,7 @@ places ask `places` / `kind_folders` / `data_kind` (`vf1_genealogy.children_reke
 `older_place` (the older path itself) is only for what never moves: `Slot <S>.ini`, the Revive backfill's copies, a
 copy's new Names file and a message's folder name. `tests/test_save_layout.py` scans every Python source for this, and
 `tests/test_save_layout_callers.py` runs each kind of caller on a file in the save's own folder. The tables' Python
-column names the callers (and their lines) as they were before this step. The native callers still build the older
-path (a later step).
+column names the callers (and their lines) as they were before this step.
 
 Every routed write goes through one of six functions, and each calls `log_written` right after its file reads back as
 written (section 5, rule 1): `vf1_names.write` (the Names file), `vf1_rename_family._write_atomically` (Rename Family,
@@ -30,6 +29,31 @@ one of them does too. The Run Log shows those lines (`vf1_patcher_gui.RouterLine
 a tool behind the "Please wait" window, waits for the next Run Log line). Copy and Move do not ask `route` for the
 files they write; they refuse a link in the way instead. `tests/test_save_layout_callers.py` runs each of the six with
 a link and without one.
+
+**The native side routes (step 5).** Every DLL that keeps a save's file in the older layout asks the one shared router,
+`native/common/save_route.h` (`vf1_route_sidecar`: the save file's path, the kind and the extension), which applies the
+rules of section 5 exactly as `route` does, counting the length on the ANSI path the DLLs build: vf1kids, vf1revive
+and vf1skin (`SidecarPath`), vf1fun's `outfits.inc` (`OutfitPaths`), `event_mail.inc` (`EvMailPaths`) and
+`time_skip.inc` (`TimeSkipPaths`), vf1slots (`Paths`), vf1last (`LastNamesPath`) and vf1text's `names.inc`
+(`NamesPath`). Each caller puts its helper files (`.tmp`, `.unreadable-<k>.dat`) beside the answer; an earlier family's
+`.earlier-<k>.dat` (vf1slots, vf1last) is set aside in the older layout's folder whatever the answer (section 3).
+When both layouts hold the file, a DLL that sets an earlier family's file aside sets aside each copy, routed again
+after each (vf1slots at a save with nothing beyond the eight places, vf1last at a new family), and vf1kids, vf1revive
+and vf1skin set aside, as a foreign one (`.unreadable-<k>.dat`), the other layout's copy their rotation never reached:
+left there, the next load would route to it (PR #319).
+Each writer asks the router for its temporary file too (`vf1_route_temp`, the native twin of the helper check,
+`_link_at`, section 5 rule 1; `vf1_route_helper` gives the same answer from a whole route): beside its file, except
+when the temporary file's own place in the save's own folder is itself a link: then it is written in the older place
+(its folders made), moved over the file, and the writer logs the line `log_written` gives for that helper
+(`vf1_route_note_at`). A save's own place that is too long to use still has its links looked at, so a writer logs a
+link there as `log_written` does. A
+native writer that the router kept in the older place because of a link logs the same line as `log_written`, in the
+same words and with its paths relative to the save folder (`vf1_route_note`), in its own log (`<the DLL's name>.log`
+beside it: the one vf1kids, vf1revive and vf1skin already keep; vf1fun, vf1slots, vf1last and vf1text start one
+for it). Native readers log nothing either. With no save's own folder the
+router asks one question and every DLL behaves exactly as before. `Slot <S>.ini` (`features.inc`) and Custom Events
+never move and still build the older path. `tests/test_native_save_route.py` checks every caller and runs the router
+on the real file system against `route`; each DLL's own emulated tests run it on moved files.
 
 `<save>` is the game's save folder, `Documents\LDW\<exe name cut at its first dot>` (or the picked folder's
 `LDW\<name>`; `native/common/save_folder.h`). `<save file>` is `Virtual Families<n>.ldw`: n = 1..5 is slot n's save,
@@ -141,7 +165,8 @@ length of the backup's own path for it (`place` given the backup's Long Paths ma
 ## 6. Decisions (main PC, 2026-12-13)
 
 - Approved: the shared router in every sidecar DLL, with a Virtual Families marker string (not Virtual Villagers'
-  literal, which the log DLLs already contain).
+  literal, which the log DLLs already contain): `vf1_route_marker`, "Virtual Families 1 per-save routing, version 1"
+  (`native/common/save_route.h`), in every DLL that writes a routed file.
 - Start Over and a new family delete the moved sidecars, as Virtual Villagers does, but NEVER the "earlier" files
   (they never move, section 3).
 - A wipe keeps the `.unreadable-<k>.dat` files too, as it keeps the "earlier" files (each DLL promises "never

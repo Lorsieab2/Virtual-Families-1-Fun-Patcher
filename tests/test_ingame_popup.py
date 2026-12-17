@@ -251,7 +251,7 @@ def test_picked_emails_wait_on_the_computer_and_survive_save_and_load():
     features = (NATIVE / "features.inc").read_text(encoding="utf-8")
     assert "EventMailAfterLoad(state, slot);" in features and "EventMailAfterSave(state, slot);" in features
     assert "EventMailReset();" in features
-    assert '"Virtual Families 1 Patcher Data\\\\Event Mail"' in MAIL
+    assert 'vf1_route_sidecar(&route, s, "Event Mail", ".dat")' in MAIL      # native/common/save_route.h
     assert "InstallEventMail();" in CPP and CPP.index("InstallMoreEvents();") < CPP.index("InstallEventMail();")
 
 

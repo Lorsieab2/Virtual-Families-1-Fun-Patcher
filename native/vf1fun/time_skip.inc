@@ -386,19 +386,22 @@ static int TimeSkipDecode(const unsigned char *in, unsigned n, unsigned long lon
     return mine ? 1 : 0;
 }
 
-// The save file and this file: "<save folder>\Virtual Families 1 Patcher Data\Time Skip\<save>.dat".
-static bool TimeSkipPaths(void *state, int slot, char *save, char *folder, char *file) {
+// The save file and this file where the router (native/common/save_route.h) puts it: the older layout's "<save folder>\
+// Virtual Families 1 Patcher Data\Time Skip\<save>.dat" or the save's own "...\Virtual Families 1 Patcher\Save <S>\
+// Data\Time Skip\<save>.dat", and its folder. `link` (when given) is the link the router found on the way to the save's
+// own place.
+static bool TimeSkipPaths(void *state, int slot, char *save, char *folder, char *file, char *link = 0) {
     const char *s = ((SavePathFn)(*(void ***)state)[3])(state, slot);
     if (!s) return false;
-    size_t n = strlen(s), cut = n;
+    size_t n = strlen(s);
     if (n == 0 || n + 1 >= MAX_PATH) return false;
-    while (cut > 0 && s[cut - 1] != '\\' && s[cut - 1] != '/') --cut;
-    if (cut == 0 || cut == n) return false;
-    static const char middle[] = "Virtual Families 1 Patcher Data\\Time Skip";
+    static Vf1Route route;
+    if (!vf1_route_sidecar(&route, s, "Time Skip", ".dat") || strlen(route.older) >= kOutfitPathCap) return false;
     memcpy(save, s, n + 1);
-    memcpy(folder, s, cut);
-    memcpy(folder + cut, middle, sizeof middle);
-    return snprintf(file, kOutfitPathCap, "%s\\%s.dat", folder, s + cut) < (int)kOutfitPathCap;
+    memcpy(folder, route.folder, strlen(route.folder) + 1);
+    memcpy(file, route.path, strlen(route.path) + 1);
+    if (link) memcpy(link, route.link, strlen(route.link) + 1);
+    return true;
 }
 
 // After theGameState::Load(slot) succeeded: the skip that waits in this save goes on, with no new charge; one that
@@ -446,8 +449,8 @@ static void TimeSkipAfterLoad(void *state, int slot) {
 // written.
 static void TimeSkipAfterSave(void *state, int slot) {
     if (slot < 1 || slot > 5) return;
-    char save[MAX_PATH], folder[MAX_PATH + 64], path[kOutfitPathCap], temp[kOutfitPathCap + 8];
-    if (!TimeSkipPaths(state, slot, save, folder, path)) return;
+    char save[MAX_PATH], folder[MAX_PATH + 64], path[kOutfitPathCap], temp[kOutfitPathCap + 8], link[kOutfitPathCap];
+    if (!TimeSkipPaths(state, slot, save, folder, path, link)) return;
     bool mine = gTimeSkip.active && (gTimeSkip.slot == slot || gTimeSkip.slot == 0);
     if (!mine && GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return;   // nothing to keep
     unsigned long long saveSum = 0;
@@ -467,7 +470,9 @@ static void TimeSkipAfterSave(void *state, int slot) {
     char *cut = strrchr(parent, '\\');
     if (cut) { *cut = 0; CreateDirectoryA(parent, 0); }
     CreateDirectoryA(folder, 0);
-    snprintf(temp, sizeof temp, "%s.tmp", path);
+    // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
+    char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    if (!vf1_route_temp(path, link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) return;
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return;
     DWORD written = 0;
@@ -478,6 +483,8 @@ static void TimeSkipAfterSave(void *state, int slot) {
         DeleteFileA(temp);
         return;
     }
+    vf1_route_note_at(link, path);       // a link on the way to the save's own folder: written at the older place
+    vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
     if (mine) {
         gTimeSkip.slot = slot;
         gTimeSkip.inSave = true;
