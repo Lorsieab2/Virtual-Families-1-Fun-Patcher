@@ -71,9 +71,16 @@ kind's default says, after the repairs:
       born: lost with their mother)") and a "Lost before birth" record follows it. An older Death record gets what it
       lacks of the two (the line before its "  Head:" line, a "[backfilled, no date] Lost before birth <n>" record
       after it) only when the save's dead record of her name and looks still has its pregnancy field set (only the
-      delivery clears it). The log alone never proves it (the owner, 2026-12-13): her Conception with no Birth after
-      it and then her Death is listed as "may have been expecting", and nothing is written. Namesakes are listed,
-      never guessed.
+      delivery clears it). When only the log hints at it (her Conception with no Birth after it, then her Death, and
+      no record of her in the save), the player is ASKED, as the Virtual Villagers patcher asks (its plan_lost; the
+      owner's answer to Q47, 2026-12-14: "Ask like VV"; until then this was a note and nothing was written): "<name>
+      (head h, body b) was expecting N babies, and no Birth follows; <why>. Were the babies lost with her, never
+      born?", with "Yes: her Death record, age A" and "Don't know (add nothing)". Yes adds the two as the save's proof
+      does, its record's note saying it was the player's answer; the answer is kept in the slot's Log Decisions file
+      (vf1_answered_questions), so the question is not asked again, and a kept answer is carried out again as given
+      when the records are missing again. "Don't know" adds nothing, is not kept and is asked again. A save whose
+      dead record of her says she was not expecting settles it: a note, nothing written. Namesakes are listed, never
+      guessed.
     * Renamed records for family members renamed between two saves with none written (the Virtual Villagers
       patcher's src/vv_log_retro_records.py plan_renames; the owner, 2026-12-06: "retroactively fill old logs when you
       can too"): ticked when found. A family member an older copy of the save (N+20, N+40) or a backup holds under
@@ -100,8 +107,9 @@ one file.
 Copied from the Virtual Villagers patcher: the four verdicts and the report's layout, the picker (save folder and
 family), the Check / Repair split, the game-closed rule, the backup first, a checklist of what to repair. Not copied
 (Virtual Villagers only): its heathens, masks, skills, totems, graves, Esteemed Elders, grave jobs, the "?" names of
-an older build, the first-load cross-check and its re-arm markers, and its questions to the player (ASK): nothing in
-Virtual Families 1 needs the player to settle a contradiction.
+an older build, the first-load cross-check and its re-arm markers, and its other questions to the player (ASK). The
+one question asked here is the babies lost with their mother (above); the read-only reconciliation's questions are
+vf1_reconcile's.
 """
 from __future__ import annotations
 
@@ -263,18 +271,24 @@ class Row:
     addition: bool = False
     noun: bool = False            # the label names what is added ("Add <label>: N decided")
     adds: str = ""                # a noun kind's own "Add ...: {count} decided" (Kind.adds)
+    questions: int = 0            # the questions for the player it asks (Repair Saves & Logs: Answer the questions...)
 
     @property
     def text(self) -> str:
         """The row's words with its count, in the Virtual Villagers patcher's wording: "Add <what>: N decided" for an
-        addition named by what it adds, "<label>: N found" for the rest."""
+        addition named by what it adds, "<label>: N found" for the rest; then ", N question(s) for you" when it asks
+        (its gui.py _repair_checklist: `if kind.asked`)."""
         found = self.fix.found if self.fix is not None else 0
         if self.noun and self.adds:
-            return T(self.adds, count=found)
-        if self.noun:
-            return T("log_tools.row_add", "Add {what}: {count} decided", what=self.label[0].lower() + self.label[1:],
+            text = T(self.adds, count=found)
+        elif self.noun:
+            text = T("log_tools.row_add", "Add {what}: {count} decided", what=self.label[0].lower() + self.label[1:],
                      count=found)
-        return T("log_tools.row_found", "{label}: {count} found", label=self.label, count=found)
+        else:
+            text = T("log_tools.row_found", "{label}: {count} found", label=self.label, count=found)
+        if self.questions:
+            text += T("log_tools.row_questions", ", {count} question(s) for you", count=self.questions)
+        return text
 
 
 @dataclass
@@ -287,6 +301,7 @@ class CheckResult:
     repairs: list[Repair] = field(default_factory=list)
     rows: list[Row] = field(default_factory=list)        # every kind, in KINDS order (the checklist's rows)
     tagged: list[tuple[str, str]] = field(default_factory=list)   # text's lines with their tags (Report.tagged)
+    questions: list = field(default_factory=list)   # the questions for the player (LostQuestion), not answered yet
 
     @property
     def wrong(self) -> int:
@@ -935,6 +950,8 @@ class Context:
     notes: dict[str, str] = field(default_factory=dict)    # kind id -> why it has nothing to do (its gray note)
     renamed_now: frozenset = frozenset()   # (old, new) names this repair gave, its record not yet written
     number_order: str = "appearance"   # Number duplicate names' order (vf1_genealogy.NUMBER_ORDERS)
+    answers: dict = field(default_factory=dict)            # question id -> the player's answer (English), this Repair
+    questions: dict = field(default_factory=dict)          # kind id -> the questions it asks the player
 
 
 @dataclass(frozen=True)
@@ -1095,7 +1112,13 @@ def _kind_number_names(ctx: Context) -> Repair | None:
         into.append(tr("log_tools.number_names_go", "The numbered names go into the save and its older copies, every "
                        "data file, the Family History log, the Family Tree Maker's files, the Names file and the Last "
                        "Names file."))
-    return Repair(number_names.KIND_ID, T(number_names.LABEL), lines, _rename_changes(ctx, work),
+    changes = _rename_changes(ctx, work)
+    # The save's Number Names file keeps every number now in use, so none is ever given again (vf1numbers.dll reads it
+    # at each baby; the Virtual Villagers patcher's record_used).
+    path, before, after = number_names.file_after(ctx.folder, ctx.slot, wanted)
+    if after is not None:
+        changes.append(Change(path, before, after))
+    return Repair(number_names.KIND_ID, T(number_names.LABEL), lines, changes,
                   count=len(wanted.renamed), log_title=E(number_names.LABEL), log_lines=log_lines)
 
 
@@ -1400,6 +1423,13 @@ LOST_LABEL = W("log_tools.kind.lost_babies", "Babies lost with their mother (nev
 LOST_KIND = "Lost before birth"
 LOST_WHAT = "the mother died while nursing; never born"
 LOST_NOTE = "Recorded afterwards (from the save: her record still holds the pregnancy)"
+# The player's answer (the Virtual Villagers patcher's note, its src/vv_log_additions.py _lost_record, and whose word
+# it is).
+LOST_NOTE_ANSWERED = ("Recorded afterwards (her Conception had no Birth, and her Death record follows it; your answer "
+                      "in Repair Saves & Logs)")
+# The question's id: the kind, the mother (name, head, body) and the two records' dates (the Virtual Villagers
+# patcher's key: the kind, the fact and the villager, never a line number).
+LOST_QID = "lost_babies"
 # A pregnancy lasts 21 age units, 20 to a year (docs/game-mechanics/spec.md section 6): a mother who died before the
 # delivery died at most 2 whole years older than she was at the conception.
 LOST_YEARS = 2
@@ -1411,17 +1441,18 @@ def lost_line(babies: int) -> str:
     return f"  Nursing: yes, {babies} {'baby' if babies == 1 else 'babies'} (never born: lost with their mother)"
 
 
-def lost_record_lines(name: str, head, body, father, babies: int, generation: str | None) -> list[str]:
+def lost_record_lines(name: str, head, body, father, babies: int, generation: str | None,
+                      note: str = LOST_NOTE) -> list[str]:
     """The "Lost before birth" record's lines, as vf1logs.cpp writes them (the Virtual Villagers patcher's cod_lost.inc
     lost_record): the mother, the father (None: unknown), the babies, what happened; then, added afterwards, its
-    generation and the note."""
+    generation and the note (LOST_NOTE_ANSWERED when the player's answer added it)."""
     lines = [f"  Mother: {name}", f"    Head: {head}", f"    Body: {body}"]
     lines += ([f"  Father: {father[0]}", f"    Head: {father[1]}", f"    Body: {father[2]}"] if father
               else ["  Father: (unknown)"])
     lines += [f"  Babies Nursing: {babies}", f"  What happened: {LOST_WHAT}"]
     if generation:
         lines.append(f"  Generation: {generation}")
-    return lines + [f"  Note: {LOST_NOTE}"]
+    return lines + [f"  Note: {note}"]
 
 
 def _lost_count(value) -> int:
@@ -1459,6 +1490,7 @@ class LostBabies:
     line: bool = True              # her Death record gets its Nursing line
     lost: bool = True              # a "Lost before birth" record goes after it
     father: tuple | None = None    # (name, head, body) from her open Conception, None: unknown
+    answer: str | None = None      # the player's answer that added it (LostQuestion); None: the save proves it
 
     def describe(self, tr=T) -> str:
         """As Repair Saves & Logs lists it (``tr`` E: as its "Repaired" record writes it)."""
@@ -1470,8 +1502,67 @@ class LostBabies:
                 else tr("log_tools.lost_line_only", "Death {number} gets its Nursing line", number=number) if self.line
                 else tr("log_tools.lost_record_only", "a Lost before birth record goes after Death {number}",
                         number=number))
+        if self.answer is not None:
+            what = tr("log_tools.lost_by_answer", "{what} (your answer)", what=what)
         return tr("log_tools.lost_babies", "{name} (head {head}, body {body}): died expecting {babies}; {what}",
                   name=self.name, head=self.head, body=self.body, babies=babies, what=what)
+
+
+def _qid_number(value: str):
+    """A head or body in a question's id as the reconciliation's ids have it: a number, or None."""
+    return int(value) if value.lstrip("-").isdigit() else None
+
+
+@dataclass
+class LostQuestion:
+    """The question the Virtual Villagers patcher asks when the records cannot settle it (its src/vv_log_additions.py
+    plan_lost): "<name> (head h, body b) was expecting N babies, and no Birth follows; <why>. Were the babies lost
+    with her, never born?", with one "Yes: her Death record[, age A]" per Death record that may be hers (more than one
+    when namesakes share her name and looks; " (another)" tells the same words apart, as VV's do) and "Don't know (add
+    nothing)". Asked in Repair Saves & Logs beside the reconciliation's questions (vf1_answered_questions.log_questions),
+    its answer kept in the same Log Decisions file under `qid`."""
+    qid: str
+    records: list                  # the Death records that may be hers (_Record), in the log's order
+    name: str
+    head: str
+    body: str
+    babies: int
+    father: tuple | None
+    ages: list                     # her age at death as each of them says it (None: not said)
+    why: object                    # why(tr): why the records cannot settle it
+
+    def question(self, tr=T) -> str:
+        babies = (tr("log_tools.lost_ask_one", "1 baby") if self.babies == 1
+                  else tr("log_tools.lost_ask_n", "{count} babies", count=self.babies))
+        return tr("log_tools.lost_question", "{name} (head {head}, body {body}) was expecting {babies}, and no Birth "
+                  "follows; {why}. Were the babies lost with her, never born?", name=self.name, head=self.head,
+                  body=self.body, babies=babies, why=self.why(tr))
+
+    def text(self, tr=T) -> str:
+        return self.question(tr)
+
+    def yes_choices(self, tr=T) -> list[str]:
+        """One "Yes" per record, in the records' order."""
+        out: list[str] = []
+        for age in self.ages:
+            words = (tr("log_tools.lost_yes", "Yes: her Death record") if age is None
+                     else tr("log_tools.lost_yes_age", "Yes: her Death record, age {age}", age=age))
+            while words in out:
+                words = tr("log_tools.lost_yes_another", "{choice} (another)", choice=words)
+            out.append(words)
+        return out
+
+    def yes(self, tr=T) -> str:
+        return self.yes_choices(tr)[0]
+
+    def choices(self, tr=T) -> list[str]:
+        # The answer that adds nothing and asks again (the Virtual Villagers patcher's DONT_KNOW).
+        return [*self.yes_choices(tr), tr("log_tools.lost_dont_know", "Don't know (add nothing)")]
+
+    def chosen(self, answer: str | None):
+        """The Death record the player's (English) answer names; None: none ("Don't know", or no answer)."""
+        yes = self.yes_choices(E)
+        return self.records[yes.index(answer)] if answer in yes else None
 
 
 def _log_records(texts: list[str]) -> list[_Record]:
@@ -1497,16 +1588,24 @@ def _looks_key(name, sub_or_entry) -> tuple[str, str, str]:
     return (name or "", (sub_or_entry.get("Head") or "").strip(), (sub_or_entry.get("Body") or "").strip())
 
 
-def plan_lost_babies(texts: list[str], villagers, whole_of) -> tuple[list[LostBabies], list[str]]:
+def plan_lost_babies(texts: list[str], villagers, whole_of,
+                     answers: dict | None = None) -> tuple[list[LostBabies], list[str], list[LostQuestion]]:
     """The Death records of mothers who died expecting that lack the babies lost with them (their Nursing line, or the
-    "Lost before birth" record after them), oldest first, and what is left as it is (``texts``: every file of the
-    log, in order; ``villagers``: the save's villager records; ``whole_of``: a stored name's whole name).
+    "Lost before birth" record after them), oldest first; what is left as it is; and the questions for the player
+    (``texts``: every file of the log, in order; ``villagers``: the save's villager records; ``whole_of``: a stored
+    name's whole name; ``answers``: question id -> the player's answer, English, kept or given in this Repair).
 
-    Only the save proves it: a dead family member's record keeps the pregnancy field it had (its only write of 0 is
-    the delivery, in the physiology pass, which runs for the living only), so a dead record with it set died
-    expecting, and its one Death record of that name and looks gets what it lacks. The log alone never does (the
-    owner, 2026-12-13): a Conception with no Birth after it and then the mother's Death is listed as "may have been
-    expecting", and nothing is written. Never guessed: namesakes with her looks are listed and left as they are."""
+    The save proves it: a dead family member's record keeps the pregnancy field it had (its only write of 0 is the
+    delivery, in the physiology pass, which runs for the living only), so a dead record with it set died expecting,
+    and its one Death record of that name and looks gets what it lacks. A dead record with it clear proves she was
+    not: a note. When only the log hints at it (a Conception with no Birth after it, then the mother's Death, and no
+    dead record of her in the save), the player is asked, as the Virtual Villagers patcher asks when its records
+    cannot settle it (src/vv_log_additions.py plan_lost; the owner's answer to Q47: "Ask like VV"): her "Yes" adds
+    the two, "Don't know" adds nothing and asks again. Never guessed: when namesakes share her name and looks, the
+    player is asked which Death record is hers, as VV asks ("more than one record with her name and looks says she
+    died"), with one "Yes" per record; a namesake who died before her Conception is not her, and the one her "Lost
+    before birth" record follows is hers."""
+    answers = answers or {}
     records = _log_records(texts)
     start = 0
     for i, rec in enumerate(records):
@@ -1526,9 +1625,10 @@ def plan_lost_babies(texts: list[str], villagers, whole_of) -> tuple[list[LostBa
     # Walk the log: each Death of a mother-to-be, the open Conception it ends (its father and age), and whether a
     # "Lost before birth" record of hers follows it.
     deaths: dict[tuple, list[_Record]] = {}
-    conceived: dict[int, tuple] = {}               # id(Death record) -> (father or None, babies, age at conception)
+    # id(Death record) -> (father or None, babies, age at conception, the Conception's date)
+    conceived: dict[int, tuple] = {}
     recorded: set[int] = set()                     # id(Death record) followed by her "Lost before birth" record
-    open_: dict[tuple, tuple] = {}                 # the mother's looks -> (father, babies, her age at the conception)
+    open_: dict[tuple, tuple] = {}                 # the mother's looks -> (father, babies, her age, its date)
     last_death: dict[tuple, _Record] = {}
     for rec in part:
         e = rec.entry
@@ -1538,7 +1638,7 @@ def plan_lost_babies(texts: list[str], villagers, whole_of) -> tuple[list[LostBa
             known = e.get("Father") not in (None, "", "(unknown)") and "Head" in father and "Body" in father
             open_[_looks_key(e.get("Mother"), mother)] = (
                 (e.get("Father"), father["Head"].strip(), father["Body"].strip()) if known else None,
-                _lost_count(e.get("Babies Nursing")), _whole_years(mother.get("Age at conception")))
+                _lost_count(e.get("Babies Nursing")), _whole_years(mother.get("Age at conception")), e.when)
         elif e.kind == "Birth":
             # A man who carried a woman's baby is its Birth's Father (vf1logs.dll's parents by their sex), while his
             # Conception names him as its Mother; the Birth says so, in the Virtual Villagers patcher's words. Then
@@ -1570,44 +1670,94 @@ def plan_lost_babies(texts: list[str], villagers, whole_of) -> tuple[list[LostBa
                 conceived[id(rec)] = open_.pop(key)
     found: list[LostBabies] = []
     notes: list[str] = []
+    questions: list[LostQuestion] = []
+    order = {id(rec): i for i, rec in enumerate(part)}
+
+    def died_at(rec: _Record) -> int | None:
+        return _whole_years(rec.entry.get("Age at death"))
+
+    def hers(key: tuple, recs: list[_Record]) -> tuple[list[_Record], _Record | None]:
+        """The Death records that may be hers, and the one that ended her last open Conception (None: none did). As
+        VV's plan_lost: every record of her name and looks, but "a namesake with her looks who was gone before this
+        conception is not her" (one that died before it, or younger than she was at it; one that ended a Conception
+        of its own is that namesake's); the one her "Lost before birth" record follows is hers."""
+        ended = [r for r in recs if id(r) in conceived]
+        if ended:
+            base = ended[-1]
+            age = conceived[id(base)][2]
+            recs = [base] + [r for r in recs if order[id(r)] > order[id(base)] and id(r) not in conceived
+                             and (age is None or died_at(r) is None or died_at(r) >= age)]
+        else:
+            base = None
+        done = [r for r in recs if id(r) in recorded]
+        return (done or recs), base
+
+    def namesakes(tr):
+        return tr("log_tools.lost_why_namesakes", "more than one record with her name and looks says she died")
+
+    def ask(key: tuple, recs: list[_Record], base: _Record | None, babies: int, why) -> None:
+        """Ask about ``recs`` (or carry out the answer already given)."""
+        father, when = (conceived[id(base)][0], conceived[id(base)][3]) if base is not None else (None, "(unknown)")
+        who = (key[0], _qid_number(key[1]), _qid_number(key[2]))
+        question = LostQuestion(f"{LOST_QID}|{who!r}|conceived {when}|died "
+                                + ", ".join(str(r.entry.when) for r in recs),
+                                recs, *key, babies, father, [died_at(r) for r in recs], why)
+        answer = answers.get(question.qid)
+        rec = question.chosen(answer)
+        if rec is not None:
+            line, lost = not rec.nursing, id(rec) not in recorded
+            if line or lost:
+                found.append(LostBabies(rec, *key, babies, line, lost, father, answer))
+        elif any(not r.nursing or id(r) not in recorded for r in recs):
+            questions.append(question)
+
     for key, babies in expecting.items():
-        recs = deaths.get(key, [])
+        recs, base = hers(key, deaths.get(key, []))
         if len(recs) > 1:
-            if not all(r.nursing and id(r) in recorded for r in recs):
-                notes.append(T("log_tools.lost_namesakes", "{name} (head {head}, body {body}) died expecting, and the "
-                               "log has {count} Death records of that name and looks; which one is hers cannot be "
-                               "told, so nothing is added", name=key[0], head=key[1], body=key[2], count=len(recs)))
+            ask(key, recs, base, babies, namesakes)
             continue
         if not recs:
             continue
         rec = recs[0]
         line, lost = not rec.nursing, id(rec) not in recorded
         if line or lost:
-            father = conceived.get(id(rec), (None,))[0]
+            father = conceived[id(base)][0] if base is not None else None
             found.append(LostBabies(rec, *key, babies, line, lost, father))
     for rec in part:
         if id(rec) not in conceived:
             continue
         key = _looks_key(rec.entry.get("Name"), rec.entry)
-        if key in expecting or rec.nursing:
+        # Her Nursing line alone does not close it: only her Lost before birth record does, as a Birth or a Lost before
+        # birth record closes the Virtual Villagers patcher's (plan_lost), so a kept Yes still adds a lost one (Codex
+        # on VF2 #773).
+        if key in expecting or (rec.nursing and id(rec) in recorded):
             continue
-        _father, _babies, age = conceived[id(rec)]
-        died = _whole_years(rec.entry.get("Age at death"))
+        _father, babies, age, _when = conceived[id(rec)]
         if key in not_expecting:
             notes.append(T("log_tools.lost_not_expecting", "{name} (head {head}, body {body}): a Conception has no "
                            "Birth after it, but the save says she was not expecting when she died, so nothing is "
                            "added", name=key[0], head=key[1], body=key[2]))
-        elif died is None or age is None or died > age + LOST_YEARS:
-            notes.append(T("log_tools.lost_too_late", "{name} (head {head}, body {body}): a Conception has no Birth "
-                           "after it, but her Death record does not show she died before the babies were due (they "
-                           "may have been born with no Birth record), so nothing is added", name=key[0], head=key[1],
-                           body=key[2]))
+            continue
+        recs, _base = hers(key, [r for r in deaths.get(key, []) if r is rec or id(r) not in conceived])
+        if len(recs) > 1:
+            ask(key, recs, rec, babies, namesakes)
+            continue
+        # The log alone: asked, with the Virtual Villagers patcher's reasons (plan_lost's `why`).
+        died = died_at(recs[0])
+        if died is None or age is None:
+            def why(tr):
+                return tr("log_tools.lost_why_no_age", "her records do not say how old she was")
+        elif died > age + LOST_YEARS:
+            def why(tr, years=died - age):
+                return tr("log_tools.lost_why_late", "she died {years} year(s) after it, after the baby was due (its "
+                          "Birth may be missing)", years=years)
         else:
-            notes.append(T("log_tools.lost_log_only", "{name} (head {head}, body {body}) may have been expecting when "
-                           "she died (a Conception has no Birth after it); this can't be proved from the logs, so "
-                           "nothing is added", name=key[0], head=key[1], body=key[2]))
+            def why(tr):
+                return tr("log_tools.lost_why_log_only", "she died before they were due, but the save no longer holds "
+                          "her record to prove it")
+        ask(key, recs, rec, babies, why)
     found.sort(key=lambda p: (p.record.file, p.record.start))
-    return found, notes
+    return found, notes, questions
 
 
 def lost_babies_files(raws: list[bytes], planned: list[LostBabies], number: int) -> dict[int, bytes]:
@@ -1629,7 +1779,8 @@ def lost_babies_files(raws: list[bytes], planned: list[LostBabies], number: int)
             if p.lost:
                 record = [f"[{BACKFILLED}] {LOST_KIND} {numbers[id(p)]}"]
                 record += lost_record_lines(p.name, p.head, p.body, p.father, p.babies,
-                                            p.record.entry.get("Generation"))
+                                            p.record.entry.get("Generation"),
+                                            LOST_NOTE if p.answer is None else LOST_NOTE_ANSWERED)
                 block = [vf1_text.encode(line) + end for line in record]
                 after = p.record.end + 1
                 if all(not line.strip() for line in lines[after:]):
@@ -1666,19 +1817,37 @@ def _kind_lost_babies(ctx: Context) -> Repair | None:
                                error=exc)
         return None
     book = vf1_names.Book(ctx.folder)
-    planned, notes = plan_lost_babies([vf1_text.decode_lines(raw) for raw in raws], ctx.save.villagers,
-                                      lambda s: book.full(ctx.slot, s))
+    # The player's answers: the ones kept in the slot's Log Decisions file (vf1_answered_questions), then the ones given
+    # in this Repair (the Virtual Villagers patcher's remembered_answers, then the answers given).
+    import vf1_answered_questions
+    answers = {**vf1_answered_questions.answered(ctx.folder, ctx.slot), **ctx.answers}
+    planned, notes, questions = plan_lost_babies([vf1_text.decode_lines(raw) for raw in raws], ctx.save.villagers,
+                                                 lambda s: book.full(ctx.slot, s), answers)
     for note in notes:
         ctx.report.add(label, "NOTE", note + ".")
+    for question in questions:
+        ctx.report.add(label, "NOTE", T("log_tools.lost_asked", "{question} Repair Saves & Logs asks you; nothing is "
+                                        "added until you answer.", question=question.question(T)))
+    ctx.questions[LOST_ID] = questions
     if not planned:
-        if not notes:
+        if not notes and not questions:
             ctx.report.add(label, "OK", T("log_tools.lost_ok", "every mother the save shows died expecting has the "
                                           "babies lost with her in the log (or there is none)."))
+        if questions:
+            ctx.notes[LOST_ID] = T("log_tools.lost_questions_note", "nothing is added unless you answer \"Yes\" "
+                                   "(Answer the questions... below); \"Don't know\" adds nothing and asks again.")
         return None
-    ctx.report.add(label, "NOTE", T("log_tools.lost_missing", "{count} mother(s) the save shows died expecting lack "
-                                    "the babies lost with them in the log (the Nursing line on the Death record, or "
-                                    "the Lost before birth record after it): {names}. Repair Saves & Logs can add "
-                                    "them.", count=len(planned), names=_names(p.name for p in planned)))
+    proved = [p for p in planned if p.answer is None]
+    if proved:
+        ctx.report.add(label, "NOTE", T("log_tools.lost_missing", "{count} mother(s) the save shows died expecting "
+                                        "lack the babies lost with them in the log (the Nursing line on the Death "
+                                        "record, or the Lost before birth record after it): {names}. Repair Saves & "
+                                        "Logs can add them.", count=len(proved), names=_names(p.name for p in proved)))
+    if len(proved) < len(planned):
+        ctx.report.add(label, "NOTE", T("log_tools.lost_answered_missing", "{count} mother(s) your answers say lost "
+                                        "babies with them lack them in the log: {names}. Repair Saves & Logs can add "
+                                        "them.", count=len(planned) - len(proved),
+                                        names=_names(p.name for p in planned if p.answer is not None)))
     updated = lost_babies_files(raws, planned, number)
     return Repair(LOST_ID, T(LOST_LABEL), [p.describe() for p in planned],
                   [Change(paths[k], raws[k], data) for k, data in updated.items()], count=len(planned),
@@ -1729,10 +1898,12 @@ KINDS: tuple[Kind, ...] = (
 )
 
 
-def check(folder: Path, slot: int, renamed_now=frozenset(), number_order: str = "appearance") -> CheckResult:
+def check(folder: Path, slot: int, renamed_now=frozenset(), number_order: str = "appearance",
+          answers: dict | None = None) -> CheckResult:
     """Check one slot. Nothing is written. ``renamed_now``: (old, new) names Repair Saves & Logs has just given, whose
     record it writes after this check. ``number_order``: the order Number duplicate names numbers in
-    (vf1_genealogy.NUMBER_ORDERS; the Family Tree Maker's own choice when it asks)."""
+    (vf1_genealogy.NUMBER_ORDERS; the Family Tree Maker's own choice when it asks). ``answers``: question id -> the
+    player's answer (English) given in this Repair, over the ones kept (CheckResult.questions: the ones still asked)."""
     folder = Path(folder)
     if slot not in SLOTS:
         raise LogToolError(T("log_tools.no_slot", "There is no save slot {slot}.", slot=slot))
@@ -1741,7 +1912,8 @@ def check(folder: Path, slot: int, renamed_now=frozenset(), number_order: str = 
                              slot=slot, folder=folder.name, file=save_path(folder, slot).name))
     report = Report()
     repairs: list[Repair] = []
-    ctx = Context(folder, slot, report, renamed_now=frozenset(renamed_now), number_order=number_order)
+    ctx = Context(folder, slot, report, renamed_now=frozenset(renamed_now), number_order=number_order,
+                  answers=dict(answers or {}))
     try:
         ctx.saves = _check_saves(report, folder, slot)
         ctx.data = ctx.saves.get(slot)
@@ -1759,7 +1931,7 @@ def check(folder: Path, slot: int, renamed_now=frozenset(), number_order: str = 
                 fix.default, fix.addition, fix.renames = kind.default, kind.addition, kind.renames
                 repairs.append(fix)
             rows.append(Row(kind.id, T(kind.label), fix, ctx.notes.get(kind.id) or T(kind.none), kind.addition,
-                            kind.noun, kind.adds))
+                            kind.noun, kind.adds, len(ctx.questions.get(kind.id, ()))))
         _check_last_names(report, folder, slot)
         _check_statistics(report, folder, slot)
         _check_slot_ini(report, folder, slot)
@@ -1767,7 +1939,8 @@ def check(folder: Path, slot: int, renamed_now=frozenset(), number_order: str = 
     except OSError as exc:
         raise LogToolError(T("log_tools.file_unreadable", "A file could not be read ({error}). If the game is saving "
                              "right now, try again in a moment. Nothing was changed.", error=exc)) from exc
-    return CheckResult(folder, slot, family, report.render(), report.counts(), repairs, rows, report.tagged())
+    return CheckResult(folder, slot, family, report.render(), report.counts(), repairs, rows, report.tagged(),
+                       [q for kind in KINDS for q in ctx.questions.get(kind.id, ())])
 
 
 # ---------------------------------------------------------------------------
@@ -1814,6 +1987,45 @@ def _write(path: Path, data: bytes) -> None:
         raise LogToolError(T("log_tools.not_read_back", "{file} did not read back as written.", file=path.name))
 
 
+def save_number_auto(folder: Path, slot: int, on: bool,
+                     processes: save_backup.ProcessController | None = None) -> bool:
+    """Repair Saves & Logs' "Number family members who share a name automatically": the save's own setting, the
+    "auto" line of its Number Names file (vf1_number_names; the Virtual Villagers patcher's save_auto). Refused while
+    the game runs (vf1numbers.dll reads it at each baby); the numbers the file keeps are kept with it, and a file that
+    is not this patcher's is never replaced. True when it changed."""
+    controller = processes if processes is not None else save_backup.WindowsProcesses()
+    _refuse_if_running(Path(folder), controller)
+    if on == vf1_number_names.read_auto(folder, slot):
+        return False
+    path = vf1_number_names.setting_path(folder, slot)
+    link = vf1_number_names.link_to(folder, slot)
+    if link is not None:
+        raise LogToolError(T("log_tools.number_auto_link", "{link} is a link (a junction or a symbolic link) to another "
+                             "place, and nothing is ever written through a link, so the setting was not kept.",
+                             link=link))
+    if lp.long_path(path).exists() and vf1_number_names.read_lines(folder, slot) is None:
+        raise LogToolError(T("log_tools.number_auto_not_ours", "{file} is not this patcher's file, so it was not "
+                             "changed.", file=path.name))
+    _write(path, vf1_number_names.render(on, vf1_number_names.read_used(folder, slot)))
+    return True
+
+
+def back_up(folder: Path, processes: save_backup.ProcessController | None = None,
+            now: datetime | None = None) -> save_backup.BackupResult:
+    """The backup every Repair Saves & Logs makes first, for a Repair with nothing ticked to repair: only "Number
+    family members who share a name automatically" changed. The Virtual Villagers patcher's Repair backs the save
+    folder up first whatever is ticked (vv_log_tools.approve_repair), then keeps the setting (save_number_auto).
+    Refused while the game runs."""
+    folder = Path(folder)
+    controller = processes if processes is not None else save_backup.WindowsProcesses()
+    _refuse_if_running(folder, controller)
+    try:
+        return save_backup.copy_save_folder(folder, now or datetime.now(), suffix=BACKUP_LABEL)
+    except save_backup.BackupError as exc:
+        raise LogToolError(T("log_tools.backup_failed", "The backup before repairing failed, so nothing was changed. "
+                             "{error}", error=exc)) from exc
+
+
 def _undo(done: list[Change]) -> list[str]:
     problems = []
     for change in reversed(done):
@@ -1837,16 +2049,19 @@ def _link_in_the_way(folder: Path, changes: list[Change]) -> Path | None:
 
 
 def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessController | None = None,
-           now: datetime | None = None, number_order: str = "appearance") -> RepairResult:
+           now: datetime | None = None, number_order: str = "appearance", answers: dict | None = None) -> RepairResult:
     """Do the repairs ``chosen`` (their ids) for one slot: the game closed, the folder backed up first, every file
     written through a temporary file and read back, everything put back if anything fails. ``number_order``: the
-    order Number duplicate names numbers in (the Family Tree Maker passes its own)."""
+    order Number duplicate names numbers in (the Family Tree Maker passes its own). ``answers``: question id -> the
+    player's answer (English) to the questions a kind asks (CheckResult.questions), carried out as the kind plans it
+    (the Virtual Villagers patcher's apply with its answers); the caller keeps them once the repair is done
+    (vf1_answered_questions.keep), so a repair that fails keeps no answer."""
     folder = Path(folder)
     controller = processes if processes is not None else save_backup.WindowsProcesses()
     when = now or datetime.now()
     chosen = set(chosen)
     _refuse_if_running(folder, controller)
-    planned = [r for r in check(folder, slot, number_order=number_order).repairs if r.id in chosen]
+    planned = [r for r in check(folder, slot, number_order=number_order, answers=answers).repairs if r.id in chosen]
     if not planned:
         raise LogToolError(T("log_tools.nothing_to_repair", "There is nothing to repair. Nothing was changed."))
     link = _link_in_the_way(folder, [change for fix in planned for change in fix.changes])
@@ -1859,7 +2074,7 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                              "{error}", error=exc)) from exc
     # The backup took a moment; the game may have been started meanwhile, or saved.
     _refuse_if_running(folder, controller)
-    again = [r for r in check(folder, slot, number_order=number_order).repairs if r.id in chosen]
+    again = [r for r in check(folder, slot, number_order=number_order, answers=answers).repairs if r.id in chosen]
     if [(r.id, r.changes) for r in again] != [(r.id, r.changes) for r in planned]:
         raise LogToolError(T("log_tools.changed_during_backup", "The files changed while the backup was made, so "
                              "nothing was repaired. Choose Repair Saves & Logs again. The backup is kept: {backup}",
@@ -1868,7 +2083,7 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
     applied: list[Repair] = []                 # each repair as it was written (the later ones planned again)
     try:
         additions = {fix.id for fix in planned if fix.addition or fix.renames}
-        for fix in _ordered(planned, additions, folder, slot, applied, number_order):
+        for fix in _ordered(planned, additions, folder, slot, applied, number_order, answers):
             applied.append(fix)
             link = _link_in_the_way(folder, fix.changes)     # a repair planned again after the one before it
             if link is not None:
@@ -1890,8 +2105,10 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                 else:
                     _write(change.path, change.updated)
         # Read the result back through the checker: what was repaired is not offered again. The last names given here
-        # are in the "Repaired" record written below, so the older copies' names are not a rename with no record.
-        left = {r.id for r in check(folder, slot, _given(applied), number_order).repairs}
+        # are in the "Repaired" record written below, so the older copies' names are not a rename with no record. The
+        # answers given in this Repair are read with it, as the repairs were planned: a kept answer changed or cleared
+        # here is still in the answers file until the caller keeps the change (Codex on #315).
+        left = {r.id for r in check(folder, slot, _given(applied), number_order, answers).repairs}
         still = [fix.title for fix in planned if fix.id in left]
         if still:
             raise LogToolError(T("log_tools.still_finds", "After repairing, the check still finds: {repairs}.",
@@ -1937,7 +2154,7 @@ def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list
 
 
 def _ordered(planned: list[Repair], additions: set[str], folder: Path, slot: int, applied: list[Repair] = (),
-             number_order: str = "appearance"):
+             number_order: str = "appearance", answers: dict | None = None):
     """The repairs first; then each rename and addition in KINDS order, each planned again on the files as everything
     before it left them (a repair and a rename, or two of them, may change one file: the cut names restored and the
     names numbered both go into the save, new last names and the Death records added both go into the Family History
@@ -1946,7 +2163,7 @@ def _ordered(planned: list[Repair], additions: set[str], folder: Path, slot: int
     yield from (fix for fix in planned if fix.id not in additions)
     for kind in KINDS:
         if kind.id in additions:
-            fix = next((f for f in check(folder, slot, _given(list(applied)), number_order).repairs
+            fix = next((f for f in check(folder, slot, _given(list(applied)), number_order, answers).repairs
                         if f.id == kind.id), None)
             if fix is not None:
                 yield fix
