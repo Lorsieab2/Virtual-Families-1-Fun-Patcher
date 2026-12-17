@@ -1522,8 +1522,12 @@ class LostQuestion:
     body: str
     babies: int
     father: tuple | None
-    ages: list                     # her age at death as each of them says it (None: not said)
+    ages: list                     # her age at death as each record that might have been hers says it (None: not said)
     why: object                    # why(tr): why the records cannot settle it
+    # Of the records that might have been hers (`ages`), the ones still asked about, each by its place there, in
+    # `records` order (None: all of them). Each Yes keeps the words the question about all of them gives it, so an
+    # answer names the same record whichever of them a "Lost before birth" record leaves asked about (Codex on #320).
+    shown: list | None = None
 
     def question(self, tr=T) -> str:
         babies = (tr("log_tools.lost_ask_one", "1 baby") if self.babies == 1
@@ -1544,7 +1548,7 @@ class LostQuestion:
             while words in out:
                 words = tr("log_tools.lost_yes_another", "{choice} (another)", choice=words)
             out.append(words)
-        return out
+        return out if self.shown is None else [out[i] for i in self.shown]
 
     def yes(self, tr=T) -> str:
         return self.yes_choices(tr)[0]
@@ -1693,18 +1697,17 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
     def ask(key: tuple, recs: list[_Record], base: _Record | None, babies: int, why, every: list[_Record]) -> None:
         """Ask about ``recs`` (or carry out the answer already given). The question's id names ``every`` record that
         might have been hers, not only ``recs``: the Lost before birth record a Yes adds narrows ``recs`` to the one it
-        named, and the kept Yes must still be found when her Nursing line alone goes missing (Codex on VF2 #773)."""
+        named, and the kept Yes must still be found when her Nursing line alone goes missing (Codex on VF2 #773). Each
+        Yes keeps the words the question about ``every`` record gives it ("..., age 40 (another)"), so an answer names
+        the same record asked either way (Codex on #320); a Yes naming a record no longer hers is no answer."""
         father, when = (conceived[id(base)][0], conceived[id(base)][3]) if base is not None else (None, "(unknown)")
         who = (key[0], _qid_number(key[1]), _qid_number(key[2]))
         qid = f"{LOST_QID}|{who!r}|conceived {when}|died " + ", ".join(str(r.entry.when) for r in every)
-        question = LostQuestion(qid, recs, *key, babies, father, [died_at(r) for r in recs], why)
+        place = {id(r): i for i, r in enumerate(every)}
+        question = LostQuestion(qid, recs, *key, babies, father, [died_at(r) for r in every], why,
+                                [place[id(r)] for r in recs])
         answer = answers.get(question.qid)
         rec = question.chosen(answer)
-        if rec is None and len(every) > len(recs):
-            # A Yes given when every record was asked about names its record as that question did ("..., age 40
-            # (another)"); it counts only for a record that may still be hers.
-            named = LostQuestion(qid, every, *key, babies, father, [died_at(r) for r in every], why).chosen(answer)
-            rec = named if any(named is r for r in recs) else None
         if rec is not None:
             line, lost = not rec.nursing, id(rec) not in recorded
             if line or lost:

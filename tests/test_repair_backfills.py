@@ -499,10 +499,37 @@ def test_a_kept_namesake_answer_is_found_again_when_only_her_nursing_line_is_mis
         assert p.describe(lt.E).endswith(f"Death {number} gets its Nursing line (your answer)") and notes == []
         assert (p.line, p.lost, p.answer) == (True, False, answer)
         (again,) = asks(missing)
-        assert again.qid == q.qid and again.choices(lt.E) == [f"Yes: her Death record, age {ages[number - 1]}",
+        # its Yes worded as the question about both words it ("..., age 40 (another)"; Codex on #320)
+        assert again.qid == q.qid and again.choices(lt.E) == [q.choices(lt.E)[number - 1],
                                                               "Don't know (add nothing)"], "unanswered: asked"
         (p,), _ = plan(missing, answers={q.qid: again.choices(lt.E)[0]})
         assert p.describe(lt.E).endswith(f"Death {number} gets its Nursing line (your answer)"), "answered there"
+
+
+def test_an_answer_to_the_narrowed_question_names_the_same_record_when_every_record_is_asked_again():
+    """Two Death records of her name and looks at the same age; only the second has her Lost before birth record. The
+    question asked then (about the second alone) words its Yes as the question about both does, so the answer kept
+    there still names the second when the Lost before birth record goes missing and both are asked about again (Codex
+    on #320: it named the first, and would add to the wrong person's record)."""
+    text = conception(1, ZOE, 25) + mother_death(1, ZOE, 40) + mother_death(2, ZOE, 40)
+    (q,) = asks(text)
+    found, _ = plan(text, answers={q.qid: "Yes: her Death record, age 40 (another)"})
+    new = vf1_text.decode_lines(lt.lost_babies_files([text.encode("utf-8")], found, 1)[0])
+    narrowed_text = new.replace(ZOE_LINE + "\r\n", "", 1)
+    assert narrowed_text.count("] Lost before birth 1\r\n") == 1
+    (narrowed,) = asks(narrowed_text)
+    assert narrowed.qid == q.qid
+    answer = narrowed.choices(lt.E)[0]                  # the Yes about the second record, given to that question
+    assert answer == q.choices(lt.E)[1] == "Yes: her Death record, age 40 (another)"
+    (p,), _ = plan(narrowed_text, answers={q.qid: answer})
+    assert p.describe(lt.E).endswith("Death 2 gets its Nursing line (your answer)")
+    # Her Lost before birth record goes missing too: both records are asked about again, and the kept answer still
+    # names the second.
+    (again,) = asks(text)
+    assert again.qid == q.qid
+    assert asks(text, answers={q.qid: answer}) == []
+    (p,), _ = plan(text, answers={q.qid: answer})
+    assert "Death 2" in p.describe(lt.E) and "Death 1" not in p.describe(lt.E)
 
 
 def test_only_the_family_in_the_save_counts():
