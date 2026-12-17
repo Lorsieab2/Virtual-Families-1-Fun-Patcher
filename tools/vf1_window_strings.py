@@ -136,6 +136,8 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     # the confirmation the sharing test pins by name
     "vf1_translations.py": ("INI_NAME", "COPY_NAME", "SHARE_CONFIRMATION", "LANGUAGES"),
     "vf1_translations_github.py": ("OWNER_REPO", "USER_AGENT"),
+    # the first line of the save's Number Names file (vf1numbers.dll's NN_HEADER)
+    "vf1_number_names.py": ("SETTING_HEADER",),
     "vf1_my_pictures.py": ("PATCHER_FOLDER", "IMAGES", "LIBRARY_NAME", "EARLIER", "REMOVED", "RECORD_DIR"),
     # folder names, and the game's own collection names and captions (its data)
     "vf1_people_pictures.py": ("GAME_TITLE", "PATCHER_FOLDER", "ORIGINALS", "OUTFITS_KIND", "COLLECTIONS",
