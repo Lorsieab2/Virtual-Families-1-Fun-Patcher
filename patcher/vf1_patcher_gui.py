@@ -1202,10 +1202,22 @@ ROUTER_LINES = RouterLines()
 
 
 def show_router_lines(window) -> None:
-    """From now on the router's lines go to ``window``'s Run Log (its _append_log)."""
+    """From now on the router's lines go to ``window``'s Run Log (its _append_log). A line still waiting for an earlier
+    window (closed, or another test's) is dropped: it is never shown in this one's Run Log."""
+    if ROUTER_LINES.window is not window:
+        ROUTER_LINES.take()
     ROUTER_LINES.window = window
     if ROUTER_LINES not in vf1_save_layout.LOG.handlers:
         vf1_save_layout.LOG.addHandler(ROUTER_LINES)
+
+
+def stop_router_lines(window) -> None:
+    """``window``'s Run Log is gone (its <Destroy>): when the router's lines go to it, they stop, the handler is
+    taken off the router's logger and a line still waiting is dropped. Another window's lines are left alone."""
+    if ROUTER_LINES.window is window:
+        ROUTER_LINES.window = None
+        vf1_save_layout.LOG.removeHandler(ROUTER_LINES)
+        ROUTER_LINES.take()
 
 
 # How often the main thread pumps the event loop while a worker runs.
@@ -1837,6 +1849,7 @@ class VF1PatcherGUI:
         self.log_text = tk.Text(frame, height=8, wrap="word", state="disabled")
         scroll_both.bars(self.log_text, frame)          # both bars, always shown
         show_router_lines(self)                         # a writer's line about a link (vf1_save_layout.log_written)
+        self.log_text.bind("<Destroy>", lambda _event: stop_router_lines(self), add="+")   # until the log is gone
         return frame
 
     def _build_action_section(self, parent: tk.Widget) -> ttk.Frame:
