@@ -5538,8 +5538,10 @@ class VF1PatcherGUI:
                 # questions are not among them: only their ticked row's repair, once done, keeps those (above; Codex on
                 # VF2 #773; the same here).
                 family = reconciled.family if reconciled else None
-                made = (done.backup.backup_folder.name if done is not None
-                        else backup.backup_folder.name)     # one backup per Repair, made above whatever was ticked
+                # One backup per Repair, made above whatever was ticked: a name given back uses it and makes no
+                # "(before last names)" of its own, and the Run Log and the "Repaired" record name it (the Virtual
+                # Villagers patcher's Repair makes one backup; the VF chat's parity call, 2026-12-17).
+                made = done.backup if done is not None else backup
                 # The repairs just run may have renamed a family member a question names (Give last names to everyone
                 # in the family tree...): the name is given back to them under their new name (Codex on #307).
                 reconciling = [q for q in asked if q.qid not in lost_ids]
@@ -5596,7 +5598,8 @@ class VF1PatcherGUI:
                                      + "".join(E("gui.changed_file_log", "  Changed: {file}", file=p) + "\n"
                                                for p in changed_files))
                     for made_backup in given_back.backups:
-                        self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), made_backup.links)
+                        if made_backup is not made:     # the Repair's own backup's links are listed above
+                            self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), made_backup.links)
                     message.insert(len(message) - (failed is not None), T(
                         "gui.names_given_back", "Names given back, as you answered: {names}. The save and the logs "
                         "were changed; the save folder was backed up first, into {backup}.", names="; ".join(pairs),
