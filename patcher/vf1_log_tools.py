@@ -2188,7 +2188,8 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
         # Every rename done kept as an alias entry beside the player's answers (vf1_answered_questions.keep), whether
         # or not any answer is kept with it, so an answer kept under a family member's older name follows them
         # (Codex on VF2 #773; the same here). Only a new rename writes the file; a failure puts every file back.
-        aliases_kept = _keep_renames(folder, slot, after.family or None, _given(applied))
+        written = len(done)             # the answers file's changes (added below) are counted once, in aliases_kept
+        aliases_kept = _keep_renames(folder, slot, after.family or None, _given(applied), done)
     except (OSError, LogToolError) as exc:
         problems = _undo(done)
         if problems:
@@ -2202,20 +2203,35 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                              history_notes.save_generation(folder, slot))
     except OSError:
         pass            # the repairs are done; a log the patcher cannot write is left as it is
-    return RepairResult(folder, slot, backup, applied, [c.path for c in done] + aliases_kept)
+    return RepairResult(folder, slot, backup, applied, [c.path for c in done[:written]] + aliases_kept)
 
 
-def _keep_renames(folder: Path, slot: int, family: str | None, given: set[tuple[str, str]]) -> list[Path]:
+def _keep_renames(folder: Path, slot: int, family: str | None, given: set[tuple[str, str]],
+                  done: list[Change]) -> list[Path]:
     """Keep each rename of ``given`` ((old, new), _given) as an alias entry in the slot's answers file
     (vf1_answered_questions.logged_renames, then keep: one per name, never twice). Returns [the file] when it was
-    written, else []."""
+    written, else []. The answers file is part of the Repair: its changes are added to ``done``, so a Repair that
+    fails after (or while) keeping them puts it back as it was, an unreadable file keep() moved aside moved back too
+    (Codex on #324)."""
     import vf1_answered_questions
     moved = vf1_answered_questions.logged_renames(folder, slot, given)
     if not moved:
         return []
     target = vf1_answered_questions.path(folder, slot)
     before = _read(target)
-    vf1_answered_questions.keep(folder, slot, family, [], {}, renamed=moved)
+    pattern = target.name + ".unreadable*"
+    aside_before = set(lp.glob(target.parent, pattern)) if lp.long_path(target.parent).is_dir() else set()
+    try:
+        vf1_answered_questions.keep(folder, slot, family, [], {}, renamed=moved)
+    finally:
+        # Undone in reverse: the file keep() wrote removed first, then the unreadable one moved back into its place.
+        aside = set(lp.glob(target.parent, pattern)) - aside_before if lp.long_path(target.parent).is_dir() else set()
+        set_aside = next((p for p in aside if _read(p) == before), None) if before is not None else None
+        if set_aside is not None:
+            done.append(Change(target, before, moved_to=set_aside))
+            done.append(Change(target, None))
+        else:
+            done.append(Change(target, before))
     return [target] if _read(target) != before else []
 
 

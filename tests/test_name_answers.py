@@ -284,6 +284,58 @@ def test_every_repair_that_renames_keeps_its_renames_as_aliases(renamed):
     assert aq.path(renamed, 1).read_bytes() == before
 
 
+def _files_outside_backups(folder) -> dict[str, bytes]:
+    return {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob("*")
+            if p.is_file() and "Backups" not in p.relative_to(folder).parts}
+
+
+def _fail_the_answers_read_back(monkeypatch, folder):
+    """The repair's read-back of the answers file after keep() wrote it raises OSError (Codex on #324)."""
+    import vf1_log_tools as lt
+    real, target, seen = lt._read, aq.path(folder, 1), []
+
+    def failing(path):
+        if path == target:
+            seen.append(path)
+            if len(seen) >= 2:
+                raise OSError("read back failed")
+        return real(path)
+    monkeypatch.setattr(lt, "_read", failing)
+    return seen
+
+
+def test_a_repair_whose_aliases_fail_to_read_back_puts_the_answers_file_back(renamed, monkeypatch):
+    """When the answers file cannot be read back after its aliases were kept, the Repair fails and puts back every
+    file, the answers file too: no alias is left naming a last name the restored family members do not have (Codex
+    on #324)."""
+    import vf1_log_tools as lt
+    before = _files_outside_backups(renamed)
+    assert not aq.path(renamed, 1).exists()
+    seen = _fail_the_answers_read_back(monkeypatch, renamed)
+    with pytest.raises(lt.LogToolError, match="every file was put back"):
+        lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert len(seen) >= 2, "the read back was reached"
+    assert not aq.path(renamed, 1).exists()
+    assert aq.aliases(renamed, 1) == {}
+    assert _files_outside_backups(renamed) == before
+
+
+def test_a_failed_repair_moves_an_unreadable_answers_file_back(renamed, monkeypatch):
+    """keep() moves an unreadable answers file aside (".unreadable") before it writes the aliases; when the Repair
+    then fails, the unreadable file is moved back as it was, and no ".unreadable" copy is left (Codex on #324)."""
+    import vf1_log_tools as lt
+    target = aq.path(renamed, 1)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(b"{not json")
+    before = _files_outside_backups(renamed)
+    _fail_the_answers_read_back(monkeypatch, renamed)
+    with pytest.raises(lt.LogToolError, match="every file was put back"):
+        lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert target.read_bytes() == b"{not json"
+    assert not list(target.parent.glob(target.name + ".unreadable*"))
+    assert _files_outside_backups(renamed) == before
+
+
 def test_aliases_are_never_duplicated_and_a_rename_chain_reaches_the_name_now(folder):
     """Ann -> Beth in one Repair, Beth -> Clara in a later one: an answer kept under Ann is read under Clara. The same
     rename kept again adds nothing, so the file cannot grow without bound; a name given back to an earlier one
