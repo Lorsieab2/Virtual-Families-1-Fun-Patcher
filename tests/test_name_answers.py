@@ -265,6 +265,48 @@ def test_an_answer_follows_the_family_member_an_alias_renamed():
     assert found.kind == "note" and found.answer == "Keep as is"
 
 
+def test_every_repair_that_renames_keeps_its_renames_as_aliases(renamed):
+    """A Repair that renames anyone (here Give last names to everyone in the family tree) keeps each rename as an
+    alias entry beside the answers, whether or not any answer is kept with it, so an answer kept before under the old
+    name follows the family member (Codex on VF2 #773; the same here). A Repair that renames nobody adds nothing."""
+    import vf1_log_tools as lt
+    done = lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    given = dict(lt.names_given(done))
+    assert "Pennella" in given
+    aliases = aq.aliases(renamed, 1)
+    assert aliases[("Pennella", 26, 8)] == (given["Pennella"], 26, 8)
+    assert all(aliases[key][0] == given[key[0]] for key in aliases)
+    assert aq.answered(renamed, 1) == {}, "an alias is not an answer"
+    assert aq.path(renamed, 1) in done.changed
+    before = aq.path(renamed, 1).read_bytes()
+    with pytest.raises(lt.LogToolError):
+        lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert aq.path(renamed, 1).read_bytes() == before
+
+
+def test_aliases_are_never_duplicated_and_a_rename_chain_reaches_the_name_now(folder):
+    """Ann -> Beth in one Repair, Beth -> Clara in a later one: an answer kept under Ann is read under Clara. The same
+    rename kept again adds nothing, so the file cannot grow without bound; a name given back to an earlier one
+    (Clara -> Ann) leaves no alias that would carry Ann away from the name she has now."""
+    qid = "sex|('Ann', 1, 1)"
+    aq.keep(folder, 1, "F", [], {}, now=NOW, renamed={("Ann", 1, 1, 1): "Beth"})
+    aq.keep(folder, 1, "F", [], {}, now=NOW, renamed={("Beth", 1, 1, 1): "Clara"})
+    assert aq.canon_qid(qid, aq.aliases(folder, 1)) == "sex|('Clara', 1, 1)"
+    size = len(decisions(folder))
+    for _ in range(3):
+        aq.keep(folder, 1, "F", [], {}, now=NOW, renamed={("Ann", 1, 1, 1): "Beth", ("Beth", 1, 1, 1): "Clara"})
+    assert len(decisions(folder)) == size == 2
+    aq.keep(folder, 1, "F", [], {}, now=NOW, renamed={("Clara", 1, 1, 1): "Ann"})
+    renames = aq.aliases(folder, 1)
+    assert aq.canon_qid(qid, renames) == qid, "Ann is her name now"
+    assert aq.canon_qid("sex|('Beth', 1, 1)", renames) == qid
+    assert aq.canon_qid("sex|('Clara', 1, 1)", renames) == qid
+    assert len(decisions(folder)) <= 3
+    # One Repair renaming a chain at once (A -> B and B -> C): both kept, whatever order they come in.
+    aq.keep(folder, 1, "F", [], {}, now=NOW, renamed={("Dan", 2, 2, 0): "Eli", ("Cy", 2, 2, 0): "Dan"})
+    assert aq.canon_qid("sex|('Cy', 2, 2)", aq.aliases(folder, 1)) == "sex|('Eli', 2, 2)"
+
+
 # ---------------------------------------------------------------------------
 # The Repairs log: the Family History log's "Repaired" record (VV: src/vv_log_tools.py:638-641 and :659-662,
 # note_word_repair at :987-1011), written for every answer kept, changed or cleared
