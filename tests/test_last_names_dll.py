@@ -319,6 +319,78 @@ def test_a_new_family_moves_the_earlier_familys_file_aside(built):
     assert earlier == b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n", "moved aside, never deleted"
 
 
+# ---------------------------------------------------------------------------------------------- one folder per save
+def own_file(w):
+    """The Last Names file in its save's own folder (native/common/save_route.h), that folder made as a move makes it."""
+    return w.own_folder("Last Names", w.slot) + f"\\Virtual Families{w.slot}.ldw.dat"
+
+
+def test_after_the_move_the_file_is_read_and_written_in_the_saves_own_folder(built):
+    w = family(built)
+    own = own_file(w)
+    w.fs.write(own, b"VF1 LAST NAMES v1\nrule\tmother\n")
+    assert born(w) == ["Cid Hopkins"]                    # the moved file's rule: from the mother
+    assert w.fs.read(own) == b"VF1 LAST NAMES v1\nrule\tmother\nused\tHopkins\n"
+    assert w.rules_text() is None and not any("patcher data" in d for d in w.fs.dirs)
+
+
+def test_a_new_family_sets_a_moved_file_aside_in_the_older_layout(built):
+    """An earlier family's file never moves (docs/per-save-folders.md section 3): it goes to the older layout's
+    folder, out of the save's own folder that a wipe empties; the new family's file starts in the save's own."""
+    w = world(built)
+    w.set_family_name("Hopkins")
+    own = own_file(w)
+    w.fs.write(own, b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # the Family Tree was empty: a new family
+    earlier = w.fs.read(w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat"))
+    assert earlier == b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n", "moved aside, never deleted"
+    assert w.fs.read(own) == b"VF1 LAST NAMES v1\nused\tHopkins\n" and w.rules_text() is None
+
+
+def test_a_new_family_sets_aside_the_file_in_both_layouts(built):
+    """Both layouts hold a Last Names file (section 5 rule 5): a new family sets each aside, so no read after it routes
+    to the one left and carries the earlier family's rules and used names into the new family."""
+    w = world(built)
+    w.set_family_name("Hopkins")
+    own = own_file(w)
+    w.fs.write(w.file_path(), b"VF1 LAST NAMES v1\nrule\tfather\nused\tOlder\n")
+    w.fs.write(own, b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # the Family Tree was empty: a new family
+    earlier = {w.fs.read(w.file_path().replace(".ldw.dat", f".ldw.earlier-{k}.dat")) for k in (1, 2)}
+    assert earlier == {b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n",
+                       b"VF1 LAST NAMES v1\nrule\tfather\nused\tOlder\n"}, "both moved aside, never deleted"
+    assert w.fs.read(own) == b"VF1 LAST NAMES v1\nused\tHopkins\n" and w.rules_text() is None
+
+
+def test_a_link_at_the_saves_own_folder_keeps_the_older_place(built):
+    w = family(built)
+    own = own_file(w)
+    seams = w.route_seams()
+    link = own.rsplit("\\", 3)[0]                       # ...\\Virtual Families 1 Patcher\\Save <S>
+    seams.link(link)
+    born(w)
+    assert w.rules_text() == "VF1 LAST NAMES v1\nused\tHunter\n" and w.fs.read(own) is None
+    from route_seams import link_line
+    assert seams.notes == [link_line(link, w.file_path())]
+
+
+def test_a_helper_file_that_is_a_link_is_never_written_through(built):
+    """The file's ".tmp" in the save's own Last Names folder is a junction (vf1_route_helper): the file is still
+    written in the save's own place, its temporary file in the older place, never opened through the link, and
+    logged in the Python writer's words."""
+    from route_seams import helper_line, helper_link
+    w = family(built)
+    own = own_file(w)
+    seams = w.route_seams()
+    own_tmp, created = helper_link(seams, w.fs.mkdirs, own)
+    born(w)
+    assert w.fs.read(own) == b"VF1 LAST NAMES v1\nused\tHunter\n" and w.rules_text() is None
+    assert w.fs.key(own_tmp) not in {w.fs.key(p) for p in created} and w.fs.read(w.file_path() + ".tmp") is None
+    assert seams.notes == [helper_line(own_tmp, w.file_path())]
+
+
 def test_adopt_new_person_keeps_the_familys_file(built):
     w = family(built, rules="VF1 LAST NAMES v1\nrule\tmother\n")
     w.set_villager(5, "Ola", 1, years=26)

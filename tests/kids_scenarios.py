@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import vf1_kids_sites as K  # noqa: E402
 
 from kids_emu import Emu, EmuError  # noqa: E402
+from route_seams import RouteSeams, link_line  # noqa: E402
 from unicorn.x86_const import UC_X86_REG_EDI, UC_X86_REG_ESI, UC_X86_REG_ESP  # noqa: E402
 
 STRIDE = K.VILLAGER_STRIDE
@@ -68,6 +69,8 @@ class FileSystem:
         self.shut_error = ERROR_SHARING_VIOLATION
         self.sleeps = []
         self.max_path = None     # MoveFileExA refuses a destination longer than this
+        self.times = {}          # key -> last-write time (a tick at every write and replace; a move keeps it)
+        self.tick = 1000
 
     def hold(self, path, opens=None, error=ERROR_SHARING_VIOLATION):
         """Another program holds the file: `opens` refused opens (None: until released)."""
@@ -101,9 +104,18 @@ class FileSystem:
         for i in range(1, len(parts) + 1):
             self.dirs.add("\\".join(parts[:i]))
 
-    def write(self, path, data):
+    def stamp(self, k, at=None):
+        self.tick += 1
+        self.times[k] = self.tick if at is None else at
+
+    def write(self, path, data, at=None):
         self.mkdirs(self.parent(path))
         self.files[self.key(path)] = bytes(data)
+        self.stamp(self.key(path), at)
+
+    def kind_of(self, path):
+        k = self.key(path)
+        return "file" if k in self.files else "dir" if k in self.dirs else None
 
     def read(self, path):
         return self.files.get(self.key(path))
@@ -161,6 +173,7 @@ class FileSystem:
             st = fs.handles.pop(e.arg(0))
             if st["write"]:
                 fs.files[st["key"]] = bytes(st["data"])
+                fs.stamp(st["key"])
             return 1, 4
 
         def mkdir(e):
@@ -191,7 +204,11 @@ class FileSystem:
             if kd in fs.files and not flags & 1:
                 fs.last_error = ERROR_ALREADY_EXISTS
                 return 0, 12
+            if fs.parent(dst) not in fs.dirs:            # Windows never makes the destination's folder
+                fs.last_error = ERROR_PATH_NOT_FOUND
+                return 0, 12
             fs.files[kd] = fs.files.pop(ks)
+            fs.times[kd] = fs.times.pop(ks, 0)
             return 1, 12
 
         def delete(e):
@@ -220,6 +237,10 @@ class KidsWorld:
         self.e = Emu(exe, dll, 0)
         self.fs = FileSystem()
         self.fs.bind(self.e)
+        # the per-save router's questions (native/common/save_route.h) over the same files
+        self.route = RouteSeams(self.e, self.fs.kind_of, lambda code: setattr(self.fs, "last_error", code),
+                                written=lambda path: self.fs.times.get(self.fs.key(path), 0),
+                                size=lambda path: len(self.fs.files[self.fs.key(path)]), dll_path=DLL_PATH)
         self.save_dir = SAVE_DIR
         self.fs.mkdirs(SAVE_DIR)
         self.rolls = []
@@ -934,6 +955,170 @@ def scenario_revive_gives_an_extra_child_their_place_back(w: KidsWorld):
     assert revived(9, 20) == 0                                                    # only a dead entry comes back
 
 
+# ---------------------------------------------------------------- one folder per save (native/common/save_route.h)
+OWN = "Virtual Families 1 Patcher"
+OLDER = "Virtual Families 1 Patcher Data"
+
+
+def own_sidecar_path(w, number):
+    """Save file `number`'s sidecar in its save's own folder: Save <S>\\Data\\Children (S, S + 20, S + 40 -> S)."""
+    return f"{w.save_dir}\\{OWN}\\Save {(number - 1) % 20 + 1}\\Data\\Children\\Virtual Families{number}.ldw.dat"
+
+
+def moved(w, slot=1):
+    """The player's "Move Files to Save Folders..." made slot `slot`'s own Data\\Children folder."""
+    w.fs.mkdirs(f"{w.save_dir}\\{OWN}\\Save {slot}\\Data\\Children")
+
+
+def scenario_sidecar_in_the_saves_own_folder(w: KidsWorld):
+    """Once Save 1\\Data\\Children is there, the sidecar starts there, the game's rotation takes it to the slot + 20
+    file there, and a load reads it there; the older layout is never made."""
+    moved(w)
+    w.start_family()
+    w.have_children(8)
+    w.save_content[1] = b"FIRST"
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1
+    w.have_children(2, first_slot=10)
+    w.save_content[1] = b"SECOND"
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1
+    side, backup = parse_sidecar(w.fs.read(own_sidecar_path(w, 1))), parse_sidecar(w.fs.read(own_sidecar_path(w, 21)))
+    assert side["save_hash"] == fnv(b"SECOND") and len(side["entries"]) == 4
+    assert backup["save_hash"] == fnv(b"FIRST") and len(backup["entries"]) == 2
+    assert not any(OLDER.lower() in k for k in list(w.fs.files) + list(w.fs.dirs))
+    w.reset_tree()
+    w.start_family()
+    w.have_children(6)
+    assert w.load(1) == 1 and w.status()["lastLoad"] == 1 and [e[0] for e in w.extras()] == [8, 9, 10, 11]
+    assert w.route.notes == []
+
+
+def scenario_no_saves_own_kind_folder_keeps_the_older_place(w: KidsWorld):
+    """The save's own Save 1\\Data is there (vf1logs and the looks DLLs make it), but not its Children folder: the
+    older layout, as before routing; a file found only in the older place stays there even after the move."""
+    w.fs.mkdirs(f"{w.save_dir}\\{OWN}\\Save 1\\Data\\Original Looks")
+    w.start_family()
+    w.have_children(8)
+    assert w.save(1) == 1 and w.fs.exists(w.sidecar_path(1)) and not w.fs.exists(own_sidecar_path(w, 1))
+    moved(w)
+    w.have_children(1, first_slot=10)
+    assert w.save(1) == 1
+    assert len(w.sidecar(1)["entries"]) == 3 and not w.fs.exists(own_sidecar_path(w, 1))
+
+
+def scenario_both_places_the_one_written_last_is_used(w: KidsWorld):
+    """The older place and the save's own both have the file (an older patch wrote after the move): the one written
+    last is read; a tie is the save's own."""
+    w.start_family()
+    w.have_children(8)
+    assert w.save(1) == 1
+    good = w.fs.read(w.sidecar_path(1))
+    moved(w)
+    damaged = bytearray(good)
+    damaged[60] ^= 0xFF
+    for own_time, older_time, used in ((5000, 9000, "older"), (9000, 5000, "own"), (7000, 7000, "own")):
+        w.fs.write(own_sidecar_path(w, 1), bytes(damaged), at=own_time)
+        w.fs.write(w.sidecar_path(1), good, at=older_time)
+        for k in [k for k in w.fs.files if ".unreadable-" in k]:
+            del w.fs.files[k]
+        w.reset_tree()
+        w.start_family()
+        w.have_children(6)
+        assert w.load(1) == 1
+        if used == "older":
+            assert w.status()["lastLoad"] == 1 and len(w.extras()) == 2
+            assert w.fs.read(own_sidecar_path(w, 1)) == bytes(damaged)          # the other one is never touched
+        else:
+            assert w.status()["lastLoad"] == 5 and w.extras() == []               # the save's own, unreadable: set aside
+            assert w.fs.read(own_sidecar_path(w, 1)[:-4] + ".unreadable-1.dat") == bytes(damaged)
+            assert w.fs.read(w.sidecar_path(1)) == good
+
+
+def scenario_a_link_on_the_way_keeps_the_older_place(w: KidsWorld):
+    """A junction at Save 1 (the save's own folder goes somewhere else): nothing is read or written through it; the
+    sidecar is written in the older layout and the DLL's log says where and why."""
+    moved(w)
+    w.route.link(f"{w.save_dir}\\{OWN}\\Save 1")
+    w.start_family()
+    w.have_children(8)
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1
+    assert w.fs.exists(w.sidecar_path(1)) and not w.fs.exists(own_sidecar_path(w, 1))
+    assert w.route.notes == [link_line(f"{w.save_dir}\\{OWN}\\Save 1", w.sidecar_path(1))]
+    assert w.route.note_logs == [DLL_PATH[:-4] + ".log"]
+    w.reset_tree()
+    w.start_family()
+    w.have_children(6)
+    assert w.load(1) == 1 and w.status()["lastLoad"] == 1 and len(w.extras()) == 2
+
+
+def scenario_a_helper_file_that_is_a_link_is_never_written_through(w: KidsWorld):
+    """The sidecar's ".tmp" in Save 1\\Data\\Children is a junction (vf1_route_helper): the sidecar still goes to the
+    save's own place, but its temporary file is written in the older place, never opened through the link, and the
+    DLL's log says so in the Python writer's words (vf1_save_layout.log_written of that helper)."""
+    from route_seams import helper_line, helper_link
+    moved(w)
+    own_tmp, created = helper_link(w.route, w.fs.mkdirs, own_sidecar_path(w, 1))
+    w.start_family()
+    w.have_children(8)
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1
+    assert w.fs.exists(own_sidecar_path(w, 1)) and not w.fs.exists(w.sidecar_path(1))
+    assert w.fs.key(own_tmp) not in {w.fs.key(p) for p in created} and not w.fs.exists(w.sidecar_path(1) + ".tmp")
+    assert w.route.notes == [helper_line(own_tmp, w.sidecar_path(1))]
+
+
+def scenario_a_backup_routed_to_the_older_place_gets_its_folder(w: KidsWorld):
+    """Save 1's own sidecar path is 227 bytes (it fits), but Virtual Families21's is one byte longer, so its file is
+    routed to the older layout, whose folder is not there yet: the game's rotation still takes the sidecar to it (the
+    folder is made), and the save's own sidecar is never replaced before it has gone with its save."""
+    w.save_dir = "C:\\Games\\"
+    w.save_dir = "C:\\Games\\" + "D" * (227 - len(own_sidecar_path(w, 1)))
+    w.fs.mkdirs(w.save_dir)
+    moved(w)
+    assert len(own_sidecar_path(w, 1)) == 227 and len(own_sidecar_path(w, 21)) == 228
+    w.start_family()
+    w.have_children(8)
+    w.save_content[1] = b"FIRST"
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1 and w.fs.exists(own_sidecar_path(w, 1))
+    assert not any(OLDER.lower() in k for k in w.fs.dirs)
+    w.have_children(2, first_slot=10)
+    w.save_content[1] = b"SECOND"
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1
+    side, backup = parse_sidecar(w.fs.read(own_sidecar_path(w, 1))), parse_sidecar(w.fs.read(w.sidecar_path(21)))
+    assert side["save_hash"] == fnv(b"SECOND") and len(side["entries"]) == 4
+    assert backup["save_hash"] == fnv(b"FIRST") and len(backup["entries"]) == 2
+    assert not w.fs.exists(own_sidecar_path(w, 21))
+
+
+def scenario_a_new_family_sets_aside_the_other_folders_sidecar(w: KidsWorld):
+    """Codex (PR #319): both layouts hold the sidecar (an older patch wrote after the move) when a new family is
+    saved. The game's rotation takes the one routed to with its save; the other layout's copy is set aside too (never
+    deleted), so the next load never routes to it and gives the earlier family's children to the new one."""
+    w.start_family()
+    w.have_children(8)
+    w.save_content[1] = b"FIRST"
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1
+    first = w.fs.read(w.sidecar_path(1))                                       # the older layout
+    moved(w)
+    w.fs.write(own_sidecar_path(w, 1), first)                                  # the save's own place too
+    w.reset_tree()
+    w.start_family()
+    w.have_children(6)                                                         # a new family, nobody beyond six
+    w.save_content[1] = b"NEW"
+    assert w.save(1) == 1
+    assert w.fs.read(own_sidecar_path(w, 21)) == first                         # went with its save
+    assert not w.fs.exists(w.sidecar_path(1))
+    assert w.fs.read(w.sidecar_path(1)[:-4] + ".unreadable-1.dat") == first    # moved aside, never deleted
+    w.reset_tree()
+    w.start_family()
+    w.have_children(6)
+    assert w.load(1) == 1 and w.extras() == []
+
+
+ROUTED = [scenario_sidecar_in_the_saves_own_folder, scenario_no_saves_own_kind_folder_keeps_the_older_place,
+          scenario_both_places_the_one_written_last_is_used, scenario_a_link_on_the_way_keeps_the_older_place,
+          scenario_a_helper_file_that_is_a_link_is_never_written_through,
+          scenario_a_backup_routed_to_the_older_place_gets_its_folder,
+          scenario_a_new_family_sets_aside_the_other_folders_sidecar]
+
 ALL = [
     scenario_six_stock_then_extras, scenario_free_slots_cap, scenario_deaths_count_toward_28,
     scenario_rename_and_reused_slot, scenario_next_generation_candidates, scenario_six_or_fewer_is_stock,
@@ -943,7 +1128,7 @@ ALL = [
     scenario_foreign_backup_is_set_aside,
     scenario_shut_sidecar_is_retried_never_set_aside,
     scenario_long_path_set_aside, scenario_revive_gives_an_extra_child_their_place_back,
-]
+] + ROUTED
 FACTORY = [scenario_births_near_the_limit, scenario_stock_odds_unchanged, scenario_limit_counts_lifetime_births]
 
 

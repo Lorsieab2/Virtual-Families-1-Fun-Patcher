@@ -155,19 +155,26 @@ static bool EvMailSaveSum(const char *path, unsigned long long *sum, unsigned *s
     return ok;
 }
 
-// The save file and this file: "<save folder>\Virtual Families 1 Patcher Data\Event Mail\<save>.dat".
+// The link the router found on the way to the save's own place for the file EvMailPaths named last ("" when none):
+// EvMailWrite logs it after writing that file at the older place.
+static char gEvMailLink[kOutfitPathCap];
+
+// The save file and this file where the router (native/common/save_route.h) puts it: the older layout's "<save folder>\
+// Virtual Families 1 Patcher Data\Event Mail\<save>.dat" or the save's own "...\Virtual Families 1 Patcher\Save <S>\
+// Data\Event Mail\<save>.dat", and its folder.
 static bool EvMailPaths(void *state, int slot, char *save, char *folder, char *file) {
+    gEvMailLink[0] = 0;
     const char *s = ((SavePathFn)(*(void ***)state)[3])(state, slot);
     if (!s) return false;
-    size_t n = strlen(s), cut = n;
+    size_t n = strlen(s);
     if (n == 0 || n + 1 >= MAX_PATH) return false;
-    while (cut > 0 && s[cut - 1] != '\\' && s[cut - 1] != '/') --cut;
-    if (cut == 0 || cut == n) return false;
-    static const char middle[] = "Virtual Families 1 Patcher Data\\Event Mail";
+    static Vf1Route route;
+    if (!vf1_route_sidecar(&route, s, "Event Mail", ".dat") || strlen(route.older) >= kOutfitPathCap) return false;
     memcpy(save, s, n + 1);
-    memcpy(folder, s, cut);
-    memcpy(folder + cut, middle, sizeof middle);
-    return snprintf(file, kOutfitPathCap, "%s\\%s.dat", folder, s + cut) < (int)kOutfitPathCap;
+    memcpy(folder, route.folder, strlen(route.folder) + 1);
+    memcpy(file, route.path, strlen(route.path) + 1);
+    memcpy(gEvMailLink, route.link, strlen(route.link) + 1);
+    return true;
 }
 
 // A More Events e-mail's event in the file: by its Id, never by its place in the list (Codex on #312: More Events
@@ -457,7 +464,9 @@ static bool EvMailWrite(const char *folder, const char *path, unsigned long long
     char *cut = strrchr(parent, '\\');
     if (cut) { *cut = 0; CreateDirectoryA(parent, 0); }
     CreateDirectoryA(folder, 0);
-    snprintf(temp, sizeof temp, "%s.tmp", path);
+    // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
+    char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    if (!vf1_route_temp(path, gEvMailLink, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) return false;
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD written = 0;
@@ -468,6 +477,8 @@ static bool EvMailWrite(const char *folder, const char *path, unsigned long long
         DeleteFileA(temp);
         return false;
     }
+    vf1_route_note_at(gEvMailLink, path);   // a link on the way to the save's own folder: written at the older place
+    vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
     return true;
 }
 

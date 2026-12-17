@@ -28,6 +28,8 @@
 #include "../common/scroll_both.h"
 
 #include "../common/save_folder.h"
+// One folder per save: where each save's data file is read and written (outfits.inc, event_mail.inc, time_skip.inc).
+#include "../common/save_route.h"
 #include "text_names.inc"
 #include "translate.inc"
 

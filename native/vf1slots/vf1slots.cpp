@@ -71,6 +71,8 @@
 #include <windows.h>
 #include <intrin.h>
 
+#include "../common/save_route.h"
+
 // ---------------------------------------------------------------- the game
 static const unsigned kTray = 0x8958E8;
 static const unsigned kPlaces = 8;
@@ -458,35 +460,37 @@ static unsigned AppendNumber(char *out, unsigned n, unsigned v) {
     return n;
 }
 
-// "<save folder>\Virtual Families 1 Patcher Data\Item Slots\<save file>.dat" (folder: up to "Item Slots").
+// The router's last answer (Paths): the older layout's place, where an earlier family's file is set aside, and the
+// link found on the way to the save's own place, if any.
+static Vf1Route gRoute;
+
+// The slot's file where the router (native/common/save_route.h) puts it: the older layout's "<save folder>\Virtual
+// Families 1 Patcher Data\Item Slots\<save file>.dat" or the save's own "...\Virtual Families 1 Patcher\Save <S>\Data\
+// Item Slots\<save file>.dat" (folder: up to "Item Slots"; data: the folder above it).
 static bool Paths(void *state, int slot, char *data, char *folder, char *file) {
     const char *save = ((MakePathFn)(*(void ***)state)[kMakePathSlot])(state, slot);
     if (!save) return false;
     unsigned n = 0, cut = 0;
     while (save[n]) { if (save[n] == '\\' || save[n] == '/') cut = n + 1; if (++n >= MAX_PATH) return false; }
     if (cut == 0 || cut == n) return false;
-    unsigned d = 0;
-    for (unsigned i = 0; i < cut; ++i) data[d++] = save[i];
-    data[d] = 0;
-    d = Append(data, d, "Virtual Families 1 Patcher Data");
-    unsigned f = Append(folder, 0, data);
-    f = Append(folder, f, "\\Item Slots");
-    unsigned p = Append(file, 0, folder);
-    p = Append(file, p, "\\");
-    p = Append(file, p, save + cut);
-    p = Append(file, p, ".dat");
-    return p + 1 < kPathCap;
+    if (!vf1_route_sidecar(&gRoute, save, "Item Slots", ".dat")) return false;
+    Append(data, 0, gRoute.parent);
+    Append(folder, 0, gRoute.folder);
+    unsigned p = Append(file, 0, gRoute.path);
+    return p + 1 < kPathCap && vf1_route_len(gRoute.older) + 1 < kPathCap;
 }
 
-// "<name>.ldw.<kind>-<k>.dat" beside it; true when the file has moved. It is never deleted.
-static bool MoveAside(const char *path, const char *kind) {
+// "<name>.ldw.<kind>-<k>.dat" beside it (or beside `name`, another place of the same file); true when the file has
+// moved. It is never deleted.
+static bool MoveAside(const char *path, const char *kind, const char *name = 0) {
     char aside[kPathCap];
+    const char *base = name ? name : path;
     unsigned n = 0;
-    while (path[n]) ++n;
+    while (base[n]) ++n;
     if (n < 4) return false;
     for (unsigned k = 1; k < 1000; ++k) {
         unsigned a = 0;
-        for (; a < n - 4; ++a) aside[a] = path[a];
+        for (; a < n - 4; ++a) aside[a] = base[a];
         aside[a] = 0;
         a = Append(aside, a, ".");
         a = Append(aside, a, kind);
@@ -556,7 +560,28 @@ static void AfterSave(void *state, int slot) {
     // A file that is not this list's (an earlier family's after a start over, or one that did not match the loaded
     // save) is moved aside at every save, even one with nothing beyond the eight places: left in place it could
     // match a later save of the same eight places and bring that other list back (Codex, PR #144).
-    if (there && !ours && !MoveAside(path, "earlier")) { gShut[slot] = true; VF1Slots_Status.lastSave = 4; return; }
+    // An earlier family's file never moves (docs/per-save-folders.md section 3): it is set aside in the older layout's
+    // folder whichever place it was read from, so no wipe of the save's own folder reaches it.
+    // Both layouts can hold a file (save_route.h rule 5): each is set aside, routed again after each, or the next load
+    // would route to the one left and bring the earlier family's hidden items back (Codex, PR #319). The list is still
+    // written where the router answered first.
+    static Vf1Route first;
+    first = gRoute;
+    char other[kPathCap];
+    Append(other, 0, path);
+    for (int k = 0; k < 2 && there && !ours; ++k) {
+        if (gRoute.own) vf1_route_make_older_folders(&gRoute);
+        if (!MoveAside(other, "earlier", gRoute.older)) {
+            gShut[slot] = true;
+            VF1Slots_Status.lastSave = 4;
+            return;
+        }
+        if (!Paths(state, slot, data, folder, other)) { VF1Slots_Status.lastSave = 3; return; }
+        there = GetFileAttributesA(other) != INVALID_FILE_ATTRIBUTES;
+    }
+    gRoute = first;
+    Append(data, 0, gRoute.parent);
+    Append(folder, 0, gRoute.folder);
     if (!VF1Slots_Status.hidden && !ours) {
         VF1Slots_Status.lastSave = 2;                    // nothing beyond the eight places: no file is needed
         gListSlot = slot;
@@ -566,8 +591,12 @@ static void AfterSave(void *state, int slot) {
     Encode(file);
     CreateDirectoryA(data, 0);
     CreateDirectoryA(folder, 0);
-    unsigned t = Append(temp, 0, path);
-    Append(temp, t, ".tmp");
+    // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
+    char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    if (!vf1_route_temp(path, gRoute.link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) {
+        VF1Slots_Status.lastSave = 3;
+        return;
+    }
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) { VF1Slots_Status.lastSave = 3; return; }
     DWORD written = 0;
@@ -582,6 +611,8 @@ static void AfterSave(void *state, int slot) {
     gListSlot = slot;
     gListHasFile = true;
     VF1Slots_Status.lastSave = 1;
+    vf1_route_note(&gRoute);             // a link on the way to the save's own folder: written at the older place
+    vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
 }
 
 static bool __fastcall GameStateLoad(void *state, void *, int slot) {
