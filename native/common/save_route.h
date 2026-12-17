@@ -357,39 +357,12 @@ static __inline void vf1_route_make_older_folders(const Vf1Route *r) {
     CreateDirectoryA(r->olderFolder, 0);
 }
 
-/* After a writer wrote `path` (a routed file in the older place:
-   "<save folder>\Virtual Families 1 Patcher Data\<Kind>\<file>") with a link found at `link` on the way to the save's
-   own place, the Python router's line
-   (vf1_save_layout.LINK_WRITTEN, docs/per-save-folders.md section 5 rule 1), its paths relative to the save folder:
-       A link (a junction or a symbolic link) was found at <link>, so <file> was written in the older place, <older
-       folder>, instead.
-   appended in English, as every log line, to this DLL's own log ("<this DLL's name>.log" beside it: vf1kids.log,
-   vf1revive.log, vf1skin.log, vf1fun.log ...). Only writers call it; nothing when no link was found (`link` empty). */
-static __inline void vf1_route_note_at(const char *link, const char *path) {
-    static const char found[] = "A link (a junction or a symbolic link) was found at ", so[] = ", so ",
-                      written[] = " was written in the older place, ", instead[] = ", instead.\r\n";
-    char line[2 * VF1_ROUTE_CAP + 160], older[VF1_ROUTE_CAP];
+/* `len` bytes of `line` (its "\r\n" included) appended to this DLL's own log: "<this DLL's name>.log" beside it. */
+static __inline void vf1_route_log(const char *line, unsigned len) {
     wchar_t log[MAX_PATH + 8];
     HMODULE module = 0;
     HANDLE h;
     DWORD n, put = 0, i, dot = 0;
-    unsigned m = 0, len, cut[3] = { 0, 0, 0 }, k, save;
-    if (!link || !link[0] || !path) return;
-    len = vf1_route_len(path);
-    /* the file's name, its folder (<Kind>) and the older layout's folder: the save folder is what is above them */
-    for (k = 0, i = len; i > 0 && k < 3; --i)
-        if (path[i - 1] == '\\') cut[k++] = i - 1;
-    if (k < 3 || len >= sizeof older) return;
-    save = cut[2] + 1;
-    for (i = 0; i < save; ++i)
-        if (link[i] != path[i]) return;                  /* a link outside this save folder: never */
-    for (i = save; i < cut[0]; ++i) older[i - save] = path[i];
-    older[cut[0] - save] = 0;
-    if (!vf1_route_puts(line, &m, sizeof line, found) || !vf1_route_puts(line, &m, sizeof line, link + save)
-        || !vf1_route_puts(line, &m, sizeof line, so) || !vf1_route_puts(line, &m, sizeof line, path + cut[0] + 1)
-        || !vf1_route_puts(line, &m, sizeof line, written) || !vf1_route_puts(line, &m, sizeof line, older)
-        || !vf1_route_puts(line, &m, sizeof line, instead))
-        return;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             (LPCWSTR)vf1_route_marker, &module))
         return;
@@ -407,11 +380,113 @@ static __inline void vf1_route_note_at(const char *link, const char *path) {
     log[dot + 4] = 0;
     h = CreateFileW(log, FILE_APPEND_DATA, FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return;
-    WriteFile(h, line, m, &put, 0);
+    WriteFile(h, line, len, &put, 0);
     CloseHandle(h);
+}
+
+/* After a writer wrote `path` (a routed file in the older place:
+   "<save folder>\Virtual Families 1 Patcher Data\<Kind>\<file>") with a link found at `link` on the way to the save's
+   own place, the Python router's line
+   (vf1_save_layout.LINK_WRITTEN, docs/per-save-folders.md section 5 rule 1), its paths relative to the save folder:
+       A link (a junction or a symbolic link) was found at <link>, so <file> was written in the older place, <older
+       folder>, instead.
+   appended in English, as every log line, to this DLL's own log ("<this DLL's name>.log" beside it: vf1kids.log,
+   vf1revive.log, vf1skin.log, vf1fun.log ...). Only writers call it; nothing when no link was found (`link` empty). */
+static __inline void vf1_route_note_at(const char *link, const char *path) {
+    static const char found[] = "A link (a junction or a symbolic link) was found at ", so[] = ", so ",
+                      written[] = " was written in the older place, ", instead[] = ", instead.\r\n";
+    char line[2 * VF1_ROUTE_CAP + 160], older[VF1_ROUTE_CAP];
+    DWORD i;
+    unsigned m = 0, len, cut[3] = { 0, 0, 0 }, k, save;
+    if (!link || !link[0] || !path) return;
+    len = vf1_route_len(path);
+    /* the file's name, its folder (<Kind>) and the older layout's folder: the save folder is what is above them */
+    for (k = 0, i = len; i > 0 && k < 3; --i)
+        if (path[i - 1] == '\\') cut[k++] = i - 1;
+    if (k < 3 || len >= sizeof older) return;
+    save = cut[2] + 1;
+    for (i = 0; i < save; ++i)
+        if (link[i] != path[i]) return;                  /* a link outside this save folder: never */
+    for (i = save; i < cut[0]; ++i) older[i - save] = path[i];
+    older[cut[0] - save] = 0;
+    if (!vf1_route_puts(line, &m, sizeof line, found) || !vf1_route_puts(line, &m, sizeof line, link + save)
+        || !vf1_route_puts(line, &m, sizeof line, so) || !vf1_route_puts(line, &m, sizeof line, path + cut[0] + 1)
+        || !vf1_route_puts(line, &m, sizeof line, written) || !vf1_route_puts(line, &m, sizeof line, older)
+        || !vf1_route_puts(line, &m, sizeof line, instead))
+        return;
+    vf1_route_log(line, m);
 }
 
 /* The same for a writer that kept the whole answer. */
 static __inline void vf1_route_note(const Vf1Route *r) {
     if (r) vf1_route_note_at(r->link, r->path);
+}
+
+/* Windows' own English words for `error` (FormatMessage's text, without its final period), into `out` (cap): the
+   errors a rename beside the file gives from a table, so the line is English on any Windows, as every log line;
+   any other from FormatMessage, in English when Windows has it, else in its own language. */
+static __inline const char *vf1_route_error_words(DWORD error, char *out, unsigned cap) {
+    static const struct { DWORD code; const char *words; } known[] = {
+        { ERROR_FILE_NOT_FOUND, "The system cannot find the file specified" },
+        { ERROR_PATH_NOT_FOUND, "The system cannot find the path specified" },
+        { ERROR_ACCESS_DENIED, "Access is denied" },
+        { ERROR_WRITE_PROTECT, "The media is write protected" },
+        { ERROR_NOT_READY, "The device is not ready" },
+        { ERROR_SHARING_VIOLATION, "The process cannot access the file because it is being used by another process" },
+        { ERROR_LOCK_VIOLATION,
+          "The process cannot access the file because another process has locked a portion of the file" },
+        { ERROR_FILE_EXISTS, "The file exists" },
+        { ERROR_INVALID_NAME, "The filename, directory name, or volume label syntax is incorrect" },
+        { ERROR_BAD_PATHNAME, "The specified path is invalid" },
+        { ERROR_ALREADY_EXISTS, "Cannot create a file when that file already exists" },
+        { ERROR_FILENAME_EXCED_RANGE, "The filename or extension is too long" },
+    };
+    DWORD n, flags = FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_MAX_WIDTH_MASK;
+    unsigned i;
+    for (i = 0; i < sizeof known / sizeof known[0]; ++i)
+        if (known[i].code == error) return known[i].words;
+    n = FormatMessageA(flags, 0, error, MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US), out, cap, 0);
+    if (n == 0) n = FormatMessageA(flags, 0, error, 0, out, cap, 0);
+    if (n == 0 || n >= cap) return "Windows has no words for it";
+    while (n > 0 && (out[n - 1] == ' ' || out[n - 1] == '.' || out[n - 1] == '\r' || out[n - 1] == '\n')) --n;
+    out[n] = 0;
+    return n ? out : "Windows has no words for it";
+}
+
+/* A set-aside that failed is never silent. A DLL sets a save's unreadable file aside beside itself, where it was read
+   ("<name less .dat>.unreadable-<k>.dat": never routed, never over another file, never deleted); when that rename
+   fails (or no name is left), it calls this with the file and Windows' error, and this line is appended to the DLL's
+   own log, as vf1_route_note_at's lines are:
+       The unreadable file <path> could not be set aside (Windows error <number>: <Windows' words>), so it was kept
+       where it is.
+   The file is then left exactly as it was. `file` is how the line names it (vf1_route_aside_failed,
+   vf1_route_earlier_aside_failed). */
+static __inline void vf1_route_set_aside_failed(const char *file, const char *path, DWORD error) {
+    static const char could[] = " could not be set aside (Windows error ", kept[] = "), so it was kept where it is.\r\n";
+    char line[VF1_ROUTE_CAP + 400], number[12], words[256];
+    unsigned m = 0, k = 0;
+    DWORD v = error;
+    do { number[k++] = (char)('0' + v % 10); v /= 10; } while (v && k < sizeof number);
+    if (!path || !vf1_route_puts(line, &m, sizeof line, file) || !vf1_route_puts(line, &m, sizeof line, path)
+        || !vf1_route_puts(line, &m, sizeof line, could))
+        return;
+    while (k) if (!vf1_route_put(line, &m, sizeof line, &number[--k], 1)) return;
+    if (!vf1_route_puts(line, &m, sizeof line, ": ")
+        || !vf1_route_puts(line, &m, sizeof line, vf1_route_error_words(error, words, sizeof words))
+        || !vf1_route_puts(line, &m, sizeof line, kept))
+        return;
+    vf1_route_log(line, m);
+}
+
+/* A save's unreadable file ("<name less .dat>.unreadable-<k>.dat") that could not be set aside. */
+static __inline void vf1_route_aside_failed(const char *path, DWORD error) {
+    vf1_route_set_aside_failed("The unreadable file ", path, error);
+}
+
+/* The same rule for an earlier family's file, set aside when a new family starts ("<name less .dat>.earlier-<k>.dat",
+   in the older layout's folder, never moved again: vf1last's Last Names and Number Names files, vf1slots' list):
+       The earlier family's file <path> could not be set aside (Windows error <number>: <Windows' words>), so it was
+       kept where it is. */
+static __inline void vf1_route_earlier_aside_failed(const char *path, DWORD error) {
+    vf1_route_set_aside_failed("The earlier family's file ", path, error);
 }

@@ -481,12 +481,13 @@ static bool Paths(void *state, int slot, char *data, char *folder, char *file) {
 }
 
 // "<name>.ldw.<kind>-<k>.dat" beside it (or beside `name`, another place of the same file); true when the file has
-// moved. It is never deleted.
-static bool MoveAside(const char *path, const char *kind, const char *name = 0) {
+// moved. It is never deleted. When it has not, `error` (if given) says why: Windows' error.
+static bool MoveAside(const char *path, const char *kind, const char *name = 0, DWORD *error = 0) {
     char aside[kPathCap];
     const char *base = name ? name : path;
     unsigned n = 0;
     while (base[n]) ++n;
+    if (error) *error = ERROR_BAD_PATHNAME;
     if (n < 4) return false;
     for (unsigned k = 1; k < 1000; ++k) {
         unsigned a = 0;
@@ -499,6 +500,7 @@ static bool MoveAside(const char *path, const char *kind, const char *name = 0) 
         a = Append(aside, a, ".dat");
         if (MoveFileExA(path, aside, 0)) return true;
         DWORD e = GetLastError();
+        if (error) *error = e;
         if (e != ERROR_ALREADY_EXISTS && e != ERROR_FILE_EXISTS) return false;
     }
     return false;
@@ -543,8 +545,13 @@ static void AfterLoad(void *state, int slot) {
         VF1Slots_Status.lastLoad = 3;                    // kept as it is until the next save moves it aside
     } else {
         Rebase();
-        if (MoveAside(path, "unreadable")) VF1Slots_Status.lastLoad = 4;
-        else { gShut[slot] = true; VF1Slots_Status.lastLoad = 5; }
+        if (MoveAside(path, "unreadable", 0, &error)) {
+            VF1Slots_Status.lastLoad = 4;
+        } else {
+            vf1_route_aside_failed(path, error);         // never silent: vf1slots.log names the file and the error
+            gShut[slot] = true;
+            VF1Slots_Status.lastLoad = 5;
+        }
     }
     CountHidden();
 }
@@ -571,7 +578,9 @@ static void AfterSave(void *state, int slot) {
     Append(other, 0, path);
     for (int k = 0; k < 2 && there && !ours; ++k) {
         if (gRoute.own) vf1_route_make_older_folders(&gRoute);
-        if (!MoveAside(other, "earlier", gRoute.older)) {
+        DWORD error = 0;
+        if (!MoveAside(other, "earlier", gRoute.older, &error)) {
+            vf1_route_earlier_aside_failed(other, error);    // never silent: vf1slots.log names the file and the error
             gShut[slot] = true;
             VF1Slots_Status.lastSave = 4;
             return;

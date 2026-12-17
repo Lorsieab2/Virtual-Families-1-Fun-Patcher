@@ -549,21 +549,25 @@ static bool WriteSidecar(const char *path, const char *folder, const char *link,
 static bool MoveAside(const char *path) {
     char aside[kSidecarPathCap + 32];
     unsigned n = Length(path);
-    if (n < 4 || n + 17 > sizeof(aside)) return false;
-    Copy(aside, path, n - 4);
-    for (unsigned k = 1; k < 1000; ++k) {
-        unsigned m = n - 4;
-        static const char mid[] = ".unreadable-";
-        Copy(aside + m, mid, sizeof(mid) - 1);
-        m += sizeof(mid) - 1;
-        char digits[4];
-        unsigned d = 0, v = k;
-        do { digits[d++] = (char)('0' + v % 10); v /= 10; } while (v);
-        while (d) aside[m++] = digits[--d];
-        Copy(aside + m, ".dat", 5);
-        if (MoveFileExA(path, aside, 0)) return true;
-        if (GetLastError() != ERROR_ALREADY_EXISTS && GetLastError() != ERROR_FILE_EXISTS) return false;
+    DWORD error = ERROR_FILENAME_EXCED_RANGE;
+    if (n >= 4 && n + 17 <= sizeof(aside)) {
+        Copy(aside, path, n - 4);
+        for (unsigned k = 1; k < 1000; ++k) {
+            unsigned m = n - 4;
+            static const char mid[] = ".unreadable-";
+            Copy(aside + m, mid, sizeof(mid) - 1);
+            m += sizeof(mid) - 1;
+            char digits[4];
+            unsigned d = 0, v = k;
+            do { digits[d++] = (char)('0' + v % 10); v /= 10; } while (v);
+            while (d) aside[m++] = digits[--d];
+            Copy(aside + m, ".dat", 5);
+            if (MoveFileExA(path, aside, 0)) return true;
+            error = GetLastError();
+            if (error != ERROR_ALREADY_EXISTS && error != ERROR_FILE_EXISTS) break;
+        }
     }
+    vf1_route_aside_failed(path, error);    // never silent: the file, Windows' error, and that it was kept where it is
     return false;
 }
 

@@ -272,17 +272,21 @@ static bool OutfitPaths(void *state, int slot, char *folder, char *sidecar, char
     return true;
 }
 
-// True when the damaged file is now beside itself ("<name>.unreadable-N.dat"); it is never deleted.
+// True when the damaged file is now beside itself ("<name>.unreadable-N.dat"); it is never deleted. When it could not
+// be moved, vf1fun.log says so (the file, Windows' error, and that it was kept where it is): never silent.
 static bool OutfitMoveAside(const char *path) {
     char aside[kOutfitPathCap + 32];
     size_t n = strlen(path);
-    if (n < 4 || n + 20 > sizeof aside) return false;
-    for (unsigned k = 1; k < 1000; ++k) {
-        snprintf(aside, sizeof aside, "%.*s.unreadable-%u.dat", (int)(n - 4), path, k);
-        if (MoveFileExA(path, aside, 0)) return true;
-        DWORD e = GetLastError();
-        if (e != ERROR_ALREADY_EXISTS && e != ERROR_FILE_EXISTS) return false;
+    DWORD e = ERROR_FILENAME_EXCED_RANGE;
+    if (n >= 4 && n + 20 <= sizeof aside) {
+        for (unsigned k = 1; k < 1000; ++k) {
+            snprintf(aside, sizeof aside, "%.*s.unreadable-%u.dat", (int)(n - 4), path, k);
+            if (MoveFileExA(path, aside, 0)) return true;
+            e = GetLastError();
+            if (e != ERROR_ALREADY_EXISTS && e != ERROR_FILE_EXISTS) break;
+        }
     }
+    vf1_route_aside_failed(path, e);
     return false;
 }
 

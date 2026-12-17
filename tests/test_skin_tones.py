@@ -553,6 +553,26 @@ def test_a_damaged_file_is_set_aside_never_deleted(built):
     assert all(st.is_tone(w.tone(s)[0]) for s in range(4))
 
 
+def test_a_damaged_file_that_cannot_be_set_aside_is_logged_and_kept(built):
+    """Another program holds the damaged file open (it can be read, not renamed): the set-aside fails, vf1skin.log
+    names the file, Windows' error and its words, and says it was kept where it is; the file is left byte for byte."""
+    from route_seams import aside_line, held_open
+    from skin_scenarios import SKIN_DIR
+    w = family(built)
+    w.load()
+    w.save_game()
+    path = f"{SKIN_DIR}\\Virtual Families1.ldw.dat"
+    damaged = bytearray(w.fs.read(path))
+    damaged[60] ^= 0xFF
+    w.fs.write(path, bytes(damaged))
+    seams = w.route_seams()
+    refused = held_open(seams, path)
+    assert w.load() == 1 and w.status()["lastLoad"] == 7
+    assert [to for _from, to in refused] == [f"{SKIN_DIR}\\Virtual Families1.ldw.unreadable-1.dat"]
+    assert seams.notes.count(aside_line(path, 32)) == 1
+    assert w.fs.read(path) == bytes(damaged) and not any(".unreadable-" in f for f in w.fs.files)
+
+
 def test_a_file_another_program_holds_is_left_as_it_is(built):
     from skin_scenarios import SKIN_DIR
     w = family(built)
