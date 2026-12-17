@@ -9245,6 +9245,38 @@
    ]
   },
   {
+   "name": "gui.number_auto",
+   "english": "Number family members who share a name automatically (Soda I, Soda II...), in the game and the logs",
+   "room": 297,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_not_kept",
+   "english": "The numbering setting was not kept. {error}",
+   "room": 129,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_off",
+   "english": "Number family members who share a name automatically: off.",
+   "room": 174,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_on",
+   "english": "Number family members who share a name automatically: on.",
+   "room": 171,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.open_backup_folder",
    "english": "Open Backup Folder",
    "room": 80,
@@ -11777,7 +11809,8 @@
    "english": "Backup: {folder}",
    "room": 80,
    "where": [
-    "patcher/vf1_log_tools.py"
+    "patcher/vf1_log_tools.py",
+    "patcher/vf1_patcher_gui.py"
    ]
   },
   {
@@ -12656,6 +12689,22 @@
    "name": "log_tools.nul_inside",
    "english": "holds {count} NUL byte(s) inside it; the lines around them are read as they are.",
    "room": 240,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.number_auto_link",
+   "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link, so the setting was not kept.",
+   "room": 417,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.number_auto_not_ours",
+   "english": "{file} is not this patcher's file, so it was not changed.",
+   "room": 171,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -29030,6 +29079,46 @@
    "name": "setting.MoreEvents.label",
    "english": "More Events",
    "room": 80,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.1",
+   "english": "A baby named like a living family member is numbered as it is named, as the Virtual Villagers Fun Patcher's villagers are: when someone at home already has the baby's whole name (\"Chip Kenobi\", or a numbered \"Chip Kenobi II\"), the baby takes the next number after the highest one of them holds, an unnumbered one counting as I (\"Chip Kenobi\" is born \"Chip Kenobi II\"; with a Chip Kenobi I and a Chip Kenobi III at home, \"Chip Kenobi IV\").",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.2",
+   "english": "A number is never given twice: every number given, and every number Repair Saves & Logs' Number duplicate names gives, is kept in a small file beside each save (Virtual Families 1 Patcher\\Save N\\Data\\Number Names), so a baby named like a namesake who died or left takes the number after theirs too. The number is given the moment the baby is named, right after its last name, so the Family Tree, the Family History log and Skin Tones see the numbered name, and it is part of the name the game saves.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.3",
+   "english": "The family member who already had the name keeps it until Repair Saves & Logs' Number duplicate names makes them \"I\" (in the save and every log, with a backup first). A baby whose name already ends in a numeral is left as it is, and so is a numbered name too long for the game: the 18 letters it keeps of a name, or up to 1,200 bytes with Render Unicode with In-Game Fonts or Use Unicode Font on. A 7th to 28th child (Up to 28 Children) is numbered too. Each save can turn it off: Repair Saves & Logs' Number family members who share a name automatically.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.4",
+   "english": "On by default, as in the Virtual Villagers Fun Patcher. Not yet tested in a running game. Installs its own small DLL, vf1numbers.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Needs Family Members Have Last Names: its DLL names each baby and asks this one for the number.**",
+   "room": 945,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.label",
+   "english": "Number Duplicate Names Automatically",
+   "room": 108,
    "where": [
     "patcher/manifest.json"
    ]
