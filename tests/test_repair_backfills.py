@@ -746,8 +746,8 @@ def test_the_checklist_always_opens_and_shows_every_kind(app, tmp_path):
     assert "Reset values the game cannot hold: 0 found" in shown
     assert "Reset values the game cannot hold: every family member's values are within the game's ranges." in shown
     assert "Backups…" in shown and "Game speed…" in shown
-    checklist._vf1_start()
-    assert app.shown[-1][0] == "showinfo" and "Tick at least one" in app.shown[-1][1][1]
+    checklist._vf1_start()                  # nothing ticked: backed up, as the Virtual Villagers patcher's Repair
+    assert app.shown[-1][0] == "showinfo" and app.shown[-1][1][1].startswith("Backup: ")
 
 
 def test_found_rows_are_ticked_and_repaired(app, folder):
@@ -847,9 +847,10 @@ def test_the_window_dont_know_adds_nothing_keeps_nothing_and_asks_again(app, fol
     checklist = lost_checklist(app, folder)
     before = log_path(folder).read_bytes()
     checklist._vf1_start()
-    assert app.shown[-1][0] == "showinfo" and "Tick at least one" in app.shown[-1][1][1]
+    # a Repair always runs, as VV's does: the save folder backed up first, and nothing else (Don't know adds nothing)
+    assert app.shown[-1][0] == "showinfo" and app.shown[-1][1][1].startswith("Backup: ")
     assert log_path(folder).read_bytes() == before and not aq.path(folder, 1).exists()
-    assert not (folder / sb.BACKUPS_FOLDER).exists()
+    assert (folder / sb.BACKUPS_FOLDER).is_dir()
     assert QID in [q.qid for q in open_checklist(app)._vf1_asked]
 
 
@@ -861,7 +862,7 @@ def test_the_window_unticked_row_leaves_its_answer_unused_and_unkept(app, folder
         var.set(False)
     before = log_path(folder).read_bytes()
     checklist._vf1_start()
-    assert app.shown[-1][0] == "showinfo" and "Tick at least one" in app.shown[-1][1][1]
+    assert app.shown[-1][0] == "showinfo" and app.shown[-1][1][1].startswith("Backup: ")   # the backup alone
     assert log_path(folder).read_bytes() == before and not aq.path(folder, 1).exists()
 
 
@@ -910,7 +911,7 @@ def test_the_window_a_kept_yes_cleared_in_answered_questions_adds_nothing(app, f
     assert app.shown[-1][0] == "showinfo", app.shown[-1]
     text = vf1_text.decode_lines(log_path(folder).read_bytes())
     assert "] Lost before birth 1\r\n" not in text and ZOE_LINE not in text, "the cleared Yes added nothing"
-    assert not (folder / sb.BACKUPS_FOLDER).exists(), "nothing was repaired, so no backup"
+    assert (folder / sb.BACKUPS_FOLDER).is_dir(), "nothing was repaired, but every Repair backs up first"
     assert QID not in aq.answered(folder, 1)
     assert "Answer cleared (asked again): " in app.log_text.get("1.0", "end")
     assert QID in [q.qid for q in open_checklist(app)._vf1_asked]

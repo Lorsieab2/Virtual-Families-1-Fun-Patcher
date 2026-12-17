@@ -155,7 +155,12 @@ def test_repair_gives_the_name_back_and_lists_it_in_the_run_log(app, renamed):
     checklist._vf1_answers[RENAME] = GIVE_BACK
     checklist._vf1_start()
     assert "Penny" in names_in_save(renamed)
-    assert [p.name for p in (renamed / sb.BACKUPS_FOLDER).iterdir()][0].endswith("(before last names)")
+    # The backup every Repair makes first, then the give-back's own "(before last names)": checked by kind, never by
+    # the order a folder listing gives (it differs between file systems).
+    backups = sorted(p.name for p in (renamed / sb.BACKUPS_FOLDER).iterdir())
+    assert len(backups) == 2, backups
+    assert sum(name.endswith("(before last names)") for name in backups) == 1, backups
+    assert sum(name.endswith("(before repair)") for name in backups) == 1, backups
     assert aq.answered(renamed, 1) == {RENAME: GIVE_BACK}
     log = app.log_text.get("1.0", "end")
     assert "names given back, as you answered" in log and "  Pennella -> Penny\n" in log
@@ -168,6 +173,33 @@ def test_repair_with_a_failed_backup_says_so_and_changes_nothing(app, renamed, m
     dialog, checklist = checklist_of(app, renamed)
     before = {k: v for k, v in tree(renamed).items() if "/Reconciliation/" not in k}
 
+    # The backup every Repair makes first is made (as the Virtual Villagers patcher's approve_repair); the give-back's
+    # own backup, "(before last names)", fails.
+    real = sb.copy_save_folder
+    calls = []
+
+    def broken(*args, **kwargs):
+        calls.append(kwargs.get("suffix"))
+        if len(calls) == 1:
+            return real(*args, **kwargs)
+        raise sb.BackupError("disk full")
+
+    monkeypatch.setattr(sb, "copy_save_folder", broken)
+    checklist._vf1_answers[RENAME] = GIVE_BACK
+    checklist._vf1_start()
+    assert len(calls) == 2, calls
+    assert {k: v for k, v in tree(renamed).items() if "/Reconciliation/" not in k} == before
+    assert not aq.path(renamed, 1).exists()
+    assert app.shown[-1][0] == "showerror" and "could not be given back" in app.shown[-1][1][1]
+    assert "the names were not given back" in app.log_text.get("1.0", "end")
+    dialog.destroy()
+
+
+def test_repair_with_a_failed_first_backup_changes_nothing(app, renamed, monkeypatch):
+    # The backup every Repair makes first fails: nothing given back, no answer kept.
+    dialog, checklist = checklist_of(app, renamed)
+    before = {k: v for k, v in tree(renamed).items() if "/Reconciliation/" not in k}
+
     def broken(*_args, **_kwargs):
         raise sb.BackupError("disk full")
 
@@ -176,8 +208,7 @@ def test_repair_with_a_failed_backup_says_so_and_changes_nothing(app, renamed, m
     checklist._vf1_start()
     assert {k: v for k, v in tree(renamed).items() if "/Reconciliation/" not in k} == before
     assert not aq.path(renamed, 1).exists()
-    assert app.shown[-1][0] == "showerror" and "could not be given back" in app.shown[-1][1][1]
-    assert "the names were not given back" in app.log_text.get("1.0", "end")
+    assert app.shown[-1][0] == "showerror" and "disk full" in app.shown[-1][1][1]
     dialog.destroy()
 
 

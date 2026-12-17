@@ -11317,14 +11317,6 @@
    ]
   },
   {
-   "name": "gui.tick_one_repair_or_answer",
-   "english": "Tick at least one thing to repair, or answer a question.",
-   "room": 168,
-   "where": [
-    "patcher/vf1_patcher_gui.py"
-   ]
-  },
-  {
    "name": "gui.tick_these",
    "english": "Tick These",
    "room": 80,
@@ -12993,6 +12985,14 @@
    "name": "log_tools.number_names_ok",
    "english": "no two family members share a name (or every namesake is numbered).",
    "room": 201,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.numbers_not_kept",
+   "english": "The numbers in use could not be kept ({error}). The backup is kept: {backup}",
+   "room": 228,
    "where": [
     "patcher/vf1_log_tools.py"
    ]

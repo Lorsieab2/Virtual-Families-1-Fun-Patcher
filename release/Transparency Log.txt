@@ -274,8 +274,9 @@ Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)
   whole each time). Copy / Move / Delete Player Slot only read (no report). The save, its copies and every log
   are never changed.
 - Its questions, asked in Repair Saves & Logs (Answer the questions... and Answered questions...): when
-  you press Repair, each answer other than "Don't know" is kept, changed or cleared in one file, Virtual
-  Families 1 Patcher\Save <N>\Data\Log Checks\Virtual Families 1 Log Decisions - Save <N>.json
+  you press Repair, after the backup every Repair makes first (below), each answer other than "Don't know" is
+  kept, changed or cleared in one file, Virtual Families 1 Patcher\Save <N>\Data\Log Checks\Virtual Families 1
+  Log Decisions - Save <N>.json
   (through a temporary file beside it; one that cannot be read is moved beside itself as <name>.unreadable,
   never written over; a name given back is kept there too, as an answered_alias entry), and the Run Log lists
   each. Every answer kept, changed or cleared is also written in a Repaired record at the end of the slot's
@@ -303,7 +304,8 @@ Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)
   short and numbers duplicate names (Soda I, Soda II), renaming those family members in Virtual
   Families<N>.ldw and its older copies, the Children, Revive, Skin Tones and Time Skip files (re-matched to
   the changed save), the Family History log, the Family Tree Maker's tree and edits files, and the Names and
-  Last Names files, and keeping every number then in use in
+  Last Names files. Every Repair, after its backup (made even when nothing is ticked, or nothing is left to
+  do; refused if the game was started meanwhile), also keeps every number then in use in
   Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1 Number Names - Save <N>.dat
   (so none is given again). If anything fails, every file is put back. One "Repaired" record goes in the
   Family History log, and the same lines in the patcher's Run Log. Its tick Number family members who share a
