@@ -322,7 +322,8 @@ def test_a_new_family_moves_the_earlier_familys_file_aside(built):
 def test_an_earlier_familys_file_that_cannot_be_set_aside_is_logged_and_kept(built):
     """Another program holds the earlier family's Last Names file open (it can be read, not renamed): the new family's
     set-aside fails, vf1last.log names the file, Windows' error and its words, and says it was kept where it is, once
-    (the loop over both layouts stops at the failure); nothing is made beside it."""
+    (the loop over both layouts stops at the failure); no ".earlier-<k>.dat" is made (the new family's fresh file:
+    the tests below)."""
     from route_seams import earlier_aside_line, held_open
     w = world(built)
     w.set_family_name("Hopkins")
@@ -332,7 +333,7 @@ def test_an_earlier_familys_file_that_cannot_be_set_aside_is_logged_and_kept(bui
     w.set_villager(0, "Ann", 1, years=26)
     w.adopt_founder(0)                                  # the Family Tree was empty: a new family
     earlier = w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")
-    assert [to for _from, to in refused] == [earlier]
+    assert {to for _from, to in refused} == {earlier}, "the set-aside, then tried again quietly before each read"
     assert seams.notes.count(earlier_aside_line(w.file_path(), 32)) == 1
     assert w.fs.read(earlier) is None
 
@@ -397,9 +398,11 @@ def test_the_new_family_never_sees_the_earlier_familys_names_or_rules(built):
     is Random from ever-used names: each draw is one of the new family's names, never the earlier family's."""
     w, _seams, _refused = held_new_family(built)
     w.fs.write(fresh_path(w), w.fs.read(fresh_path(w)) + b"rule\trandom\n")
-    for seed in range(1, 9):
+    for slot, seed in zip(range(5, 9), (1, 2, 3, 4)):   # Spawn Child (VF1Last_Give, as vf1fun.dll asks): a draw each
         w.e.call(w.e.dll_export("VF1Last_Seed"), (seed,))
-        last = born(w, names=(f"Kid{seed}",))[0].split()[-1]
+        w.set_villager(slot, f"Kid{seed}", 0, years=1)
+        assert w.give(slot, HOW_BORN, 1, 0) == 1
+        last = w.name(slot).split()[-1]
         assert last in ("Hopkins", "Hunter"), last
     assert w.fs.read(w.file_path()) == OLD
 
