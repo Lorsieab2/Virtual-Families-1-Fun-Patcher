@@ -502,6 +502,46 @@ def retarget(folder: Path, slot: int, asked: list[Question], given: set[tuple[st
     return out
 
 
+def followed(folder: Path, slot: int, asked: list[Question], given: set[tuple[str, str]]) -> dict[tuple, str]:
+    """The renames the repairs just run made (``given``: (old, new) of each name given, vf1_log_tools.names_given) of
+    the family members ``asked``'s question ids name, as ``keep``'s ``renamed`` ((old name, head, body) -> the new
+    name): kept beside answers kept under the names as asked, as alias entries, so each answer follows its family
+    member to the new name (Codex on VF2 #773: a lost-babies Yes answered in the Repair that gave the mother a last
+    name). A member is followed, through every rename in turn, only to the one name the renames lead to that the Family
+    History log now names with their head and body, when it no longer names them by the old one (as retarget follows
+    someone not living). Reads only."""
+    if not given:
+        return {}
+    import vf1_last_names as last_names
+    logged = None
+    out: dict[tuple, str] = {}
+    for q in asked:
+        for m in _KEY_IN_ID.finditer(q.qid):
+            try:
+                name, head, body = ast.literal_eval(m.group(0))
+            except (ValueError, SyntaxError, TypeError):
+                continue
+            if (name, head, body) in out:
+                continue
+            reach, todo = set(), [name]
+            while todo:
+                was = todo.pop()
+                for a, b in given:
+                    if a == was and b not in reach:
+                        reach.add(b)
+                        todo.append(b)
+            reach.discard(name)
+            if not reach:
+                continue
+            if logged is None:
+                logged = last_names.logged_people(Path(folder), slot)
+            looks = (str(head), str(body))
+            named = [n for n in reach if (n, *looks) in logged]
+            if len(named) == 1 and (name, *looks) not in logged:
+                out[(name, head, body)] = named[0]
+    return out
+
+
 GIVE_BACK_LOGS_HOW = ("Repair Saves & Logs (your answer: the name given back, in the logs only: not a living family "
                       "member)")
 GIVE_BACK_PARENTS_HOW = ("Repair Saves & Logs (your answer: the name given back, in the logs and as a parent's name in "

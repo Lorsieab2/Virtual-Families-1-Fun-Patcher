@@ -5508,7 +5508,12 @@ class VF1PatcherGUI:
                 lost_kept = [q for q in lost_asked if q.qid in given]
                 family = reconciled.family if reconciled else (result.family or None)
                 try:
-                    lines = answered_questions.keep(folder, info.slot, family, lost_kept, answers)
+                    # They are kept under the questions as asked, before the repairs just run renamed anyone (Give last
+                    # names to everyone in the family tree...): each of those renames is kept beside them as an alias
+                    # entry, as a name given back is, so an answer follows its mother to her new name (Codex on VF2
+                    # #773; the same here).
+                    moved = answered_questions.followed(folder, info.slot, lost_kept, log_tools.names_given(done))
+                    lines = answered_questions.keep(folder, info.slot, family, lost_kept, answers, renamed=moved)
                 except OSError as exc:
                     error = patcher.shown_path(exc)
                     self._append_log(E("gui.lost_answers_not_kept_log", "Repair Saves & Logs: {who}: your answers "

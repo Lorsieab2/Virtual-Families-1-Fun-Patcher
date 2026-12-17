@@ -960,3 +960,44 @@ def test_the_window_a_kept_yes_cleared_in_answered_questions_adds_nothing(app, f
     assert QID not in aq.answered(folder, 1)
     assert "Answer cleared (asked again): " in app.log_text.get("1.0", "end")
     assert QID in [q.qid for q in open_checklist(app)._vf1_asked]
+
+
+def test_the_window_a_yes_kept_in_a_repair_that_renamed_her_follows_her_new_name(app, folder, monkeypatch):
+    """A Yes answered in the same Repair as a ticked rename (Give last names to everyone in the family tree...) that
+    gives her a new name: her answer is kept under the question it was asked as, so the rename is kept beside it as an
+    alias entry, as "give the name back" keeps its own; the kept Yes is then found under her new name, not asked again
+    (Codex on VF2 #773; the same here)."""
+    import vf1_answered_questions as aq
+    new = f"{ZOE} Watchford"
+    real = lt.repair
+
+    def repair(where, slot, ids, **kwargs):
+        # The real repair carries out her Yes; then the rename the ticked last names make (her records in the log, and
+        # the "<old> -> <new> (why)" line Repair returns, as vf1_log_tools.names_given reads it).
+        done = real(where, slot, ids, **kwargs)
+        log = log_path(where)
+        log.write_bytes(vf1_text.decode_lines(log.read_bytes()).replace(ZOE, new).encode("utf-8"))
+        done.done.append(lt.Repair("tree_last_names", "Give last names", [f"{ZOE} -> {new} (no last name)"]))
+        return done
+
+    checklist = lost_checklist(app, folder)
+    checklist._vf1_answers[QID] = YES_26
+    monkeypatch.setattr(lt, "repair", repair)
+    checklist._vf1_start()
+    assert app.shown[-1][0] == "showinfo", app.shown[-1]
+    assert aq.answered(folder, 1) == {QID: YES_26}
+    assert aq.aliases(folder, 1) == {(ZOE, 6, 6): (new, 6, 6)}, "the rename this Repair made is kept beside the Yes"
+    # Her Lost before birth record lost again, her Death record keeping its Nursing line: the kept Yes adds it back.
+    log = log_path(folder)
+    text = vf1_text.decode_lines(log.read_bytes())
+    start = text.index("] Lost before birth 1\r\n")
+    start = text.rindex("[", 0, start)
+    end = text.find("\r\n\r\n", start)
+    log.write_bytes((text[:start] + (text[end + 4:] if end >= 0 else "")).encode("utf-8"))
+    assert "] Lost before birth " not in vf1_text.decode_lines(log.read_bytes())
+    result = lt.check(folder, 1)
+    assert [q for q in result.questions if q.qid.startswith("lost_babies|")] == [], \
+        "the Yes kept in the Repair that renamed her is used, not asked again"
+    fix = next(f for f in result.repairs if f.id == lt.LOST_ID)
+    assert fix.found == 1 and fix.lines[0].startswith(f"{new} (head 6, body 6)")
+    assert fix.lines[0].endswith("(your answer)")
