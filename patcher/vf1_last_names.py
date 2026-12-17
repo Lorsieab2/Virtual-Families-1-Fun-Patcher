@@ -36,6 +36,10 @@ own rule: father, mother, random, list, village), keyed by the person's identity
 ``used<TAB><last name>``, every last name the family has ever used (only ever added to: vf1last.dll adds the ones it
 gives). A line this reader does not know is kept as it is. A new family in the slot (the DLL: the Family Tree is
 empty when its founder is adopted) moves the earlier family's file aside to ``Virtual Families<N>.ldw.earlier-<k>.dat``.
+When that move fails (the file held open, access denied), the new family starts a fresh file instead,
+``Virtual Families<N>.ldw.new-family.dat`` in the older layout's Last Names folder (the owner, 2026-12-17, "Start a
+fresh file"): it is the family's file while it is there (``record_path``), and the earlier family's file is never read
+or written for the new family.
 
 Each use of the Last Names window that changes something adds one record to the slot's Family History log, when it has
 one (vf1_history_notes): "Last names given" (who got which name, and any rule changed with it) or "Last name rules
@@ -57,6 +61,7 @@ from vf1_window_text import T, W
 
 FOLDER = "Last Names"
 HEADER = "VF1 LAST NAMES v1"
+NEW_FAMILY = ".new-family.dat"              # vf1last.dll's fresh file for a new family (record_path)
 ROOM = 18                                   # stored bytes the game keeps of a name typed in its boxes (GetText
                                             # (.., 0x13); the stock Details screen copies its box back on closing)
 
@@ -269,7 +274,12 @@ class Record:
 
 
 def record_path(folder: Path, slot: int) -> Path:
-    """The slot's Last Names file, where the router says it is (vf1_save_layout.place): read and written there."""
+    """The slot's Last Names file, where the router says it is (vf1_save_layout.place): read and written there. While
+    the new family's fresh file is there (vf1last.dll could not set the earlier family's file aside), that one: in the
+    older layout's folder whatever the router says, as the DLL keeps it."""
+    fresh = layout.older_place(folder, FOLDER, f"Virtual Families{slot}.ldw{NEW_FAMILY}")
+    if lp.long_path(fresh).is_file():
+        return fresh
     return layout.place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat")
 
 

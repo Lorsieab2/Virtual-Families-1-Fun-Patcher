@@ -41,7 +41,10 @@ An unreadable file's `.unreadable-<k>.dat` is never routed and never replaces an
 a set-aside that fails is never silent: `vf1_route_aside_failed` logs the file, Windows' error (its number and words)
 and that the file was kept where it is, in the DLL's own log. The same goes for an earlier family's `.earlier-<k>.dat`
 (vf1last's Last Names and Number Names files, vf1slots' list): `vf1_route_earlier_aside_failed` logs "The earlier
-family's file ... could not be set aside ..." in vf1last.log or vf1slots.log. vf1stats (`.unreadable-<stamp>-<k>`) and
+family's file ... could not be set aside ..." in vf1last.log or vf1slots.log. vf1last then starts the new family's
+fresh file, `<save file>.new-family.dat` in the older layout's Last Names folder (never routed, never moved by "Move
+Files to Save Folders...", like an `.earlier-<k>.dat`; the Number Names one beside its file), and reads and writes it
+instead until the earlier family's file can be moved (the owner, 2026-12-17). vf1stats (`.unreadable-<stamp>-<k>`) and
 the looks DLLs (`.other-<k>.dat`) have no log of their own, so their set-asides are not logged.
 When both layouts hold the file, a DLL that sets an earlier family's file aside sets aside each copy, routed again
 after each (vf1slots at a save with nothing beyond the eight places, vf1last at a new family), and vf1kids, vf1revive

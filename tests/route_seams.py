@@ -180,6 +180,7 @@ def link_line(link: str, path: str) -> str:
 ERROR_SHARING_VIOLATION = 32
 # Windows' own English words for the errors these tests make a set-aside meet (save_route.h vf1_route_error_words).
 ASIDE_WORDS = {
+    5: "Access is denied",
     ERROR_SHARING_VIOLATION: "The process cannot access the file because it is being used by another process",
     183: "Cannot create a file when that file already exists",
     206: "The filename or extension is too long",
@@ -201,10 +202,10 @@ def earlier_aside_line(path: str, error: int) -> str:
             "so it was kept where it is.\r\n")
 
 
-def held_open(seams: RouteSeams, path: str) -> list[tuple[str, str]]:
+def held_open(seams: RouteSeams, path: str, error: int = ERROR_SHARING_VIOLATION) -> list[tuple[str, str]]:
     """`path` held open by another program that lets it be read but not renamed (no FILE_SHARE_DELETE): from now on
-    every MoveFileExA of it fails with ERROR_SHARING_VIOLATION, as Windows answers, and nothing moves. Returns the
-    refused moves (from, to), kept up to date."""
+    every MoveFileExA of it fails with ERROR_SHARING_VIOLATION, as Windows answers, and nothing moves (`error` 5,
+    access denied: a folder the player may not change). Returns the refused moves (from, to), kept up to date."""
     emu = seams._emu
     previous = emu.imports["MoveFileExA"]
     refused: list[tuple[str, str]] = []
@@ -213,7 +214,7 @@ def held_open(seams: RouteSeams, path: str) -> list[tuple[str, str]]:
         source = e.cstr(e.arg(0))
         if key(source) == key(path):
             refused.append((source, e.cstr(e.arg(1))))
-            seams.set_error(ERROR_SHARING_VIOLATION)
+            seams.set_error(error)
             return 0, 12
         return previous(e)
     emu.imports["MoveFileExA"] = move

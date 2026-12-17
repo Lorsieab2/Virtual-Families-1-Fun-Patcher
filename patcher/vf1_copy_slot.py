@@ -30,7 +30,8 @@ What a slot is (source S, target T; every file is copied with S's numbers change
         they are;
       * "Last Names\\Virtual Families<n>.ldw.dat" (vf1last / vf1_last_names, Family Members Have Last Names: the
         family's rule, each person's own rule and the last names the family has used; copied as it is), and any
-        "...ldw.earlier-<k>.dat" (an earlier family's, moved aside by vf1last.dll when a new family began);
+        "...ldw.earlier-<k>.dat" (an earlier family's, moved aside by vf1last.dll when a new family began), and a
+        "...ldw.new-family.dat" (the new family's fresh file while the earlier family's could not be moved aside);
       * "Item Slots\\Virtual Families<n>.ldw.dat" and any "...ldw.unreadable-<k>.dat" / "...ldw.earlier-<k>.dat"
         (vf1slots, Scrollable Item Slots (like the Decorate tab): the tray's list beyond the places the save holds);
     and the slot's own folder "Virtual Families 1 Patcher\\Save <S>":
@@ -143,7 +144,8 @@ _NAMES = re.compile(r"^Virtual Families(\d+)\.ldw\.txt$", re.IGNORECASE)    # vf
 EVENT_MAIL = "Event Mail"                # vf1fun event_mail.inc: picked e-mails waiting on the computer
 TIME_SKIP = "Time Skip"                  # vf1fun time_skip.inc: the Choose Time Skip Amount skip under way
 LAST_NAMES = "Last Names"                # vf1_last_names: the family's last-name rules (Virtual Families<N>.ldw.dat)
-_LAST_NAMES = re.compile(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+)?\.dat$", re.IGNORECASE)   # and earlier families
+_LAST_NAMES = re.compile(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+|\.new-family)?\.dat$",   # and earlier families,
+                         re.IGNORECASE)                                       # and a new family's fresh file
 ITEM_SLOTS = "Item Slots"               # vf1slots: Scrollable Item Slots' list (Virtual Families<N>.ldw.dat)
 _ITEM_SLOTS = re.compile(r"^Virtual Families(\d+)\.ldw(\.(?:unreadable|earlier)-\d+)?\.dat$", re.IGNORECASE)
 _COPIED = re.compile(r"^\[[^\]]*\] Family Copied (\d+)\r?$", re.MULTILINE)

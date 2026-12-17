@@ -316,6 +316,20 @@ def test_the_file_reads_as_the_dll_writes_it(tmp_path):
     assert nn.render(False, {"Cid": {3, 2}}) == b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid\t2\nused\tCid\t3\n"
 
 
+def test_while_the_earlier_familys_file_waits_the_new_familys_fresh_file_is_the_one(tmp_path):
+    """The owner (2026-12-17, "Start a fresh file"): when vf1last.dll could not set the earlier family's Number Names
+    file aside, the new family's numbers and setting are in "<name>.new-family.dat" beside it; the patcher reads it."""
+    old = nn.setting_path(tmp_path, 1)
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid\t2\n")
+    fresh = old.with_name("Virtual Families 1 Number Names - Save 1" + nn.NEW_FAMILY)
+    fresh.write_bytes(b"VF1 NUMBER NAMES v1\n")
+    assert nn.setting_path(tmp_path, 1) == fresh
+    assert nn.read_auto(tmp_path, 1) is True and nn.read_used(tmp_path, 1) == {}
+    fresh.unlink()
+    assert nn.setting_path(tmp_path, 1) == old
+
+
 def test_a_number_the_file_keeps_is_never_given_again(twins):
     path = nn.setting_path(twins, 1)
     path.parent.mkdir(parents=True)

@@ -176,13 +176,16 @@ def test_an_earlier_familys_file_is_set_aside_in_the_older_layout():
         assert "&& SetAsideUnreached(state, slot, path);" in body(dll, "GameStateSave"), dll
     # vf1last's Last Names file goes to the router's older place; the Number Names file (main's vf1numbers, one place
     # only: the save's own folder, never routed) stays beside itself.
-    last = body("vf1last/vf1last.cpp", "NewFamily")
+    last = body("vf1last/vf1last.cpp", "SetAsideAll")
     # both layouts' files (rule 5) are set aside: routed again after each, as the next read would be
-    assert "for (int k = 0; k < 2 && LastNamesPath(slot, path, sizeof path, data, folder)" in last
-    assert "        if (!MoveAside(path, &Route)) break;" in last
-    assert "if (NumbersPath(slot, path, sizeof path)) MoveAside(path, nullptr);" in last
+    assert "for (int k = 0; k < 2 && KindPaths(kind, slot, path, sizeof path, fresh, sizeof fresh) && Exists(path); ++k)" \
+        in last
+    assert "if (!MoveAside(path, kind == KIND_LAST ? &Route : nullptr, nullptr, moved, movedCap, say)) return false;" \
+        in last
+    assert "if (kind == KIND_NUMBERS) return NumbersPath(slot, path, cap)" in body("vf1last/vf1last.cpp", "KindPaths")
+    assert "for (int kind = KIND_LAST; kind <= KIND_NUMBERS; ++kind)" in body("vf1last/vf1last.cpp", "NewFamily")
     aside = body("vf1last/vf1last.cpp", "MoveAside")
-    assert "const char *base = route ? route->older : path;" in aside and "Copy(aside, base, n - 4);" in aside
+    assert "const char *base = as ? as : route ? route->older : path;" in aside and "Copy(aside, base, n - 4);" in aside
     assert "if (route && route->own) vf1_route_make_older_folders(route);" in aside
 
 
@@ -222,7 +225,8 @@ def silent_set_aside_failures(code: str, logger: str = "vf1_route_aside_failed")
     lines = [line.strip() for _n, line in code_lines(code) if line.strip()]
     return [line for i, line in enumerate(lines)
             if re.search(r"\breturn false;", line)
-            and not (i > 0 and re.fullmatch(re.escape(logger) + r"\(path, \w+\);", lines[i - 1]))]
+            and not (i > 0 and re.fullmatch(r"(?:if \(say\) )?" + re.escape(logger) + r"\(path, \w+\);",
+                                            lines[i - 1]))]
 
 
 @pytest.mark.parametrize("relative, function", SET_ASIDES, ids=[s[0] for s in SET_ASIDES])
@@ -261,9 +265,12 @@ def test_an_earlier_familys_set_aside_that_fails_is_never_silent():
     quiet = [line.strip() for _n, line in code_lines(move) if re.search(r"\breturn\b(?! false)", line)]
     assert quiet == ["if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return true;",
                      "if (MoveFileExA(path, aside, 0)) return true;"]
-    # the new family's loop stops at the first failure: logged once, not once for each try
-    family = body("vf1last/vf1last.cpp", "NewFamily")
-    assert "if (!MoveAside(path, &Route)) break;" in family
+    # the new family's loop stops at the first failure: logged once, not once for each try; a try again after it was
+    # said (InUse) is quiet (`say` false), and only then
+    family = body("vf1last/vf1last.cpp", "SetAsideAll")
+    assert re.search(r"if \(!MoveAside\(path, [^;]*, say\)\) return false;", family)
+    assert "if (SetAsideAll(kind, slot, true, stuck" in body("vf1last/vf1last.cpp", "NewFamily")
+    assert "if (!SetAsideAll(kind, slot, !said, stuck" in body("vf1last/vf1last.cpp", "InUse")
     save = body("vf1slots/vf1slots.cpp", "AfterSave")
     asked = save.index('MoveAside(other, "earlier", gRoute.older, &error)')
     assert re.match(r"MoveAside\(other, \"earlier\", gRoute.older, &error\)\) \{\s*vf1_route_earlier_aside_failed\("

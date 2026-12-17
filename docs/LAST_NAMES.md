@@ -41,7 +41,13 @@ Outfits): the slot's `Virtual Families 1 Patcher\Save <N>` folder, where Virtual
 Family History log at a new family and at Start Over. A new family in the slot (the Family Tree is empty when its founder
 is adopted: a new game, Start Over, after Evict Family; not Adopt New Person) moves the earlier family's file aside, to
 `Virtual Families<N>.ldw.earlier-<k>.dat`, never deleted (Virtual Families 2: `... (earlier family).dat`), before
-anything is written for the new family; Copy, Move and Delete Player Slot take those files with the slot. A person is told by their whole name, head, body and sex, never by a save slot (slots are
+anything is written for the new family; Copy, Move and Delete Player Slot take those files with the slot. When the
+earlier family's file cannot be moved aside (another program holds it open, access is denied), the new family never
+keeps using it (the owner, 2026-12-17, "Start a fresh file"): it starts a fresh file,
+`Virtual Families<N>.ldw.new-family.dat` in the older layout's Last Names folder, which the DLL and the Last Names
+window read and write instead while it is there (so a restart reads it too), and the earlier family's file is left
+exactly as it was. Each time the file is wanted the DLL tries the move again; once the earlier family's file is gone,
+the fresh file takes its place. vf1last.log says each step in plain words. A person is told by their whole name, head, body and sex, never by a save slot (slots are
 reused). `used` lines are only ever added to: the DLL adds each last name it gives (a spouse's when they marry, never
 a dating candidate's who is not chosen), the window adds the ones it gives, and the window's write keeps every `used`
 line the file holds by then. A line the reader does not know is kept as it is. The family's own name (gs+0x1B12C) is always read as one last

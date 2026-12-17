@@ -238,6 +238,32 @@ def test_the_file_belongs_to_its_slot_and_copy_player_slot_carries_it(tmp_path):
     assert earlier in cs.slot_files(tmp_path, 3), "an earlier family's file goes with the slot too"
     assert vs.file_owner(earlier) == (3, "earlier family's last names file")
     assert sb.file_slot(rel) == 3, "Back Up Saves and Restore Saves take it with the slot"
+    fresh = Path(layout.DATA) / "Last Names" / "Virtual Families3.ldw.new-family.dat"
+    (tmp_path / fresh).write_bytes(b"VF1 LAST NAMES v1\n")
+    assert fresh in cs.slot_files(tmp_path, 3), "a new family's fresh file goes with the slot too"
+    assert fresh in ms.slot_everything(tmp_path, 3)
+    assert cs._renumber(fresh.name, 3, 5) == "Virtual Families5.ldw.new-family.dat"
+    assert vs.file_owner(fresh) == (3, "new family's last names file")
+    assert sb.file_slot(fresh) == 3
+
+
+def test_while_the_earlier_familys_file_waits_the_new_familys_fresh_file_is_read_and_written(tmp_path):
+    """The owner (2026-12-17, "Start a fresh file"): when vf1last.dll could not set the earlier family's file aside,
+    the new family's file is "<save file>.new-family.dat" in the older layout's Last Names folder, whatever the
+    router says; the Last Names window reads and writes it, and the earlier family's file is never touched."""
+    old = ln.record_path(tmp_path, 2)
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n")
+    fresh = layout.older_place(tmp_path, ln.FOLDER, "Virtual Families2.ldw" + ln.NEW_FAMILY)
+    fresh.write_bytes(b"VF1 LAST NAMES v1\nused\tHopkins\n")
+    assert ln.record_path(tmp_path, 2) == fresh
+    rec = ln.read(tmp_path, 2)
+    assert rec.rule is None and rec.used == ["Hopkins"]
+    ln.write(tmp_path, 2, ln.Record("random", {}, ["Hunter"], []))
+    assert fresh.read_bytes() == b"VF1 LAST NAMES v1\nrule\trandom\nused\tHopkins\nused\tHunter\n"
+    assert old.read_bytes() == b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n"
+    # the same name as the DLL's
+    assert f'"{ln.NEW_FAMILY}"' in (ROOT / "native" / "vf1last" / "vf1last.cpp").read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------------------------- a save to rename
