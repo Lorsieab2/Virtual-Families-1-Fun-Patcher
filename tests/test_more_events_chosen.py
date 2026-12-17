@@ -227,7 +227,7 @@ def test_the_name_events_show_the_new_name():
     assert kinds <= {"happiness", "presentation"}, kinds
     # "a new name" stays only where no name is chosen there and then (a parent's child, a great-grandparent's name)
     inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
-    rows = re.findall(r"^    \{ TR_N\(L\"([^\"]*)\"\), .*, ([0-4]), gMeP\d+, [01] \},\s+// ([EP]\d\d)$", inc, re.M)
+    rows = re.findall(r"^    \{ TR_N\(L\"([^\"]*)\"\), .*, ([0-4]), gMeP\d+, [01], 0x[0-9A-F]+u \},\s+// ([EP]\d\d)$", inc, re.M)
     assert {i: int(c) for _t, c, i in rows if int(c)} == {i: me.CHOSEN[s] for i, s in CHOSEN_EVENTS.items()}
     assert len(rows) == len(me.events_for("VF1"))
 
