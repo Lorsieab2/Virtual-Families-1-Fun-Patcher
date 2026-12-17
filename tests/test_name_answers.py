@@ -828,3 +828,50 @@ def test_a_logs_only_rename_never_writes_through_a_link(orphans, tmp_path, junct
                               how=aq.GIVE_BACK_LOGS_HOW, save_how=aq.GIVE_BACK_PARENTS_HOW)
     assert snapshot(orphans) == before and snapshot(tmp_path / "Outside") == outside
     assert sb.list_backups(orphans) == [], "refused before the backup"
+
+
+# ---------------------------------------------------------------------------
+# Codex on #307 (vf1_reconcile.py:591): the save's older copies show successive names (Ann, then Beth, then Clara);
+# each change's "give the name back" renames the family member as they are in the save now, never the name an older
+# copy gave them, and two give-backs for that one member are refused as two names
+# ---------------------------------------------------------------------------
+
+ANN_BETH = "rename|Ann|43|3|Beth"
+BETH_CLARA = "rename|Beth|43|3|Clara"
+
+
+@pytest.fixture
+def successive(tmp_path):
+    """Ann (female, head 43, body 3) is Ann in Virtual Families21.ldw, Beth in Virtual Families41.ldw and Clara in the
+    save now; Bob is Bob in all three. No record says she was renamed."""
+    import test_retro_renames as copies
+    folder = copies.make_folder(tmp_path, copies.save({0: "Clara", 1: "Bob"}))
+    (folder / "Virtual Families21.ldw").write_bytes(copies.save({0: "Ann", 1: "Bob"}, earlier=2 * copies.DAY))
+    (folder / "Virtual Families41.ldw").write_bytes(copies.save({0: "Beth", 1: "Bob"}, earlier=copies.DAY))
+    copies.write_log(folder)
+    return folder
+
+
+def test_a_give_back_across_successive_names_renames_the_member_in_the_save_now(successive):
+    rec, asked = asked_of(successive)
+    questions = {q.qid: q for q in asked}
+    assert {ANN_BETH, BETH_CLARA} <= set(questions)
+    # both changes rename the family member the save holds now: Clara
+    assert questions[ANN_BETH].rename == ("Clara", 43, 3, 1, "Ann")
+    assert questions[BETH_CLARA].rename == ("Clara", 43, 3, 1, "Beth")
+    aq.answer(successive, 1, rec.family, asked, {ANN_BETH: "Ann is right (give the name back)"},
+              processes=Processes(), now=NOW)
+    save = names_in_save(successive)
+    assert "Ann" in save and "Clara" not in save
+
+
+def test_two_give_backs_across_successive_names_are_refused_as_two_names(successive, monkeypatch):
+    rec, asked = asked_of(successive)
+    before = names_in_save(successive)
+    monkeypatch.setattr(sb, "copy_save_folder", lambda *_a, **_k: pytest.fail("nothing is backed up or changed"))
+    with pytest.raises(aq.GiveBackError, match="two names"):
+        aq.answer(successive, 1, rec.family, asked, {ANN_BETH: "Ann is right (give the name back)",
+                                                     BETH_CLARA: "Beth is right (give the name back)"},
+                  processes=Processes(), now=NOW)
+    assert names_in_save(successive) == before
+    assert not aq.path(successive, 1).exists()

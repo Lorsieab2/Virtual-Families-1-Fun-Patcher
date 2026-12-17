@@ -81,9 +81,11 @@ class Seen:
 @dataclass
 class Change:
     """One change of name the copies prove: `before` in the newest copy that has the old name, `after` in the oldest
-    copy that has the new one."""
+    copy that has the new one; `now`: who they are in the save now (`after` itself for the latest change; for an
+    earlier one of successive names, Ann then Beth then Clara, Clara: whom a give-back renames, Codex on #307)."""
     before: Seen
     after: Seen
+    now: Seen | None = None
 
 
 def identity(v) -> tuple:
@@ -292,7 +294,7 @@ def find(folder: Path, slot: int, entries: list,
             if is_written(a.name, b.name) or named_after(a.name, all_copies[b.copy].when):
                 continue
             done.add((a.name, b.name))
-            out.append(Change(a, b))
+            out.append(Change(a, b, current[i]))
     out.sort(key=lambda c: (all_copies[c.after.copy].when, all_copies[c.after.copy].order, c.after.name))
     return out, all_copies
 

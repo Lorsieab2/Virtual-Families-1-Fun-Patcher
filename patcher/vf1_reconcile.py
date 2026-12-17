@@ -583,12 +583,15 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
         changes, copies = [], []
     for ch in changes:
         s, n = ch.before, ch.after
+        # A give-back renames the family member as the save holds them now: for Ann then Beth then Clara, "Ann is
+        # right" renames Clara, never the Beth of an older copy (Codex on #307); two give-backs for her are two names.
+        m = ch.now or n
         b.ask("rename", f"rename|{s.name}|{n.head}|{n.body}|{n.name}", lambda tr, ch=ch: tr(
             "reconcile.rename_copies", "{change}. No record says they were renamed. Which is right?",
             change=retro.describe(ch, copies, tr)),
             [lambda tr, n=n: tr("reconcile.keep_renamed", "Keep as is: {new} is right (I renamed them)", new=n.name),
              lambda tr, s=s: tr("reconcile.give_back", "{old} is right (give the name back)", old=s.name)],
-            rename=(n.name, n.head, n.body, n.sex, s.name))
+            rename=(m.name, m.head, m.body, m.sex, s.name))
 
     followed = {(s.name, s.head, s.body) for r in rosters for s, _v in r}
     followed |= {(s.name, s.head, s.body) for s in tree_now}
