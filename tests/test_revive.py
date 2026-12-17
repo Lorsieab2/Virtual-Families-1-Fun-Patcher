@@ -311,6 +311,52 @@ def test_a_link_at_the_saves_own_data_folder_keeps_the_older_place(built):
     assert seams.note_logs and seams.note_logs[0].endswith(".log")
 
 
+def test_a_backup_routed_to_the_older_place_gets_its_folder(built):
+    """The older copy's file in the save's own Revive folder is a link, so that copy is routed to the older layout,
+    whose Revive folder is not there yet: the game's rotation still takes the sidecar to it (the folder is made), and
+    the save's own sidecar is never replaced before it has gone with its save."""
+    w = family(built)
+    folder = w.own_folder("Revive", w.slot)
+    w.die(2)
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    own, own_copy = (f"{folder}\\Virtual Families{n}.ldw.dat" for n in (w.slot, w.slot + 20))
+    first = w.fs.read(own)
+    assert first is not None and w.fs.read(own_copy) is not None
+    w.route_seams().link(own_copy)
+    older = f"{rb_save_dir()}\\Virtual Families 1 Patcher Data\\Revive"
+    assert w.fs.key(older) not in w.fs.dirs
+    from route_seams import watch_moves
+    moves = watch_moves(w.e, w.fs)
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    # the game's rotation: the save's own sidecar went with its save to the older copy's place (Save(slot + 20)
+    # writes that copy's own sidecar again afterwards)
+    assert (w.fs.key(own), w.fs.key(f"{older}\\Virtual Families{w.slot + 20}.ldw.dat"), 1) in moves
+    copy = rb.read_sidecar(w.sidecar(w.slot + 20))                               # the older place
+    assert copy is not None and copy.save_hash == gen.fnv1a64(w.save_bytes(w.slot + 20))
+    side = rb.read_sidecar(w.fs.read(own))
+    assert side is not None and side.save_hash == gen.fnv1a64(w.save_bytes())
+
+
+def test_a_new_family_sets_aside_the_sidecar_in_both_layouts(built):
+    """Codex (PR #319): both layouts hold a Revive sidecar (save_route.h rule 5) when a new family is saved. The
+    rotation takes the one routed to with its save; the other layout's copy is set aside too (never deleted), so the
+    next load never routes to it and takes the earlier family's dead as the new family's."""
+    w = family(built)
+    w.die(2)
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    first = w.sidecar()                                                         # the older layout
+    folder = w.own_folder("Revive", w.slot)
+    own = f"{folder}\\Virtual Families{w.slot}.ldw.dat"
+    w.fs.write(own, first)                                                      # the save's own place, written last
+    w.e.w32(L.FAMILY_TREE, 0)                                                   # a new family: the tree began again
+    assert w.save_game() == 1 and w.status()["lastSave"] == 2
+    assert w.sidecar() is None and w.fs.read(own) is None
+    assert w.fs.read(f"{rb_save_dir()}\\Virtual Families 1 Patcher Data\\Revive\\"
+                     f"Virtual Families{w.slot}.ldw.unreadable-1.dat") == first, "moved aside, never deleted"
+    w.e.w32(L.FAMILY_TREE, 1)                                # its first generation (the record an earlier file matches)
+    assert w.forget() == 1 and w.count() == 0
+
+
 def test_a_helper_file_that_is_a_link_is_never_written_through(built):
     """The sidecar's ".tmp" in the save's own Revive folder is a junction (vf1_route_helper): the sidecar is still
     written in the save's own place, its temporary file in the older place, never opened through the link, and logged

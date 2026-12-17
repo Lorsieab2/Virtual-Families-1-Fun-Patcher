@@ -2,6 +2,38 @@
  "comment": "Written by tools/vf1_window_strings.py from the patcher's window modules and manifest; do not edit.",
  "strings": [
   {
+   "name": "answers.game_running",
+   "english": "{exe} is running. Close the game first (quit it normally from its menu): your answers are written in its Family History log. No answer was kept.",
+   "room": 432,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.give_back_failed",
+   "english": "The name(s) could not be given back ({error}).",
+   "room": 138,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.give_back_not_living",
+   "english": "The name(s) could not be given back ({name}, head {head}, body {body}, is not one living member of the family in Save {slot}). Nothing was changed.",
+   "room": 441,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.give_back_two_names",
+   "english": "The name(s) could not be given back: your answers give {name} (head {head}, body {body}) two names, {first} and {second}. Choose one of them and answer the other \"Don't know (leave it)\". Nothing was changed.",
+   "room": 621,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
    "name": "answers.link_in_the_way",
    "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link, so no answer was kept.",
    "room": 399,
@@ -29,6 +61,14 @@
    "name": "answers.log_cleared",
    "english": "Answer cleared (asked again): {question} -- was: {answer}",
    "room": 171,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
+   "name": "answers.not_checked",
+   "english": "Could not check whether {exe} is running, so no answer was kept ({error}).",
+   "room": 222,
    "where": [
     "patcher/vf1_answered_questions.py"
    ]
@@ -1090,6 +1130,14 @@
    ]
   },
   {
+   "name": "custom_event_library.chances.when_not",
+   "english": ", {chance} when {condition}",
+   "room": 81,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.changes.add",
    "english": "Add a change",
    "room": 80,
@@ -1362,6 +1410,22 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.presentation_other",
+   "english": "The event's family member dresses in the other style",
+   "room": 156,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.presentation_own",
+   "english": "The event's family member is back to their own style",
+   "room": 156,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.promote",
    "english": "Promote {who} (only someone with a career)",
    "room": 126,
@@ -1477,6 +1541,14 @@
    "name": "custom_event_library.effect_name.money",
    "english": "Add or take money",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.presentation",
+   "english": "Change the gender presentation",
+   "room": 90,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1778,6 +1850,14 @@
    ]
   },
   {
+   "name": "custom_event_library.form.presentation",
+   "english": "Needs Change Sex and Gender Presentation; the recorded sex stays. Without it the change is not made, and the outcome says so. Content filter F27.",
+   "room": 435,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.form.range",
    "english": "From {low} to {high}.",
    "room": 80,
@@ -1797,6 +1877,14 @@
    "name": "custom_event_library.form.stat_range",
    "english": "From -100 to +100, not 0; kept within 0 to 100.",
    "room": 141,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.style",
+   "english": "Style:",
+   "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -2210,6 +2298,22 @@
    ]
   },
   {
+   "name": "custom_event_library.presentation.other",
+   "english": "The other style (the other sex's look)",
+   "room": 114,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.presentation.own",
+   "english": "Their own style again",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.problem.in_its_file",
    "english": "in its file, {why}. The editor cannot show that line, so Save will not write the event over it: fix it in the file with a text editor, or use Save As... to keep your changes as a new event",
    "room": 564,
@@ -2394,9 +2498,41 @@
    ]
   },
   {
+   "name": "custom_event_library.summary.not_condition",
+   "english": "not {condition}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.summary.nothing",
    "english": "nothing happens",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.only_when",
+   "english": ", only when {condition}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.presentation_available",
+   "english": "the gender presentation can be made",
+   "room": 105,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.presentation_unavailable",
+   "english": "the gender presentation cannot be made",
+   "room": 114,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -6726,7 +6862,7 @@
   },
   {
    "name": "gui.answered_intro",
-   "english": "{who} (Save {slot}): every question you answered, with your answer. An answer is never asked again; only \"Don't know\" is. Change an answer, or tick Clear to be asked again. Nothing changes until you press Repair: a question still found is asked again with your new answer chosen, and the Run Log lists every change. Your answers change nothing in the save or the logs.",
+   "english": "{who} (Save {slot}): every question you answered, with your answer. An answer is never asked again; only \"Don't know\" is. Change an answer, or tick Clear to be asked again. Nothing changes until you press Repair: a question still found is asked again with your new answer chosen, and the Run Log and the Family History log's Repaired record list every change. Only \"give the name back\" renames anyone, after a backup.",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -6797,25 +6933,49 @@
    ]
   },
   {
-   "name": "gui.answers_kept",
-   "english": "The reconciliation's questions you answered: {count} (kept, and not asked again; see Answered questions; listed in the Run Log). Your answers changed nothing in the save or the logs.",
-   "room": 546,
+   "name": "gui.answers_kept_given_record",
+   "english": "The reconciliation's questions you answered: {count} (kept, and not asked again; see Answered questions; listed in the Run Log and the Family History log's Repaired record). Only the names given back changed anything else.",
+   "room": 666,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
   },
   {
-   "name": "gui.answers_kept_log",
-   "english": "Repair Saves & Logs: {who}: the reconciliation's answers, kept in {file} (nothing in the save or the logs was changed):",
-   "room": 357,
+   "name": "gui.answers_kept_given_record_log",
+   "english": "Repair Saves & Logs: {who}: the reconciliation's answers, kept in {file} (the names given back are listed above; nothing else in the save was changed):",
+   "room": 453,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
   },
   {
-   "name": "gui.answers_kept_status",
-   "english": "Repair Saves & Logs: {who}: {count} answer(s) kept, changed or cleared; nothing else was changed.",
+   "name": "gui.answers_kept_record",
+   "english": "The reconciliation's questions you answered: {count} (kept, and not asked again; see Answered questions; listed in the Run Log and the Family History log's Repaired record). Your answers changed nothing in the save.",
+   "room": 645,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_kept_record_log",
+   "english": "Repair Saves & Logs: {who}: the reconciliation's answers, kept in {file} (nothing in the save was changed):",
+   "room": 321,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_kept_record_status",
+   "english": "Repair Saves & Logs: {who}: {count} answer(s) kept, changed or cleared; the save was not changed.",
    "room": 291,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_no_record_log",
+   "english": "Repair Saves & Logs: {who}: the slot has no Family History log, so no Repaired record of the answers was written (a log is never started).",
+   "room": 414,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -6832,6 +6992,22 @@
    "name": "gui.answers_not_kept_log",
    "english": "Repair Saves & Logs: {who}: your answers were not kept ({error}).",
    "room": 195,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_record_failed_log",
+   "english": "Repair Saves & Logs: {who}: the Family History log's Repaired record of the answers could not be written ({error}); the answers are kept.",
+   "room": 411,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.answers_record_log",
+   "english": "Repair Saves & Logs: {who}: the answers are written in the Family History log's Repaired record ({file}).",
+   "room": 315,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -7167,6 +7343,14 @@
   {
    "name": "gui.category_sliders",
    "english": "Difficulty Sliders",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.changed_file_log",
+   "english": "  Changed: {file}",
    "room": 80,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -8213,6 +8397,14 @@
    ]
   },
   {
+   "name": "gui.giving_names_back_wait",
+   "english": "Giving the names back…\n\nThe save folder is backed up first.",
+   "room": 183,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.how_to_use.guide_title",
    "english": "How to Use",
    "room": 80,
@@ -8757,6 +8949,22 @@
    ]
   },
   {
+   "name": "gui.logs_and_parents_mark",
+   "english": " (not a living family member: the logs, and in the save {fields})",
+   "room": 195,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.logs_only_mark",
+   "english": " (the logs only: not a living family member; the save was not changed)",
+   "room": 210,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.lost_answers_kept",
    "english": "Your answers about babies lost with their mother: {count} (kept, and not asked again; see Answered questions; listed in the Run Log).",
    "room": 399,
@@ -9037,6 +9245,46 @@
    ]
   },
   {
+   "name": "gui.names_given_back",
+   "english": "Names given back, as you answered: {names}. The save and the logs were changed; the save folder was backed up first, into {backup}.",
+   "room": 393,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_given_back_log",
+   "english": "Repair Saves & Logs: {who}: names given back, as you answered, in the save and the logs ({count} file(s) changed and read back; the save folder was backed up first, into {backup}):",
+   "room": 540,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_given_back_status",
+   "english": "Repair Saves & Logs: {who}: {names} name(s) given back; {count} answer(s) kept, changed or cleared.",
+   "room": 297,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_not_given_back",
+   "english": "{error} Your answers changed nothing and none was kept; every question will be asked again.",
+   "room": 273,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.names_not_given_back_log",
+   "english": "Repair Saves & Logs: {who}: the names were not given back ({error}); your answers changed nothing and none was kept.",
+   "room": 348,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.new_name_label",
    "english": "New name:",
    "room": 80,
@@ -9240,6 +9488,38 @@
    "name": "gui.nothing_to_delete",
    "english": "No slot of this save folder has any file to delete.",
    "room": 153,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto",
+   "english": "Number family members who share a name automatically (Soda I, Soda II...), in the game and the logs",
+   "room": 297,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_not_kept",
+   "english": "The numbering setting was not kept. {error}",
+   "room": 129,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_off",
+   "english": "Number family members who share a name automatically: off.",
+   "room": 174,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.number_auto_on",
+   "english": "Number family members who share a name automatically: on.",
+   "room": 171,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -9773,9 +10053,17 @@
    ]
   },
   {
-   "name": "gui.repair_answers_intro",
-   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. Your answers change nothing in the save or the logs (an answer such as \"give the name back\" is kept, not carried out).",
-   "room": 864,
+   "name": "gui.repair_answers_intro.1",
+   "english": "Choose an answer to each question. \"Don't know (leave it)\" changes nothing and asks again next time; any other answer is kept when you press Repair, and not asked again. \"Give the name back\" is carried out: the save folder is backed up first, then that family member gets the name back in the save and the logs (someone who is not a living family member: in the logs, and as the parent's name in each living child's record at home, or the father a mother at home is expecting by). Every other answer changes nothing in the save.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.repair_answers_intro.2",
+   "english": "Every answer kept is written in the Family History log's Repaired record, with the game closed.",
+   "room": 285,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -9909,9 +10197,9 @@
    ]
   },
   {
-   "name": "gui.repair_questions_heading",
-   "english": "Contradictions the read-only reconciliation found (asked; your answers are kept, and nothing in the save or the logs changes)",
-   "room": 375,
+   "name": "gui.repair_questions_heading_record",
+   "english": "Contradictions the read-only reconciliation found (asked; your answers are kept and written in the Family History log; only \"give the name back\" renames anyone, after a backup)",
+   "room": 528,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -11029,14 +11317,6 @@
    ]
   },
   {
-   "name": "gui.tick_one_repair_or_answer",
-   "english": "Tick at least one thing to repair, or answer a question.",
-   "room": 168,
-   "where": [
-    "patcher/vf1_patcher_gui.py"
-   ]
-  },
-  {
    "name": "gui.tick_these",
    "english": "Tick These",
    "room": 80,
@@ -11777,7 +12057,8 @@
    "english": "Backup: {folder}",
    "room": 80,
    "where": [
-    "patcher/vf1_log_tools.py"
+    "patcher/vf1_log_tools.py",
+    "patcher/vf1_patcher_gui.py"
    ]
   },
   {
@@ -12661,6 +12942,22 @@
    ]
   },
   {
+   "name": "log_tools.number_auto_link",
+   "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link, so the setting was not kept.",
+   "room": 417,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.number_auto_not_ours",
+   "english": "{file} is not this patcher's file, so it was not changed.",
+   "room": 171,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.number_names_found",
    "english": "{count} family {count: one=member shares | other=members share} a name with another; Repair Saves & Logs can number them in the save and the logs: {names}.",
    "room": 465,
@@ -12688,6 +12985,14 @@
    "name": "log_tools.number_names_ok",
    "english": "no two family members share a name (or every namesake is numbered).",
    "room": 201,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.numbers_not_kept",
+   "english": "The numbers in use could not be kept ({error}). The backup is kept: {backup}",
+   "room": 228,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -28627,15 +28932,47 @@
   },
   {
    "name": "setting.FamilyEventPacks.description.1",
-   "english": "The Virtual Villagers Fun Patcher's Isola Grand Event Collection, for Virtual Families 1's More Events: 6 family-friendly Random Events (1 Email Event and 5 Popup Events) adapted from the owner's anthology in the Virtual Villagers patcher, in two packs. Families of Every Kind: a child asks why people fall in love, and the neighbors throw one big wedding party for several couples, same-sex couples among them. Names, Coming Out and Presentation: a new name that fits, a private truth told to one trusted person, a friend who needed time, and a parent who wants to understand.",
-   "room": 1000,
+   "english": "The Virtual Villagers Fun Patcher's Isola Grand Event Collection, for Virtual Families 1's More Events: 28 family-friendly Random Events (2 Email Events and 26 Popup Events) adapted from the owner's anthology in the Virtual Villagers patcher, in two packs.",
+   "room": 768,
    "where": [
     "patcher/manifest.json"
    ]
   },
   {
    "name": "setting.FamilyEventPacks.description.2",
-   "english": "Nobody is ever renamed by them: a new name stays in the story, and no look changes. They come as More Events' own do: as natural Random Events (the replacement chance) and from Pick an Event, after the game's 71; the Content Filters apply, and Every Random Event Can Happen covers them. With this row off, none of them can come, and Pick an Event does not list them. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
+   "english": "Families of Every Kind: a child asks why people fall in love, the neighbors throw one big wedding party for several couples (same-sex couples among them), the library celebrates families of every kind, a chalk day, a party without labels, a single adult happy without romance, a single adult's feelings for a close friend, an old friend who becomes family by choice, and three for a same-sex couple at home: still sweethearts after many years, renewing their vows, and Family Day at their child's school.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.description.3",
+   "english": "Names, Coming Out and Presentation: a new name that fits, one from the family tree, one at work, a private truth told to one trusted person, coming out after many years, a friend who needed time, a parent who wants to understand, clothes that feel right, a new beginning at seventeen, a different look after many years, telling the family who they have always been, a couple trying new looks together, a new name for someone who married into the family, and a bold new hair color.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.description.4",
+   "english": "Nobody is ever renamed by them: eight show a new name drawn from the game's own first names, one no family member has (a sex the DLL cannot know counts as male, as in Virtual Villagers), the same on every line; with Family Members Have Last Names on, a last name after it: the person's own, the spouse's for the spouse's new name, one of Last Names' list for someone the family does not know.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.description.5",
+   "english": "Five can dress their family member in the other sex's style (the gender presentation; the sex the game records never changes), only while Change Sex and Gender Presentation is installed and started; otherwise another outcome of that choice comes, and Content Filter F27 drops those outcomes. One gives their family member a new hairstyle, any other one of the game's own (as Change Appearance gives it; the game has no separate hair color), and Content Filter F27 drops that outcome too.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FamilyEventPacks.description.6",
+   "english": "They come as More Events' own do: as natural Random Events (the replacement chance) and from Pick an Event, after the game's 71; the Content Filters apply, and Every Random Event Can Happen covers them, but never brings a couple's or a single adult's event to someone it is not true of. With this row off, none of them can come, and Pick an Event does not list them. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29030,6 +29367,46 @@
    "name": "setting.MoreEvents.label",
    "english": "More Events",
    "room": 80,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.1",
+   "english": "A baby named like a living family member is numbered as it is named, as the Virtual Villagers Fun Patcher's villagers are: when someone at home already has the baby's whole name (\"Chip Kenobi\", or a numbered \"Chip Kenobi II\"), the baby takes the next number after the highest one of them holds, an unnumbered one counting as I (\"Chip Kenobi\" is born \"Chip Kenobi II\"; with a Chip Kenobi I and a Chip Kenobi III at home, \"Chip Kenobi IV\").",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.2",
+   "english": "A number is never given twice: every number given, and every number Repair Saves & Logs' Number duplicate names gives, is kept in a small file beside each save (Virtual Families 1 Patcher\\Save N\\Data\\Number Names), so a baby named like a namesake who died or left takes the number after theirs too. The number is given the moment the baby is named, right after its last name, so the Family Tree, the Family History log and Skin Tones see the numbered name, and it is part of the name the game saves.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.3",
+   "english": "The family member who already had the name keeps it until Repair Saves & Logs' Number duplicate names makes them \"I\" (in the save and every log, with a backup first). A baby whose name already ends in a numeral is left as it is, and so is a numbered name too long for the game: the 18 letters it keeps of a name, or up to 1,200 bytes with Render Unicode with In-Game Fonts or Use Unicode Font on. A 7th to 28th child (Up to 28 Children) is numbered too. Each save can turn it off: Repair Saves & Logs' Number family members who share a name automatically.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.description.4",
+   "english": "On by default, as in the Virtual Villagers Fun Patcher. Not yet tested in a running game. Installs its own small DLL, vf1numbers.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Needs Family Members Have Last Names: its DLL names each baby and asks this one for the number.**",
+   "room": 945,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.NumberNamesAutomatically.label",
+   "english": "Number Duplicate Names Automatically",
+   "room": 108,
    "where": [
     "patcher/manifest.json"
    ]

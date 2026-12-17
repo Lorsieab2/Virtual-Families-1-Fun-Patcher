@@ -29,6 +29,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "patcher"))
 import translation_format as tfmt  # noqa: E402
+import vf1_more_events  # noqa: E402
 
 NATIVE = ROOT / "native"
 OUTPUT = ROOT / "data" / "vf1_patch_strings.json"
@@ -56,6 +57,7 @@ DLLS = {
     "vf1slots": False,   # Scrollable Item Slots: moves the game's own tray items, a sidecar file only
     "vf1pets": False,    # All Three Pets at Once: moves the game's own pets, no text (vf1fun shows the pet cheats)
     "vf1last": False,    # Family Members Have Last Names: names people as the game makes them, a sidecar file only
+    "vf1numbers": False, # Number Duplicate Names Automatically: a baby's number and a small file only (no text shown)
     "vf1skin": False,    # Skin Tones: draws the game's own people, a sidecar file and its own log only (vf1fun shows
                          # Change Appearance's row; the log record's words are vf1logs.dll's)
     "vf1text": False,    # the in-game Unicode fonts: draws the game's text, adds none
@@ -101,7 +103,9 @@ UNSEEN_CALLS = (
     "CreateWindowExW",      # a window class name
     "SliderTenths",         # a Difficulty Slider's settings.ini keys (sliders.inc)
     "LooksProc", "LoadLooksCompanion",   # looks_page.inc: a companion DLL's exports and its startup export
+    "CeGenderProc",         # custom_events.inc: vf1gender.dll's exports (the gender presentation effect)
     "LOG_EN",               # the Family History log's own words (vf1logs.dll writes the log in English)
+    "vf1_route_sidecar", "vf1_route_temp",   # a sidecar's folder name and file endings (native/common/save_route.h)
 )
 
 # Exact texts that are not shown although they are not in a call above; the reason is in the comment.
@@ -125,7 +129,7 @@ NOT_SHOWN_IN = {
     "custom_events.inc": {"VF1CE", "{name}", "%ls\\Written Custom Events.dat", "%ls.before delete %d.bak"},
     # More Events' placeholders (the words that replace them are marked) and its companions' exports
     # and the mixers' slots, filled with marked lines ({name}: the person's name, put in by CeWithName)
-    "more_events.inc": {"{family}", "{spouse}", "VF1Logs_RandomEvent", "VF1Logs_RandomEventEx",
+    "more_events.inc": {"{family}", "{spouse}", "{chosen}", "VF1Logs_RandomEvent", "VF1Logs_RandomEventEx",
                         "VF1Logs_IsParentOf", "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}", " {name}"},
     # the picked e-mails' file: its folder and its first word (event_mail.inc)
     "event_mail.inc": {"Virtual Families 1 Patcher Data\\Event Mail", "VF1EMAIL"},
@@ -133,7 +137,9 @@ NOT_SHOWN_IN = {
     "resizable.inc": {"VF1FunResize"},
     # the time skip's file: its folder and its first word (time_skip.inc)
     "time_skip.inc": {"Virtual Families 1 Patcher Data\\Time Skip", "VF1TSKIP"},
-    "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},
+    # More Events' pronouns, and the game's own first names {chosen} is drawn from (names: never translated)
+    "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}",
+                             *(",".join(names) + "," for names in vf1_more_events.FIRST_NAMES)},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",
                      "PatcherAchievements", "BankInterestPercent", "MaidNextVisit", "GardenerNextVisit"},

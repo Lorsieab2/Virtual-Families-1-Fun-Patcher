@@ -18,21 +18,22 @@ import vf1_more_events as me  # noqa: E402
 NATIVE = ROOT / "native" / "vf1fun"
 
 
-def test_every_event_parses_and_vf1_builds_71():
+def test_every_event_parses_and_vf1_builds_93():
     events = me.all_events()
-    assert len(events) == 73              # the approved 40, More Events 2's 27 (Part A) and the packs' 6 (so far)
+    assert len(events) == 95              # the approved 40, More Events 2's 27 (Part A) and the packs' 28
     assert [ev.problems for ev in events if ev.problems] == []
     vf1 = me.events_for("VF1")
-    assert len(vf1) == 71
-    assert sum(ev.more.kind == "email" for ev in vf1) == 29
+    assert len(vf1) == 93
+    assert sum(ev.more.kind == "email" for ev in vf1) == 30
     assert {ev.more.id for ev in events} - {ev.more.id for ev in vf1} == {"P16", "P17"}   # Virtual Families 2 only
-    assert len({ev.title for ev in events}) == 73
-    assert len({ev.more.id for ev in events}) == 73
+    assert len({ev.title for ev in events}) == 95
+    assert len({ev.more.id for ev in events}) == 95
 
 
 PACK_EVENTS = {   # the owner's items #10 and #27 (2026-12-14): the family-friendly packs, in the list's order
-    "families": ["P40", "E29"],
-    "names": ["P41", "P42", "P43", "P44"],
+    "families": ["P40", "E29", "P51", "P52", "P53", "E30", "P54", "P55", "P56", "P57", "P58"],
+    "names": ["P41", "P42", "P43", "P44", "P45", "P46", "P47", "P48", "P49", "P50", "P59", "P60", "P61", "P62",
+              "P63", "P64", "P65"],
 }
 
 
@@ -48,11 +49,155 @@ def test_the_packs_are_named_in_one_place_and_count_as_one_slot_each():
     assert sorted(packed) == sorted(sum(PACK_EVENTS.values(), []))
     # the natural draw's slots: a pack's events of one kind are one slot, everything else one each
     slots = {kind: me.draw_slots(kind, "VF1") for kind in ("email", "popup")}
-    assert ("P41", "P42", "P43", "P44") in slots["popup"] and ("P40",) in slots["popup"]
-    assert ("E29",) in slots["email"] and ("M03",) in slots["email"] and ("M01",) in slots["popup"]
+    assert ("P40", "P51", "P52", "P53", "P54", "P55", "P56", "P57", "P58") in slots["popup"]
+    assert ("E29", "E30") in slots["email"]
+    assert tuple(f"P{i}" for i in [*range(41, 51), *range(59, 66)]) in slots["popup"]
+    assert ("M03",) in slots["email"] and ("M01",) in slots["popup"]
     every = [i for kind in slots for slot in slots[kind] for i in slot]
     assert sorted(every) == sorted([ev.more.id for ev in me.events_for("VF1")] + ["M01", "M02", "M03"])
-    assert sum(len(s) for s in slots.values()) == len(me.events_for("VF1")) + 3 - 3   # the 4 names events: 1 slot
+    assert sum(len(s) for s in slots.values()) == len(me.events_for("VF1")) + 3 - 25   # each pack: 1 slot a kind
+
+
+COUPLE_EVENTS = {   # plan step 5 (the owner's items #10 and #27): who each couple event is about (title, Who, Needs)
+    "P55": ("A Close Friend", "adult", ("single",)),                                   # VV anrel04_same_sex_crush
+    "P56": ("Still Sweethearts", "elder", ("a same-sex spouse at home",)),             # VV anrel26_two_elders
+    "P57": ("Renewing Their Vows", "adult", ("a same-sex spouse at home",)),           # VV blf36_blessing_two
+    "P58": ("Family Day at School", "adult", ("their child 5+", "a same-sex spouse at home")),   # VF only (Q7)
+}
+
+
+def _effects(ev) -> list[list[tuple[str, int, int]]]:
+    return [[(f.kind, f.a, f.target) for f in o.effects] for c in ev.pages[0].choices for o in c.outcomes]
+
+
+def test_the_couple_events_need_who_they_are_about_and_name_the_spouse():
+    by_id = {ev.more.id: ev for ev in me.all_events()}
+    assert {eid: (by_id[eid].title, by_id[eid].more.who, by_id[eid].more.needs) for eid in COUPLE_EVENTS} == \
+        COUPLE_EVENTS
+    assert {by_id[eid].more.pack for eid in COUPLE_EVENTS} == {"families"}
+    assert {by_id[eid].more.games for eid in COUPLE_EVENTS} == {("VF1", "VF2")}
+    # Happy Without Romance is any single adult's: a relative asks when they will settle down
+    assert (by_id["P51"].more.who, by_id["P51"].more.needs) == ("adult", ("single",))
+    # the spouse is named ({spouse}), never "(Name)'s spouse"; only an event whose person has one at home names them
+    spouse_named = ["P50", "P56", "P57", "P58", "P63", "P64"]
+    assert sorted(eid for eid, ev in by_id.items() if me.uses_spouse(ev)) == spouse_named
+    for eid in spouse_named:
+        assert not any(re.search(r"(?i)(?<![({])\bspouse\b", w) for w in me._event_words(by_id[eid])), eid
+    # a crush is never on someone at home (the friend lives elsewhere), and never someone married's (single)
+    crush = by_id["P55"]
+    assert "a close friend" in crush.pages[0].text and "at home" not in " ".join(me._event_words(crush))
+    assert [c.label for c in crush.pages[0].choices] == [
+        "Tell the Friend", "Spend More Time Together", "Speak with a Trusted Relative", "Reflect Before Acting"]
+    assert len([o for c in crush.pages[0].choices for o in c.outcomes]) == 8          # VV's 4 x 2, VF1's limit
+    assert _effects(crush) == [[], [], [], [("happiness", 10, ce.TARGET_PERSON)], [], [], [], []]   # VV's B2
+    # the two elders: VV's mood on both (A1, B1, C1) is the person's and everyone else's at home (the spouse's)
+    both = [("happiness", 10, ce.TARGET_PERSON), ("happiness", 10, me.TARGET_OTHERS)]
+    assert _effects(by_id["P56"]) == [both, [], both, [], both, [], [], []]
+    # VV's two choices for the vow renewal, its fish a cake: everyone celebrates, and everyone eats far too much
+    vows = by_id["P57"]
+    assert [c.label for c in vows.pages[0].choices] == ["The Friend Says Yes at Once", "The Friend Asks What They'd Like"]
+    party = [("happiness", 15, ce.TARGET_EVERYONE), ("food", -10, ce.TARGET_PERSON)]
+    assert _effects(vows) == [party, party]
+    assert "fish" not in " ".join(me._event_words(vows)) and "cake" in vows.pages[0].choices[1].outcomes[0].result
+    # Family Day: the whole family is happy, whichever way the poster is made
+    day = _effects(by_id["P58"])
+    assert len(day) == 3 and day == [[("happiness", 10, ce.TARGET_EVERYONE)]] * 3
+
+
+PRESENTATION_EVENTS = {   # plan step 7 (the owner's item #27; Q60, Q63): title, Who, Needs, and VV's event
+    "P59": ("The Clothes That Felt Right", "teen or adult", ()),                # VV anrel36 (anrel13 merged in, Q6)
+    "P60": ("A New Beginning at Seventeen", "teen 17+", ()),                    # VV anrel16
+    "P61": ("A Different Look After All These Years", "elder", ()),             # VV anrel18
+    "P62": ("The Person They Have Always Been", "adult", ("two people",)),      # VV anrel15
+    "P63": ("Changing Together", "adult", ("a spouse at home",)),               # VV anrel20
+    "P64": ("New to the Family, New Name", "adult", ("a spouse at home",)),     # VV anrel31 (no presentation)
+}
+# The outcomes that change the person's presentation: (choice, outcome), in the list's order
+PRESENTATION_OUTCOMES = {"P59": [(0, 0)], "P60": [(1, 0)], "P61": [(0, 0), (0, 1)], "P62": [(1, 0)], "P63": [(0, 0)]}
+PRONOUN = re.compile(r"(?i)\((?:he/she|his/her|him/her|himself/herself)\)")
+
+
+def _has_presentation(o) -> bool:
+    return any(x.kind == "presentation" for x in o.effects)
+
+
+def test_the_presentation_events_change_only_the_look_and_name_the_person():
+    by_id = {ev.more.id: ev for ev in me.all_events()}
+    assert {eid: (by_id[eid].title, by_id[eid].more.who, by_id[eid].more.needs) for eid in PRESENTATION_EVENTS} == \
+        PRESENTATION_EVENTS
+    assert {by_id[eid].more.pack for eid in PRESENTATION_EVENTS} == {"names"}
+    assert {by_id[eid].more.games for eid in PRESENTATION_EVENTS} == {("VF1", "VF2")}
+    assert {by_id[eid].more.kind for eid in PRESENTATION_EVENTS} == {"popup"}
+    found = {ev.more.id: [(ci, oi) for ci, c in enumerate(ev.pages[0].choices) for oi, o in enumerate(c.outcomes)
+                          if _has_presentation(o)] for ev in me.all_events()}
+    assert {eid: where for eid, where in found.items() if where} == PRESENTATION_OUTCOMES
+    # the other style only (the recorded sex never changes, Q60): Presentation: other, the event's person
+    other = ("presentation", 1, ce.TARGET_PERSON)
+    happy = ("happiness", 10, ce.TARGET_PERSON)
+    both = [happy, ("happiness", 10, me.TARGET_OTHERS)]
+    assert _effects(by_id["P59"]) == [[other, happy], [], [], [], [], [], [], []]
+    assert _effects(by_id["P60"]) == [[happy], [], [other], [], [], [], [], []]
+    assert _effects(by_id["P61"]) == [[other, happy], [other, happy], [], [], [], [], [], []]
+    assert _effects(by_id["P62"]) == [[], [], [other, happy], [], both, [], [], []]
+    assert _effects(by_id["P63"]) == [[other], [], [], [], both, [], [], []]
+    assert _effects(by_id["P64"]) == [[happy], [], [], [], [happy], [], [happy], []]
+    assert [c.label for c in by_id["P59"].pages[0].choices][0] == "Try the New Look"
+    assert [c.label for c in by_id["P60"].pages[0].choices][1] == "Try a Look That Can Be Changed Back"
+    # an event that can change (Name)'s look names (Name), never a pronoun: the game's pronouns follow the recorded
+    # sex, and the look may be the other one (plan rule 7)
+    for eid in PRESENTATION_OUTCOMES:
+        words = " ".join(me._event_words(by_id[eid]))
+        assert not PRONOUN.search(words), eid
+    # nobody is renamed, and no romance in the seventeen-year-old's event
+    assert not {x.kind for ev in me.all_events() for c in ev.pages[0].choices for o in c.outcomes
+                for x in o.effects} & {"name", "rename", "sex", "sex_change"}
+    assert not re.search(r"(?i)\b(date|dating|crush|romance|romantic|sweetheart|kiss)", " ".join(
+        me._event_words(by_id["P60"])))
+    # Changing Together is the couple's playful afternoon (VV's A1), with (Spouse) naming the other
+    assert "playful afternoon" in by_id["P63"].pages[0].choices[0].outcomes[0].result
+    assert me.uses_spouse(by_id["P63"]) and me.uses_spouse(by_id["P64"])
+
+
+def test_every_presentation_outcome_has_an_if_fallback_in_its_choice():
+    native = {eid: conds for conds, eid in re.findall(
+        r'^    \{ TR_N\(L"[^"]*"\), \d, -?\d+, -?\d+, 0x[0-9A-F]+u, 0x[0-9A-F]+u, \{ [^}]* \}, \{ ([^}]*) \}, '
+        r'.*// (\w\d\d)$', (NATIVE / "more_events_data.inc").read_text(encoding="utf-8"), re.M)}
+    vf1 = {ev.more.id for ev in me.events_for("VF1")}
+    seen = 0
+    for ev in me.all_events():
+        outcomes = [o for c in ev.pages[0].choices for o in c.outcomes]
+        assert len(outcomes) <= 8, ev.more.id              # VF1's MeInfo: 8 outcomes an event
+        for c in ev.pages[0].choices:
+            shown = [o for o in c.outcomes if _has_presentation(o)]
+            for o in shown:
+                seen += 1
+                # drawn only while Change Sex and Gender Presentation is installed and started (the If:), and
+                # Content Filter F27 drops it
+                assert o.conditions == ["presentation available"], (ev.more.id, c.label)
+                assert "F27" in ce.outcome_tags(o), (ev.more.id, c.label)
+            if shown:
+                # another outcome of the same choice comes without it: no If:, no presentation, no F27
+                fallback = [o for o in c.outcomes if not o.conditions and not _has_presentation(o)]
+                assert fallback and all("F27" not in ce.outcome_tags(o) for o in fallback), (ev.more.id, c.label)
+            assert all(_has_presentation(o) for o in c.outcomes if o.conditions == ["presentation available"]), \
+                (ev.more.id, c.label)
+        if ev.more.id in vf1:   # the table's If: codes, 5 (presentation available) on each presentation outcome
+            want = [str(me.CONDITIONS[o.conditions[0]]) if o.conditions else "0" for o in outcomes]
+            assert native[ev.more.id].split(", ") == want, ev.more.id
+            assert all(code == "5" for code, o in zip(want, outcomes) if _has_presentation(o)), ev.more.id
+    assert seen == 6
+
+
+def test_the_elder_is_45_the_age_of_the_old_head():
+    # the owner's elder (2026-12-14): 45 or more, where the game itself draws the old head (900 age units)
+    assert me.WHO["elder"] == (45, None) and me.age_bounds("elder") == (45, None)
+    head = (NATIVE.parent / "vf1headlook" / "vf1headlook.cpp").read_text(encoding="utf-8")
+    assert "the old head from 45 years, 900 age units" in head and 45 * 20 == 900
+    assert sorted(ev.more.id for ev in me.all_events() if ev.more.who == "elder") == ["P46", "P48", "P56", "P61"]
+    inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
+    rows = re.findall(r'^    \{ TR_N\(L"[^"]*"\), \d, (-?\d+), (-?\d+), .*// (\w\d\d)$', inc, re.M)
+    assert {eid: (int(lo), int(hi)) for lo, hi, eid in rows if eid in ("P46", "P48", "P56", "P61")} == {
+        "P46": (900, -1), "P48": (900, -1), "P56": (900, -1), "P61": (900, -1)}
     # a pack the list does not know is refused, and a player's own file never reads Pack:
     bad = ce.parse("Event: A\nId: P90\nGames: VF1\nKind: Popup\nWho: adult\nPack: robots\nText: x\n", "More",
                    more=me.MoreSyntax)
@@ -83,7 +228,7 @@ def test_the_generated_table_is_fresh():
 
 def test_the_table_holds_the_default_chance_and_count():
     inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
-    assert "ME_COUNT = 71, ME_REPLACE_DEFAULT = 30 }" in inc
+    assert "ME_COUNT = 93, ME_REPLACE_DEFAULT = 30 }" in inc
     assert "MX_COUNT = 3, MX_TRIP = 0, MX_MILESTONE = 1, MX_NEWS = 2, MX_TRIP_PLACES = 16" in inc
     assert "ME_REPLACE_LOW" not in inc and "ME_REPLACE_HIGH" not in inc      # no share drawn each time any more
     # the owner, 2026-12-05: "Slider, 50% in OD" -- 30 by default, 50 in Owner's Defaults, 0..100 in steps of 5
@@ -263,7 +408,7 @@ def test_the_mixers_on_the_game_mechanics_page():
     import vf1_game_mechanics as gm
     texts = [f.text for f in gm._more_events()]
     assert any("68 more Random Events (29 Email Events, 39 Popup Events; 3 of them" in t for t in texts)
-    assert any("(Family Event Packs, off by default): With More Events on too, 6 more Random Events" in t for t in texts)
+    assert any("(Family Event Packs, off by default): With More Events on too, 28 more Random Events" in t for t in texts)
     assert any(t.startswith("Popup Event: The Family Trip (") and "a tropical island $500" in t for t in texts)
     assert any(t.startswith("Email Event: Good News From School / Work (") and "1 time in 5" in t for t in texts)
 
@@ -380,7 +525,8 @@ def test_the_family_event_packs_row_is_off_by_default_and_owners_defaults_and_se
     guides = json.loads((ROOT / "patcher" / "how_to_use.json").read_text(encoding="utf-8"))
     guide = " ".join(next(g for g in guides["patches"] if "FamilyEventPacks" in g["ids"])["guide"])
     for words in ("Families of Every Kind", "Names, Coming Out and Presentation", "With it off, none of them comes",
-                  "Off by default; Owner's Defaults and Select All tick it."):
+                  "Off by default; Owner's Defaults and Select All tick it.", "Adds 28 family-friendly Random Events",
+                  "Five can dress", "Change Sex and Gender Presentation is installed and started"):
         assert words in guide, words
     assert "Family Event Packs" in (ROOT / "release" / "How to Use.txt").read_text(encoding="utf-8")
 
@@ -480,7 +626,7 @@ def test_an_age_limited_event_never_picks_a_baby():
     by_id = {ev.more.id: ev for ev in me.all_events()}
     assert {eid: by_id[eid].more.who for eid in AGE_FIXES} == AGE_FIXES
     native = _native_events()
-    assert len(native) == 71
+    assert len(native) == 93
     for eid in AGE_FIXES:
         if eid in native:   # P16 is Virtual Families 2 only
             assert not any(_native_person_fits(native[eid], age) for age in BABY_AGES), eid
@@ -598,11 +744,21 @@ PERSON_NEEDS = {
     "P38": ("a job", "their child 5+"),          # The Big Presentation: "at work tomorrow ... The kids can now give it too"
     "P33": ("two people", "a spouse at home"),   # Anniversary Dinner: "It's an anniversary!"
     "P44": ("their child 5+",),                  # The Parent Who Wanted to Understand: "Hug Your Child First"
+    "P47": ("a job",),                           # A New Name at Work: "at work"
+    "P50": ("a spouse at home",),                # The Couple and the New Name: "(Spouse) has been thinking"
+    "P51": ("single",),                          # Happy Without Romance: "when (Name) will settle down"
+    "P55": ("single",),                          # A Close Friend: feelings for a friend, never someone married
+    "P56": ("a same-sex spouse at home",),       # Still Sweethearts: "(Name) and (Spouse)", two elders
+    "P57": ("a same-sex spouse at home",),       # Renewing Their Vows: "vows"
+    "P58": ("their child 5+", "a same-sex spouse at home"),   # Family Day at School: "their child", "(Spouse)"
+    "P63": ("a spouse at home",),                # Changing Together: "(Name) and (Spouse)"
+    "P64": ("a spouse at home",),                # New to the Family, New Name: "Since marrying (Spouse)"
 }
 TAKEN_FOR_GRANTED = {
     "their child 5+": re.compile(r"(?i)\byour child\b|\bthe kids\b"),
     "a job": re.compile(r"(?i)\bat work\b|\byour manager\b|\bthe office\b|\bbreak room\b"),
-    "a spouse at home": re.compile(r"(?i)\banniversary\b"),
+    # (Spouse) too: the spouse's name needs a spouse at home, or a same-sex one (vf1_more_events.SPOUSE_NEEDS)
+    "a spouse at home": re.compile(r"(?i)\banniversary\b|\bspouse\b"),
     # a same-sex couple at home (plan step 5): never a guess from "two moms" in a story about someone else's family
     "a same-sex spouse at home": re.compile(r"(?i)\btwo moms\b|\btwo dads\b|\bvows\b"),
 }
@@ -622,7 +778,16 @@ def test_an_event_needs_what_its_words_take_for_granted():
         page = ev.pages[0]
         words = " ".join([ev.title, page.text] + [c.label for c in page.choices])
         for need, pattern in TAKEN_FOR_GRANTED.items():
-            assert bool(pattern.search(words)) == (need in ev.more.needs), (ev.more.id, need)
+            has = need in ev.more.needs
+            if need == "a spouse at home":       # a same-sex spouse at home is a spouse at home too
+                has = bool(set(ev.more.needs) & set(me.SPOUSE_NEEDS))
+            if need == "a same-sex spouse at home":
+                # "two moms", "two dads" and "vows" need the couple at home; the couple's own events say who it is
+                # with (Spouse) rather than those words (Still Sweethearts, Family Day at School)
+                assert not pattern.search(words) or has, (ev.more.id, need)
+                assert not has or me.uses_spouse(ev), (ev.more.id, need)
+                continue
+            assert bool(pattern.search(words)) == has, (ev.more.id, need)
     native = _native_needs()
     for eid, needs in PERSON_NEEDS.items():
         for need in needs:
@@ -668,8 +833,9 @@ def test_an_event_that_takes_money_needs_the_family_to_have_it():
     costs = {eid: me.money_needed(ev) for eid, ev in by_id.items() if me.money_needed(ev)}
     assert costs == {"P01": 15, "P20": 20, "P27": 1, "P33": 40, "P36": 10}
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
-    cost = _body(src, "static int MeCost(")
-    assert "f.code == CE_MONEY && -least > cost" in cost
+    assert "static int MeCost(" not in src     # the unscaled twin is gone: MeCostNow is the one price check
+    cost = _body(src, "static int MeCostNow(")
+    assert "if (f.code != CE_MONEY || least >= 0) continue;" in cost and "if (take > cost) cost = take;" in cost
     needs = _body(src, "static bool MeNeedsHold(")
     assert needs.index("(float)cost > CurrentMoney() - (float)gMeHeld") < needs.index("if (MeRelaxed())")
     picked = _body(src, "static void MePlayPicked(")

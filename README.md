@@ -180,7 +180,16 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   pages that branch (never in a loop), with only effects the game's own Random
   Events already have (money, food, happiness, health, energy, fed, allergies
   or an upset stomach, a cure, a career promotion, house mess, weeds,
-  cleaning). The patcher checks every file at Enable/Disable Patches (the
+  cleaning), plus the Virtual Villagers patcher's gender presentation:
+  `Presentation: other` dresses the person in the other sex's style (the
+  recorded sex stays) and `Presentation: own` brings their own style back,
+  through Change Sex and Gender Presentation (without that row the change is
+  not made and the outcome says so; Content Filter F27 drops such an
+  outcome). An outcome with `If: presentation available` comes only while
+  that row is on, and another outcome of its choice comes otherwise. An event
+  with either line has `Version: 2` under its `Event:` line, so an older
+  patcher leaves it out instead of reading it wrongly. The
+  patcher checks every file at Enable/Disable Patches (the
   row's **Settings...** window lists each event and why one is not used) and
   compiles the accepted ones into the game. The picked one pops up as soon as
   the Upgrades menu is closed, for $2,000 (Pick an Event's price; free with
@@ -237,10 +246,21 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 - **Family Event Packs** (patch Family Event Packs, off by default; Owner's
   Defaults and Select All tick it; needs More Events): a row of its own
   for More Events' two family-friendly packs (owner items #10 and #27, the
-  Virtual Villagers patcher's Isola Grand Event Collection row): 6 events (1
-  Email Event, 5 Popup Events) about families of every kind, chosen names
-  and coming out, adapted from the owner's anthology. Nobody is ever renamed
-  by them. The table marks each pack event and vf1fun.dll reads the
+  Virtual Villagers patcher's Isola Grand Event Collection row): 28 events (2
+  Email Events, 26 Popup Events) about families of every kind, chosen names,
+  coming out and presentation, adapted from the owner's anthology. Nobody is
+  ever renamed by them: eight show a new name (`Chosen:`) drawn once from the
+  game's own first names, one no family member has, the same on every line.
+  Three are for a same-sex couple at home and two for a
+  single adult only; Every Random Event Can Happen never changes who they are
+  about. Five can dress their family member in the other sex's style
+  (`Presentation: other`; the recorded sex never changes), only while Change
+  Sex and Gender Presentation is installed and started (`If: presentation
+  available`): otherwise another outcome of that choice comes, and Content
+  Filter F27 drops those outcomes. One gives its family member a new
+  hairstyle (`Hair: random`: any other head row of the game's own, as Change
+  Appearance writes it; the game has no separate hair color) whenever another
+  can be given (`If: hair available`); it carries no Content Filter. The table marks each pack event and vf1fun.dll reads the
   `FamilyEventPacks` value: without it none of them is drawn, listed by Pick
   an Event or played from a waiting pick.
 - **Content Filters** (off by default, in Owner's Defaults and in Select All Patches; its **Settings...** window holds the
@@ -434,6 +454,21 @@ Six settings change the base game on their own (plus the optional ones below):
   `Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat`, set in the Tools tab's **Last Names...**
   window, which also gives living family members a last name in the save and every log (with a backup). Its own
   DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
+
+- **Number Duplicate Names Automatically** (a Main Patch, on by default; needs Family Members Have Last Names), the
+  Virtual Villagers Fun Patcher's "Number villagers who share a name automatically": a baby named like a living
+  family member takes the next number as it is named ("Chip Kenobi" is born "Chip Kenobi II"; with a Chip Kenobi I
+  and III at home, IV), right after its last name, so the Family Tree, the Family History log and Skin Tones see the
+  numbered name. A number is never given twice: every number given, and every number Repair Saves & Logs' Number
+  duplicate names gives, is kept in `Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1
+  Number Names - Save <N>.dat`. The namesake who already had the name becomes "I" at the next Repair Saves & Logs;
+  a name too long for the game or one already numbered is left for Repair Saves & Logs; a 7th to 28th child (Up to 28
+  Children) is numbered too, through the game's ChangeName as its last name is. Each save's own setting is Repair Saves &
+  Logs' **Number family members who share a name automatically** tick (the file's `auto` line, as the Virtual
+  Villagers patcher's tick): off, that save's babies are not numbered and the Number duplicate names row is not held
+  ticked. Its
+  own DLL, `vf1numbers.dll`, holds no game address: `vf1last.dll` loads it and asks it for each baby's number.
+  **Not live tested yet** -- see `docs/NUMBER_NAMES.md`.
 
 - **Skin Tones** (a Main Patch, off by default and in Select All Patches; Owner's Defaults ticks it): every family member
   drawn in one of eleven skin tones, Default/Base Game (the game's own skin) then S1 Porcelain to S10 Ebony, looking
@@ -698,10 +733,35 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Virtual Villagers patcher's Log Decisions format, kind `reconcile`) and the question is not asked again: the
     reconciliation shows it as a note, "You answered: ...". **Answered questions...** lists every answer kept, newest
     first, with its date and whether it matches a question now; an answer may be changed or cleared (asked again).
-    Answering writes only that file (no backup is needed: the save, its copies and every log are left as they are;
-    an answer such as "give the name back" is kept, not carried out), and the Run Log lists every answer kept,
-    changed or cleared. The module is `patcher/vf1_answered_questions.py`, tested in
-    `tests/test_answered_questions.py`.
+    One answer is carried out as the Virtual Villagers patcher carries it out (the owner's answer to Q59,
+    2026-12-14; its `vv_log_tools.approve_repair` and `vv_reconcile.remember` / `give_names_back`): "<the record's
+    name> is right (give the name back)" to a rename question. Then the save folder is backed up first ("(before
+    last names)"), and a living family member gets the name back in the save, its older copies, the data files
+    matched to them, every Family History line naming them with their looks (and one "Last names given" record, How
+    "Repair Saves & Logs (your answer: the name given back)"), the Family Tree Maker's files, the Names file and the
+    Last Names file (Family Members Have Last Names' renames, `vf1_last_names.give_last_names`). Someone who is not
+    a living family member gets it in the Family History log, never a Death or Left Home record, and in the save
+    only as the father's or mother's name (record +0x3C / +0x56, char[26]; `docs/vf1-save-format.md` 2.4) in each
+    living child's record at home, and as the father a living mother at home is expecting by (record +0x84,
+    char[0x1C]; VV's "expecting" field), that names them by name and looks, the data files matched to the save again;
+    their own records are untouched (VV's renames with `dead=False`: its `src/vv_last_names.py` rewrites every
+    living villager's parent and expecting-father names that name the renamed person; the owner's answer to Q59,
+    "Match VV"; `vf1_last_names.give_names_in_logs`). The "Last names given" record has an "In the save" line per
+    field changed and How "... in the logs and as a parent's name in the save: not a living family member" ("... in
+    the logs only: ..." when no field named them); the Run Log lists the fields too. Only then is every answer kept,
+    each name given back with it as an `answered_alias` entry (VV's Log Decisions alias kind), so an answer follows
+    the family member it renamed; a file without the
+    kind reads as before. A rename that fails (the backup failing, a file that changed) changes nothing and keeps no
+    answer: every question is asked again. Every other answer leaves the save and its copies as they are (the save
+    folder is backed up first all the same, as by every Repair: the Virtual Villagers patcher's `approve_repair`
+    backs up whatever is ticked or answered). Every answer kept, changed or cleared is written in the Family History
+    log's "Repaired" record ("Checked: ...", one "Answered: <question> -- <answer>" line each, "How: Repair Saves & Logs", the backup when one was made;
+    VV writes them in its Repairs log), so the answers are kept only while the game is closed. The Run Log lists
+    every name given back, every file changed, the backup and every answer kept, changed or cleared. (Until
+    2026-12-14 this said: "Answering writes only that file (no backup is needed: the save, its copies and every log
+    are left as they are; an answer such as "give the name back" is kept, not carried out)".) The module is
+    `patcher/vf1_answered_questions.py`, tested in `tests/test_answered_questions.py` and
+    `tests/test_name_answers.py`.
     The checklist's **Babies lost with their mother** row asks one question of its own beside them, as the Virtual
     Villagers patcher's `plan_lost` does (the owner's answer to Q47, 2026-12-14: "Ask like VV"): when only the Family
     History log hints that a mother died expecting (her Conception with no Birth, then her Death, and no record of
@@ -1125,6 +1185,7 @@ copies as arguments.
   `native\build_logs.bat` builds `build\vf1logs.dll` (the Family History Log) and
   `native\build_revive.bat` builds `build\vf1revive.dll` (Revive a Family Member) and
   `native\build_last.bat` builds `build\vf1last.dll` (Family Members Have Last Names) and
+  `native\build_numbers.bat` builds `build\vf1numbers.dll` (Number Duplicate Names Automatically) and
   `native\build_gender.bat` builds `build\vf1gender.dll` (Change Sex and Gender Presentation) and
   `native\build_origlook.bat` builds `build\vf1origlook.dll` (Original Looks) and
   `native\build_headlook.bat` builds `build\vf1headlook.dll` (Upgrades Button on the Details Screen's head look) and

@@ -103,7 +103,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    the folder. It pops up as soon as the Upgrades menu
                    is closed; its text scrolls, so it is never cut.
                    Custom events never change how often the game's own
-                   events come.
+                   events come. A file's event can also change a family
+                   member's gender presentation (Presentation: other or
+                   own), with Change Sex and Gender Presentation on; such
+                   an event starts with Version: 2.
   More Events      (patch More Events, off by default; Owner's Defaults
                    ticks it) the owner's 68 new Random Events: 29 letters
                    in the inbox and 39 popups. The Family Trip, Milestone
@@ -124,14 +127,24 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    needs are skipped (TV Night still needs a TV).
                    Pick an Event lists them after the game's 71.
   Family Event     (patch Family Event Packs, off by default; Owner's
-  Packs            Defaults and Select All tick it; needs More Events) 6
+  Packs            Defaults and Select All tick it; needs More Events) 28
                    family-friendly Random Events in two packs, Families of
-                   Every Kind and Names, Coming Out and Presentation: 1
-                   letter and 5 popups, adapted from the owner's own
-                   anthology. Nobody is ever renamed by them (a new name
-                   stays in the story) and no look changes. They come as
-                   More Events' own do; with the patch off, none of them
-                   comes and Pick an Event does not list them.
+                   Every Kind and Names, Coming Out and Presentation: 2
+                   letters and 26 popups, adapted from the owner's own
+                   anthology. Nobody is ever renamed by them: eight show a
+                   new name drawn from the game's own first names, one
+                   nobody in the family has (with Family Members Have Last
+                   Names on, a last name too). Five can dress their family
+                   member in the other sex's style (the recorded sex stays),
+                   only while Change Sex and Gender Presentation is
+                   installed and started; otherwise another outcome comes,
+                   and Content Filter F27 drops those outcomes. One gives
+                   their family member a new hairstyle, any other one of the
+                   game's own, as Change Appearance gives it, and Content
+                   Filter F27 drops that outcome too. Three are only for a
+                   same-sex couple at home and two only for a single adult.
+                   They come as More Events' own do; with the patch off,
+                   none of them comes and Pick an Event does not list them.
   Scale With Money (patch Random Events Scale With Money, off by default
                    and in Owner's Defaults; Select All Patches ticks it)
                    a Random Event's money gain
@@ -843,6 +856,15 @@ its windows has scroll bars, shown while it needs them.
                     the log's whole name for the same looks and sex comes
                     back), and Number duplicate names (two called Soda
                     become Soda I and Soda II, oldest first, the dead too).
+                    A number once given is never given again: with Number
+                    Duplicate Names Automatically on (a patch, on by
+                    default), a baby named like someone at home is born
+                    numbered (Soda III), and every number is kept beside
+                    the save, in Save N\Data\Number Names. Number
+                    family members who share a name automatically (on
+                    unless you untick it) is each save's own setting: off,
+                    no baby of that save is numbered and the duplicate
+                    names row is ticked only if you tick it.
                     The Family Tree Maker's Number duplicate names asks
                     (OK / Cancel) to do the same in the save and logs.
                     Under "Add what older records lack", Give last names
@@ -874,8 +896,17 @@ its windows has scroll bars, shown while it needs them.
                     (in Virtual Families 1 Patcher\Save <N>\Data\Log
                     Checks) and not asked again; Answered questions...
                     lists every answer, to change it or clear it (asked
-                    again). An answer changes nothing in the save or the
-                    logs; the Run Log lists it.
+                    again). "Give the name back" is carried out: the
+                    save folder is backed up first, then that family
+                    member gets the name back in the save and the logs
+                    (someone who is not a living family member: in the
+                    logs, and as the parent's name in each living child's
+                    record at home, or the father a mother at home is
+                    expecting by). Every other answer changes nothing in
+                    the save. Every answer is written in the Family
+                    History log's Repaired record (so the game must be
+                    closed) and in the Run Log, with every name given
+                    back.
   Check logs automatically
                     On by default, beside the two above. A game you patch
                     while it is ticked checks the families you played each

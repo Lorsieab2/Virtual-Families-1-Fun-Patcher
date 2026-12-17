@@ -698,7 +698,9 @@ def test_several_unknown_free_emails_are_each_logged_and_nothing_is_said_given_b
     charged (never "$0 was given back"), and an override pick keeps its Override line."""
     written, moves, pushes = _mail_seams(emu)
     save_sum, save_size = 0x1122334455667788, 4321
-    data = _mail_file(save_sum, [(1, 999, 0), (1, ALLERGY, 2000), (2 | 0x100, 100000, 0)], save_size)
+    unknown_id = 0x10000 | ord("X") << 8 | 99                           # a More Events Id this build has not: X99
+    data = _mail_file(save_sum, [(1, 999, 0), (1, ALLERGY, 2000), (2 | 0x100, 100000, 0), (2, unknown_id, 0)],
+                      save_size)
     buf = emu.alloc(len(data))
     emu.write(buf, data)
     assert emu.call(emu.dll_export("T_Take"), (buf, len(data), save_sum & 0xFFFFFFFF, save_sum >> 32, save_size)) == 1
@@ -713,7 +715,9 @@ def test_several_unknown_free_emails_are_each_logged_and_nothing_is_said_given_b
         rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 1, event 999",
             "Price: $0", "Charged: nothing", reason),
         rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 2, event 100000",
-            "Price: $0", "Charged: nothing", "Override: on", reason)]
+            "Price: $0", "Charged: nothing", "Override: on", reason),
+        rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 2, event X99",       # as its letter and
+            "Price: $0", "Charged: nothing", reason)]                                              # number (the FP review)
 
 
 def test_a_later_load_drops_unknown_records_not_yet_written(emu):

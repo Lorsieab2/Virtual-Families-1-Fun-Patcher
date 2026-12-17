@@ -210,3 +210,18 @@ def held_open(seams: RouteSeams, path: str) -> list[tuple[str, str]]:
         return previous(e)
     emu.imports["MoveFileExA"] = move
     return refused
+
+
+def watch_moves(emu, fs) -> list[tuple[str, str, int]]:
+    """Every MoveFileExA from now on (the world's own still answers): (source, destination, its answer), the paths
+    case-folded by `fs.key`. A test sees that a move was asked for and whether it succeeded."""
+    previous = emu.imports["MoveFileExA"]
+    moves: list[tuple[str, str, int]] = []
+
+    def move(e):
+        src, dst = fs.key(e.cstr(e.arg(0))), fs.key(e.cstr(e.arg(1)))
+        answer = previous(e)
+        moves.append((src, dst, answer[0]))
+        return answer
+    emu.imports["MoveFileExA"] = move
+    return moves

@@ -189,6 +189,24 @@ def test_someone_gone_from_an_older_copy_with_no_record_is_possibly_lost(tmp_pat
     assert rc.reconcile(folder, 1).questions == []
 
 
+def test_an_answer_about_several_lost_at_once_is_only_theirs(tmp_path):
+    """Four or more lost between two copies are one question (rc.LOST_MANY); its id names who, so an answer about them
+    never answers for other people lost between copies of the same names."""
+    folder = make_folder(tmp_path, save({}))
+    first = {n: dict(sex=1, head=20 + k, body=40 + k) for k, n in enumerate(["Dee", "Eve", "Fay", "Gus"])}
+    (folder / "Virtual Families21.ldw").write_bytes(save(first, earlier=3600))
+    write_log(folder, person("Marriage", 1, before(folder), "Married", "Bob", "Male", 12, 19))
+    [q] = rc.reconcile(folder, 1).questions
+    answer = "Keep as is (they left or died without a record)"
+    assert rc.reconcile(folder, 1, answered={q.qid: answer}).questions == []
+    other = {n: dict(sex=0, head=30 + k, body=50 + k) for k, n in enumerate(["Hal", "Ivo", "Jon", "Kit"])}
+    (folder / "Virtual Families21.ldw").write_bytes(save(other, earlier=3600))
+    rec = rc.reconcile(folder, 1, answered={q.qid: answer})
+    [again] = rec.questions
+    assert again.qid != q.qid and "Hal" in again.text(E) and rec.answered == []
+    assert again.qid.startswith("lost-many|Virtual Families21.ldw|Virtual Families1.ldw|('Hal', 30, 50)|")
+
+
 def test_a_rename_with_no_record_is_a_contradiction_with_the_virtual_villagers_id(family):
     (family / "Virtual Families1.ldw").write_bytes(save({"Zed": dict(sex=1, head=13, body=14)}))
     [q] = rc.reconcile(family, 1).questions

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------- resizable dialogs
-// The Virtual Villagers patcher's dialog kit (VVFP-ref origin/main native/shared/vvfp_dialog_kit.h, vk_dialog_hook),
+// The Virtual Villagers patcher's dialog kit (VVFP repository native/shared/vvfp_dialog_kit.h, vk_dialog_hook),
 // the part a list-and-text picker needs: a dialog procedure calls ResizeHook first, and then
 //
 //   * the window gets a sizing frame and Maximize / Minimize, and a taskbar button of its own (a minimized dialog is

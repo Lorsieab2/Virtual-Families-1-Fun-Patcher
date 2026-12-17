@@ -2940,8 +2940,11 @@ static bool __fastcall GameStateLoad(void *state, void *, int slot) {
     return loaded;
 }
 
-// vf1kids.cpp RotateSidecars, for this folder (a save while the loaded save's file is shut never comes here).
-static bool RotateSidecars(const char *path, const char *save, const char *backup, const char *backupSave) {
+// vf1kids.cpp RotateSidecars, for this folder (a save while the loaded save's file is shut never comes here). The
+// backup, routed on its own, may be in the other layout: its folder is made, and a file that still cannot be moved is
+// never replaced.
+static bool RotateSidecars(const char *path, const char *save, const char *backup, const char *backupSave,
+                           const char *backupFolder) {
     int mine = Classify(path, save, &MineFile);
     bool backups = mine == FILE_FOREIGN && Describes(MineFile, backupSave) == FILE_OK;
     if (mine == FILE_SHUT) return false;
@@ -2950,11 +2953,39 @@ static bool RotateSidecars(const char *path, const char *save, const char *backu
     if (old == FILE_OK) clear = DeleteFileA(backup) != 0;
     else if (old == FILE_DAMAGED || old == FILE_FOREIGN) clear = MoveAside(backup);
     if (mine == FILE_OK) {
-        if (clear) MoveFileExA(path, backup, 0);
+        if (clear) {
+            EnsureFolders(backupFolder);
+            if (!MoveFileExA(path, backup, 0)) {
+                Log("a skin tones file could not go with its save's older copy; it is left as it is");
+                return false;
+            }
+        }
     } else if (backups) {
         DeleteFileA(path);
     } else if (mine == FILE_DAMAGED || mine == FILE_FOREIGN) {
         if (!MoveAside(path)) return false;
+    }
+    return true;
+}
+
+// Both layouts can hold the slot's file (save_route.h rule 5), and RotateSidecars reaches only the one routed to
+// (`path`). Once it is done, a copy still routed to is the other layout's: written before it, never this save's. It is
+// set aside as a foreign one is (never deleted), routed again after each, so no load routes to it later and gives an
+// earlier family's tones to a new family (Codex, PR #319; vf1last's NewFamily does the same). The write still goes to
+// `path`, the router's answer before the rotation. False when one could not be moved (none may be written then).
+static bool SetAsideUnreached(void *state, int slot, const char *path) {
+    char other[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap];
+    unsigned n = Length(path);
+    for (int k = 0; k < 2; ++k) {
+        if (!SidecarPath(state, slot, other, sizeof(other), save, folder)) return false;
+        unsigned i = 0;
+        while (i <= n && other[i] == path[i]) ++i;
+        DWORD attributes = 0;
+        if (i > n || vf1_route_probe(other, &attributes, 0) == VF1_ROUTE_ABSENT) return true;   // the same place, or none
+        if (!MoveAside(other)) {
+            Log("a skin tones file in the other folder could not be moved aside; it is left as it is");
+            return false;
+        }
     }
     return true;
 }
@@ -2966,10 +2997,11 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
         return NextSave(state, slot);
     }
     char path[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap], link[kSidecarPathCap];
-    char backup[kSidecarPathCap], backupSave[MAX_PATH];
+    char backup[kSidecarPathCap], backupSave[MAX_PATH], backupFolder[kSidecarPathCap];
     bool named = SidecarPath(state, slot, path, sizeof(path), save, folder, link)
-        && SidecarPath(state, slot + (int)SKIN_SAVE_BACKUP_OFFSET, backup, sizeof(backup), backupSave, 0);
-    bool writable = named && RotateSidecars(path, save, backup, backupSave);
+        && SidecarPath(state, slot + (int)SKIN_SAVE_BACKUP_OFFSET, backup, sizeof(backup), backupSave, backupFolder);
+    bool writable = named && RotateSidecars(path, save, backup, backupSave, backupFolder)
+        && SetAsideUnreached(state, slot, path);
     bool saved = NextSave(state, slot);
     if (!saved || !named) return saved;
     if (!writable) { VF1Skin_Status.lastSave = 4; return saved; }

@@ -542,6 +542,30 @@ def test_an_earlier_familys_file_is_set_aside_in_the_older_layout_after_the_move
     assert w.fs.under(folder) == []
 
 
+def test_a_start_over_sets_aside_the_file_in_both_layouts(built):
+    """Codex (PR #319): both layouts hold an Item Slots file (save_route.h rule 5) and the new family has nothing beyond
+    the eight places: each copy is set aside (routed again after each), so the next load routes to neither and never
+    brings the earlier family's hidden items back."""
+    w = world(built)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    w.save_game(1)
+    first = w.sidecar(1)
+    folder = OWN_FOLDER.format(n=1)
+    w.fs.mkdirs(folder)
+    own = folder + "\\Virtual Families1.ldw.dat"
+    w.fs.write(own, first)                              # the same list in the save's own place too, written last
+    w.new_family()                                      # start over in the same slot
+    w.save_game(1)
+    assert w.status()["lastSave"] == 2
+    assert w.sidecar(1) is None and w.fs.read(own) is None
+    assert w.sidecar(1, ".earlier-1") == first and w.sidecar(1, ".earlier-2") == first, "both moved aside, never deleted"
+    w.new_family()
+    w.load_game(1)
+    assert w.status()["hidden"] == 0 and w.has(25) == 0
+
+
 def test_a_link_at_the_saves_own_folder_keeps_the_older_place(built):
     w = world(built)
     folder = OWN_FOLDER.format(n=1)

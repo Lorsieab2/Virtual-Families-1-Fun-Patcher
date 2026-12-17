@@ -681,6 +681,7 @@ def rename_tree_file(data: bytes, whole_renames: dict[tuple, str], edits_only: b
 # record's own "Name:", on the record's own lines.
 _FIELD = re.compile(r"^(\s*)([^:\r\n]+): (.*?)(\r?)$")
 _HEADING = re.compile(r"^\[")
+_RECORD_KIND = re.compile(r"^\[[^\]]*\] (.+?) \d+$")     # a record's heading: "[<date>] <kind> <n>"
 
 
 def _looks_after(lines: list[str], i: int, indent: str, own: bool) -> dict[str, str]:
@@ -703,17 +704,25 @@ def _looks_after(lines: list[str], i: int, indent: str, own: bool) -> dict[str, 
     return out
 
 
-def rename_log(text: str, renames: dict[tuple, str], whole, unique: dict[str, str]) -> str:
+def rename_log(text: str, renames: dict[tuple, str], whole, unique: dict[str, str], skip: tuple[str, ...] = ()) -> str:
     """A Family History file's text with each renamed person's name changed: every line that names them with their
     head and body (and sex, when the line has one), and the lines that name a person without looks ("Current spouse of
     <name>: <name>", "Earlier spouse: <name> (...)", "Family members: <name>, ...") only for a name ``unique`` gives
-    (a name only that person has). Everything else stays byte for byte."""
+    (a name only that person has). A record of a kind in ``skip`` ("Death"...) is left as it is. Everything else stays
+    byte for byte."""
     lines = text.split("\n")
     by_words = {}
     for (name, head, body, sex), new in renames.items():
         by_words[(name, str(head), str(body))] = (SEX_WORDS[sex], new)
     out = list(lines)
+    skipping = False
     for i, line in enumerate(lines):
+        if _HEADING.match(line):
+            kind = _RECORD_KIND.match(line.rstrip("\r"))
+            skipping = bool(skip) and kind is not None and kind.group(1) in skip
+            continue
+        if skipping:
+            continue
         m = _FIELD.match(line)
         if not m:
             continue
@@ -746,6 +755,27 @@ def _history_files(folder: Path, slot: int) -> list[Path]:
     link, vf1_family_history.every_file), so no log outside the save folder is ever edited."""
     import vf1_family_history as family_history
     return family_history.every_file(Path(folder), slot)
+
+
+def logged_people(folder: Path, slot: int) -> set[tuple[str, str, str]]:
+    """(whole name, head, body) of each person a line of the slot's Family History log names with their looks, as
+    give_names_in_logs and rename_log read them: whom a name given in the logs can find. Reads only; a log that cannot
+    be read gives nobody."""
+    folder = Path(folder)
+    book = vf1_names.Book(folder)
+    out: set[tuple[str, str, str]] = set()
+    for path in _history_files(folder, slot):
+        try:
+            lines = vf1_text.decode_lines(lp.long_path(path).read_bytes()).split("\n")
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            m = _FIELD.match(line)
+            if m:
+                looks = _looks_after(lines, i, m.group(1), own=m.group(2) == "Name")
+                if "Head" in looks and "Body" in looks:
+                    out.add((book.full(slot, m.group(3)), looks["Head"], looks["Body"]))
+    return out
 
 
 @dataclass
@@ -958,11 +988,22 @@ class Result:
     renamed: dict
     backup: object
     changed: list
+    parents: dict = field(default_factory=dict)     # key -> [(child, "father" / "mother")]: parent names in the save
+
+
+def _back_up(folder: Path, when: datetime) -> save_backup.BackupResult:
+    """The save folder backed up before last names are given ("(before last names)"); LastNamesError when it fails."""
+    try:
+        return save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
+    except save_backup.BackupError as exc:
+        raise LastNamesError(T("last_names.backup_failed", "The backup before giving last names failed, so nothing "
+                               "was changed. {error}", error=exc)) from exc
 
 
 def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str | None = None,
                     own: dict[tuple, str] | None = None, processes: save_backup.ProcessController | None = None,
-                    now: datetime | None = None, everyone: bool = False, how: str | None = None) -> Result:
+                    now: datetime | None = None, everyone: bool = False, how: str | None = None,
+                    backup: save_backup.BackupResult | None = None) -> Result:
     """Rename living family members (``chosen``: Member.key -> new whole name) in the save and every log, and keep the
     family's ``rule`` and the people's ``own`` rules (key -> rule, "" for none) in the Last Names file.
 
@@ -974,7 +1015,11 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
 
     As Rename Family (vf1_rename_family): the game must be closed; the save folder is backed up first
     ("(before last names)"); the whole name of a long name goes in the Names file first; every file is written through a
-    temporary file and read back; any failure puts every changed file back."""
+    temporary file and read back; any failure puts every changed file back.
+
+    ``backup``: the backup a Repair made first ("(before repair)"), used instead of a new one: one backup per Repair, as
+    the Virtual Villagers patcher's Repair makes (the VF chat's parity call, 2026-12-17). The Last Names
+    window passes none, so it still makes its own "(before last names)"."""
     folder = Path(folder)
     if slot not in SLOTS:
         raise LastNamesError(T("last_names.no_slot", "There is no save slot {slot}.", slot=slot))
@@ -1005,14 +1050,11 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
                               + [record_path(folder, slot)])
     if link is not None:
         raise LastNamesError(save_backup.link_refusal(link))
+    made = backup
     backup = None
     changed: list[Path] = []
     if work:
-        try:
-            backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
-        except save_backup.BackupError as exc:
-            raise LastNamesError(T("last_names.backup_failed", "The backup before giving last names failed, so nothing "
-                                   "was changed. {error}", error=exc)) from exc
+        backup = made if made is not None else _back_up(folder, when)
         try:
             rename._refuse_if_running(folder, controller)
         except rename.RenameError as exc:
@@ -1075,16 +1117,221 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
     return Result(folder, slot, dict(work.renamed) if work else {}, backup, changed)
 
 
+# The records a rename of someone who is not a living family member never changes: the Virtual Villagers patcher's
+# plan_renames with dead=False skips "Death", "Disappeared" and "Epitaph" (its src/vv_last_names.py _plan_logs); the
+# Virtual Families 1 log's own are Death and Left Home.
+LOGS_ONLY_SKIP = ("Death", "Left Home")
+# The names of others in a villager record (docs/vf1-save-format.md 2.4): (name, its bytes, head, body, what it is):
+# a child's parents (char[26], head and body at +0x70 / +0x78), and the father of the baby a mother expects (the
+# pending father, char[0x1C] at +0x84, head +0xA4, body +0xA0; VV: its "expecting" field).
+PARENT_FIELDS = ((_PARENT1, _PARENT_FIELD, _PARENT1_LOOKS, _PARENT1_LOOKS + 4, "father"),
+                 (_PARENT2, _PARENT_FIELD, _PARENT2_LOOKS, _PARENT2_LOOKS + 4, "mother"),
+                 (_PENDING, _PENDING_FIELD, _PENDING_LOOKS[0], _PENDING_LOOKS[1], "expecting father"))
+
+
+def parents_at_home(data: bytes, stored: dict[tuple, str], whole) -> tuple[bytes, dict[tuple, list[tuple[str, str]]]]:
+    """``data`` (a slot save) with the father's and mother's names in each living child's record at home (present,
+    alive, not left home), and a living mother's expecting father there, renamed where they name a person of
+    ``stored`` ((whole name, head, body, sex) -> new stored name) by name AND looks -- the Virtual Villagers patcher's
+    plan_renames for its living villagers (its src/vv_last_names.py: "A parent is the renamed villager only by name
+    AND looks", the father, mother and expecting fields alike). Nobody's own name, Family Tree entry or any other field
+    changes; anyone dead or away from home keeps the name. Returns the new bytes and, for each key, (the whole name of
+    the one whose record it is, "father" / "mother" / "expecting father") for every field changed, in slot order."""
+    save = save_format.parse_save(data)
+    base = save_format.parse_header(data).size - save_format.GS_BASE
+    by_looks = {key[:3]: key for key in stored}
+    buf = bytearray(data)
+    out: dict[tuple, list[tuple[str, str]]] = {}
+    for v in save.villagers:
+        if not v.at_home or v.dead or not v.name:
+            continue
+        rec = base + save_format.GS_VILLAGERS + v.slot * save_format.VILLAGER_RECORD
+        for at, width, head, body, relation in PARENT_FIELDS:
+            ph, pb = struct.unpack_from("<i", data, rec + head)[0], struct.unpack_from("<i", data, rec + body)[0]
+            key = by_looks.get((whole(_cstr(data, rec + at, width)), ph, pb))
+            if key is not None:
+                _put(buf, rec + at, width, stored[key])
+                out.setdefault(key, []).append((whole(v.name), relation))
+    return bytes(buf), out
+
+
+def parent_field_line(child: str, relation: str) -> str:
+    """A "Last names given" record's "In the save" value: "mother's name in Tilde's record"."""
+    return f"{relation}'s name in {child}'s record"
+
+
+def parent_field_words(fields: list[tuple[str, str]]) -> str:
+    """The Run Log's words for ``fields`` ((child, "father" / "mother"), parents_at_home): "the mother's name in
+    Pennella's, Tilde's and Fabiana's records" (the fathers' first, the expecting fathers' last)."""
+    def listed(items: list[str]) -> str:
+        return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    groups = []
+    for relation in ("father", "mother", "expecting father"):
+        children = [f"{child}'s" for child, r in fields if r == relation]
+        if children:
+            groups.append(f"the {relation}'s name in {listed(children)} record" + ("s" if len(children) > 1 else ""))
+    return " and ".join(groups)
+
+
+def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
+                       processes: save_backup.ProcessController | None = None, now: datetime | None = None,
+                       how: str | None = None, save_how: str | None = None,
+                       backup: save_backup.BackupResult | None = None) -> Result:
+    """Give each person of ``renames`` ((whole name, head, body, sex 0/1) -> new whole name) who is not a living family
+    member that name as the Virtual Villagers patcher's renames do for anyone but the living (src/vv_last_names.py
+    plan_renames, dead=False; the owner's answer to Q59, "Match VV"): in the Family History log, every line naming them
+    with their looks, and a line naming them by name alone when only they have that name -- never a Death or Left Home
+    record (LOGS_ONLY_SKIP); and in the save, the father's or mother's name in each living child's record at home, and
+    the father a living mother at home is expecting by, that names them by name and looks (parents_at_home; a long
+    name's short form, its whole name in the Names file), with the data files re-matched to the save's new bytes. Their
+    own records, the save's older copies and every other file are left as they are.
+
+    As give_last_names: refused while the game runs; the save folder backed up first ("(before last names)"); every
+    file written through a temporary file and read back; any failure puts every changed file back (LastNamesError); one
+    "Last names given" record, with an "In the save" line per field changed, How ``save_how`` when the save changed,
+    else ``how``. A rename that changes no line and no field changes nothing (an empty Result). ``backup``: as
+    give_last_names' (the Repair's own backup, used instead of a new one)."""
+    import vf1_history_notes as notes
+    folder = Path(folder)
+    controller = processes if processes is not None else save_backup.WindowsProcesses()
+    try:
+        rename._refuse_if_running(folder, controller)
+    except rename.RenameError as exc:
+        raise LastNamesError(str(exc)) from exc
+    book = vf1_names.Book(folder)
+
+    def whole(stored: str) -> str:
+        return book.full(slot, stored)
+    wanted: dict[tuple, str] = {}
+    for key, new in renames.items():
+        new = " ".join(words(new))
+        if new == key[0]:
+            continue
+        problem = name_problem(new)
+        if problem:
+            raise LastNamesError(f"{new}: {problem}")
+        wanted[key] = new
+    # a line naming someone by name alone is theirs only when nobody else has the name (the living, the log's looks)
+    seen: dict[str, set] = {}
+    for m in family_members(folder, slot):
+        seen.setdefault(m.name, set()).add((str(m.head), str(m.body)))
+    for name, head, body, _sex in wanted:
+        seen.setdefault(name, set()).add((str(head), str(body)))
+    texts = []
+    for path in _history_files(folder, slot):
+        data = lp.long_path(path).read_bytes()
+        text = vf1_text.decode_lines(data)
+        texts.append((path, data, text))
+        lines = text.split("\n")
+        for line_no, line in enumerate(lines):
+            m = _FIELD.match(line)
+            if m:
+                looks = _looks_after(lines, line_no, m.group(1), own=m.group(2) == "Name")
+                if "Head" in looks and "Body" in looks:
+                    seen.setdefault(whole(m.group(3)), set()).add((looks["Head"], looks["Body"]))
+    unique = {key[0]: new for key, new in wanted.items() if len(seen.get(key[0], set())) <= 1}
+    # the save: the parent's name in each living child's record at home, stored as every family member's name is
+    # (vf1_names: a name longer than ROOM as its short form, the whole name in the Names file)
+    taken = book.taken()
+    stored: dict[tuple, str] = {}
+    entries: dict[tuple, vf1_names.Entry] = {}
+    for key, new in wanted.items():
+        short = vf1_names.short_form(new, ROOM, taken)
+        if short != new:
+            taken[short] = new
+            entries[key] = vf1_names.Entry(short, ROOM, new)
+        stored[key] = short
+    changes = []
+    parents: dict[tuple, list[tuple[str, str]]] = {}
+    names_entries: list = []
+    save_file = rename.save_path(folder, slot)
+    try:
+        data = lp.long_path(save_file).read_bytes()
+    except FileNotFoundError:
+        data = None
+    if data is not None:
+        try:
+            updated, parents = parents_at_home(data, stored, whole)
+        except save_format.SaveFormatError:
+            raise LastNamesError(T("last_names.save_unreadable", "{file} could not be read, so nothing was changed.",
+                                   file=save_file.name)) from None
+        if updated != data:
+            changes.append(rename.FileChange(save_file, data, updated))
+            # the data files that name the save's hash and size (vf1kids, vf1revive, ...) follow its new bytes
+            for path, before, after in gen.children_rekeys(folder, slot, [(data, updated)]):
+                changes.append(rename.FileChange(path, before, after))
+            names_entries = [entries[key] for key in parents if key in entries]
+    for path, data, text in texts:
+        updated = rename_log(text, wanted, whole, unique, skip=LOGS_ONLY_SKIP)
+        if updated != text:
+            changes.append(rename.FileChange(path, data, updated.encode("utf-8")))
+    if not changes:
+        return Result(folder, slot, {}, None, [])
+    # as give_last_names: every file to be written (the save, the data files re-matched to it, the Names file of a
+    # long name) is looked at before the backup, and one with a link on its way changes nothing (link_refusal)
+    link = lp.link_in_the_way(folder, [c.path for c in changes]
+                              + ([vf1_names.names_path(folder, slot)] if names_entries else []))
+    if link is not None:
+        raise LastNamesError(save_backup.link_refusal(link))
+    when = now or datetime.now()
+    if backup is None:
+        backup = _back_up(folder, when)
+    try:
+        rename._refuse_if_running(folder, controller)
+    except rename.RenameError as exc:
+        raise LastNamesError(str(exc)) from exc
+    done = []
+    names_path = vf1_names.names_path(folder, slot)
+    names_before = lp.long_path(names_path).read_bytes() if lp.long_path(names_path).exists() else None
+    try:
+        if names_entries:                       # the whole name of a long name first, as give_last_names does
+            vf1_names.write(names_path, vf1_names.read(names_path) + names_entries)
+        for change in changes:
+            if lp.long_path(change.path).read_bytes() != change.original:
+                raise LastNamesError(T("last_names.changed_meanwhile", "{file} changed while the last names were "
+                                       "being given.", file=change.path.name))
+            done.append(change)
+            rename._write_atomically(change.path, change.updated)
+    except (OSError, LastNamesError, rename.RenameError) as exc:
+        problems = rename._restore(done, [])
+        try:
+            if names_before is None:
+                lp.long_path(names_path).unlink(missing_ok=True)
+            elif lp.long_path(names_path).read_bytes() != names_before:
+                rename._write_atomically(names_path, names_before)
+        except (OSError, rename.RenameError) as undo:
+            problems.append(f"{names_path.name}: {undo}")
+        where = T("last_names.backup_is_in", " Your backup is in {backup}.", backup=backup.backup_folder)
+        if problems:
+            raise LastNamesError(T("last_names.failed_not_put_back", "Giving the last names failed ({error}) and "
+                                   "these files could not be put back: {files}.", error=exc,
+                                   files="; ".join(problems)) + where) from exc
+        raise LastNamesError(T("last_names.failed_put_back", "Giving the last names failed ({error}); every file "
+                               "was put back as it was.", error=exc) + where) from exc
+    kind, lines = history_record_lines(wanted, {}, Record(), Record(), save_how if parents and save_how else how,
+                                       {key: [f"In the save: {parent_field_line(child, relation)}"
+                                              for child, relation in fields] for key, fields in parents.items()})
+    if kind is not None:
+        try:
+            notes.append(folder, slot, kind, lines, when, notes.save_generation(folder, slot))
+        except OSError:
+            pass            # the names are given; a log the patcher cannot write is left as it is
+    changed = [c.path for c in changes] + ([names_path] if names_entries else [])
+    return Result(folder, slot, dict(wanted), backup, changed, parents)
+
+
 def history_record_lines(renamed: dict[tuple, str], members: dict[tuple, Member], before: Record,
-                         after: Record, how: str | None = None) -> tuple[str | None, list[str]]:
+                         after: Record, how: str | None = None,
+                         more: dict[tuple, list[str]] | None = None) -> tuple[str | None, list[str]]:
     """The Family History record of one use of the Last Names window (the owner, 2026-12-06: "everything is important
     and must be logged"): "Last names given" when anyone was renamed, else "Last name rules changed" when a rule
     changed, else (None, []). One "Family member" per person (their new name; "Old name", an own rule's change, and
-    their sex, head and body one step in), then the family's rule when it changed, then "How: Last Names window"."""
+    their sex, head and body one step in; ``more``: further lines of a person by their key before the rename, such as
+    "In the save: ..."), then the family's rule when it changed, then "How: Last Names window"."""
     import vf1_history_notes as notes
     people: dict[tuple, tuple[tuple, list[str]]] = {}         # new key -> (key before, lines one step in)
     for key, new in renamed.items():
-        people[(new, key[1], key[2], key[3])] = (key, [f"Old name: {key[0]}"])
+        people[(new, key[1], key[2], key[3])] = (key, [f"Old name: {key[0]}"] + list((more or {}).get(key, [])))
     old_own = {(renamed.get(k, k[0]), k[1], k[2], k[3]): r for k, r in before.own.items()}
     for key in list(old_own) + [k for k in after.own if k not in old_own]:
         was, now = old_own.get(key, ""), after.own.get(key, "")

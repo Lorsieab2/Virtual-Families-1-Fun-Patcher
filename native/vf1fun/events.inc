@@ -378,7 +378,7 @@ static bool FireOnlyEvent(void *scene, int index, bool force) {
 }
 
 // ---- the picker
-// The Virtual Villagers patcher's Pick Island Event (VVFP-ref origin/main native/vvfp_story_upgrades/
+// The Virtual Villagers patcher's Pick Island Event (VVFP repository native/vvfp_story_upgrades/
 // story_outcomes_ui.inc chooser_dialog): the heading, the list on the left, the picked entry described on the right,
 // the override box, OK and Cancel. Resizable (resizable.inc), never smaller than it opens.
 static struct {

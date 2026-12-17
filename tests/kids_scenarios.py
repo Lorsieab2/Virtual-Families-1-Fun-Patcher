@@ -204,6 +204,9 @@ class FileSystem:
             if kd in fs.files and not flags & 1:
                 fs.last_error = ERROR_ALREADY_EXISTS
                 return 0, 12
+            if fs.parent(dst) not in fs.dirs:            # Windows never makes the destination's folder
+                fs.last_error = ERROR_PATH_NOT_FOUND
+                return 0, 12
             fs.files[kd] = fs.files.pop(ks)
             fs.times[kd] = fs.times.pop(ks, 0)
             return 1, 12
@@ -1089,9 +1092,59 @@ def scenario_a_helper_file_that_is_a_link_is_never_written_through(w: KidsWorld)
     assert w.route.notes == [helper_line(own_tmp, w.sidecar_path(1))]
 
 
+def scenario_a_backup_routed_to_the_older_place_gets_its_folder(w: KidsWorld):
+    """Save 1's own sidecar path is 227 bytes (it fits), but Virtual Families21's is one byte longer, so its file is
+    routed to the older layout, whose folder is not there yet: the game's rotation still takes the sidecar to it (the
+    folder is made), and the save's own sidecar is never replaced before it has gone with its save."""
+    w.save_dir = "C:\\Games\\"
+    w.save_dir = "C:\\Games\\" + "D" * (227 - len(own_sidecar_path(w, 1)))
+    w.fs.mkdirs(w.save_dir)
+    moved(w)
+    assert len(own_sidecar_path(w, 1)) == 227 and len(own_sidecar_path(w, 21)) == 228
+    w.start_family()
+    w.have_children(8)
+    w.save_content[1] = b"FIRST"
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1 and w.fs.exists(own_sidecar_path(w, 1))
+    assert not any(OLDER.lower() in k for k in w.fs.dirs)
+    w.have_children(2, first_slot=10)
+    w.save_content[1] = b"SECOND"
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1
+    side, backup = parse_sidecar(w.fs.read(own_sidecar_path(w, 1))), parse_sidecar(w.fs.read(w.sidecar_path(21)))
+    assert side["save_hash"] == fnv(b"SECOND") and len(side["entries"]) == 4
+    assert backup["save_hash"] == fnv(b"FIRST") and len(backup["entries"]) == 2
+    assert not w.fs.exists(own_sidecar_path(w, 21))
+
+
+def scenario_a_new_family_sets_aside_the_other_folders_sidecar(w: KidsWorld):
+    """Codex (PR #319): both layouts hold the sidecar (an older patch wrote after the move) when a new family is
+    saved. The game's rotation takes the one routed to with its save; the other layout's copy is set aside too (never
+    deleted), so the next load never routes to it and gives the earlier family's children to the new one."""
+    w.start_family()
+    w.have_children(8)
+    w.save_content[1] = b"FIRST"
+    assert w.save(1) == 1 and w.status()["lastSave"] == 1
+    first = w.fs.read(w.sidecar_path(1))                                       # the older layout
+    moved(w)
+    w.fs.write(own_sidecar_path(w, 1), first)                                  # the save's own place too
+    w.reset_tree()
+    w.start_family()
+    w.have_children(6)                                                         # a new family, nobody beyond six
+    w.save_content[1] = b"NEW"
+    assert w.save(1) == 1
+    assert w.fs.read(own_sidecar_path(w, 21)) == first                         # went with its save
+    assert not w.fs.exists(w.sidecar_path(1))
+    assert w.fs.read(w.sidecar_path(1)[:-4] + ".unreadable-1.dat") == first    # moved aside, never deleted
+    w.reset_tree()
+    w.start_family()
+    w.have_children(6)
+    assert w.load(1) == 1 and w.extras() == []
+
+
 ROUTED = [scenario_sidecar_in_the_saves_own_folder, scenario_no_saves_own_kind_folder_keeps_the_older_place,
           scenario_both_places_the_one_written_last_is_used, scenario_a_link_on_the_way_keeps_the_older_place,
-          scenario_a_helper_file_that_is_a_link_is_never_written_through]
+          scenario_a_helper_file_that_is_a_link_is_never_written_through,
+          scenario_a_backup_routed_to_the_older_place_gets_its_folder,
+          scenario_a_new_family_sets_aside_the_other_folders_sidecar]
 
 ALL = [
     scenario_six_stock_then_extras, scenario_free_slots_cap, scenario_deaths_count_toward_28,

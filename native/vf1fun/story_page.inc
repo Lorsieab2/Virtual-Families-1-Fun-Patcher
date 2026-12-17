@@ -340,7 +340,7 @@ static Template &StoryTemplate() {
     t.Item(STATIC, SS_LEFT, 14, 266, 272, 32, ID_ST_NOTE,
            TR_N(L"Age is 0 to 100,000,000 years. A value the game itself never makes (a grown-up made a child, a "
                 L"child made older than 18, an age past the game's oldest) asks first: do this at your own risk."));
-    // VV's line under the boxes (VVFP-ref story_custom_ui.inc UI_HEALTH_WARNING), with this game's own rule
+    // VV's line under the boxes (VVFP repository's story_custom_ui.inc UI_HEALTH_WARNING), with this game's own rule
     t.Item(STATIC, SS_LEFT, 14, 300, 272, 20, -1,
            TR_N(L"Warning: health 0 is how the game marks a death, so setting it asks Yes / No first. Every value may "
                 L"be 0; any other risky value asks first too."));

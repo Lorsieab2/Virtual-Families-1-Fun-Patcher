@@ -569,12 +569,26 @@ static void AfterSave(void *state, int slot) {
     // match a later save of the same eight places and bring that other list back (Codex, PR #144).
     // An earlier family's file never moves (docs/per-save-folders.md section 3): it is set aside in the older layout's
     // folder whichever place it was read from, so no wipe of the save's own folder reaches it.
-    if (there && !ours && gRoute.own) vf1_route_make_older_folders(&gRoute);
-    if (there && !ours && !MoveAside(path, "earlier", gRoute.older)) {
-        gShut[slot] = true;
-        VF1Slots_Status.lastSave = 4;
-        return;
+    // Both layouts can hold a file (save_route.h rule 5): each is set aside, routed again after each, or the next load
+    // would route to the one left and bring the earlier family's hidden items back (Codex, PR #319). The list is still
+    // written where the router answered first.
+    static Vf1Route first;
+    first = gRoute;
+    char other[kPathCap];
+    Append(other, 0, path);
+    for (int k = 0; k < 2 && there && !ours; ++k) {
+        if (gRoute.own) vf1_route_make_older_folders(&gRoute);
+        if (!MoveAside(other, "earlier", gRoute.older)) {
+            gShut[slot] = true;
+            VF1Slots_Status.lastSave = 4;
+            return;
+        }
+        if (!Paths(state, slot, data, folder, other)) { VF1Slots_Status.lastSave = 3; return; }
+        there = GetFileAttributesA(other) != INVALID_FILE_ATTRIBUTES;
     }
+    gRoute = first;
+    Append(data, 0, gRoute.parent);
+    Append(folder, 0, gRoute.folder);
     if (!VF1Slots_Status.hidden && !ours) {
         VF1Slots_Status.lastSave = 2;                    // nothing beyond the eight places: no file is needed
         gListSlot = slot;

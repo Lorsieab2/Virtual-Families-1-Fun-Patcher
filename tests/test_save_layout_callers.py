@@ -9,6 +9,7 @@ moved into the save's own folder by hand; nothing real is touched.
 import logging
 import os
 import shutil
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -19,6 +20,7 @@ import vf1_delete_slot as ds
 import vf1_genealogy as gen
 import vf1_last_names as last_names
 import vf1_log_tools as log_tools
+import vf1_long_paths as lp
 import vf1_move_slot as ms
 import vf1_names
 import vf1_people_pictures as pp
@@ -27,7 +29,9 @@ import vf1_save as vs
 import vf1_save_backup as sb
 import vf1_save_layout as layout
 import vf1_skin_tones as tones
+from test_backup_long_places import at_depth
 from test_copy_slot import NOW, Processes, kids_sidecar, save, tree_of  # noqa: F401 -- the shared save folder
+from test_save_long_paths import no_long_paths
 
 OWN = layout.SAVES
 LATER = datetime(2026, 11, 2, 9, 0, 0)
@@ -204,12 +208,23 @@ def test_a_delete_takes_both_places(save):
     assert stale in files and older(save, "Children", "Virtual Families1.ldw.dat") in files
 
 
-def test_a_backup_and_a_slot_restore_carry_both_places(save):
+@pytest.mark.parametrize("deep", [False, pytest.param(True, marks=pytest.mark.skipif(
+    sys.platform != "win32", reason="the \\\\?\\ form is Windows'"))], ids=["here", "deep"])
+def test_a_backup_and_a_slot_restore_carry_both_places(save, tmp_path, monkeypatch, deep):
+    """The backup's copy of a moved file is read where the backup keeps it (backup_contents): at its own place, or,
+    when that place in the "... (in progress)" folder runs past 259 characters, in the Long Paths folder. "deep" makes
+    that happen on every machine (a 150-character save folder, as on CI's longer temporary folder)."""
+    if deep:
+        save = at_depth(save, tmp_path, 150)
+        no_long_paths(monkeypatch)
     moved = move_in(save, "Children", "Virtual Families1.ldw.dat")
     backup = sb.copy_save_folder(save, NOW).backup_folder
     relative = moved.relative_to(save)
-    data = (backup / relative).read_bytes()
-    paused = (backup / "Virtual Families1.ldw").read_bytes()
+    held = sb.backup_contents(backup)
+    if deep:
+        assert relative in sb.long_places(backup)                            # kept in the Long Paths folder
+    data = lp.long_path(held[relative]).read_bytes()
+    paused = lp.long_path(held[Path("Virtual Families1.ldw")]).read_bytes()
     assert gen.sidecar_key(data) == (gen.fnv1a64(paused), len(paused))      # re-matched to the backup's paused save
     assert sb.file_slot(relative) == 1
     # after the backup, an older patch wrote the file in the older layout again; the restore puts the slot back as it

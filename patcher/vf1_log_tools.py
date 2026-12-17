@@ -190,6 +190,12 @@ class GameRunning(LogToolError):
     """The game that saves in this folder is running."""
 
 
+class NothingToRepair(LogToolError):
+    """What was ticked has nothing left to do: nothing was backed up or changed. Repair Saves & Logs then backs up and
+    keeps the setting and the answers all the same (back_up), as the Virtual Villagers patcher's Repair, which has no
+    such refusal."""
+
+
 # ---------------------------------------------------------------------------
 # The report
 # ---------------------------------------------------------------------------
@@ -1115,7 +1121,13 @@ def _kind_number_names(ctx: Context) -> Repair | None:
         into.append(tr("log_tools.number_names_go", "The numbered names go into the save and its older copies, every "
                        "data file, the Family History log, the Family Tree Maker's files, the Names file and the Last "
                        "Names file."))
-    return Repair(number_names.KIND_ID, T(number_names.LABEL), lines, _rename_changes(ctx, work),
+    changes = _rename_changes(ctx, work)
+    # The save's Number Names file keeps every number now in use, so none is ever given again (vf1numbers.dll reads it
+    # at each baby; the Virtual Villagers patcher's record_used).
+    path, before, after = number_names.file_after(ctx.folder, ctx.slot, wanted)
+    if after is not None:
+        changes.append(Change(path, before, after))
+    return Repair(number_names.KIND_ID, T(number_names.LABEL), lines, changes,
                   count=len(wanted.renamed), log_title=E(number_names.LABEL), log_lines=log_lines)
 
 
@@ -1526,8 +1538,12 @@ class LostQuestion:
     body: str
     babies: int
     father: tuple | None
-    ages: list                     # her age at death as each of them says it (None: not said)
+    ages: list                     # her age at death as each record that might have been hers says it (None: not said)
     why: object                    # why(tr): why the records cannot settle it
+    # Of the records that might have been hers (`ages`), the ones still asked about, each by its place there, in
+    # `records` order (None: all of them). Each Yes keeps the words the question about all of them gives it, so an
+    # answer names the same record whichever of them a "Lost before birth" record leaves asked about (Codex on #320).
+    shown: list | None = None
 
     def question(self, tr=T) -> str:
         babies = (tr("log_tools.lost_ask_one", "1 baby") if self.babies == 1
@@ -1548,7 +1564,7 @@ class LostQuestion:
             while words in out:
                 words = tr("log_tools.lost_yes_another", "{choice} (another)", choice=words)
             out.append(words)
-        return out
+        return out if self.shown is None else [out[i] for i in self.shown]
 
     def yes(self, tr=T) -> str:
         return self.yes_choices(tr)[0]
@@ -1674,8 +1690,9 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
     def died_at(rec: _Record) -> int | None:
         return _whole_years(rec.entry.get("Age at death"))
 
-    def hers(key: tuple, recs: list[_Record]) -> tuple[list[_Record], _Record | None]:
-        """The Death records that may be hers, and the one that ended her last open Conception (None: none did). As
+    def hers(key: tuple, recs: list[_Record]) -> tuple[list[_Record], _Record | None, list[_Record]]:
+        """The Death records that may be hers, the one that ended her last open Conception (None: none did), and the
+        records that might have been hers before any "Lost before birth" record said which (the question's id). As
         VV's plan_lost: every record of her name and looks, but "a namesake with her looks who was gone before this
         conception is not her" (one that died before it, or younger than she was at it; one that ended a Conception
         of its own is that namesake's); the one her "Lost before birth" record follows is hers."""
@@ -1688,18 +1705,23 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
         else:
             base = None
         done = [r for r in recs if id(r) in recorded]
-        return (done or recs), base
+        return (done or recs), base, recs
 
     def namesakes(tr):
         return tr("log_tools.lost_why_namesakes", "more than one record with her name and looks says she died")
 
-    def ask(key: tuple, recs: list[_Record], base: _Record | None, babies: int, why) -> None:
-        """Ask about ``recs`` (or carry out the answer already given)."""
+    def ask(key: tuple, recs: list[_Record], base: _Record | None, babies: int, why, every: list[_Record]) -> None:
+        """Ask about ``recs`` (or carry out the answer already given). The question's id names ``every`` record that
+        might have been hers, not only ``recs``: the Lost before birth record a Yes adds narrows ``recs`` to the one it
+        named, and the kept Yes must still be found when her Nursing line alone goes missing (Codex on VF2 #773). Each
+        Yes keeps the words the question about ``every`` record gives it ("..., age 40 (another)"), so an answer names
+        the same record asked either way (Codex on #320); a Yes naming a record no longer hers is no answer."""
         father, when = (conceived[id(base)][0], conceived[id(base)][3]) if base is not None else (None, "(unknown)")
         who = (key[0], _qid_number(key[1]), _qid_number(key[2]))
-        question = LostQuestion(f"{LOST_QID}|{who!r}|conceived {when}|died "
-                                + ", ".join(str(r.entry.when) for r in recs),
-                                recs, *key, babies, father, [died_at(r) for r in recs], why)
+        qid = f"{LOST_QID}|{who!r}|conceived {when}|died " + ", ".join(str(r.entry.when) for r in every)
+        place = {id(r): i for i, r in enumerate(every)}
+        question = LostQuestion(qid, recs, *key, babies, father, [died_at(r) for r in every], why,
+                                [place[id(r)] for r in recs])
         answer = answers.get(question.qid)
         rec = question.chosen(answer)
         if rec is not None:
@@ -1710,9 +1732,9 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             questions.append(question)
 
     for key, babies in expecting.items():
-        recs, base = hers(key, deaths.get(key, []))
+        recs, base, every = hers(key, deaths.get(key, []))
         if len(recs) > 1:
-            ask(key, recs, base, babies, namesakes)
+            ask(key, recs, base, babies, namesakes, every)
             continue
         if not recs:
             continue
@@ -1736,9 +1758,9 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
                            "Birth after it, but the save says she was not expecting when she died, so nothing is "
                            "added", name=key[0], head=key[1], body=key[2]))
             continue
-        recs, _base = hers(key, [r for r in deaths.get(key, []) if r is rec or id(r) not in conceived])
+        recs, _base, every = hers(key, [r for r in deaths.get(key, []) if r is rec or id(r) not in conceived])
         if len(recs) > 1:
-            ask(key, recs, rec, babies, namesakes)
+            ask(key, recs, rec, babies, namesakes, every)
             continue
         # The log alone: asked, with the Virtual Villagers patcher's reasons (plan_lost's `why`).
         died = died_at(recs[0])
@@ -1753,7 +1775,7 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             def why(tr):
                 return tr("log_tools.lost_why_log_only", "she died before they were due, but the save no longer holds "
                           "her record to prove it")
-        ask(key, recs, rec, babies, why)
+        ask(key, recs, rec, babies, why, every)
     found.sort(key=lambda p: (p.record.file, p.record.start))
     return found, notes, questions
 
@@ -1816,9 +1838,20 @@ def _kind_lost_babies(ctx: Context) -> Repair | None:
         return None
     book = vf1_names.Book(ctx.folder)
     # The player's answers: the ones kept in the slot's Log Decisions file (vf1_answered_questions), then the ones given
-    # in this Repair (the Virtual Villagers patcher's remembered_answers, then the answers given).
+    # in this Repair (the Virtual Villagers patcher's remembered_answers, then the answers given). One kept under a
+    # mother's older name is found under the name "give the name back" gave her (its alias entries in the same file),
+    # as the reconciliation finds its own (canon_qid); one kept under her name now wins (Codex on VF2 #773). The
+    # answers given, changed or cleared in this Repair go through the same mapping (Answered questions passes a change
+    # or clear under the id it was kept under) and win over every kept one; one given under her name now wins over one
+    # passed under her older name (Codex on #321).
     import vf1_answered_questions
-    answers = {**vf1_answered_questions.answered(ctx.folder, ctx.slot), **ctx.answers}
+    kept = vf1_answered_questions.answered(ctx.folder, ctx.slot)
+    renamed = vf1_answered_questions.aliases(ctx.folder, ctx.slot)
+
+    def canon(given: dict[str, str]) -> dict[str, str]:
+        return {**{vf1_answered_questions.canon_qid(qid, renamed): answer for qid, answer in given.items()}, **given}
+
+    answers = {**canon(kept), **canon(ctx.answers)}
     planned, notes, questions = plan_lost_babies([vf1_text.decode_lines(raw) for raw in raws], ctx.save.villagers,
                                                  lambda s: book.full(ctx.slot, s), answers)
     for note in notes:
@@ -1986,6 +2019,79 @@ def _write(path: Path, data: bytes) -> None:
     layout.log_written(path)              # a link on the way to the save's own place: logged (vf1_save_layout)
 
 
+def save_number_auto(folder: Path, slot: int, on: bool,
+                     processes: save_backup.ProcessController | None = None) -> bool:
+    """Repair Saves & Logs' "Number family members who share a name automatically": the save's own setting, the
+    "auto" line of its Number Names file (vf1_number_names; the Virtual Villagers patcher's save_auto). Refused while
+    the game runs (vf1numbers.dll reads it at each baby); the numbers the file keeps are kept with it, and a file that
+    is not this patcher's is never replaced. True when it changed."""
+    controller = processes if processes is not None else save_backup.WindowsProcesses()
+    _refuse_if_running(Path(folder), controller)
+    if on == vf1_number_names.read_auto(folder, slot):
+        return False
+    path = vf1_number_names.setting_path(folder, slot)
+    link = vf1_number_names.link_to(folder, slot)
+    if link is not None:
+        raise LogToolError(T("log_tools.number_auto_link", "{link} is a link (a junction or a symbolic link) to another "
+                             "place, and nothing is ever written through a link, so the setting was not kept.",
+                             link=link))
+    if lp.long_path(path).exists() and vf1_number_names.read_lines(folder, slot) is None:
+        raise LogToolError(T("log_tools.number_auto_not_ours", "{file} is not this patcher's file, so it was not "
+                             "changed.", file=path.name))
+    _write(path, vf1_number_names.render(on, vf1_number_names.read_used(folder, slot)))
+    return True
+
+
+def _used_change(folder: Path, slot: int) -> Change | None:
+    """The save's Number Names file keeping every number a family member now carries (the Virtual Villagers patcher's
+    record_used, which every Repair runs when the numbering does not), so vf1numbers.dll never gives one again, even
+    once that family member is gone. None: nothing to add, the save could not be read, the file is not this
+    patcher's (never replaced), or a link (a junction or a symbolic link) is on the way to it: nothing is ever written
+    through one (vf1_number_names.link_to, as save_number_auto and file_after; Codex on #305)."""
+    path = vf1_number_names.setting_path(folder, slot)
+    if vf1_number_names.link_to(folder, slot) is not None:
+        return None
+    before = _read(path)
+    if before is not None and vf1_number_names.read_lines(folder, slot) is None:
+        return None
+    try:
+        village = gen.load_village(folder, slot=slot, remember=True, write_memory=False)
+    except (gen.GenealogyError, OSError, ValueError, struct.error):
+        return None
+    used = vf1_number_names.used_after(vf1_number_names.read_used(folder, slot), [p.name for p in village.known()])
+    if before is None and not used:
+        return None
+    after = vf1_number_names.render(vf1_number_names.read_auto(folder, slot), used)
+    return None if after == before else Change(path, before, after)
+
+
+def back_up(folder: Path, processes: save_backup.ProcessController | None = None,
+            now: datetime | None = None, slot: int | None = None) -> save_backup.BackupResult:
+    """The backup every Repair Saves & Logs makes first, for a Repair with nothing (left) to repair: only "Number
+    family members who share a name automatically" or the answers changed. The Virtual Villagers patcher's Repair
+    backs the save folder up first whatever is ticked (vv_log_tools.approve_repair), checks again that the game is
+    not running, keeps every number in use (record_used), then keeps the setting (save_number_auto). Refused while
+    the game runs; ``slot``: the family whose numbers are kept."""
+    folder = Path(folder)
+    controller = processes if processes is not None else save_backup.WindowsProcesses()
+    _refuse_if_running(folder, controller)
+    try:
+        backup = save_backup.copy_save_folder(folder, now or datetime.now(), suffix=BACKUP_LABEL)
+    except save_backup.BackupError as exc:
+        raise LogToolError(T("log_tools.backup_failed", "The backup before repairing failed, so nothing was changed. "
+                             "{error}", error=exc)) from exc
+    # The backup took a moment; the game may have been started meanwhile.
+    _refuse_if_running(folder, controller)
+    change = _used_change(folder, slot) if slot is not None else None
+    if change is not None:
+        try:
+            _write(change.path, change.updated)
+        except (OSError, LogToolError) as exc:
+            raise LogToolError(T("log_tools.numbers_not_kept", "The numbers in use could not be kept ({error}). The "
+                                 "backup is kept: {backup}", error=exc, backup=backup.backup_folder)) from exc
+    return backup
+
+
 def _undo(done: list[Change]) -> list[str]:
     problems = []
     for change in reversed(done):
@@ -2023,7 +2129,7 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
     _refuse_if_running(folder, controller)
     planned = [r for r in check(folder, slot, number_order=number_order, answers=answers).repairs if r.id in chosen]
     if not planned:
-        raise LogToolError(T("log_tools.nothing_to_repair", "There is nothing to repair. Nothing was changed."))
+        raise NothingToRepair(T("log_tools.nothing_to_repair", "There is nothing to repair. Nothing was changed."))
     link = _link_in_the_way(folder, [change for fix in planned for change in fix.changes])
     if link is not None:
         raise LogToolError(save_backup.link_refusal(link))
@@ -2064,15 +2170,26 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                                              "was.", file=change.moved_to.name))
                 else:
                     _write(change.path, change.updated)
+        # Every number in use kept, whatever was ticked (the Virtual Villagers patcher's record_used).
+        used = _used_change(folder, slot)
+        if used is not None:
+            done.append(used)
+            _write(used.path, used.updated)
         # Read the result back through the checker: what was repaired is not offered again. The last names given here
         # are in the "Repaired" record written below, so the older copies' names are not a rename with no record. The
         # answers given in this Repair are read with it, as the repairs were planned: a kept answer changed or cleared
         # here is still in the answers file until the caller keeps the change (Codex on #315).
-        left = {r.id for r in check(folder, slot, _given(applied), number_order, answers).repairs}
+        after = check(folder, slot, _given(applied), number_order, answers)
+        left = {r.id for r in after.repairs}
         still = [fix.title for fix in planned if fix.id in left]
         if still:
             raise LogToolError(T("log_tools.still_finds", "After repairing, the check still finds: {repairs}.",
                                  repairs="; ".join(still)))
+        # Every rename done kept as an alias entry beside the player's answers (vf1_answered_questions.keep), whether
+        # or not any answer is kept with it, so an answer kept under a family member's older name follows them
+        # (Codex on VF2 #773; the same here). Only a new rename writes the file; a failure puts every file back.
+        written = len(done)             # the answers file's changes (added below) are counted once, in aliases_kept
+        aliases_kept = _keep_renames(folder, slot, after.family or None, _given(applied), done)
     except (OSError, LogToolError) as exc:
         problems = _undo(done)
         if problems:
@@ -2086,7 +2203,48 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                              history_notes.save_generation(folder, slot))
     except OSError:
         pass            # the repairs are done; a log the patcher cannot write is left as it is
-    return RepairResult(folder, slot, backup, applied, [c.path for c in done])
+    return RepairResult(folder, slot, backup, applied, [c.path for c in done[:written]] + aliases_kept)
+
+
+def _keep_renames(folder: Path, slot: int, family: str | None, given: set[tuple[str, str]],
+                  done: list[Change]) -> list[Path]:
+    """Keep each rename of ``given`` ((old, new), _given) as an alias entry in the slot's answers file
+    (vf1_answered_questions.logged_renames, then keep: one per name, never twice). Returns [the file] when it was
+    written, else []. The answers file is part of the Repair: its changes are added to ``done``, so a Repair that
+    fails after (or while) keeping them puts it back as it was, an unreadable file keep() moved aside moved back too
+    (Codex on #324)."""
+    import vf1_answered_questions
+    moved = vf1_answered_questions.logged_renames(folder, slot, given)
+    if not moved:
+        return []
+    target = vf1_answered_questions.path(folder, slot)
+    before = _read(target)
+    pattern = target.name + ".unreadable*"
+    aside_before = set(lp.glob(target.parent, pattern)) if lp.long_path(target.parent).is_dir() else set()
+    # keep() refuses a link on the way to the file and writes nothing: a refused path is never rolled back, so the
+    # rollback never writes a regular file over the link (Codex on #324).
+    refused = lp.link_in_the_way(folder, [target]) is not None
+    existed = lp.long_path(target).exists()
+    try:
+        vf1_answered_questions.keep(folder, slot, family, [], {}, renamed=moved)
+    finally:
+        # Only what keep() changed is rolled back. Undone in reverse: the file keep() wrote removed first, then the
+        # unreadable one moved back into its place.
+        if not refused:
+            aside = (set(lp.glob(target.parent, pattern)) - aside_before if lp.long_path(target.parent).is_dir()
+                     else set())
+            set_aside = next((p for p in aside if _read(p) == before), None) if before is not None else None
+            if set_aside is not None:
+                done.append(Change(target, before, moved_to=set_aside))
+                done.append(Change(target, None))
+            else:
+                try:
+                    changed = lp.long_path(target).exists() != existed or _read(target) != before
+                except OSError:
+                    changed = True          # it cannot be read back: put back as it was all the same
+                if changed:
+                    done.append(Change(target, before))
+    return [target] if _read(target) != before else []
 
 
 REPAIRED = "Repaired"
@@ -2098,6 +2256,12 @@ def _given(done: list[Repair]) -> set[tuple[str, str]]:
     import vf1_retro_renames as retro
     return retro.given(line for fix in done if fix.id == "tree_last_names" or fix.renames
                        for line in fix.english_lines)
+
+
+def names_given(result: RepairResult) -> set[tuple[str, str]]:
+    """(old, new) of each name a run of ``repair`` gave (the last names, the cut names restored and the names
+    numbered): Repair Saves & Logs' answers follow the family members it renamed (vf1_answered_questions.retarget)."""
+    return _given(result.done)
 
 
 def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list[str]:

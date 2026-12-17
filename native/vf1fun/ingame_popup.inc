@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------- In-game event popups (ingame_popup.inc)
 // The patcher's own Random Events (More Events, Custom Events) show in the GAME'S OWN Random Event popup, the way the
-// Virtual Villagers patcher shows its island events in each game's own island-event dialog (VVFP-ref, origin/main:
+// Virtual Villagers patcher shows its island events in each game's own island-event dialog (VVFP repository:
 // native/vvfp_more_island_events/adv_vv345.inc -- a fake event object handed to the game's own dialog, the text through
 // a borrowed string id --, native/shared/vvfp_multi_answer.h -- answers past two as real buttons made exactly as the
 // dialog makes its own, one column, ids 4 and up, the dialog's virtual table copied with two entries of its own --,
