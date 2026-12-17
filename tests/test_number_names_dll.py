@@ -34,11 +34,26 @@ def test_manifest_row():
     m = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
     row = next(s for s in m["settings"] if s["id"] == "NumberNamesAutomatically")
     assert row["label"] == "Number Duplicate Names Automatically" and row["category"] == "main"
-    assert row["default"] is True and row["requires"] == ["LastNames"]
+    assert row["default"] is False and row["requires"] == ["LastNames"]
     assert row["files"] == [{"source": "vf1numbers.dll", "target": "Virtual Families 1 Patcher Files/vf1numbers.dll"}]
     assert "Virtual Families 1 Patcher\\Save N\\Data\\Number Names" in row["description"]
+    assert "Off by default; Select All Patches and Owner's Defaults tick it." in row["description"]
+    assert "On by default" not in row["description"]
     ids = [s["id"] for s in m["settings"]]
     assert ids.index("NumberNamesAutomatically") == ids.index("LastNames") + 1
+
+
+def test_off_by_default_on_in_owners_defaults_and_select_all():
+    """The owner, 2026-12-17 ("Off by default"): Number Duplicate Names Automatically is off in Default Patches;
+    Owner's Defaults still ticks it, and Select All Patches ticks it (a Main Patch, not Experimental)."""
+    import vf1_patcher as vp
+    import vf1_patcher_gui as gui
+    import argparse
+    settings = vp.manifest_settings(json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8")))
+    assert settings["NumberNamesAutomatically"].default is False
+    assert "NumberNamesAutomatically" not in vp.resolve_enabled_settings(settings, argparse.Namespace())
+    assert "NumberNamesAutomatically" not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS      # Owner's Defaults ticks it
+    assert "NumberNamesAutomatically" in vp.select_all_selection(settings)
 
 
 def test_the_new_dll_holds_no_game_address():

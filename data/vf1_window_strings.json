@@ -29397,8 +29397,8 @@
   },
   {
    "name": "setting.NumberNamesAutomatically.description.4",
-   "english": "On by default, as in the Virtual Villagers Fun Patcher. Not yet tested in a running game. Installs its own small DLL, vf1numbers.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Needs Family Members Have Last Names: its DLL names each baby and asks this one for the number.**",
-   "room": 945,
+   "english": "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game. Installs its own small DLL, vf1numbers.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Needs Family Members Have Last Names: its DLL names each baby and asks this one for the number.**",
+   "room": 972,
    "where": [
     "patcher/manifest.json"
    ]
