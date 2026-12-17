@@ -56,7 +56,8 @@ enum { ME_EMAIL = 1, ME_POPUP = 2 };
 enum { ME_NEED_TV = 1, ME_NEED_NIGHT = 2, ME_NEED_TWO = 3 };   // 4..6 are Virtual Families 2's weather: none here
 enum { ME_NEED_CHILD = 7, ME_NEED_JOB = 8, ME_NEED_SPOUSE = 9 };   // the person's own: MePersonFits
 enum { ME_NEED_SINGLE = 10, ME_NEED_SAME_SEX_SPOUSE = 11 };          // who it is about: never skipped
-enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY };
+enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY, ME_IF_PRESENTATION };
+static_assert(ME_IF_PRESENTATION == CE_IF_PRESENTATION);   // a player's If: and More Events' are one list
 enum { ME_PICK_BASE = 1000 };       // Pick an Event's list data for More Events' event k: ME_PICK_BASE + k
 
 struct MeWord { const wchar_t *token; const wchar_t *male; const wchar_t *female; };   // a pronoun: his / her
@@ -99,12 +100,13 @@ static int MeMessCount(int low, int high) {   // live mess pieces of these types
 static int MeWeeds() { return MeMessCount(0x88, 0x8B); }
 static int MeTrash() { return MeMessCount(0x84, 0x87); }   // the candy wrappers: the game's trash (The Blowing Trash)
 
-static bool MeCondition(int code) {
+static bool MeCondition(int code, int person) {
     switch (code) {
     case ME_IF_FEW_WEEDS: return MeWeeds() <= 5;
     case ME_IF_MANY_WEEDS: return MeWeeds() > 5;
     case ME_IF_TIDY: return MeWeeds() == 0 && MeTrash() == 0;
     case ME_IF_UNTIDY: return MeWeeds() > 0 || MeTrash() > 0;
+    case ME_IF_PRESENTATION: return CePresentationReady(person);   // custom_events.inc: it can be made for them now
     }
     return true;
 }
@@ -459,19 +461,19 @@ static int MePickPerson(int k) {
     return n ? fits[CeRandom((unsigned)n)] : -1;
 }
 
-// An outcome of choice `c`, among those its filters and If: leave (-1: none).
-static int MeRollOutcome(const MeInfo &e, int c) {
+// An outcome of choice `c`, among those its filters and If: (for `person`) leave (-1: none).
+static int MeRollOutcome(const MeInfo &e, int c, int person) {
     int first = 0;
     for (int j = 0; j < c; ++j) first += e.page->choices[j].outcomeCount;
     const CeChoice &ch = e.page->choices[c];
     int total = 0;
     for (int o = 0; o < ch.outcomeCount; ++o)
-        if (!(e.outcomeFilters[first + o] & gContentFilters) && MeCondition(e.conditions[first + o]))
+        if (!(e.outcomeFilters[first + o] & gContentFilters) && MeCondition(e.conditions[first + o], person))
             total += ch.outcomes[o].weight;
     if (total <= 0) return -1;
     int roll = (int)CeRandom((unsigned)total);
     for (int o = 0; o < ch.outcomeCount; ++o) {
-        if ((e.outcomeFilters[first + o] & gContentFilters) || !MeCondition(e.conditions[first + o])) continue;
+        if ((e.outcomeFilters[first + o] & gContentFilters) || !MeCondition(e.conditions[first + o], person)) continue;
         roll -= ch.outcomes[o].weight;
         if (roll < 0) return o;
     }
@@ -530,9 +532,9 @@ static bool MeAnswer(int pick, IgContent *next) {
     if (pick < 0 || pick >= e.page->choiceCount) pick = 0;
     gMePlay.pick = pick;
     if (e.page->choices[pick].label[0]) CeLogChoice(e.page->choices[pick].label, gMePlay.person);   // its words
-    int o = MeRollOutcome(e, pick);
-    if (o < 0) return false;
-    const CeOutcome &out = e.page->choices[pick].outcomes[o];
+    int o = MeRollOutcome(e, pick, gMePlay.person);
+    if (o < 0) CeLogEffect(LOG_EN(L"No outcome of this answer could come."), gMePlay.person);
+    const CeOutcome &out = o >= 0 ? e.page->choices[pick].outcomes[o] : kCeNoOutcome;   // "(no effect)"
     CePopup p;
     if (!MeTell(e, out, gMePlay.person, true, p)) return false;   // its effects are made here
     CeContent(p, next);
