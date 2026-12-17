@@ -2,10 +2,10 @@
 
 Ported from the Virtual Villagers Fun Patcher (src/vv_long_paths.py; its patcher_files.long_path). Windows refuses a
 path of 260 characters or more (MAX_PATH) unless long paths are turned on for the whole machine (LongPathsEnabled),
-which most players' machines do not. The patcher's own folders can pass it (an unzip folder deep under
-OneDrive\\Desktop, a backup's "files\\..." copy), and so can a save folder: a save root picked deep (Save Folder), a
-slot's logs under "Virtual Families 1 Patcher\\Save <N>", and every file of a Back Up Saves backup, one
-"Backups\\Backup <date> (...)" folder deeper than the file it copies.
+which most players' machines do not. The patcher's own folders can pass it (an unzip folder
+deep under the OneDrive Desktop, a backup's "files\\..." copy), and so can a save folder: a save root picked deep
+(Save Folder), a slot's logs under "Virtual Families 1 Patcher\\Save <N>", and every file of a Back Up Saves
+backup, one "Backups\\Backup <date> (...)" folder deeper than the file it copies.
 
 Every read, write, listing, copy, move and delete goes through long_path: Windows' extended-length form
 ("\\\\?\\C:\\...", "\\\\?\\UNC\\server\\share\\..." for a network path), which every file API takes at any length

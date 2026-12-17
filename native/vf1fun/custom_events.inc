@@ -13,7 +13,7 @@
 //
 // CUSTOM EVENTS (setting CustomEvents): "Custom Events.dat" beside this DLL, and the events written in the game. The
 // Upgrades menu's (and the Story page's) "Custom Events..." opens the Custom Event window, where an event is written,
-// as the Virtual Villagers patcher's Custom Island Event opens on its editor (VVFP-ref origin/main dialog 302; the area
+// as the Virtual Villagers patcher's Custom Island Event opens on its editor (VVFP repository dialog 302; the area
 // 1 spec, 2026-12-11); "From the library..." lists every event to play, edit or delete. The one queued plays as soon
 // as the store's windows close, for Pick an Event's price ($2,000; free with Free and Guaranteed Cheats). A custom
 // event is never part of the game's random draw, so the game's own events keep exactly their odds. Its popup is the
@@ -25,13 +25,13 @@
 // 1, so no event kills), SetSymptom 2 / 6 (the Power Failure's and Allergy Season's), CureVillager, PromoteVillager
 // (Professional Career Training's AdvanceCareer, only someone with a career), SpawnMess (The Blowing Trash's slots),
 // SpawnWeedsInYard (The Free Lawn Service's), CleanHouse / CleanGarden (Housekeeping / Landscaping Services).
-// A gender presentation (CE_PRESENTATION, the Virtual Villagers patcher's effect "presentation", code 23: VVFP-ref
-// origin/main docs/event-collection/cie-v6-binary.md section 34) goes through vf1gender.dll's own
+// A gender presentation (CE_PRESENTATION, the Virtual Villagers patcher's effect "presentation", code 23: the
+// VVFP repository's docs/event-collection/cie-v6-binary.md section 34) goes through vf1gender.dll's own
 // VF1Gender_SetPresentation, as the Villager Cheats' Looks area does (looks_page.inc SetPresentationLogged): only that
 // DLL's Gender Presentation file is written, never the save. The DLL is found with GetModuleHandle and GetProcAddress,
 // never loaded here; without it the change is not made and the outcome's line says so (CePresentationMake).
 // A new hairstyle (CE_HAIR, More Events' "Hair: random"; the owner: "hairstyles can change. same as vv") is the
-// Virtual Villagers patcher's appearance effect with "head": "random" (VVFP-ref origin/main
+// Virtual Villagers patcher's appearance effect with "head": "random" (VVFP repository
 // docs/event-collection/cie-v6-binary.md section 22; story_graph.inc CG_LOOK_RANDOM, CGE_APPEARANCE): the person's head
 // row becomes any row of the game's own sheet but the current one, written as Change Appearance writes it (CeHairMake).
 
@@ -588,7 +588,7 @@ static void CeApply(const CeEffect &x, int person) {
 
 // ---- every outcome's effect lines (the VV way; the owner, 2026-12-05: "Like VV: on every outcome")
 // The Virtual Villagers patcher shows every island-event outcome with one automatic line per effect under its own
-// words, its exact amount written out (VVFP-ref origin/main native/vvfp_story_upgrades/story_graph.inc
+// words, its exact amount written out (VVFP repository native/vvfp_story_upgrades/story_graph.inc
 // CG_AUTO_LINES: "<R> gains <N> health.", "The village gains <N> food.", "Everyone celebrates."), and "(no effect)"
 // when nothing changes; only a food / tech line whose amount the text already states as "(award)" is hidden, and
 // Virtual Families events have no "(award)". These are the same lines for a family: generated, never new event text.
@@ -844,7 +844,7 @@ static wchar_t *CeWithName(const wchar_t *text, int person) {
 }
 
 // ---- the event's popup: the GAME'S OWN Random Event popup (ingame_popup.inc), as the Virtual Villagers patcher shows
-// its island events in each game's own dialog (VVFP-ref origin/main native/shared/one_popup.h): one popup per event,
+// its island events in each game's own dialog (VVFP repository native/shared/one_popup.h): one popup per event,
 // in the game's own fonts and art; each answer's outcome replaces the text in it, a next page brings its answers
 // again, and the game's own OK ends the event. The text scrolls (nothing is ever cut); up to four answers.
 enum { ID_CE_LIST = 865, ID_CE_PLAY, ID_CE_NOTE, ID_CE_DESC, ID_CE_HELP, ID_CE_EDIT, ID_CE_DELETE };
@@ -1021,7 +1021,7 @@ static void PlayCustomEvent(void *scene, int index) {
 }
 
 // ---- the Custom Event window on the Upgrades menu, its library, and the events written in the game
-// The Virtual Villagers patcher's Custom Island Event window (VVFP-ref origin/main native/vvfp_story_upgrades/
+// The Virtual Villagers patcher's Custom Island Event window (VVFP repository native/vvfp_story_upgrades/
 // vvfp_story_upgrades.rc dialogs 302, 310 and 312, story_custom_ui.inc): it opens on the editor ("Custom Event": the
 // event title and description with their counters, up to 4 answers, each answer's outcomes with their chances, each
 // outcome's words and effects, the family member in the picture, "Not in this game...", "From the library..." and

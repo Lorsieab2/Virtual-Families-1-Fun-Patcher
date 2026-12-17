@@ -341,7 +341,7 @@ static bool MeUsesSpouse(const MeInfo &e) {
 }
 
 // ---- {chosen}: the new name a name event shows (plan step 8; the owner's answer to Q2, 2026-12-14: "Show a name,
-// like VV"). The Virtual Villagers patcher's new-name role (VVFP-ref origin/main docs/event-collection/
+// like VV"). The Virtual Villagers patcher's new-name role (VVFP repository docs/event-collection/
 // cie-v6-binary.md 28; native/vvfp_story_upgrades/story_graph.inc cg_new_name, cg_stranger_name, cg_name_taken): the
 // sex of the list first, then a first name no family member has, ignoring case, else any of the list. Drawn once
 // when the event starts (MePlay), so every line of it shows the same name; nobody is renamed. The name is text only:
