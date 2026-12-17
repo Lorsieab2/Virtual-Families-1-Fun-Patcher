@@ -123,8 +123,8 @@ def test_the_numbers_agree_with_the_dll():
     assert "enum { CE_PRESENTATION = CE_WEATHER + 1 };" in INC
     assert ce.CONDITIONS == {"presentation available": 5} and me.CONDITIONS["presentation available"] == 5
     assert "enum { CE_IF_PRESENTATION = 5 };" in INC
-    assert "enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY, ME_IF_PRESENTATION };" in MORE
-    assert list(me.CONDITIONS.values()) == [1, 2, 3, 4, 5]
+    assert "enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY, ME_IF_PRESENTATION, ME_IF_HAIR };" in MORE
+    assert list(me.CONDITIONS.values()) == [1, 2, 3, 4, 5, 6]   # 6: hair available (More Events only)
     assert "case ME_IF_PRESENTATION: return CePresentationReady(person);" in MORE
     # the native table writes the If: number (an event with one, as the packs' events will be)
     ev = one(EVENT, me.MoreSyntax)
@@ -374,6 +374,16 @@ def test_a_newer_version_is_refused_with_the_plain_message(more):
     assert one("Event: X\nVersion: two\nText: y\n", more).problems == ["line 2: Version: write 1 or 2"]
     assert one("Event: X\n    Version: 2\nText: y\n", more).problems == \
         ["line 2: Version: write it at the start of its line"]
+
+
+@pytest.mark.parametrize("more", [None, me.MoreSyntax], ids=["player file", "More Events"])
+@pytest.mark.parametrize("version", ["²", "①", "٢", "２"], ids=["superscript", "circled", "arabic-indic", "fullwidth"])
+def test_a_version_in_other_digits_is_a_problem_and_the_next_event_is_still_read(more, version):
+    # "²".isdigit() is True but int("²") raises (Codex on #313): only 0-9 are a version, and the next event is read
+    events = ce.parse(f"Event: X\nVersion: {version}\nText: y\nEvent: Z\nVersion: 2\nText: w\n", "t.txt", more=more)
+    assert [e.title for e in events] == ["X", "Z"]
+    assert events[0].problems == ["line 2: Version: write 1 or 2"]
+    assert events[1].ok and events[1].version == 2
 
 
 def test_a_player_event_with_the_new_lines_says_version_2():
