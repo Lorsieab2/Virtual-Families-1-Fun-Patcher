@@ -693,6 +693,27 @@ def test_a_kept_yes_follows_her_name_given_back(tmp_path):
     assert lt.check(folder, 1).questions == []
 
 
+def test_a_kept_yes_cleared_after_her_name_was_given_back_is_not_carried_out(tmp_path):
+    """Her kept Yes sits under her old name and her name was given back; clearing it in Answered questions passes the
+    clear ("Don't know") under the id it was kept under. The answers given in this Repair go through the same alias
+    mapping as the kept ones and win over them, so the cleared Yes is not carried out (Codex on #321)."""
+    import vf1_answered_questions as aq
+    folder = make_folder(tmp_path)
+    log = write_log(folder, BIRTH + conception(1, ZOE, 25) + mother_death(1, ZOE, 26))
+    asked = aq.log_questions(lt.check(folder, 1))
+    aq.keep(folder, 1, "Testfamily", asked, {QID: YES_26}, now=NOW)
+    aq.keep(folder, 1, "Testfamily", [], {}, now=NOW, renamed={(ZOE, 6, 6): "Zoey"})
+    log.write_bytes(vf1_text.decode_lines(log.read_bytes()).replace(ZOE, "Zoey").encode("utf-8"))
+    cleared = {QID: "Don't know (add nothing)"}
+    result = lt.check(folder, 1, answers=cleared)
+    assert lt.LOST_ID not in [f.id for f in result.repairs], "the cleared Yes is not offered as a repair"
+    assert len(result.questions) == 1, "she is asked again"
+    before = log.read_bytes()
+    with pytest.raises(lt.LogToolError, match="nothing to repair"):
+        lt.repair(folder, 1, {lt.LOST_ID}, processes=Processes(), now=NOW, answers=cleared)
+    assert log.read_bytes() == before
+
+
 # ------------------------------------------------------------------ every kind is a row
 
 
