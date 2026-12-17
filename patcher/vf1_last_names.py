@@ -991,9 +991,19 @@ class Result:
     parents: dict = field(default_factory=dict)     # key -> [(child, "father" / "mother")]: parent names in the save
 
 
+def _back_up(folder: Path, when: datetime) -> save_backup.BackupResult:
+    """The save folder backed up before last names are given ("(before last names)"); LastNamesError when it fails."""
+    try:
+        return save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
+    except save_backup.BackupError as exc:
+        raise LastNamesError(T("last_names.backup_failed", "The backup before giving last names failed, so nothing "
+                               "was changed. {error}", error=exc)) from exc
+
+
 def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str | None = None,
                     own: dict[tuple, str] | None = None, processes: save_backup.ProcessController | None = None,
-                    now: datetime | None = None, everyone: bool = False, how: str | None = None) -> Result:
+                    now: datetime | None = None, everyone: bool = False, how: str | None = None,
+                    backup: save_backup.BackupResult | None = None) -> Result:
     """Rename living family members (``chosen``: Member.key -> new whole name) in the save and every log, and keep the
     family's ``rule`` and the people's ``own`` rules (key -> rule, "" for none) in the Last Names file.
 
@@ -1005,7 +1015,11 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
 
     As Rename Family (vf1_rename_family): the game must be closed; the save folder is backed up first
     ("(before last names)"); the whole name of a long name goes in the Names file first; every file is written through a
-    temporary file and read back; any failure puts every changed file back."""
+    temporary file and read back; any failure puts every changed file back.
+
+    ``backup``: the backup a Repair made first ("(before repair)"), used instead of a new one: one backup per Repair, as
+    the Virtual Villagers patcher's Repair makes (the VF chat's parity call, 2026-12-17). The Last Names
+    window passes none, so it still makes its own "(before last names)"."""
     folder = Path(folder)
     if slot not in SLOTS:
         raise LastNamesError(T("last_names.no_slot", "There is no save slot {slot}.", slot=slot))
@@ -1036,14 +1050,11 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
                               + [record_path(folder, slot)])
     if link is not None:
         raise LastNamesError(save_backup.link_refusal(link))
+    made = backup
     backup = None
     changed: list[Path] = []
     if work:
-        try:
-            backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
-        except save_backup.BackupError as exc:
-            raise LastNamesError(T("last_names.backup_failed", "The backup before giving last names failed, so nothing "
-                                   "was changed. {error}", error=exc)) from exc
+        backup = made if made is not None else _back_up(folder, when)
         try:
             rename._refuse_if_running(folder, controller)
         except rename.RenameError as exc:
@@ -1164,7 +1175,8 @@ def parent_field_words(fields: list[tuple[str, str]]) -> str:
 
 def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
                        processes: save_backup.ProcessController | None = None, now: datetime | None = None,
-                       how: str | None = None, save_how: str | None = None) -> Result:
+                       how: str | None = None, save_how: str | None = None,
+                       backup: save_backup.BackupResult | None = None) -> Result:
     """Give each person of ``renames`` ((whole name, head, body, sex 0/1) -> new whole name) who is not a living family
     member that name as the Virtual Villagers patcher's renames do for anyone but the living (src/vv_last_names.py
     plan_renames, dead=False; the owner's answer to Q59, "Match VV"): in the Family History log, every line naming them
@@ -1177,7 +1189,8 @@ def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
     As give_last_names: refused while the game runs; the save folder backed up first ("(before last names)"); every
     file written through a temporary file and read back; any failure puts every changed file back (LastNamesError); one
     "Last names given" record, with an "In the save" line per field changed, How ``save_how`` when the save changed,
-    else ``how``. A rename that changes no line and no field changes nothing (an empty Result)."""
+    else ``how``. A rename that changes no line and no field changes nothing (an empty Result). ``backup``: as
+    give_last_names' (the Repair's own backup, used instead of a new one)."""
     import vf1_history_notes as notes
     folder = Path(folder)
     controller = processes if processes is not None else save_backup.WindowsProcesses()
@@ -1261,11 +1274,8 @@ def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
     if link is not None:
         raise LastNamesError(save_backup.link_refusal(link))
     when = now or datetime.now()
-    try:
-        backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
-    except save_backup.BackupError as exc:
-        raise LastNamesError(T("last_names.backup_failed", "The backup before giving last names failed, so nothing "
-                               "was changed. {error}", error=exc)) from exc
+    if backup is None:
+        backup = _back_up(folder, when)
     try:
         rename._refuse_if_running(folder, controller)
     except rename.RenameError as exc:

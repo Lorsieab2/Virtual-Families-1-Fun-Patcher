@@ -4,7 +4,8 @@
 The Virtual Villagers patcher's Repair Saves & Logs (src/vv_log_tools.py approve_repair; src/vv_reconcile.py remember
 and give_names_back): of the read-only reconciliation's answers, only "<the record's name> is right (give the name back)"
 changes anything. That family member gets the name back in the save and the logs through the patcher's own renames,
-the save folder backed up first ("(before last names)"); only then is every answer kept. A rename that fails keeps no
+the save folder backed up first (in a Repair, the Repair's one backup, "(before repair)"; called alone, "(before last
+names)"); only then is every answer kept. A rename that fails keeps no
 answer, so every question is asked again. Every other answer changes nothing in the save.
 
 As VV also does: the rename is remembered as an alias entry in the answers file (src/vv_last_names.py _plan_answers),
@@ -155,42 +156,84 @@ def test_repair_gives_the_name_back_and_lists_it_in_the_run_log(app, renamed):
     checklist._vf1_answers[RENAME] = GIVE_BACK
     checklist._vf1_start()
     assert "Penny" in names_in_save(renamed)
-    # The backup every Repair makes first, then the give-back's own "(before last names)": checked by kind, never by
-    # the order a folder listing gives (it differs between file systems).
-    backups = sorted(p.name for p in (renamed / sb.BACKUPS_FOLDER).iterdir())
-    assert len(backups) == 2, backups
-    assert sum(name.endswith("(before last names)") for name in backups) == 1, backups
-    assert sum(name.endswith("(before repair)") for name in backups) == 1, backups
+    # ONE backup per Repair, "(before repair)", as the Virtual Villagers patcher's Repair makes (the VF chat's parity
+    # call, 2026-12-17): the give-back makes no "(before last names)" of its own. Counted, never
+    # picked by the order a folder listing gives (it differs between file systems).
+    backups = [p for p in (renamed / sb.BACKUPS_FOLDER).iterdir()]
+    assert len(backups) == 1, backups
+    assert backups[0].name.endswith("(before repair)"), backups
     assert aq.answered(renamed, 1) == {RENAME: GIVE_BACK}
     log = app.log_text.get("1.0", "end")
     assert "names given back, as you answered" in log and "  Pennella -> Penny\n" in log
     assert "(nothing in the save or the logs was changed)" not in log
+    # The Run Log and the Family History log's "Repaired" record name that one backup.
+    assert f"the save folder was backed up first, into {backups[0]}):" in log
+    assert "(before last names)" not in log
+    records = repaired_records(renamed)
+    assert len(records) == 1 and f"  Backup: {backups[0].name}\r\n" in records[0]
     assert app.shown[-1][0] == "showinfo" and "Pennella -> Penny" in app.shown[-1][1][1]
     dialog.destroy()
 
 
-def test_repair_with_a_failed_backup_says_so_and_changes_nothing(app, renamed, monkeypatch):
+def test_repair_gives_a_name_back_in_the_logs_only_with_its_one_backup(app, gone):
+    """Someone not living (give_names_in_logs): the Repair's one backup too, never a "(before last names)"."""
+    dialog, checklist = checklist_of(app, gone)
+    checklist._vf1_answers[DEAD] = DEAD_GIVE_BACK
+    checklist._vf1_start()
+    assert "  Father: Bingo\r\n" in log_text(gone)
+    backups = [p for p in (gone / sb.BACKUPS_FOLDER).iterdir()]
+    assert len(backups) == 1 and backups[0].name.endswith("(before repair)"), backups
+    assert f"the save folder was backed up first, into {backups[0]}):" in app.log_text.get("1.0", "end")
+    assert f"  Backup: {backups[0].name}\r\n" in repaired_records(gone)[0]
+    dialog.destroy()
+
+
+def test_a_give_back_given_the_repairs_backup_makes_none_of_its_own(renamed, monkeypatch):
+    """answer(backup=...): the give-back uses the backup Repair made first; without one (another caller) it makes its
+    own, "(before last names)" (test_a_name_answer_backs_up_first_then_renames_in_the_save_and_logs_then_is_kept)."""
+    rec, asked = asked_of(renamed)
+    made = sb.copy_save_folder(renamed, NOW, suffix=sb.BEFORE_REPAIR)
+    monkeypatch.setattr(sb, "copy_save_folder", lambda *_a, **_k: pytest.fail("one backup per Repair"))
+    done = aq.answer(renamed, 1, rec.family, asked, {RENAME: GIVE_BACK}, processes=Processes(), now=NOW,
+                     backup=made)
+    assert "Penny" in names_in_save(renamed)
+    assert done.result.backups == [made]
+    assert f"  Backup: {made.backup_folder.name}\r\n" in repaired_records(renamed)[0]
+
+
+def test_the_last_names_tool_alone_still_backs_up_before_last_names(renamed):
+    import vf1_last_names as last_names
+    member = next(m for m in last_names.family_members(renamed, 1) if m.name == "Pennella")
+    result = last_names.give_last_names(renamed, 1, {member.key: "Penny"}, processes=Processes(), now=NOW)
+    assert result.backup.backup_folder.name.endswith("(before last names)")
+    assert [p.name for p in (renamed / sb.BACKUPS_FOLDER).iterdir()] == [result.backup.backup_folder.name]
+
+
+def test_repair_with_a_failed_write_after_its_backup_says_so_and_changes_nothing(app, renamed, monkeypatch):
+    """The Repair's one backup is made; the give-back's first write fails: every file put back, no answer kept, no
+    second backup, and the error says where the backup is."""
     dialog, checklist = checklist_of(app, renamed)
     before = {k: v for k, v in tree(renamed).items() if "/Reconciliation/" not in k}
+    real_backup = sb.copy_save_folder
+    suffixes = []
 
-    # The backup every Repair makes first is made (as the Virtual Villagers patcher's approve_repair); the give-back's
-    # own backup, "(before last names)", fails.
-    real = sb.copy_save_folder
-    calls = []
+    def backup(*args, **kwargs):
+        suffixes.append(kwargs.get("suffix"))
+        return real_backup(*args, **kwargs)
 
-    def broken(*args, **kwargs):
-        calls.append(kwargs.get("suffix"))
-        if len(calls) == 1:
-            return real(*args, **kwargs)
-        raise sb.BackupError("disk full")
+    def broken(path, data):
+        raise OSError("disk full")
 
-    monkeypatch.setattr(sb, "copy_save_folder", broken)
+    monkeypatch.setattr(sb, "copy_save_folder", backup)
+    monkeypatch.setattr(rename, "_write_atomically", broken)
     checklist._vf1_answers[RENAME] = GIVE_BACK
     checklist._vf1_start()
-    assert len(calls) == 2, calls
+    assert suffixes == [sb.BEFORE_REPAIR], suffixes
     assert {k: v for k, v in tree(renamed).items() if "/Reconciliation/" not in k} == before
     assert not aq.path(renamed, 1).exists()
+    (made,) = list((renamed / sb.BACKUPS_FOLDER).iterdir())
     assert app.shown[-1][0] == "showerror" and "could not be given back" in app.shown[-1][1][1]
+    assert made.name in app.shown[-1][1][1]
     assert "the names were not given back" in app.log_text.get("1.0", "end")
     dialog.destroy()
 

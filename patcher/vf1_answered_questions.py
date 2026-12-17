@@ -42,8 +42,11 @@ Villagers patcher (src/vv_log_tools.py approve_repair, src/vv_reconcile.py remem
 "<the record's name> is right (give the name back)", to a "rename" question, gives that family member the name back
 (`answer`, `give_names_back`), in the Virtual Villagers patcher's order:
   0. nothing is done while the game runs (GameRunningError: no answer kept);
-  1. the save folder is backed up first, "(before last names)" (VV: vv_last_names.apply with its BACKUP_LABEL), the
-     rename refused while the game runs;
+  1. the save folder is backed up first: the backup the Repair made first, "(before repair)", one backup per Repair
+     (the VF chat's parity call, 2026-12-17: one backup per Repair, as the Virtual Villagers patcher's Repair makes);
+     a give-back without a Repair's backup makes
+     its own, "(before last names)" (VV: vv_last_names.apply with its BACKUP_LABEL); the rename refused while the game
+     runs;
   2. a living family member gets the name back through Family Members Have Last Names' renames
      (vf1_last_names.give_last_names, VV: vv_last_names.plan_renames and apply): the save and its older copies, the
      data files matched to them again, every Family History line naming them with their looks, the Family Tree Maker's
@@ -532,16 +535,19 @@ class GivenBack:
         return self.backups[0] if self.backups else None
 
 
-def give_names_back(folder: Path, slot: int, wanted: dict[tuple, str], processes=None, now: datetime | None = None):
+def give_names_back(folder: Path, slot: int, wanted: dict[tuple, str], processes=None, now: datetime | None = None,
+                    backup=None):
     """Each family member of `wanted` ((the save's whole name, head, body, sex) -> the record's name) gets that name
     back, as the Virtual Villagers patcher's give_names_back does (vv_last_names.plan_renames with dead=False, and apply):
     a living family member in the save and the logs, through Family Members Have Last Names' renames
     (vf1_last_names.give_last_names); anyone else in the logs and as the parent's name in each living child's record
     at home (or the father a mother at home is expecting by), never their own records
     (vf1_last_names.give_names_in_logs).
-    Each refused while the game runs, the save folder backed up first ("(before last names)"), every file put back on
-    a failure. Returns a GivenBack (None: nothing was changed); GiveBackError otherwise (its `given_back`: what was
-    given back before it failed, or None)."""
+    Each refused while the game runs, the save folder backed up first, every file put back on a failure: `backup`, the
+    backup Repair made first ("(before repair)", a vf1_save_backup.BackupResult), is that backup -- one backup per
+    Repair, as the Virtual Villagers patcher's Repair makes (the VF chat's parity call, 2026-12-17); without
+    one each makes its own, "(before last names)". Returns a GivenBack (None: nothing was changed); GiveBackError
+    otherwise (its `given_back`: what was given back before it failed, or None)."""
     import vf1_last_names as last_names
     folder = Path(folder)
     members = last_names.family_members(folder, slot)
@@ -561,10 +567,11 @@ def give_names_back(folder: Path, slot: int, wanted: dict[tuple, str], processes
     given = GivenBack({})
     try:
         for part, give in ((chosen, lambda: last_names.give_last_names(folder, slot, chosen, processes=processes,
-                                                                       now=now, how=GIVE_BACK_HOW)),
+                                                                       now=now, how=GIVE_BACK_HOW, backup=backup)),
                            (others, lambda: last_names.give_names_in_logs(folder, slot, others, processes=processes,
                                                                           now=now, how=GIVE_BACK_LOGS_HOW,
-                                                                          save_how=GIVE_BACK_PARENTS_HOW))):
+                                                                          save_how=GIVE_BACK_PARENTS_HOW,
+                                                                          backup=backup))):
             if not part:
                 continue
             result = give()
@@ -573,8 +580,8 @@ def give_names_back(folder: Path, slot: int, wanted: dict[tuple, str], processes
                 given.logs_only.update(result.renamed)
                 given.parents.update(result.parents)
             given.changed += [p for p in result.changed if p not in given.changed]
-            if result.backup is not None:
-                given.backups.append(result.backup)
+            if result.backup is not None and result.backup not in given.backups:
+                given.backups.append(result.backup)     # the Repair's one backup is listed once
     except last_names.LastNamesError as exc:
         error = GiveBackError(T("answers.give_back_failed", "The name(s) could not be given back ({error}).",
                                 error=exc))
@@ -624,18 +631,20 @@ class Answered:
 
 def answer(folder: Path, slot: int, family: str | None, asked: list[Question], answers: dict[str, str],
            changed: dict[str, str] | None = None, cleared: set[str] | None = None, processes=None,
-           now: datetime | None = None, backup: str | None = None) -> Answered:
+           now: datetime | None = None, backup=None) -> Answered:
     """Repair Saves & Logs' answers, carried out in the Virtual Villagers patcher's order (vv_log_tools.approve_repair,
     vv_reconcile.remember: "THE RENAMES COME FIRST"): refused while the game runs (GameRunningError, nothing kept);
     the names given back first (give_names_back: the backup, then the save and the logs, or the logs only); then every
     answer kept (keep), with each name given back as an alias entry; then, when any answer was kept, changed or cleared,
-    the "Repaired" record in the Family History log (repaired_record; `backup`: the backup Repair made first, when no
-    name was given back). A give-back that fails raises GiveBackError and keeps no answer, so every question is asked
-    again. An OSError from keeping the answers after the names were given back carries the give-back as its
+    the "Repaired" record in the Family History log (repaired_record). `backup` (a vf1_save_backup.BackupResult): the
+    backup Repair made first, "(before repair)": a name given back uses it and makes none of its own (one backup per
+    Repair, as the Virtual Villagers patcher's), and the record names it; without one (another caller) a give-back makes
+    its own, "(before last names)". A give-back that fails raises GiveBackError and keeps no answer, so every question
+    is asked again. An OSError from keeping the answers after the names were given back carries the give-back as its
     `given_back`."""
     _refuse_if_running(folder, processes)
     wanted = give_backs(asked, answers)
-    result = give_names_back(folder, slot, wanted, processes, now) if wanted else None
+    result = give_names_back(folder, slot, wanted, processes, now, backup) if wanted else None
     try:
         lines = keep(folder, slot, family, asked, answers, changed, cleared, now,
                      result.renamed if result is not None else None)
@@ -645,7 +654,8 @@ def answer(folder: Path, slot: int, family: str | None, asked: list[Question], a
         raise
     record = error = None
     if lines:
-        made = result.backup.backup_folder.name if result is not None and result.backup is not None else backup
+        made = result.backup if result is not None and result.backup is not None else backup
+        made = made.backup_folder.name if made is not None else None
         try:
             record = repaired_record(folder, slot, lines, made, now)
         except OSError as exc:

@@ -281,7 +281,7 @@ Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)
   never written over; a name given back is kept there too, as an answered_alias entry), and the Run Log lists
   each. Every answer kept, changed or cleared is also written in a Repaired record at the end of the slot's
   Family History log (game closed). "<name> is right (give the name back)" (since 2026-12-14, as the
-  Virtual Villagers patcher; game closed; backup first, "(before last names)"): a living family member gets
+  Virtual Villagers patcher; game closed; Repair's one backup, "(before repair)"): a living family member gets
   the name back in the save and its older copies, the Names and Last Names files, the Family History log (each
   line naming them with their looks, and one Last names given record), the Up to 28 Children, Revive and Skin
   Tones files and the Family Tree Maker's files; anyone else in the Family History log (never a Death or Left
