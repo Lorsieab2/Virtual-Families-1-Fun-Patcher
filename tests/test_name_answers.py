@@ -308,6 +308,144 @@ def test_an_answer_follows_the_family_member_an_alias_renamed():
     assert found.kind == "note" and found.answer == "Keep as is"
 
 
+def test_every_repair_that_renames_keeps_its_renames_as_aliases(renamed):
+    """A Repair that renames anyone (here Give last names to everyone in the family tree) keeps each rename as an
+    alias entry beside the answers, whether or not any answer is kept with it, so an answer kept before under the old
+    name follows the family member (Codex on VF2 #773; the same here). A Repair that renames nobody adds nothing."""
+    import vf1_log_tools as lt
+    done = lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    given = dict(lt.names_given(done))
+    assert "Pennella" in given
+    aliases = aq.aliases(renamed, 1)
+    assert aliases[("Pennella", 26, 8)] == (given["Pennella"], 26, 8)
+    assert all(aliases[key][0] == given[key[0]] for key in aliases)
+    assert aq.answered(renamed, 1) == {}, "an alias is not an answer"
+    assert aq.path(renamed, 1) in done.changed
+    before = aq.path(renamed, 1).read_bytes()
+    with pytest.raises(lt.LogToolError):
+        lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert aq.path(renamed, 1).read_bytes() == before
+
+
+def _files_outside_backups(folder) -> dict[str, bytes]:
+    return {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob("*")
+            if p.is_file() and "Backups" not in p.relative_to(folder).parts}
+
+
+def _fail_the_answers_read_back(monkeypatch, folder):
+    """The repair's read-back of the answers file after keep() wrote it raises OSError (Codex on #324)."""
+    import vf1_log_tools as lt
+    real, target, seen = lt._read, aq.path(folder, 1), []
+
+    def failing(path):
+        if path == target:
+            seen.append(path)
+            if len(seen) >= 2:
+                raise OSError("read back failed")
+        return real(path)
+    monkeypatch.setattr(lt, "_read", failing)
+    return seen
+
+
+def test_a_repair_whose_aliases_fail_to_read_back_puts_the_answers_file_back(renamed, monkeypatch):
+    """When the answers file cannot be read back after its aliases were kept, the Repair fails and puts back every
+    file, the answers file too: no alias is left naming a last name the restored family members do not have (Codex
+    on #324)."""
+    import vf1_log_tools as lt
+    before = _files_outside_backups(renamed)
+    assert not aq.path(renamed, 1).exists()
+    seen = _fail_the_answers_read_back(monkeypatch, renamed)
+    with pytest.raises(lt.LogToolError, match="every file was put back"):
+        lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert len(seen) >= 2, "the read back was reached"
+    assert not aq.path(renamed, 1).exists()
+    assert aq.aliases(renamed, 1) == {}
+    assert _files_outside_backups(renamed) == before
+
+
+def test_a_failed_repair_moves_an_unreadable_answers_file_back(renamed, monkeypatch):
+    """keep() moves an unreadable answers file aside (".unreadable") before it writes the aliases; when the Repair
+    then fails, the unreadable file is moved back as it was, and no ".unreadable" copy is left (Codex on #324)."""
+    import vf1_log_tools as lt
+    target = aq.path(renamed, 1)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(b"{not json")
+    before = _files_outside_backups(renamed)
+    _fail_the_answers_read_back(monkeypatch, renamed)
+    with pytest.raises(lt.LogToolError, match="every file was put back"):
+        lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert target.read_bytes() == b"{not json"
+    assert not list(target.parent.glob(target.name + ".unreadable*"))
+    assert _files_outside_backups(renamed) == before
+
+
+def test_a_refused_answers_file_link_is_never_replaced_by_the_rollback(renamed, tmp_path):
+    """The answers file is a symbolic link: keep() refuses to write through it, the Repair fails and puts back what
+    it changed, and the link is left a link, pointing where it did, its target byte for byte. Only a path keep()
+    changed is rolled back; a refused link never is (Codex on #324)."""
+    import vf1_log_tools as lt
+    target = aq.path(renamed, 1)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    elsewhere = tmp_path / "elsewhere.json"
+    elsewhere.write_bytes(b"[]")
+    try:
+        os.symlink(elsewhere, target)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"symbolic links cannot be made here: {exc}")
+    with pytest.raises(lt.LogToolError, match="every file was put back"):
+        lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert target.is_symlink(), "the link is still a link"
+    assert os.path.realpath(target) == os.path.realpath(elsewhere)
+    assert elsewhere.read_bytes() == b"[]"
+
+
+def test_a_refused_answers_file_is_never_rolled_back(renamed, monkeypatch):
+    """The same without symbolic links (Windows without Developer Mode): keep() refuses the answers file as a link
+    in the way, and the failed Repair's rollback never writes it (nothing is written over a path keep() refused)."""
+    import vf1_long_paths
+    import vf1_log_tools as lt
+    target = aq.path(renamed, 1)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(b"[]")
+    real_link, real_write, written = vf1_long_paths.link_in_the_way, lt._write, []
+
+    def link_in_the_way(folder, paths):
+        return target if target in list(paths) else real_link(folder, paths)
+
+    def write(path, data):
+        written.append(path)
+        return real_write(path, data)
+    monkeypatch.setattr(aq.lp, "link_in_the_way", link_in_the_way)
+    monkeypatch.setattr(lt, "_write", write)
+    with pytest.raises(lt.LogToolError, match="every file was put back"):
+        lt.repair(renamed, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert target not in written
+    assert target.read_bytes() == b"[]"
+
+
+def test_aliases_are_never_duplicated_and_a_rename_chain_reaches_the_name_now(folder):
+    """Ann -> Beth in one Repair, Beth -> Clara in a later one: an answer kept under Ann is read under Clara. The same
+    rename kept again adds nothing, so the file cannot grow without bound; a name given back to an earlier one
+    (Clara -> Ann) leaves no alias that would carry Ann away from the name she has now."""
+    qid = "sex|('Ann', 1, 1)"
+    aq.keep(folder, 1, "F", [], {}, now=NOW, renamed={("Ann", 1, 1, 1): "Beth"})
+    aq.keep(folder, 1, "F", [], {}, now=NOW, renamed={("Beth", 1, 1, 1): "Clara"})
+    assert aq.canon_qid(qid, aq.aliases(folder, 1)) == "sex|('Clara', 1, 1)"
+    size = len(decisions(folder))
+    for _ in range(3):
+        aq.keep(folder, 1, "F", [], {}, now=NOW, renamed={("Ann", 1, 1, 1): "Beth", ("Beth", 1, 1, 1): "Clara"})
+    assert len(decisions(folder)) == size == 2
+    aq.keep(folder, 1, "F", [], {}, now=NOW, renamed={("Clara", 1, 1, 1): "Ann"})
+    renames = aq.aliases(folder, 1)
+    assert aq.canon_qid(qid, renames) == qid, "Ann is her name now"
+    assert aq.canon_qid("sex|('Beth', 1, 1)", renames) == qid
+    assert aq.canon_qid("sex|('Clara', 1, 1)", renames) == qid
+    assert len(decisions(folder)) <= 3
+    # One Repair renaming a chain at once (A -> B and B -> C): both kept, whatever order they come in.
+    aq.keep(folder, 1, "F", [], {}, now=NOW, renamed={("Dan", 2, 2, 0): "Eli", ("Cy", 2, 2, 0): "Dan"})
+    assert aq.canon_qid("sex|('Cy', 2, 2)", aq.aliases(folder, 1)) == "sex|('Eli', 2, 2)"
+
+
 # ---------------------------------------------------------------------------
 # The Repairs log: the Family History log's "Repaired" record (VV: src/vv_log_tools.py:638-641 and :659-662,
 # note_word_repair at :987-1011), written for every answer kept, changed or cleared
