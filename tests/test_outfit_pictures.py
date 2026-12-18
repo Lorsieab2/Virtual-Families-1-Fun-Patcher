@@ -369,10 +369,10 @@ def test_fix_installs_once(emu):
     assert len(emu.protects) == len(SITES)
 
 
-def fake_state(e):
-    """theGameState with a vtable whose +0xC (the slot's save path) answers SAVE_PATH."""
-    text = e.alloc(64)
-    e.write(text, SAVE_PATH.encode() + b"\0")
+def fake_state(e, save_path=SAVE_PATH):
+    """theGameState with a vtable whose +0xC (the slot's save path) answers `save_path` (SAVE_PATH)."""
+    text = e.alloc(len(save_path) + 64)
+    e.write(text, save_path.encode() + b"\0")
     code = e.fake_code(b"\xB8" + struct.pack("<I", text) + b"\xC2\x04\x00")   # mov eax, text; ret 4
     vtable = e.alloc(0x40)
     e.w32(vtable + 0xC, code)
@@ -507,6 +507,9 @@ def test_locked_sidecar_is_never_replaced(emu):
     emu.files.locked.clear()
     emu.call(emu.dll_export("T_AfterSave"), (state, 1))
     assert emu.files.disk[SIDECAR] == b"held by another program"
+    # vf1fun's log says so, with the Windows error (ERROR_SHARING_VIOLATION)
+    assert emu.route.notes == ["Outfits file Virtual Families1.ldw.dat: could not be read (Windows error 32); it is "
+                               "kept, and not written over this session.\r\n"]
 
 
 def test_no_sidecar_is_made_while_no_outfit_is_known(emu):
@@ -563,6 +566,36 @@ def test_a_helper_file_that_is_a_link_is_never_written_through(emu):
     assert own_file in emu.files.disk and SIDECAR not in emu.files.disk
     assert own_tmp not in created and SIDECAR + ".tmp" not in emu.files.disk
     assert emu.route.notes == [helper_line(own_tmp, SIDECAR)]
+
+
+def test_a_deep_save_folder_keeps_the_pictures(emu):
+    """A save folder of about 205 characters (kids_emu.deep_folder): the save's own path still fits MAX_PATH, the
+    sidecar beside it ("...\\Virtual Families 1 Patcher Data\\Outfits\\<save>.dat") is past it. The sidecar is written
+    there by its long form (native/common/long_path.h), read back at the next load, and a damaged one is moved aside
+    there; no ANSI file call is ever given a path past its limit."""
+    import kids_emu
+    folder = kids_emu.deep_folder("C:\\Saves", 205)
+    save_path = folder + "\\Virtual Families1.ldw"
+    sidecar = folder + "\\Virtual Families 1 Patcher Data\\Outfits\\Virtual Families1.ldw.dat"
+    assert len(save_path) < 260 < len(sidecar)
+    emu.call(emu.dll_export("T_Install"))
+    scenario(emu)
+    state = fake_state(emu, save_path)
+    emu.files.disk[save_path] = b"the save the game wrote" * 10
+    emu.call(emu.dll_export("T_AfterSave"), (state, 1))
+    saved = saved_state(emu)
+    assert set(emu.files.disk) == {save_path, sidecar}                     # the .tmp was swapped in
+    blob = emu.files.disk[sidecar]
+    assert blob[:8] == b"VF1OUTFT" and struct.unpack_from("<8i", blob, 108) == (-1, -1, -1, 7, 12, 40, -1, -1)
+    redraw(emu, 1, 2)
+    buy(emu, 18)
+    load(emu, state, saved)
+    assert drawn(emu) == {3: 7, 4: 12, 5: 40}
+    emu.files.disk[sidecar] = b"not a sidecar"
+    load(emu, state, saved)
+    assert emu.files.disk[sidecar[:-4] + ".unreadable-1.dat"] == b"not a sidecar" and sidecar not in emu.files.disk
+    assert not emu.too_long, emu.too_long
+    assert {"CreateFileW", "MoveFileExW"} <= {call[0] for call in emu.long_calls}
 
 
 def test_a_new_family_forgets_the_pictures(emu):

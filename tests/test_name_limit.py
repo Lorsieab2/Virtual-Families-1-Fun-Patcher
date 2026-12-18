@@ -909,6 +909,41 @@ def test_a_names_helper_file_that_is_a_link_is_never_written_through(dll, vanill
     assert w.route.notes == [helper_line(own_tmp, w.names_file(2))]
 
 
+def test_a_deep_save_folder_keeps_the_names_file(dll, vanilla_dir):
+    """A save folder (with a cp1252 letter in it, as the game's ANSI path has it) so deep that the game's save path
+    stays under MAX_PATH but the slot's Names file and its temporary file are past it (260): the file is written whole
+    (its temporary file moved over it) and read again after a restart by its long form (native/common/long_path.h),
+    the folder converted from the ANSI code page. (It is in the older layout there, even with the save's own Names
+    folder made: the save's own place does not fit MAX_PATH, the router's rule 1.) Before it the ANSI calls failed
+    past MAX_PATH: the whole name was never kept, and only its short form showed after a restart."""
+    from kids_emu import deep_folder
+    import names_emu
+    folder = deep_folder(names_emu.SAVES + "Familles réunies", 205)
+    save = f"{folder}\\Virtual Families2.ldw"
+    older = f"{folder}\\Virtual Families 1 Patcher Data\\Names\\Virtual Families2.ldw.txt"
+    own = f"{folder}\\Virtual Families 1 Patcher\\Save 2\\Data\\Names\\Virtual Families2.ldw.txt"
+    assert len(save) < 260 < len(older) < len(own), (len(save), len(older))
+
+    def deep_world(fs=None, dirs=()):
+        w = make_world(dll, vanilla_dir, fs=fs)
+        w.paths[2] = w.cstr(save.encode("latin-1"))
+        w.dirs.update(dirs)
+        return w
+
+    for name_file, dirs in ((older, ()), (older, (own.rsplit("\\", 1)[0],))):
+        w = deep_world(dirs=dirs)
+        stored = adopt(w, FULL)
+        assert stored != vf1_text.encode(FULL)                 # a short form: the whole name is in the Names file
+        assert [k for k in w.fs if k.endswith(".txt")] == [name_file], list(w.fs)
+        assert [p.full for p in vf1_names.parse(w.fs[name_file])] == [FULL]
+        moves = [c for c in w.e.long_calls if c[0] == "MoveFileExW"]
+        assert moves == [("MoveFileExW", name_file + ".tmp", name_file)], w.e.long_calls
+        assert not w.e.too_long, w.e.too_long                 # no ANSI call was ever given a path past its limit
+        w2 = deep_world(fs=w.fs, dirs=w.dirs)                  # the game started again: the file is read
+        assert vf1_text.decode(full_of(w2, stored)) == FULL
+        assert ("CreateFileW", name_file) in w2.e.long_calls and not w2.e.too_long, w2.e.too_long
+
+
 def full_of(w, stored: bytes) -> bytes:
     p = w.e.call(w.e.dll_export("VF1Text_FullName"), (w.cstr(stored),))
     return w.e.read(p, 4000).split(b"\0", 1)[0]

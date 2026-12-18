@@ -455,7 +455,8 @@ Six settings change the base game on their own (plus the optional ones below):
   window, which also gives living family members a last name in the save and every log (with a backup). Its own
   DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
 
-- **Number Duplicate Names Automatically** (a Main Patch, on by default; needs Family Members Have Last Names), the
+- **Number Duplicate Names Automatically** (a Main Patch, off by default; Owner's Defaults and Select All Patches tick it,
+  the owner's decision of 2026-12-17; needs Family Members Have Last Names), the
   Virtual Villagers Fun Patcher's "Number villagers who share a name automatically": a baby named like a living
   family member takes the next number as it is named ("Chip Kenobi" is born "Chip Kenobi II"; with a Chip Kenobi I
   and III at home, IV), right after its last name, so the Family Tree, the Family History log and Skin Tones see the

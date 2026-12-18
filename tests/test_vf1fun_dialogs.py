@@ -791,6 +791,39 @@ static int Writer(const char *folder) {
     gCeWrittenFile[0] = 0;
     CHECK(CeMoveWritten() && SameFile(old, now) && SameFile(old, kept), "the old file was not copied");
     CHECK(!CeMoveWritten(), "copied again over the new file");
+    // a deep save folder: the patcher data folder at 230 characters or more, so its written events' files are past
+    // MAX_PATH; copied over once, saved (a new file written whole, then moved over) and read back, by the long form
+    wchar_t deep[MAX_PATH], deepForm[MAX_PATH * 2], deepOld[MAX_PATH * 2], deepNow[MAX_PATH * 2];
+    wcscpy_s(deep, MAX_PATH, dir);
+    for (int k = 0; wcslen(deep) < 230; ++k) {
+        size_t n = wcslen(deep);
+        swprintf(deep + n, MAX_PATH - n, L"\\Deep-%d-dddddddddddddddddddd", k);   // never ending in a space or dot
+        swprintf(deepForm, MAX_PATH * 2, L"\\\\?\\%ls", deep);
+        CreateDirectoryW(deepForm, 0);
+    }
+    swprintf(deepOld, MAX_PATH * 2, L"\\\\?\\%ls\\Written Custom Events.dat", deep);
+    swprintf(deepNow, MAX_PATH * 2, L"\\\\?\\%ls\\Custom Events\\Written Events.dat", deep);
+    CHECK(wcslen(deepNow) - 4 > MAX_PATH, "the deep file is not past MAX_PATH");
+    CopyFileW(kept, deepOld, FALSE);
+    wcscpy_s(gCeDataFolder, MAX_PATH, deep);
+    CHECK(CeMoveWritten() && SameFile(deepOld, deepNow), "the old file was not copied in a deep save folder");
+    {
+        const CeEvent *list[CE_MAX_WRITTEN];
+        int n = 0;
+        for (int i = gCompiledEventCount; i < gCustomEventCount; ++i) list[n++] = &gCustomEvents[i];
+        DeleteFileW(deepNow);
+        wchar_t deepNew[MAX_PATH * 2];
+        swprintf(deepNew, MAX_PATH * 2, L"%ls.new", deepNow);
+        CHECK(CeSaveWritten(list, n) && SameFile(deepNow, kept), "not saved in a deep save folder");
+        CHECK(GetFileAttributesW(deepNew) == INVALID_FILE_ATTRIBUTES, "the new file was left in a deep save folder");
+        int before = gCustomEventCount;
+        CeLoadFile(deepNow + 4, CE_MAX_WRITTEN, true);
+        CHECK(gCustomEventCount == before + n, "read back from a deep save folder: %d", gCustomEventCount - before);
+        while (gCustomEventCount > before) {
+            CeEventFree(gCustomEvents[--gCustomEventCount]);
+            memset(&gCustomEvents[gCustomEventCount], 0, sizeof(CeEvent));
+        }
+    }
     gCeDataFolder[0] = 0;
     wcscpy_s(gCeWrittenFile, MAX_PATH, written);
     // read back by the DLL's own reader, from both files
@@ -1545,7 +1578,8 @@ def test_an_event_written_in_the_game_is_saved_exactly_as_the_patcher_compiles_i
     the game are saved byte for byte as vf1_custom_events.compile_events writes the same events from a .txt file; the
     real Custom Event window's Cancel changes neither the list nor the file and keeps the draft and the family member
     picked (only family members at home are offered), its Queue event saves; a delete keeps a copy of the file first
-    and restores the file; the old file is copied once to Custom Events\\Written Events.dat and kept; and the DLL's
+    and restores the file; the old file is copied once to Custom Events\\Written Events.dat and kept (also in a deep
+    save folder, where the file is past MAX_PATH: copied, saved and read back by its long form); and the DLL's
     own reader reads the compiled file and the written one back (the written ones marked)."""
     import vf1_custom_events as ce
     compiled = ce.parse(COMPILED_TEXT, "c.txt")
@@ -1580,7 +1614,7 @@ def test_the_custom_events_windows_are_vvs_with_cancel_and_save_beside_the_saves
     assert 'wcscat_s(out, cap, L"\\\\Custom Events");' in inc
     assert 'wcscat_s(out, cap, L"\\\\Written Events.dat");' in inc
     assert "PatcherDataFolder(out, cap, make)" in inc and "static bool PatcherDataFolder(" in features
-    assert "MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)" in inc
+    assert "MoveFileExW(tempAt, pathAt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)" in inc   # long forms
     # the patcher's limits, the same numbers
     import vf1_custom_events as ce
     for name, value in (("TITLE", ce.MAX_TITLE), ("CHOICE", ce.MAX_CHOICE), ("TEXT", ce.MAX_TEXT),

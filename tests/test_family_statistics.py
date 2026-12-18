@@ -128,18 +128,30 @@ def people_file(path: Path, people) -> Path:
 class Slot:
     """A save slot folder of a test: its Family History files and the harness's save step."""
 
-    def __init__(self, tools, root: Path):
+    def __init__(self, tools, root: Path, deep: bool = False):
+        """`deep`: the slot folder below a save folder so deep that the game's save path stays under MAX_PATH but the
+        slot's log, statistics and set-aside files are past it (260). `files` is the folder as the test reads and
+        writes it: by its long form when deep, whatever the machine's long-path setting."""
+        self.short = root.parent                   # the harness's own input file (the people at home): never deep
+        if deep:
+            save = str(root.parent / "saves")
+            k = 0
+            while len(save) < 205:
+                k += 1
+                save += "\\" + (f"Deep-{k}-" + "d" * 50)[:max(min(50, 205 - len(save) - 1), 1)]
+            root = Path(save) / "Virtual Families 1 Patcher" / root.name
         self.tools, self.root = tools, root
-        (root / "Logs" / "Family History").mkdir(parents=True, exist_ok=True)
+        self.files = Path("\\\\?\\" + str(root)) if deep else root
+        (self.files / "Logs" / "Family History").mkdir(parents=True, exist_ok=True)
 
     def log(self, k: int, *records: str, header="Family: Smith (Save 1)"):
-        path = self.root / "Logs" / "Family History" / f"Family History {k}.txt"
+        path = self.files / "Logs" / "Family History" / f"Family History {k}.txt"
         text = path.read_text(encoding="utf-8") if path.exists() else header + "\r\n"
         text += "".join(r.replace("\n", "\r\n") + "\r\n" for r in records)
         path.write_text(text, encoding="utf-8", newline="")
 
     def save(self, people, generation=1, family="Smith", game=1) -> int:
-        pf = people_file(self.root.parent / f"{self.root.name}-people.txt", people)
+        pf = people_file(self.short / f"{self.root.name}-people.txt", people)
         r = subprocess.run([str(self.tools["harness"]), "save", str(self.root), str(pf), str(game), "1",
                             str(generation), family, "2026-11-29 10:00:00"], capture_output=True, text=True)
         assert r.returncode == 0, r.stdout + r.stderr
@@ -147,11 +159,11 @@ class Slot:
 
     @property
     def stats(self) -> Path:
-        return self.root / "Statistics" / "Family Statistics.txt"
+        return self.files / "Statistics" / "Family Statistics.txt"
 
     @property
     def dat(self) -> Path:
-        return self.root / "Statistics" / "Family Statistics.dat"
+        return self.files / "Statistics" / "Family Statistics.dat"
 
     def rows(self) -> dict[str, str]:
         out = {}
@@ -295,8 +307,15 @@ def test_the_same_family_rules(tools, tmp_path):
     assert same(tools, tmp_path, [], was) == 1 and same(tools, tmp_path, was, []) == 1
 
 
-def test_a_new_family_in_the_same_slot_starts_again(tools, tmp_path):
-    slot = Slot(tools, tmp_path / "Save 1")
+@pytest.mark.parametrize("deep", [False, True], ids=["short_folder", "deep_folder"])
+def test_a_new_family_in_the_same_slot_starts_again(tools, tmp_path, deep):
+    """Deep: the slot folder below a 205-character save folder (its files past 260), each read, written and set aside
+    by its long form (native/common/long_path.h). Before it the DLL refused any statistics file within 16 characters
+    of MAX_PATH outright (FS_FAILED) and its ANSI calls failed there: no statistics were ever written."""
+    slot = Slot(tools, tmp_path / "Save 1", deep)
+    if deep:
+        dat = str(slot.root / "Statistics" / "Family Statistics.dat")
+        assert len(str(slot.root.parent.parent / "Virtual Families41.ldw")) < 260 < len(dat)
     slot.log(1, rec("Birth", 1, "  Child: Cid", "  Born as: Single birth"))
     old = family(tools, (0, (1, 3, 4), 30, "Ann"))
     assert slot.save(old) == 1
@@ -305,15 +324,15 @@ def test_a_new_family_in_the_same_slot_starts_again(tools, tmp_path):
     new = family(tools, (0, (1, 9, 9), 18, "Zoe"))
     assert slot.save(new) == 2
     assert slot.rows()["Babies born"] == "0"
-    kept = sorted(p.name for p in (slot.root / "Statistics").iterdir())
+    kept = sorted(p.name for p in (slot.files / "Statistics").iterdir())
     assert any(re.fullmatch(r"Family Statistics\.previous-family-\d+-0\.txt", n) for n in kept), kept
     assert any(re.fullmatch(r"Family Statistics\.previous-family-\d+-0\.dat", n) for n in kept), kept
-    aside = next(p for p in (slot.root / "Statistics").iterdir() if p.name.endswith("-0.txt"))
+    aside = next(p for p in (slot.files / "Statistics").iterdir() if p.name.endswith("-0.txt"))
     assert "Babies born: 1" in aside.read_text(encoding="utf-8")
     slot.log(1, rec("Birth", 2, "  Child: Kid", "  Born as: Single birth"))
     assert slot.save(new) == 1
     assert slot.rows()["Babies born"] == "1"
-    assert not list(slot.root.rglob("*.tmp"))
+    assert not list(slot.files.rglob("*.tmp"))
 
 
 def test_a_new_family_after_an_eviction_counts_from_the_eviction(tools, tmp_path):

@@ -585,6 +585,91 @@ int main(int, char **argv) {
 '''
 
 
+DEEP_ORIG_TEST = FAKE + r'''
+int main(int, char **argv) {
+    Setup(argv[1]);
+    Family("Ann");
+    gInstalled = true;
+    Person(0, "Ann", 1, 3, 4);
+    Observe();
+    CHECK(gStore.count == 1);
+    CHECK(Flush(gStore));
+    CHECK(!strcmp(FileText("Original Looks", ".dat"),
+                  "VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: 416E6E\r\nFounder look: 1 3 4\r\nP 0 416E6E 1 3 4 L 1 3 4\r\n"));
+    gStore.bound = false; gStore.count = 0;          // a new session: read back
+    Observe();
+    CHECK(gStore.bound && gStore.count == 1 && gStore.e[0].hasLook);
+    // another family in the slot: the file is renamed aside, a new one started
+    SetPeep(0, "Cyd", 0, 1, 3, 4);
+    Person(0, "Cyd", 1, 3, 4);
+    Observe();
+    char aside[MAX_PATH + 80];
+    CHECK(DataPath(1, "Original Looks", ".other-1.dat", aside, sizeof(aside)) && Exists(aside));
+    CHECK(Flush(gStore));
+    CHECK(strstr(FileText("Original Looks", ".dat"), "Founder: 437964\r\n"));
+    printf("deep origlook: ok\n");
+    return 0;
+}
+'''
+
+DEEP_GENDER_TEST = FAKE + r'''
+int main(int, char **argv) {
+    Setup(argv[1]);
+    Family("Ann");
+    gInstalled = true;
+    Person(0, "Ann", 1, 3, 4);
+    Person(1, "Bob", 0, 7, 8);
+    SetPeep(1, "Bob", 1, 0, 7, 8);
+    Observe();
+    CHECK(VF1Gender_ChangeSex(1) == 1 && *(int *)(Vill(1) + LOOKS_VILLAGER_GENDER) == 1);
+    CHECK(!strcmp(FileText("Sex Changes", ".txt"), "M\tF\tBob\r\n"));
+    CHECK(strstr(FileText("Gender Presentation", ".dat"), "P 1 426F62 0 0 L 0 7 8\r\n"));
+    printf("deep gender: ok\n");
+    return 0;
+}
+'''
+
+
+def _deep_folder(base: Path, length: int = 205) -> Path:
+    """`base` made `length` characters long by folders of at most 50 characters (tests/kids_emu.py deep_folder): a
+    deep save folder, where the game's own save path still fits MAX_PATH but the patcher's files beside it are past it."""
+    out, k = str(base).rstrip("\\"), 0
+    while len(out) < length:
+        k += 1
+        out += "\\" + (f"Deep-{k}-" + "d" * 50)[:max(min(50, length - len(out) - 1), 1)]
+    return Path(out)
+
+
+def _long(path: Path) -> str:
+    return "\\\\?\\" + str(path)     # Python reads a path past MAX_PATH by its long form too
+
+
+def test_a_deep_save_folder_keeps_every_looks_file(tmp_path):
+    """A save folder of about 205 characters: the save's own path still fits MAX_PATH, the looks files beside it
+    ("...\\Virtual Families 1 Patcher\\Save 1\\Data\\<Kind>\\<Kind> - Save 1.dat") are past it. Both DLLs' own code
+    (native/vf1looks/looks_common.h) writes, reads back, renames aside and appends there by the long form
+    (native/common/long_path.h)."""
+    saves = _deep_folder(tmp_path / "saves")
+    os.makedirs(saves)
+    assert len(str(saves / "Virtual Families1.ldw")) < 260
+    for test, source, name, done in (
+            (DEEP_ORIG_TEST, NATIVE / "vf1origlook" / "vf1origlook.cpp", "deeporig", "deep origlook: ok"),
+            (DEEP_GENDER_TEST, NATIVE / "vf1gender" / "vf1gender.cpp", "deepgender", "deep gender: ok")):
+        exe = _build(tmp_path, test.replace("@SOURCE@", source.as_posix()), name)
+        r = subprocess.run([str(exe), str(saves) + "\\"], capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0 and done in r.stdout, r.stdout + r.stderr
+    data = saves / "Virtual Families 1 Patcher" / "Save 1" / "Data"
+    looks = data / "Original Looks" / "Original Looks - Save 1.dat"
+    assert len(str(looks)) > 260
+    assert sorted(os.listdir(_long(looks.parent))) == ["Original Looks - Save 1.dat",
+                                                       "Original Looks - Save 1.other-1.dat"]
+    with open(_long(looks.parent / "Original Looks - Save 1.other-1.dat"), "rb") as f:
+        assert f.read().startswith(b"VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: 416E6E\r\n")
+    with open(_long(data / "Sex Changes" / "Sex Changes - Save 1.txt"), "rb") as f:
+        assert f.read() == b"M\tF\tBob\r\n"
+    assert sorted(os.listdir(_long(data))) == ["Gender Presentation", "Original Looks", "Sex Changes"]
+
+
 def _build(tmp: Path, source: str, name: str) -> Path:
     need_toolchain()
     src = tmp / f"{name}.cpp"

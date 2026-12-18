@@ -37,6 +37,7 @@
 #include <windows.h>
 
 #include "family_stats_live.h"
+#include "../common/long_path.h"   // a file past MAX_PATH (a deep save folder) by its long form
 
 enum {
     FS_WRITTEN = 1,        // the statistics and the state were written (the same family, or the first save)
@@ -99,7 +100,8 @@ enum { FS_READ_OK = 0, FS_READ_MISSING, FS_READ_LOCKED };
 // The whole file into a new heap buffer (nul-terminated); the caller frees it.
 static int FsReadFile(const char *path, char **out, unsigned *len) {
     *out = 0; *len = 0;
-    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) {
         DWORD e = GetLastError();
         return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? FS_READ_MISSING : FS_READ_LOCKED;
@@ -116,21 +118,25 @@ static int FsReadFile(const char *path, char **out, unsigned *len) {
     return FS_READ_OK;
 }
 
-static bool FsExists(const char *path) { return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES; }
+static bool FsExists(const char *path) { return vf2_long_GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES; }
+
+// Every path buffer of the files: room for a slot folder below a save folder up to MAX_PATH and the deepest name in
+// it (a log file, a set-aside name). A path past MAX_PATH (a deep save folder) goes by its long form (long_path.h).
+static const unsigned kFsPathCap = MAX_PATH + 192;
 
 // Written whole to "<path>.tmp", then put in place in one step. A file in place that is locked (open in another
 // program) is never replaced: the temporary file is removed and false returned.
 static bool FsReplace(const char *path, const char *text, unsigned len) {
-    char tmp[MAX_PATH + 16];
+    char tmp[kFsPathCap + 16];
     FsText t; t.Init(tmp, sizeof(tmp)); t.S(path).S(".tmp");
     if (t.n + 1 >= sizeof(tmp)) return false;
-    HANDLE h = CreateFileA(tmp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE h = vf2_long_CreateFile(tmp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD w = 0;
     BOOL ok = WriteFile(h, text, len, &w, 0) && w == len && FlushFileBuffers(h);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING)) {
-        DeleteFileA(tmp);
+    if (!ok || !vf2_long_MoveFileEx(tmp, path, MOVEFILE_REPLACE_EXISTING)) {
+        vf2_long_DeleteFile(tmp);
         return false;
     }
     return true;
@@ -144,7 +150,7 @@ static bool FsMoveAside(const char *path, const char *why, unsigned long long st
     while (dot > 0 && path[dot - 1] != '.' && path[dot - 1] != '\\') --dot;
     if (dot == 0 || path[dot - 1] != '.') dot = n + 1;
     for (unsigned k = 0; k < 1000; ++k) {
-        char aside[MAX_PATH + 96];
+        char aside[kFsPathCap + 32];
         FsText t; t.Init(aside, sizeof(aside));
         for (unsigned i = 0; i + 1 < dot && i < n; ++i) { char c[2] = { path[i], 0 }; t.S(c); }
         t.S(".").S(why).S("-");
@@ -155,7 +161,7 @@ static bool FsMoveAside(const char *path, const char *why, unsigned long long st
         t.S(num).S("-").U(k);
         if (dot <= n) t.S(path + dot - 1);
         if (t.n + 1 >= sizeof(aside)) return false;
-        if (MoveFileExA(path, aside, MOVEFILE_WRITE_THROUGH)) { if (moved) FsCopy(moved, aside, cap); return true; }
+        if (vf2_long_MoveFileEx(path, aside, MOVEFILE_WRITE_THROUGH)) { if (moved) FsCopy(moved, aside, cap); return true; }
         if (!FsExists(aside)) return false;     // the name was free and the move still failed (locked)
     }
     return false;
@@ -306,7 +312,7 @@ struct FsStamp { DWORD sizeHigh, sizeLow; FILETIME written; };
 
 static bool FsStampOf(const char *path, FsStamp &s) {
     WIN32_FILE_ATTRIBUTE_DATA d;
-    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &d) || (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+    if (!vf2_long_GetFileAttributesEx(path, GetFileExInfoStandard, &d) || (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
         return false;
     s.sizeHigh = d.nFileSizeHigh;
     s.sizeLow = d.nFileSizeLow;
@@ -320,20 +326,20 @@ static bool FsSameStamp(const FsStamp &a, const FsStamp &b) {
 }
 
 // The first file's first heading, kept while that file is as it was when it was read.
-static struct { bool ready; char root[MAX_PATH + 64]; FsStamp stamp; char first[160]; } FsFirst;
+static struct { bool ready; char root[kFsPathCap]; FsStamp stamp; char first[160]; } FsFirst;
 
 // How many files the log has, and its identity: its first record's heading (a log started again has another).
 static bool FsLogRead(const char *root, FsLog &log) {
     FsZero(&log, sizeof(log));
     log.root = root;
     for (unsigned k = 1; k <= kFsMaxFiles; ++k) {
-        char path[MAX_PATH + 64];
+        char path[kFsPathCap];
         FsLogPath(root, k, path, sizeof(path));
         if (!FsExists(path)) break;
         log.count = k;
     }
     if (log.count) {
-        char path[MAX_PATH + 64];
+        char path[kFsPathCap];
         FsLogPath(root, 1, path, sizeof(path));
         FsStamp stamp;
         const bool stamped = FsStampOf(path, stamp);
@@ -541,7 +547,7 @@ static void FsMove(void *to, const void *from, unsigned n) {
 
 struct FsMark {
     bool ready, counted;            // `counted`: a walk that counts (FsCounts), else one that only scans
-    char root[MAX_PATH + 64];
+    char root[kFsPathCap];
     unsigned files;                 // the files walked: 1..files, every file but the newest at that save
     unsigned start, seen;           // the walk's own
     FsStamp stamps[kFsMaxFiles + 1];
@@ -559,7 +565,7 @@ static bool FsMarkUsable(const FsMark &m, const FsLog &log, unsigned start, unsi
         || !FsSameFrom(m.start, start, m.s.total) || !FsSameFrom(m.seen, seen, m.s.total))
         return false;
     for (unsigned f = 1; f <= m.files; ++f) {
-        char path[MAX_PATH + 64];
+        char path[kFsPathCap];
         FsLogPath(log.root, f, path, sizeof(path));
         FsStamp now;
         if (!FsStampOf(path, now) || !FsSameStamp(now, m.stamps[f])) return false;
@@ -588,7 +594,7 @@ static bool FsWalk(const FsLog &log, unsigned start, unsigned seen, FsCounts *c,
     }
     static char kind[64], when[64], line[kFsLine];
     for (unsigned f = from; f <= log.count; ++f) {
-        char path[MAX_PATH + 64];
+        char path[kFsPathCap];
         FsLogPath(log.root, f, path, sizeof(path));
         if (mark && f < log.count && !FsStampOf(path, mark->stamps[f])) mark = 0;   // taken before the file is read
         char *text = 0; unsigned len = 0;
@@ -723,11 +729,11 @@ static int FsAfterSave(const char *root, const FsLive &live) {
     static FsState st;
     static FsCounts counts;
     static FsLog log;
-    char dat[MAX_PATH + 64], txt[MAX_PATH + 64], folder[MAX_PATH + 64];
+    char dat[kFsPathCap], txt[kFsPathCap], folder[kFsPathCap];
     FsPath(dat, sizeof(dat), root, "Family Statistics.dat");
     FsPath(txt, sizeof(txt), root, "Family Statistics.txt");
     { FsText t; t.Init(folder, sizeof(folder)); t.S(root).S("\\Statistics"); }
-    if (FsLen(dat) + 16 >= MAX_PATH) return FS_FAILED;
+    if (FsLen(dat) + 16 >= kFsPathCap) return FS_FAILED;      // never a cut name
     int count = live.count < 0 ? 0 : live.count > (int)kFsMaxPeople ? (int)kFsMaxPeople : live.count;
 
     int state = FsReadState(dat, live.game, st);
@@ -765,9 +771,9 @@ static int FsAfterSave(const char *root, const FsLive &live) {
     unsigned cap = 64u * 1024u;
     char *buf = (char *)FsAlloc(cap);
     if (!buf) return FS_FAILED;
-    CreateDirectoryA(root, 0);
-    CreateDirectoryA(folder, 0);
-    char aside[MAX_PATH + 96];
+    vf2_long_CreateDirectory(root, 0);
+    vf2_long_CreateDirectory(folder, 0);
+    char aside[kFsPathCap + 32];
     aside[0] = 0;
     if (newFamily) {
         // The state first: until a new one is in place the old one says "another family", so a failure anywhere
@@ -778,14 +784,14 @@ static int FsAfterSave(const char *root, const FsLive &live) {
             return FS_FAILED;
         }
         if (!FsMoveAside(txt, "previous-family", stamp)) {
-            if (aside[0]) MoveFileExA(aside, dat, MOVEFILE_WRITE_THROUGH);
+            if (aside[0]) vf2_long_MoveFileEx(aside, dat, MOVEFILE_WRITE_THROUGH);
             FsFree(buf);
             return FS_FAILED;
         }
     }
     unsigned n = FsStateText(buf, cap, live.game, log.first, start, scan.total, keep, keepCount);
     if (!FsReplace(dat, buf, n)) {
-        if (aside[0]) MoveFileExA(aside, dat, MOVEFILE_WRITE_THROUGH);   // the old state back: the next save retries
+        if (aside[0]) vf2_long_MoveFileEx(aside, dat, MOVEFILE_WRITE_THROUGH);   // the old state back: next save retries
         FsFree(buf);
         return FS_FAILED;
     }

@@ -161,6 +161,11 @@ static int CeFields(char *line, char **field, int *len, int max) {
 // data folder) first, so it never reads or writes the player's Documents.
 static wchar_t gCeWrittenFile[MAX_PATH];
 static wchar_t gCeDataFolder[MAX_PATH];
+// Every path buffer of the written events' files: the save folder (under MAX_PATH) with "\Virtual Families 1 Patcher
+// Data\Custom Events\Written Events.dat" and the longest helper name (".before delete 9999.bak"); a name that does not
+// fit is refused, never cut. A path past MAX_PATH (a deep save folder) is read, written, copied and moved by its long
+// form (../common/long_path.h vf2_long_wpath), a shorter one by the very call as before.
+static const int kCePathCap = MAX_PATH + 128;
 static bool CeDataFolder(wchar_t *out, int cap, bool make) {
     if (gCeDataFolder[0]) { wcscpy_s(out, cap, gCeDataFolder); return true; }
     return PatcherDataFolder(out, cap, make);
@@ -169,7 +174,11 @@ static bool CeWrittenPath(wchar_t *out, int cap, bool make) {
     if (gCeWrittenFile[0]) { wcscpy_s(out, cap, gCeWrittenFile); return true; }
     if (!CeDataFolder(out, cap, make) || wcslen(out) + 40 >= (size_t)cap) return false;
     wcscat_s(out, cap, L"\\Custom Events");
-    if (make) CreateDirectoryW(out, 0);
+    if (make) {
+        wchar_t form[VF2_LONG_ROOM];
+        const wchar_t *folder = vf2_long_wpath(out, form);
+        if (folder) CreateDirectoryW(folder, 0);
+    }
     wcscat_s(out, cap, L"\\Written Events.dat");
     return true;
 }
@@ -179,13 +188,17 @@ static bool CeWrittenPath(wchar_t *out, int cap, bool make) {
 // changed, and the Family History log says so. True when it was copied.
 static bool CeMoveWritten() {
     if (gCeWrittenFile[0]) return false;
-    wchar_t folder[MAX_PATH], old[MAX_PATH], now[MAX_PATH];
-    if (!CeDataFolder(folder, MAX_PATH, false) || wcslen(folder) + 40 >= MAX_PATH) return false;
-    swprintf(old, MAX_PATH, L"%ls\\Written Custom Events.dat", folder);
-    DWORD was = GetFileAttributesW(old);
+    wchar_t folder[kCePathCap], old[kCePathCap], now[kCePathCap];
+    wchar_t oldForm[VF2_LONG_ROOM], nowForm[VF2_LONG_ROOM];
+    if (!CeDataFolder(folder, kCePathCap, false) || wcslen(folder) + 40 >= (size_t)kCePathCap) return false;
+    swprintf(old, kCePathCap, L"%ls\\Written Custom Events.dat", folder);
+    const wchar_t *oldAt = vf2_long_wpath(old, oldForm);
+    DWORD was = oldAt ? GetFileAttributesW(oldAt) : INVALID_FILE_ATTRIBUTES;
     if (was == INVALID_FILE_ATTRIBUTES || (was & FILE_ATTRIBUTE_DIRECTORY)) return false;       // nothing to move
-    if (!CeWrittenPath(now, MAX_PATH, false) || GetFileAttributesW(now) != INVALID_FILE_ATTRIBUTES) return false;
-    if (!CeWrittenPath(now, MAX_PATH, true) || !CopyFileW(old, now, TRUE)) return false;
+    if (!CeWrittenPath(now, kCePathCap, false)) return false;
+    const wchar_t *nowAt = vf2_long_wpath(now, nowForm);
+    if (!nowAt || GetFileAttributesW(nowAt) != INVALID_FILE_ATTRIBUTES) return false;
+    if (!CeWrittenPath(now, kCePathCap, true) || !CopyFileW(oldAt, nowAt, TRUE)) return false;
     if (LogOn() && LogsRecord)
         LogsRecord(LOG_EN(L"Custom Events moved"), -1,
                    LOG_EN(L"Moved: Written Custom Events.dat was copied to Custom Events\\Written Events.dat, in the "
@@ -300,7 +313,7 @@ static void LoadCustomEvents() {
     if (gCustomEventsLoaded) return;
     gCustomEventsLoaded = true;
     InitSettingsPath();
-    wchar_t path[MAX_PATH];
+    wchar_t path[kCePathCap];
     wcscpy_s(path, MAX_PATH, SettingsPath);
     wchar_t *slash = wcsrchr(path, L'\\');
     if (slash) {
@@ -309,14 +322,16 @@ static void LoadCustomEvents() {
     }
     gCompiledEventCount = gCustomEventCount;
     CeMoveWritten();                               // the old "Written Custom Events.dat", copied once (and logged)
-    if (CeWrittenPath(path, MAX_PATH, false)) CeLoadFile(path, CE_MAX_WRITTEN, true);
+    if (CeWrittenPath(path, kCePathCap, false)) CeLoadFile(path, CE_MAX_WRITTEN, true);
 }
 
 // Reads one whole file (at most `limit` events, after those already read); an event that is not complete or breaks
 // a limit stops the reading (the earlier ones stay).
 static void CeLoadFile(const wchar_t *path, int limit, bool written) {
     const int first = gCustomEventCount, last = first + limit;
-    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    wchar_t form[VF2_LONG_ROOM];
+    const wchar_t *at = vf2_long_wpath(path, form);
+    HANDLE f = at ? CreateFileW(at, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0) : INVALID_HANDLE_VALUE;
     if (f == INVALID_HANDLE_VALUE) {
         DWORD error = GetLastError();
         if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return;   // none yet: nothing to keep
@@ -1618,25 +1633,30 @@ static void CeSerialize(const CeEvent *const *list, int count, CeBytes &b) {
 // VV-to-VF porting audit 2026-12-10); when it cannot be, nothing is saved (gCeSaveWhy says why).
 static bool CeSaveWritten(const CeEvent *const *list, int count) {
     gCeSaveWhy = 0;
-    wchar_t path[MAX_PATH], temp[MAX_PATH];
-    if (!CeWrittenPath(path, MAX_PATH, true) || wcslen(path) + 12 >= MAX_PATH) return false;
-    wcscpy_s(temp, MAX_PATH, path);
-    wcscat_s(temp, MAX_PATH, L".new");
+    wchar_t path[kCePathCap], temp[kCePathCap];
+    wchar_t pathForm[VF2_LONG_ROOM], tempForm[VF2_LONG_ROOM];
+    if (!CeWrittenPath(path, kCePathCap, true) || wcslen(path) + 12 >= (size_t)kCePathCap) return false;
+    wcscpy_s(temp, kCePathCap, path);
+    wcscat_s(temp, kCePathCap, L".new");
+    const wchar_t *pathAt = vf2_long_wpath(path, pathForm), *tempAt = vf2_long_wpath(temp, tempForm);
+    if (!pathAt || !tempAt) return false;
     CeBytes b = {};
     CeSerialize(list, count, b);
     if (b.bad) { free(b.p); return false; }
     if (gCeWrittenDamaged) {
         bool aside = false;
         for (int k = 1; k <= 99 && !aside; ++k) {
-            wchar_t kept[MAX_PATH];
-            wcscpy_s(kept, MAX_PATH, path);                                  // a file's name: never translated
-            wcscat_s(kept, MAX_PATH, L".damaged");
+            wchar_t kept[kCePathCap], keptForm[VF2_LONG_ROOM];
+            wcscpy_s(kept, kCePathCap, path);                                // a file's name: never translated
+            wcscat_s(kept, kCePathCap, L".damaged");
             if (k > 1) {
                 wchar_t number[8];
                 _itow_s(k, number, 8, 10);
-                wcscat_s(kept, MAX_PATH, number);
+                wcscat_s(kept, kCePathCap, number);
             }
-            if (CopyFileW(path, kept, TRUE)) { aside = true; break; }       // never over an earlier one
+            const wchar_t *keptAt = vf2_long_wpath(kept, keptForm);
+            if (!keptAt) break;
+            if (CopyFileW(pathAt, keptAt, TRUE)) { aside = true; break; }   // never over an earlier one
             DWORD error = GetLastError();
             if (error == ERROR_FILE_NOT_FOUND) { aside = true; break; }    // it is gone already: nothing to keep
             if (error != ERROR_FILE_EXISTS) break;
@@ -1648,14 +1668,14 @@ static bool CeSaveWritten(const CeEvent *const *list, int count) {
             return false;
         }
     }
-    HANDLE f = CreateFileW(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE f = CreateFileW(tempAt, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (f == INVALID_HANDLE_VALUE) { free(b.p); return false; }
     DWORD put = 0;
     bool saved = WriteFile(f, b.p, (DWORD)b.n, &put, 0) && put == b.n && FlushFileBuffers(f);
     CloseHandle(f);
     free(b.p);
-    if (!saved || !MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        DeleteFileW(temp);
+    if (!saved || !MoveFileExW(tempAt, pathAt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        DeleteFileW(tempAt);
         return false;
     }
     gCeWrittenDamaged = false;              // the file now holds exactly what is in memory (its copy is aside)
@@ -2307,14 +2327,18 @@ static void CeKeptDeleted(int index) {
 static const wchar_t *CeDeleteNow(int index) {
     if (index < gCompiledEventCount || index >= gCustomEventCount || !gCustomEvents[index].written)
         return TR(L"The event could not be deleted, so nothing was changed.");
-    wchar_t path[MAX_PATH], copy[MAX_PATH + 32];
+    wchar_t path[kCePathCap], copy[kCePathCap + 32], pathForm[VF2_LONG_ROOM], copyForm[VF2_LONG_ROOM];
     const wchar_t *keptName = L"";
-    if (CeWrittenPath(path, MAX_PATH, false) && GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) {
+    const wchar_t *pathAt = CeWrittenPath(path, kCePathCap, false) ? vf2_long_wpath(path, pathForm) : 0;
+    if (pathAt && GetFileAttributesW(pathAt) != INVALID_FILE_ATTRIBUTES) {
         bool kept = false;
         for (int n = 1; n <= 9999 && !kept; ++n) {
-            _snwprintf_s(copy, MAX_PATH + 32, _TRUNCATE, L"%ls.before delete %d.bak", path, n);   // a file's name: never translated
-            if (GetFileAttributesW(copy) != INVALID_FILE_ATTRIBUTES) continue;
-            kept = CopyFileW(path, copy, TRUE) != 0;    // TRUE: never over a copy already there
+            // a file's name: never translated; one that would not fit is refused, never cut
+            if (_snwprintf_s(copy, kCePathCap + 32, _TRUNCATE, L"%ls.before delete %d.bak", path, n) < 0) break;
+            const wchar_t *copyAt = vf2_long_wpath(copy, copyForm);
+            if (!copyAt) break;
+            if (GetFileAttributesW(copyAt) != INVALID_FILE_ATTRIBUTES) continue;
+            kept = CopyFileW(pathAt, copyAt, TRUE) != 0;    // TRUE: never over a copy already there
             if (!kept) break;
         }
         if (!kept)

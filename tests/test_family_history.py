@@ -806,7 +806,9 @@ def test_the_wipe_asks_about_links_by_fps_rule_by_its_source():
     check = text[text.index("static bool IsLinkFolder("):text.index("static unsigned LinkOnTheWay(")]
     assert "GetFileAttributesW(wide)" in check and "FindFirstFileW(wide, &found)" in check
     assert "(found.dwReserved0 & kNameSurrogate) != 0" in check and "kNameSurrogate = 0x20000000u" in text
-    assert 'L"\\\\\\\\?\\\\"' in check and 'L"\\\\\\\\?\\\\UNC\\\\"' in check
+    # the \\?\ (or \\?\UNC\) form: the one shared long form (native/common/long_path.h vf2_long_form)
+    assert "if (!vf2_long_form(path, n, wide, VF2_LONG_ROOM)) return true;" in check
+    assert '#include "../common/long_path.h"' in text
     folder = text[text.index("static bool WipeFolder("):text.index("static void WipeSlot(")]
     assert folder.index("LinkOnTheWay(path, len, keep)") < folder.index("Log(line);") < folder.index("DeleteTree(")
     body = text[text.index("static void DeleteTree("):text.index("static void WipeSlot(")]
@@ -2141,6 +2143,50 @@ def test_a_slot_with_no_family_gets_no_log(built):
     w = world(built)
     w.load(4)
     assert not w.fs.files
+
+
+# ===================================================================== a deep save folder
+DEEP = ["test_conception_and_a_single_birth_name_both_parents", "test_backfill_of_a_real_save_matches_its_family_tree",
+        "test_daily_changes_a_load_starts_from_the_last_save",
+        "test_start_over_keeps_backups_and_pictures_as_vv_and_removes_the_rest"]
+
+
+@pytest.mark.parametrize("name", DEEP)
+def test_a_deep_save_folder_keeps_the_log(built, name, monkeypatch):
+    """A save folder so deep (about 205 characters) that the game's save path stays under MAX_PATH but the slot's
+    Family History log, its Daily Changes file (and its temporary file) and the files a Start Over wipes are past it
+    (260): each is read, appended to, written, backfilled and wiped by its long form (native/common/long_path.h),
+    exactly as in a short folder (the very tests above, run in the deep folder). Before it the slot folder did not fit
+    the DLL's MAX_PATH + 64 buffers and the ANSI calls failed past MAX_PATH (ERROR_FILENAME_EXCED_RANGE): no record
+    was ever written, nothing was wiped, and nothing said why."""
+    import history_scenarios as scen
+    from kids_emu import deep_folder
+    deep = deep_folder(scen.SAVE_DIR)
+    monkeypatch.setattr(scen, "SAVE_DIR", deep)
+    made = []
+
+    def deep_world(built, **kw):
+        w = scen.HistoryWorld(built["exe"], built["dll"], **kw)
+        made.append(w)
+        return w
+    monkeypatch.setattr(sys.modules[__name__], "world", deep_world)
+    test = globals()[name]
+    if name == "test_backfill_of_a_real_save_matches_its_family_tree":
+        test(built, sorted(p.stem for p in FIXTURES.glob("*.json"))[0])
+    else:
+        test(built)
+    assert made
+    log = made[0].root(1) + "\\Logs\\Family History\\Family History 1.txt"
+    assert len(deep + "\\Virtual Families1.ldw") < 260 < len(log), len(log)
+    calls = []
+    for w in made:
+        assert not w.e.too_long, w.e.too_long                 # no ANSI call was ever given a path past its limit
+        calls += [(c[0], c[1].lower() if len(c) > 1 else "") for c in w.e.long_calls]   # FindNextFileW: no path
+    assert any(n == "CreateFileW" and "\\logs\\family history\\family history " in p for n, p in calls), calls
+    if "daily" in name:
+        assert any(n == "MoveFileExW" and p.endswith("\\daily changes\\daily changes.dat.tmp") for n, p in calls)
+    if "start_over" in name:
+        assert {"FindFirstFileW", "DeleteFileW", "RemoveDirectoryW"} <= {n for n, _p in calls}, calls
 
 
 def test_a_short_form_is_logged_as_the_whole_name(built):

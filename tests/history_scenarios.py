@@ -414,7 +414,10 @@ class HistoryWorld:
         def wide_to_utf8(emu):                              # WideCharToMultiByte(CP_UTF8, 0, src, n, dst, size, 0, 0)
             src, n, dst, size = emu.arg(2), s32(emu.arg(3)), emu.arg(4), emu.arg(5)
             text = emu.wstr(src) if n < 0 else emu.read(src, 2 * n).decode("utf-16-le", "surrogatepass")
-            data = text.encode("utf-8", "surrogatepass") + (b"\0" if n < 0 else b"")
+            if emu.arg(0) == 0:                             # CP_ACP: a folder entry's name (long_path.h's listing)
+                data = text.encode("cp1252", "replace") + (b"\0" if n < 0 else b"")
+            else:
+                data = text.encode("utf-8", "surrogatepass") + (b"\0" if n < 0 else b"")
             if dst and size:
                 if len(data) > size:
                     return 0, 32

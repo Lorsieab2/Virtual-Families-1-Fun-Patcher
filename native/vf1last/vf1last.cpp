@@ -320,7 +320,11 @@ static char FileBuf[64 * 1024 + 2];
 static unsigned FileLen;
 static bool FileGood;           // the file is there and starts with the header
 static bool FileMissing;        // there is no file
-static char FilePath[MAX_PATH + 64];
+// Every path buffer of the file: the router's own cap (../common/save_route.h), so its deepest place fits (a path that
+// does not fit is refused, never cut); a path past MAX_PATH (a deep save folder) is read, written and set aside by its
+// long form (../common/long_path.h, included by the router). This DLL has no log of its own: a failed write leaves
+// the file as it was (the next given name tries again), and only the router's line for a link is logged.
+static char FilePath[VF1_ROUTE_CAP];
 static const char Header[] = "VF1 LAST NAMES v1";
 
 // The router's last answer (LastNamesPath): the older layout's place, where an earlier family's file is set aside, and
@@ -382,10 +386,10 @@ static int StoredToUtf8(const char *s, char *out, unsigned cap) {
 
 static void ReadFileFor(int slot) {
     FileLen = 0; FileGood = false; FileMissing = false; FilePath[0] = 0;
-    char data[MAX_PATH + 64], folder[MAX_PATH + 64];
+    char data[VF1_ROUTE_CAP], folder[VF1_ROUTE_CAP];
     if (!LastNamesPath(slot, FilePath, sizeof FilePath, data, folder)) { FilePath[0] = 0; return; }
-    HANDLE h = CreateFileA(FilePath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
-                           FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE h = vf2_long_CreateFile(FilePath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) { FileMissing = GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND; return; }
     DWORD got = 0;
     BOOL ok = ReadFile(h, FileBuf, sizeof FileBuf - 2, &got, 0);
@@ -517,7 +521,7 @@ static bool UsedListed(const char *u, unsigned un) {
     return found;
 }
 
-static void EnsureFolder(const char *path) { CreateDirectoryA(path, 0); }
+static void EnsureFolder(const char *path) { vf2_long_CreateDirectory(path, 0); }
 
 // Adds "used<TAB><last>" to the slot's file when it is not there (a new file starts with the header). Never touches a
 // file whose first line is not the header, or one that could not be read.
@@ -542,20 +546,23 @@ static void AddUsed(int slot, const char *lastStored) {
 
 // The slot's file replaced by `out` (m bytes), through a temporary file moved over the old one.
 static void WriteOut(int slot, const char *out, unsigned m) {
-    char data[MAX_PATH + 64], folder[MAX_PATH + 64], path[MAX_PATH + 64];
+    char data[VF1_ROUTE_CAP], folder[VF1_ROUTE_CAP], path[VF1_ROUTE_CAP];
     if (!LastNamesPath(slot, path, sizeof path, data, folder)) return;
     EnsureFolder(data);
     EnsureFolder(folder);
     // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
-    char temp[MAX_PATH + 72], helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    char temp[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM], helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
     if (!vf1_route_temp(path, Route.link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) return;
-    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE h = vf2_long_CreateFile(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return;
     DWORD written = 0;
     BOOL ok = WriteFile(h, out, m, &written, 0) && written == m;
     if (ok) ok = FlushFileBuffers(h);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileA(temp); return; }
+    if (!ok || !vf2_long_MoveFileEx(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        vf2_long_DeleteFile(temp);
+        return;
+    }
     ++VF1Last_Status.writes;
     vf1_route_note(&Route);              // a link on the way to the save's own folder: written at the older place
     vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
@@ -1036,8 +1043,8 @@ static int __fastcall AdoptCandidateHook(void *manager, void *, int voice, int g
 // True when no file is left at `path` (none was there, or it moved); false leaves it exactly where it was, and
 // vf1last.log says why (save_route.h vf1_route_earlier_aside_failed: a set-aside that fails is never silent).
 static bool MoveAside(const char *path, const Vf1Route *route) {
-    char aside[MAX_PATH + 160];
-    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return true;
+    char aside[VF1_ROUTE_CAP + 32];
+    if (vf2_long_GetFileAttributes(path) == INVALID_FILE_ATTRIBUTES) return true;
     const char *base = route ? route->older : path;
     unsigned n = Len(base);
     DWORD error = ERROR_FILENAME_EXCED_RANGE;
@@ -1055,8 +1062,8 @@ static bool MoveAside(const char *path, const Vf1Route *route) {
             do { digits[d++] = (char)('0' + v % 10); v /= 10; } while (v);
             while (d) aside[m++] = digits[--d];
             Copy(aside + m, ".dat", 5);
-            if (GetFileAttributesA(aside) != INVALID_FILE_ATTRIBUTES) continue;
-            if (MoveFileExA(path, aside, 0)) return true;
+            if (vf2_long_GetFileAttributes(aside) != INVALID_FILE_ATTRIBUTES) continue;
+            if (vf2_long_MoveFileEx(path, aside, 0)) return true;
             error = GetLastError();
             if (error != ERROR_ALREADY_EXISTS && error != ERROR_FILE_EXISTS) break;
         }
@@ -1067,13 +1074,13 @@ static bool MoveAside(const char *path, const Vf1Route *route) {
 
 static void NewFamily() {
     int slot = CurrentSlot();
-    char data[MAX_PATH + 64], folder[MAX_PATH + 64], path[MAX_PATH + 128];
+    char data[VF1_ROUTE_CAP], folder[VF1_ROUTE_CAP], path[VF1_ROUTE_CAP + 32];
     if (!slot) return;
     // Both layouts can hold a file (section 5 rule 5): each is set aside, or the next read would route to the one left
     // and carry the earlier family's rules and used names into the new one. Routed again after each, as a read is.
     // One that cannot be moved is logged once (MoveAside) and left: the next try would only fail again.
     for (int k = 0; k < 2 && LastNamesPath(slot, path, sizeof path, data, folder)
-                     && GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES; ++k)
+                     && vf2_long_GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES; ++k)
         if (!MoveAside(path, &Route)) break;
     if (NumbersPath(slot, path, sizeof path)) MoveAside(path, nullptr);
 }

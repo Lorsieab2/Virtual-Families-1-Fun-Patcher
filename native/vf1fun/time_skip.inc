@@ -408,14 +408,19 @@ static bool TimeSkipPaths(void *state, int slot, char *save, char *folder, char 
 // belongs to another save ends with a record and its file is kept aside.
 static void TimeSkipAfterLoad(void *state, int slot) {
     if (slot < 1 || slot > 5) return;
-    char save[MAX_PATH], folder[MAX_PATH + 64], path[kOutfitPathCap];
+    char save[MAX_PATH], folder[kOutfitPathCap], path[kOutfitPathCap];
     if (!TimeSkipPaths(state, slot, save, folder, path)) return;
     DWORD error = 0;
     HANDLE h = OutfitOpen(path, &error);
-    if (h == INVALID_HANDLE_VALUE) return;
+    if (h == INVALID_HANDLE_VALUE) {
+        if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND)
+            FunFileLog(path, "could not be read", error, "; it is kept, and read again at the next load.");
+        return;
+    }
     unsigned char file[kTimeSkipFileSize + 1];
     DWORD got = 0;
     BOOL ok = ReadFile(h, file, sizeof file, &got, 0);
+    if (!ok) FunFileLog(path, "could not be read", GetLastError(), "; it is kept, and read again at the next load.");
     CloseHandle(h);
     unsigned long long saveSum = 0;
     unsigned saveSize = 0;
@@ -449,10 +454,10 @@ static void TimeSkipAfterLoad(void *state, int slot) {
 // written.
 static void TimeSkipAfterSave(void *state, int slot) {
     if (slot < 1 || slot > 5) return;
-    char save[MAX_PATH], folder[MAX_PATH + 64], path[kOutfitPathCap], temp[kOutfitPathCap + 8], link[kOutfitPathCap];
+    char save[MAX_PATH], folder[kOutfitPathCap], path[kOutfitPathCap], temp[kOutfitPathCap + 8], link[kOutfitPathCap];
     if (!TimeSkipPaths(state, slot, save, folder, path, link)) return;
     bool mine = gTimeSkip.active && (gTimeSkip.slot == slot || gTimeSkip.slot == 0);
-    if (!mine && GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return;   // nothing to keep
+    if (!mine && vf2_long_GetFileAttributes(path) == INVALID_FILE_ATTRIBUTES) return;   // nothing to keep
     unsigned long long saveSum = 0;
     unsigned saveSize = 0;
     if (!EvMailSaveSum(save, &saveSum, &saveSize)) return;
@@ -465,22 +470,32 @@ static void TimeSkipAfterSave(void *state, int slot) {
     }
     unsigned char file[kTimeSkipFileSize];
     TimeSkipEncode(file, s, saveSum, saveSize);
-    char parent[MAX_PATH + 64];
+    char parent[kOutfitPathCap];
     snprintf(parent, sizeof parent, "%s", folder);
     char *cut = strrchr(parent, '\\');
-    if (cut) { *cut = 0; CreateDirectoryA(parent, 0); }
-    CreateDirectoryA(folder, 0);
+    if (cut) { *cut = 0; vf2_long_CreateDirectory(parent, 0); }
+    vf2_long_CreateDirectory(folder, 0);
     // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
     char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
-    if (!vf1_route_temp(path, link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) return;
-    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return;
-    DWORD written = 0;
-    BOOL ok = WriteFile(h, file, kTimeSkipFileSize, &written, 0) && written == kTimeSkipFileSize;
-    if (ok) ok = FlushFileBuffers(h);
+    if (!vf1_route_temp(path, link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) {
+        FunFileLog(path, "could not be written", ERROR_FILENAME_EXCED_RANGE, "; the one there is kept as it was.");
+        return;
+    }
+    HANDLE h = vf2_long_CreateFile(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        FunFileLog(path, "could not be written", GetLastError(), "; the one there is kept as it was.");
+        return;
+    }
+    DWORD written = 0, error = 0;
+    BOOL ok = FunWriteWhole(h, file, kTimeSkipFileSize, &written, &error);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        DeleteFileA(temp);
+    if (ok && !vf2_long_MoveFileEx(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        ok = FALSE;
+        error = GetLastError();
+    }
+    if (!ok) {
+        vf2_long_DeleteFile(temp);   // the file itself is kept as it was; the temporary file goes
+        FunFileLogShort(path, "could not be written", error, written, kTimeSkipFileSize, "; the one there is kept as it was.");
         return;
     }
     vf1_route_note_at(link, path);       // a link on the way to the save's own folder: written at the older place
