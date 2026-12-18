@@ -295,6 +295,27 @@ FRESH_MOST = 64                             # vf1last.cpp FreshMost
 # patched copies it knows (remember_dll_folders: the patcher window gives them).
 NOTE = "vf1last.new-family.txt"
 _dll_folders: list[Path] = []
+# The note's paths are in Windows' ANSI code page (CP_ACP), as vf1last.dll builds every path (native/common/
+# long_path.h), not the game's name text (Codex on #331, "Decode note paths using the Windows ANSI code page").
+NOTE_CODEC = "mbcs"
+
+
+def _note_decode(raw: bytes) -> str:
+    """A line (or the whole) of the note as the DLL wrote it: a byte the code page lacks reads as U+FFFD, so that line
+    names no file (never raises). Not on Windows (no ANSI code page): UTF-8."""
+    try:
+        return raw.decode(NOTE_CODEC, "replace")
+    except LookupError:
+        return raw.decode("utf-8", "replace")
+
+
+def _note_encode(text: str) -> bytes:
+    """A path as the DLL writes it in the note: a letter the code page lacks becomes "?" (as WideCharToMultiByte
+    gives it), so that line names no file and is never taken for another. Not on Windows: UTF-8."""
+    try:
+        return text.encode(NOTE_CODEC, "replace")
+    except LookupError:
+        return text.encode("utf-8", "replace")
 
 
 def remember_dll_folders(folders) -> None:
@@ -323,7 +344,7 @@ def noted_fresh(path: Path) -> tuple[int, Path | None]:
             raw = lp.long_path(Path(folder) / NOTE).read_bytes()
         except OSError:
             continue
-        text = vf1_text.decode(raw)                     # the DLL's ANSI paths, read as every ANSI file is
+        text = _note_decode(raw)                        # the DLL's paths, in the ANSI code page
         for line in text.splitlines():
             line = line.strip()
             if not line:
@@ -368,7 +389,7 @@ def retarget_note(folder: Path, target: int, source: int | None = None,
         out: list[bytes] = []
         carried: list[bytes] = []
         for line in raw.splitlines():
-            text = vf1_text.decode(line).strip()
+            text = _note_decode(line).strip()
             if not text:
                 continue
             if any(_fresh_number(text, base) for base in targets):
@@ -377,7 +398,7 @@ def retarget_note(folder: Path, target: int, source: int | None = None,
             for i, base in enumerate(sources):
                 k = _fresh_number(text, base)
                 if k:
-                    carried.append(vf1_text.encode(str(_fresh_name(targets[i], k))))
+                    carried.append(_note_encode(str(_fresh_name(targets[i], k))))
                     kept = keep_source
             if kept:
                 out.append(line)
@@ -405,7 +426,7 @@ def noted_numbers(folder: Path, slots=range(1, 6)) -> dict[tuple[int, int], int]
         except OSError:
             continue
         for line in raw.splitlines():
-            text = vf1_text.decode(line).strip()
+            text = _note_decode(line).strip()
             for key, base in bases:
                 k = _fresh_number(text, base) if text else 0
                 if k > found.get(key, 0):
@@ -445,18 +466,18 @@ def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = Non
             raw = b""                                   # the DLL reads no note as an empty one
         except OSError:
             continue
-        lines = [line for line in raw.splitlines() if vf1_text.decode(line).strip()]
+        lines = [line for line in raw.splitlines() if _note_decode(line).strip()]
         out: list[bytes] = []
         kept: set[int] = set()
         for line in lines:
-            text = vf1_text.decode(line).strip()
+            text = _note_decode(line).strip()
             at = next((i for i, base in enumerate(bases) if _fresh_number(text, base)), None)
             if at is None:
                 out.append(line)                        # another slot's, or another save folder's
             elif at not in kept and now[at][1] and _fresh_number(text, bases[at]) == now[at][1]:
                 out.append(line)                        # already the right one: kept where it is
                 kept.add(at)
-        out += [vf1_text.encode(str(_fresh_name(base, k))) for i, (base, k) in enumerate(now) if k and i not in kept]
+        out += [_note_encode(str(_fresh_name(base, k))) for i, (base, k) in enumerate(now) if k and i not in kept]
         if out == lines:
             continue
         new = b"".join(b + b"\r\n" for b in out)

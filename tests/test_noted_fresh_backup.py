@@ -110,3 +110,26 @@ def test_a_restore_with_nothing_different_changes_nothing(save, note):
     result = restore(save, 2)
     assert result.before_restore is None and note.read_bytes() == before
     assert len(list((save / "Backups").iterdir())) == 1
+
+def test_the_note_is_read_in_the_windows_ansi_code_page(tmp_path, monkeypatch):
+    """Codex on #331 ("Decode note paths using the Windows ANSI code page"): vf1last.dll writes the note's paths in
+    the ANSI code page (CP_ACP). On a Cyrillic system (code page 1251) a save folder named in Cyrillic is noted in
+    1251 bytes, and the noted fresh file must still be found."""
+    monkeypatch.setattr(ln, "NOTE_CODEC", "cp1251", raising=False)
+    folder = tmp_path / "Сохранения" / "Virtual Families - Modded"
+    folder.mkdir(parents=True)
+    dll = tmp_path / "Game"
+    dll.mkdir()
+    fresh = ln._fresh_name(ln.fresh_base(folder, 2), 1)
+    (dll / ln.NOTE).write_bytes(str(fresh).encode("cp1251") + b"\r\n")
+    ln.remember_dll_folders([dll])
+    try:
+        assert ln.noted_numbers(folder, [2]) == {(2, 0): 1}
+        assert ln.record_path(folder, 2) == fresh
+        ln.sync_note(folder, [2], {(2, 0): 1})
+        assert (dll / ln.NOTE).read_bytes() == str(fresh).encode("cp1251") + b"\r\n", "written back as it was read"
+        ln.retarget_note(folder, 3, 2)
+        assert (dll / ln.NOTE).read_bytes().decode("cp1251").splitlines() == [str(fresh), str(ln._fresh_name(
+            ln.fresh_base(folder, 3), 1))]
+    finally:
+        ln.remember_dll_folders([])
