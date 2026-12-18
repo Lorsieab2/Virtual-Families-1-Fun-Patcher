@@ -361,7 +361,7 @@
         "The one who had the name first becomes \"I\" when you run Repair Saves & Logs' Number duplicate names.",
         "A name too long for the game, or one that already ends in a number, is left as it is. A 7th to 28th child (Up to 28 Children) is numbered too.",
         "Each save can turn it off: untick Number family members who share a name automatically in Repair Saves & Logs.",
-        "Needs Family Members Have Last Names. On by default. Not yet tested in a running game."
+        "Needs Family Members Have Last Names. Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game."
       ]
     },
     {

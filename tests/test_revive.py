@@ -235,6 +235,27 @@ def test_a_damaged_sidecar_is_moved_aside_never_deleted(built):
     assert aside == bytes(bad)
 
 
+def test_a_damaged_sidecar_that_cannot_be_set_aside_is_logged_and_kept(built):
+    """Another program holds the damaged sidecar open (it can be read, not renamed): the set-aside fails, the DLL's
+    log names the file, Windows' error and its words, and says it was kept where it is; the file is left byte for
+    byte and nothing is made beside it."""
+    from route_seams import aside_line, held_open
+    w = family(built)
+    w.die(2)
+    w.save_game()
+    path = f"{rb_save_dir()}\\Virtual Families 1 Patcher Data\\Revive\\Virtual Families{w.slot}.ldw.dat"
+    bad = bytearray(w.fs.read(path))
+    bad[100] ^= 1
+    w.fs.write(path, bytes(bad))
+    seams = w.route_seams()
+    refused = held_open(seams, path)
+    w.forget()
+    aside = path.replace(".ldw.dat", ".ldw.unreadable-1.dat")
+    assert w.status()["lastLoad"] == 7 and [to for _from, to in refused] == [aside]   # unrouted, beside the file
+    assert seams.notes.count(aside_line(path, 32)) == 1
+    assert w.fs.read(path) == bytes(bad) and w.fs.read(aside) is None
+
+
 def test_a_shut_sidecar_is_left_as_it_is(built):
     w = family(built)
     w.die(2)

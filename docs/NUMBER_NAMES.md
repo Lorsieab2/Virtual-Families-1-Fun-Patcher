@@ -7,6 +7,10 @@ share a full name ("Chip Kenobi I", "Chip Kenobi II", ...) "must be ON BY DEFAUL
 numbered in the game and in every log", and "a new namesake gets the next free number after the highest ever used
 for that name (including dead/gone holders in the logs)".
 
+For the Virtual Families patchers the owner decided, 2026-12-17, "Off by default": the patch row is off in Default
+Patches, and Owner's Defaults and Select All Patches tick it. With the row off, `vf1last.dll` never loads
+`vf1numbers.dll` (a settings.ini without the `NumberNamesAutomatically` line reads as off), so no baby is numbered.
+
 ## What it does
 
 | Rule | Where |

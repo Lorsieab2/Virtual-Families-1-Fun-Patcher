@@ -177,6 +177,49 @@ def link_line(link: str, path: str) -> str:
                                       older=old.parent.relative_to(save)) + "\r\n"
 
 
+ERROR_SHARING_VIOLATION = 32
+# Windows' own English words for the errors these tests make a set-aside meet (save_route.h vf1_route_error_words).
+ASIDE_WORDS = {
+    ERROR_SHARING_VIOLATION: "The process cannot access the file because it is being used by another process",
+    183: "Cannot create a file when that file already exists",
+    206: "The filename or extension is too long",
+}
+
+
+def aside_line(path: str, error: int) -> str:
+    """The line a DLL logs when it could not set the unreadable file `path` aside (save_route.h
+    vf1_route_aside_failed): the file, Windows' error and its words, and that it was kept where it is."""
+    return (f"The unreadable file {path} could not be set aside (Windows error {error}: {ASIDE_WORDS[error]}), "
+            "so it was kept where it is.\r\n")
+
+
+def earlier_aside_line(path: str, error: int) -> str:
+    """The line a DLL logs when it could not set an earlier family's file `path` aside (".earlier-<k>.dat": vf1last,
+    vf1slots; save_route.h vf1_route_earlier_aside_failed): the file, Windows' error and its words, and that it was
+    kept where it is."""
+    return (f"The earlier family's file {path} could not be set aside (Windows error {error}: {ASIDE_WORDS[error]}), "
+            "so it was kept where it is.\r\n")
+
+
+def held_open(seams: RouteSeams, path: str) -> list[tuple[str, str]]:
+    """`path` held open by another program that lets it be read but not renamed (no FILE_SHARE_DELETE): from now on
+    every MoveFileExA of it fails with ERROR_SHARING_VIOLATION, as Windows answers, and nothing moves. Returns the
+    refused moves (from, to), kept up to date."""
+    emu = seams._emu
+    previous = emu.imports["MoveFileExA"]
+    refused: list[tuple[str, str]] = []
+
+    def move(e):
+        source = e.cstr(e.arg(0))
+        if key(source) == key(path):
+            refused.append((source, e.cstr(e.arg(1))))
+            seams.set_error(ERROR_SHARING_VIOLATION)
+            return 0, 12
+        return previous(e)
+    emu.imports["MoveFileExA"] = move
+    return refused
+
+
 def watch_moves(emu, fs) -> list[tuple[str, str, int]]:
     """Every MoveFileExA from now on (the world's own still answers): (source, destination, its answer), the paths
     case-folded by `fs.key`. A test sees that a move was asked for and whether it succeeded."""
