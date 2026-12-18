@@ -27,6 +27,7 @@
 #include <intrin.h>
 
 #include "vf1logs_sites.h"
+#include "../common/long_path.h"   // every file call on a save's path, past MAX_PATH too (a deep save folder)
 #include "../vf1stats/family_stats_live.h"   // what this DLL hands the statistics companion, vf1stats.dll, at a save
 #include "../vf1text/text_rule.inc"   // the per-sequence read rule: a name is written to the log as UTF-8
 #pragma warning(disable: 4505)        // text_rule.inc: only Utf8At, SingleCp and Utf8Put are used here
@@ -48,6 +49,11 @@ extern "C" __declspec(dllexport) volatile LogsStatus VF1Logs_Status = { 0x474C31
 
 static HMODULE ThisModule;
 static wchar_t Folder[MAX_PATH];
+
+// Every path buffer of a save's files: room for the slot folder below a save folder up to MAX_PATH and the deepest
+// name in it (SlotRoot keeps 120 more). A path past MAX_PATH (a deep save folder) is read, written, appended to and
+// wiped by its long form (../common/long_path.h); a path that does not fit is refused, never cut.
+static const unsigned kLogsPathCap = MAX_PATH + 192;
 
 // vf1logs.log beside the DLL: what this launch left out (as vf1kids.log, vf1revive.log and vf1skin.log); written
 // only when something was left out.
@@ -405,6 +411,28 @@ static void Self(Text &t, const Person &p, const char *ageLabel) {
 
 static void Generation(Text &t, int g) { t.S("  Generation: ").I(g).NL(); }
 
+// A file operation on a save's file that failed, in vf1logs.log with the Windows error it failed with (captured
+// right after the failing call): nothing fails silently.
+static void LogFailed(const char *what, const char *path, DWORD error) {
+    static char line[kLogsPathCap + 128];
+    Text t;
+    t.Init(line, sizeof(line));
+    t.S(what).S(": ").S(path).S(" (Windows error ").U((unsigned)error).S(")");
+    Log(line);
+}
+
+// A write that wrote fewer bytes than asked: no Windows error (never a stale one), the bytes instead.
+static void LogShortWrite(const char *what, const char *path, unsigned put, unsigned want) {
+    static char line[kLogsPathCap + 128];
+    Text t;
+    t.Init(line, sizeof(line));
+    t.S(what).S(": ").S(path).S(" (short write, ").U(put).S(" of ").U(want).S(" bytes)");
+    Log(line);
+}
+
+// Not there (a file or a folder not made yet): not a failure.
+static bool Absent(DWORD error) { return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND; }
+
 // ================================================================ the Family History files
 static char ReadBuffer[0x100000];
 static char Line[0x4000];
@@ -415,29 +443,38 @@ static const unsigned kMaxFiles = 4096;
 
 static bool ReadWhole(const char *path, unsigned *got) {
     *got = 0;
-    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return false;
+    HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
+        if (!Absent(error)) LogFailed("A Family History file could not be read", path, error);
+        return false;
+    }
     DWORD n = 0;
     BOOL ok = ReadFile(h, ReadBuffer, sizeof(ReadBuffer) - 1, &n, 0);
+    DWORD error = ok ? 0u : GetLastError();
     CloseHandle(h);
-    if (!ok) return false;
+    if (!ok) {
+        LogFailed("A Family History file could not be read", path, error);
+        return false;
+    }
     ReadBuffer[n] = 0;
     *got = n;
     return true;
 }
 
-static bool Exists(const char *path) { return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES; }
+static bool Exists(const char *path) { return vf2_long_GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES; }
 
 // Every folder from the save folder's drive down to `path`'s own folder.
 static void MakeParents(const char *path) {
-    char p[MAX_PATH + 64];
+    char p[kLogsPathCap];
     unsigned n = Length(path);
     if (n >= sizeof(p)) return;
     Copy(p, path, n + 1);
     for (unsigned i = 3; i < n; ++i) {
         if (p[i] == '\\') {
             p[i] = 0;
-            CreateDirectoryA(p, 0);
+            vf2_long_CreateDirectory(p, 0);   // an existing one is fine
             p[i] = '\\';
         }
     }
@@ -445,12 +482,18 @@ static void MakeParents(const char *path) {
 
 static bool AppendText(const char *path, const char *text, unsigned len) {
     MakeParents(path);
-    HANDLE h = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return false;
+    HANDLE h = vf2_long_CreateFile(path, FILE_APPEND_DATA, FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        LogFailed("A Family History record could not be written to", path, GetLastError());
+        return false;
+    }
     DWORD written = 0;
-    BOOL ok = WriteFile(h, text, len, &written, 0) && written == len;
+    BOOL ok = WriteFile(h, text, len, &written, 0);
+    DWORD error = ok ? 0u : GetLastError();
     CloseHandle(h);
-    return ok != FALSE;
+    if (error) LogFailed("A Family History record could not be written whole to", path, error);
+    else if (written != len) LogShortWrite("A Family History record could not be written whole to", path, written, len);
+    return ok && written == len;
 }
 
 // ---- what the slot's log holds, kept between records, so a record costs its append and not a read of every file:
@@ -464,7 +507,7 @@ struct KindHigh { unsigned len, high; char name[48]; };
 static const unsigned kMaxKinds = 128;
 static struct {
     bool ready;                      // the values below are what the files hold, while HistoryFresh says so
-    char first[MAX_PATH + 64];       // the slot's "Family History 1.txt" (its save folder and slot)
+    char first[kLogsPathCap];       // the slot's "Family History 1.txt" (its save folder and slot)
     unsigned newest, records;        // NewestFile's two
     unsigned size;                   // the newest file's size
     char last;                       // its last byte ('\n' when it is empty)
@@ -535,7 +578,7 @@ static unsigned CountRecords(const char *text, unsigned len) {
 
 // The newest file's number (0 when there is none) and how many records it holds.
 static unsigned NewestFile(int slot, unsigned *records) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     unsigned newest = 0;
     *records = 0;
     for (unsigned k = 1; k <= kMaxFiles; ++k) {
@@ -550,7 +593,7 @@ static unsigned NewestFile(int slot, unsigned *records) {
 
 // The first file, with its header, when the slot has none.
 static void CreateLog(int slot) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     unsigned records = 0;
     if (NewestFile(slot, &records) || !HistoryFile(slot, 1, path, sizeof(path))) return;
     Text t;
@@ -562,7 +605,7 @@ static void CreateLog(int slot) {
 // The highest number of a record kind ("Birth" in "[...] Birth 12") in every file of the slot's log: the next
 // record of that kind gets the number after it.
 static unsigned NextNumber(int slot, const char *kind) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     unsigned highest = 0, m = Length(kind);
     for (unsigned k = 1; k <= kMaxFiles && HistoryFile(slot, k, path, sizeof(path)) && Exists(path); ++k) {
         unsigned got = 0;
@@ -587,7 +630,7 @@ static const unsigned kWindow = sizeof(ReadBuffer) - 1;    // the most of a file
 
 static bool Stamp(const char *path, FileStamp *s) {
     WIN32_FILE_ATTRIBUTE_DATA d;
-    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &d)) return false;
+    if (!vf2_long_GetFileAttributesEx(path, GetFileExInfoStandard, &d)) return false;
     s->attributes = d.dwFileAttributes;
     s->sizeHigh = d.nFileSizeHigh;
     s->sizeLow = d.nFileSizeLow;
@@ -649,7 +692,7 @@ static unsigned NoteText(const char *b, unsigned got, bool start, bool *open) {
 // Every file of the slot's log read once into Known. False when a file could not be read whole as it stood (the
 // files are then read the old way); Known.ready only when the next record can be counted on from memory.
 static bool HistoryScan(int slot) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     Known.ready = false;
     Known.overflow = false;
     Known.kindCount = 0;
@@ -686,7 +729,7 @@ static bool HistoryScan(int slot) {
 
 // Known is still what the slot's files hold: the same first file, every file as last seen, no newer file.
 static bool HistoryFresh(int slot) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     if (!Known.ready || !HistoryFile(slot, 1, path, sizeof(path)) || !SameText(path, Known.first, sizeof(path)))
         return false;
     for (unsigned k = 1; k <= Known.newest; ++k) {
@@ -715,7 +758,7 @@ static bool KnownHigh(const char *kind, unsigned *high) {
 // The record Write appended (`written`: whole) moves Known on; anything unexpected (a failed or short write, the
 // file not the size it should be) forgets it.
 static void HistoryTrack(int slot, unsigned file, const char *text, unsigned len, bool written) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     if (!Known.ready) return;
     Known.ready = false;
     FileStamp now;
@@ -774,7 +817,7 @@ static bool HoldUntilSave(int slot, const char *lines) {
 // own header: VF1Logs_RecordSlot), else with the family being played's. An "Appearance changed" record of the family
 // being played waits for the next save (HoldUntilSave).
 static void Write(int slot, const char *kind, const char *lines, bool backfilled = false, const char *header = 0) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     if (slot < 1) return;
     if (!backfilled && !header && !gReleasingHeld && SameText(kind, kLooksKind, sizeof(kLooksKind)) &&
         HoldUntilSave(slot, lines))
@@ -858,7 +901,7 @@ static bool Value(const char *p, const char *label, char *out, unsigned cap) {  
 }
 
 static bool EarlierSpouse(int slot, int gen, const char *stored, char *earlier, char *how) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     earlier[0] = how[0] = 0;
     Text h;
     h.Init(EarlierHead, kNameBytes);
@@ -921,7 +964,7 @@ static char Kept[0x1000];
 static unsigned KeptLength;
 
 static int LastTurn(int slot) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     int turn = TURN_NONE;
     KeptLength = 0;
     for (unsigned k = 1; k <= kMaxFiles && HistoryFile(slot, k, path, sizeof(path)) && Exists(path); ++k) {
@@ -1229,16 +1272,25 @@ static bool DailyPath(int slot, char *out, unsigned cap, bool temporary) {
 
 // The kept days, written whole beside the last (a temporary file moved over it: never half written).
 static bool DailyPublish(int slot) {
-    char path[MAX_PATH + 64], temp[MAX_PATH + 64];
+    char path[kLogsPathCap], temp[kLogsPathCap];
     if (!DailyPath(slot, path, sizeof(path), false) || !DailyPath(slot, temp, sizeof(temp), true)) return false;
     MakeParents(path);
-    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return false;
+    HANDLE h = vf2_long_CreateFile(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        LogFailed("The Daily Changes file could not be written (its temporary file)", temp, GetLastError());
+        return false;
+    }
     DWORD written = 0;
-    BOOL ok = WriteFile(h, &DailyFile, sizeof(DailyFile), &written, 0) && written == sizeof(DailyFile);
+    BOOL ok = WriteFile(h, &DailyFile, sizeof(DailyFile), &written, 0);
+    DWORD error = ok ? 0u : GetLastError();
+    bool whole = ok && written == sizeof(DailyFile);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING)) {
-        DeleteFileA(temp);
+    if (whole && !vf2_long_MoveFileEx(temp, path, MOVEFILE_REPLACE_EXISTING)) { whole = false; error = GetLastError(); }
+    if (!whole) {
+        if (error) LogFailed("The Daily Changes file could not be written (it is kept as it was)", path, error);
+        else LogShortWrite("The Daily Changes file could not be written (it is kept as it was)", path, written,
+                           (unsigned)sizeof(DailyFile));
+        vf2_long_DeleteFile(temp);
         return false;
     }
     return true;
@@ -1248,10 +1300,14 @@ static bool DailyPublish(int slot) {
 static void DailyLoaded(int slot) {
     DailyForget();
     Daily.slot = slot;
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     if (!DailyPath(slot, path, sizeof(path), false)) return;
-    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return;
+    HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
+        if (!Absent(error)) LogFailed("The Daily Changes file could not be read", path, error);
+        return;
+    }
     DWORD got = 0;
     BOOL ok = ReadFile(h, &DailyFile, sizeof(DailyFile), &got, 0);
     char extra;
@@ -1362,10 +1418,14 @@ static void DailySaved(int slot) {
 // slot's Daily Changes file, so a save during the skip, or a load of the slot after a quit or a crash in it, never
 // ends a day early. Only the file's header changes (the days it keeps are the last save's).
 static void DailyMarkFile(int slot, bool on) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     if (!DailyPath(slot, path, sizeof(path), false)) return;
-    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return;           // no save kept days yet: the first save writes the flag
+    HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {                 // no save kept days yet: the first save writes the flag
+        DWORD error = GetLastError();
+        if (!Absent(error)) LogFailed("The Daily Changes file could not be read", path, error);
+        return;
+    }
     DWORD got = 0;
     BOOL ok = ReadFile(h, &DailyFile, sizeof(DailyFile), &got, 0);
     CloseHandle(h);
@@ -1434,9 +1494,14 @@ static void DeleteTree(char *path, unsigned len, unsigned cap) {
     if (!Wiped.root) Wiped.root = len;
     Copy(path + len, "\\*", 3);
     WIN32_FIND_DATAA found;
-    HANDLE h = FindFirstFileA(path, &found);
+    int wide = 0;
+    HANDLE h = vf2_long_find_first(path, &found, &wide);
+    DWORD error = h == INVALID_HANDLE_VALUE ? GetLastError() : 0u;
     path[len] = 0;
-    if (h == INVALID_HANDLE_VALUE) return;
+    if (h == INVALID_HANDLE_VALUE) {
+        if (!Absent(error)) LogFailed("Wipe: a folder could not be listed (nothing in it deleted)", path, error);
+        return;
+    }
     do {
         const char *name = found.cFileName;
         if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0))) continue;
@@ -1454,14 +1519,21 @@ static void DeleteTree(char *path, unsigned len, unsigned cap) {
         Copy(path + len + 1, name, n + 1);
         if (dir) {
             DeleteTree(path, len + 1 + n, cap);
-            RemoveDirectoryA(path);
+            if (!vf2_long_RemoveDirectory(path)) {        // a folder still holding something kept stays
+                DWORD e = GetLastError();
+                if (e != ERROR_DIR_NOT_EMPTY) LogFailed("Wipe: a folder could not be removed", path, e);
+            }
         } else {
-            if (found.dwFileAttributes & FILE_ATTRIBUTE_READONLY) SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
-            if (DeleteFileA(path)) ++Wiped.removed;
-            else ++Wiped.failed;
+            if (found.dwFileAttributes & FILE_ATTRIBUTE_READONLY) vf2_long_SetFileAttributes(path, FILE_ATTRIBUTE_NORMAL);
+            if (vf2_long_DeleteFile(path)) {
+                ++Wiped.removed;
+            } else {
+                ++Wiped.failed;
+                LogFailed("Wipe: a file could not be deleted (it is left as it is)", path, GetLastError());
+            }
         }
         path[len] = 0;
-    } while (FindNextFileA(h, &found));
+    } while (vf2_long_find_next(h, &found, wide));
     FindClose(h);
 }
 
@@ -1477,17 +1549,9 @@ static const DWORD kNameSurrogate = 0x20000000u;      // IsReparseTagNameSurroga
 // Whether the folder that is the first `n` characters of `path` is a link; one that cannot be asked about counts as
 // one (it is never wiped).
 static bool IsLinkFolder(const char *path, unsigned n) {
-    wchar_t wide[MAX_PATH + 96];
-    const unsigned room = sizeof(wide) / sizeof(wide[0]);
-    unsigned at = 0;
-    const wchar_t *prefix = L"";
-    if (n >= 2 && path[0] == '\\' && path[1] == '\\') { prefix = L"\\\\?\\UNC\\"; path += 2; n -= 2; }
-    else if (n >= 2 && path[1] == ':') prefix = L"\\\\?\\";
-    while (prefix[at]) { wide[at] = prefix[at]; ++at; }
-    int got = n ? MultiByteToWideChar(CP_ACP, 0, path, (int)n, wide + at, (int)(room - at - 1)) : 0;
-    if (got <= 0) return true;
-    for (unsigned i = at; i < at + (unsigned)got; ++i) if (wide[i] == L'/') wide[i] = L'\\';
-    wide[at + (unsigned)got] = 0;
+    wchar_t wide[VF2_LONG_ROOM];
+    // "\\?\C:\..." or "\\?\UNC\server\share\...": the one shared long form (../common/long_path.h vf2_long_form)
+    if (!vf2_long_form(path, n, wide, VF2_LONG_ROOM)) return true;
     DWORD a = GetFileAttributesW(wide);
     if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
     WIN32_FIND_DATAW found;
@@ -1510,7 +1574,7 @@ static unsigned LinkOnTheWay(const char *path, unsigned len, unsigned keep) {
 }
 
 // The folder a wipe was last refused at (WipeFolder), for the log.
-static char WipeRefusedAt[MAX_PATH + 64];
+static char WipeRefusedAt[kLogsPathCap];
 
 // The wipe of the folder `path` (`len` characters, the save folder its first `keep`): DeleteTree, or, when the folder
 // or one above it is a link, nothing at all, with a line in vf1logs.log naming that folder (and Wiped.refused for the
@@ -1535,7 +1599,7 @@ static bool WipeFolder(char *path, unsigned len, unsigned keep, unsigned cap) {
 }
 
 static void WipeSlot(int slot) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     Text t;
     t.Init(path, sizeof(path));
     Zero(&Wiped, sizeof(Wiped));
@@ -1888,7 +1952,7 @@ static void OnGeneration(const unsigned char *v, int peep, int before) {
             // an earlier family's files (not after Start Over, whose own record already says what went): said
             cleared = turn != TURN_STARTED_OVER && (Wiped.removed || Wiped.failed || Wiped.refused);
             CreateLog(slot);
-            char path[MAX_PATH + 64];
+            char path[kLogsPathCap];
             if (turn == TURN_STARTED_OVER && KeptLength && HistoryFile(slot, 1, path, sizeof(path)) &&
                 Append(path, Kept, KeptLength))
                 ++VF1Logs_Status.records;
@@ -2493,7 +2557,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_RecordSlot(int slot, const
     static char head[4 * LOGS_GAME_STATE_FAMILY_NAME_LEN + 64];
     head[0] = 0;
     if (records >= kRecordsPerFile) {
-        char path[MAX_PATH + 64];
+        char path[kLogsPathCap];
         unsigned got = 0;
         if (!HistoryFile(slot, newest, path, sizeof(path)) || !ReadWhole(path, &got) || got < 8 ||
             !StartsWith(ReadBuffer, "Family: "))
@@ -2593,7 +2657,7 @@ static unsigned Hash(const char *s) {          // FNV-1a of a name as the log wr
 }
 
 static void ReadBirths(int slot) {
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     BirthCount = 0;
     BirthsSlot = slot;
     BirthsRecords = VF1Logs_Status.records;
@@ -2699,7 +2763,7 @@ static void OnLoaded(int slot) {
     Zero(Fathers, sizeof(Fathers));
     CreateLog(slot);
     VF1Logs_Status.lastLoad = 1;
-    char path[MAX_PATH + 64];
+    char path[kLogsPathCap];
     for (unsigned k = 1; HistoryFile(slot, k, path, sizeof(path)) && Exists(path); ++k) {
         unsigned got = 0;
         if (ReadWhole(path, &got) && CountRecords(ReadBuffer, got)) return;   // never backfilled twice
@@ -2901,7 +2965,7 @@ static bool __fastcall LoadHook(void *state, void *, int slot) {
 // writes them -- the Family Tree's generation and the family's name.
 static FsAfterSaveFn StatsAfterSave;
 static FsPerson StatsPeople[LOGS_HOUSEHOLD_SLOTS];
-static char StatsRoot[MAX_PATH + 64], StatsFamily[256], StatsWhen[32];
+static char StatsRoot[kLogsPathCap], StatsFamily[256], StatsWhen[32];
 extern "C" __declspec(dllexport) volatile unsigned VF1Logs_StatisticsSaves = 0;
 
 static void StatisticsAfterSave(int slot) {
