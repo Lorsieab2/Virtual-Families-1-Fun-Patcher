@@ -15,6 +15,6 @@ call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\v
 cl /nologo /O2 /MT /EHsc /W4 /WX /LD /GS "%ROOT%\native\vf1stats\vf1stats.cpp" /Fo"%BUILD%\vf1stats.obj" /Fe"%BUILD%\vf1stats.dll" /link kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
 if not exist "%BUILD%\vf1stats.dll" exit /b 1
 if /I "%1"=="harness" (
-  cl /nologo /O2 /MT /EHsc /W4 /WX "%ROOT%\native\vf1stats\family_stats_harness.cpp" /Fo"%BUILD%\family_stats_harness.obj" /Fe"%BUILD%\family_stats_harness.exe" /link kernel32.lib || exit /b 1
+  cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W4 /WX "%ROOT%\native\vf1stats\family_stats_harness.cpp" /Fo"%BUILD%\family_stats_harness.obj" /Fe"%BUILD%\family_stats_harness.exe" /link kernel32.lib || exit /b 1
   if not exist "%BUILD%\family_stats_harness.exe" exit /b 1
 )

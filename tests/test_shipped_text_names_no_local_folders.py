@@ -20,14 +20,27 @@ TEXT_SUFFIXES = {".py", ".json", ".txt", ".bat", ".md", ".h", ".c", ".cpp", ".in
 SHIPPED_DATA = ("vf1_translation_limits.json", "vf1_patch_strings.json", "vf1_window_strings.json")
 
 
+def tracked_files() -> set[Path]:
+    """The repository's committed files (git ls-files). tools/package_release.py builds the release from a clean
+    checkout of them; a file a run left behind (patcher/patch_error_log.json, patch_dry_run_log.json, a build's
+    output: gitignored or untracked) is never shipped, so it is never read here and no test's leftovers change the
+    answer."""
+    import subprocess
+    run = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached"], capture_output=True, timeout=120)
+    if run.returncode != 0:
+        pytest.skip("not a git checkout: the shipped (committed) files cannot be told apart from leftovers")
+    return {ROOT / name for name in run.stdout.decode("utf-8").split("\0") if name}
+
+
 def shipped_text_files() -> list[Path]:
+    tracked = tracked_files()
     files: list[Path] = []
     for folder in (ROOT / "patcher", ROOT / "release", ROOT / "native", ROOT / "src" / "picture_kit",
                    ROOT / "translations"):
         files += [p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in TEXT_SUFFIXES]
     files += [ROOT / "data" / name for name in SHIPPED_DATA]
     files.append(ROOT / "src" / "package_hd_art.py")
-    return sorted(set(files))
+    return sorted(p for p in set(files) if p in tracked)
 
 
 def test_the_scan_sees_the_shipped_files():

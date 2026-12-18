@@ -34,5 +34,5 @@ cl /nologo /O2 /MT /W4 /WX /LD /GS /I "%SHADERS%" /I "%ROOT%\native\common" /I "
 if not exist "%BUILD%\vf1sharp.dll" exit /b 1
 if /i not "%~1"=="harness" exit /b 0
 cl /nologo /O2 /MT /W4 /WX /LD /GS /DVF1_TEST /I "%SHADERS%" /I "%ROOT%\native\common" /I "%ROOT%\native\vf1sharp\hd" "%ROOT%\native\vf1sharp\vf1sharp.c" /Fo"%BUILD%\vf1sharp_test.obj" /Fe"%BUILD%\vf1sharp.test.dll" /link user32.lib kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
-cl /nologo /O2 /MT /W4 /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\vf1sharp\sharp_picture_harness.c" "%ROOT%\native\vf1sharp\vv4k_filters.c" /Fo"%BUILD%\\" /Fe"%BUILD%\sharp_picture_harness.exe" /link user32.lib gdi32.lib kernel32.lib /BASE:0x30000000 /DYNAMICBASE:NO || exit /b 1
+cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /W4 /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\vf1sharp\sharp_picture_harness.c" "%ROOT%\native\vf1sharp\vv4k_filters.c" /Fo"%BUILD%\\" /Fe"%BUILD%\sharp_picture_harness.exe" /link user32.lib gdi32.lib kernel32.lib /BASE:0x30000000 /DYNAMICBASE:NO || exit /b 1
 if not exist "%BUILD%\sharp_picture_harness.exe" exit /b 1

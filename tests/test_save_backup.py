@@ -94,9 +94,8 @@ def test_other_modded_folders_and_named_extras_are_listed_the_patchers_own_first
     assert names == ["Virtual Families - Modded", "My Renamed Build", "Virtual Families - Modded copy"]
 
 
-def test_documents_folder_is_a_path_or_none_never_a_guess():
-    found = sb.documents_folder()
-    assert found is None or isinstance(found, Path)
+# documents_folder() itself (a path or None, never a guess) is tested on a fake shell32 in
+# tests/test_no_real_documents.py: no test asks Windows for the real Documents.
 
 
 def test_backup_copies_every_file_into_a_dated_folder_and_verifies_it(save):

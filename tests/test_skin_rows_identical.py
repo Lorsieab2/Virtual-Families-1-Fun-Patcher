@@ -54,7 +54,7 @@ def harnesses(tmp_path_factory, vanilla_dir):
     bat = out / "build.bat"          # a batch file: cmd.exe /c with quoted arguments mangles the quotes
     lines = ["@echo off", f'call "{VCVARS}" >nul || exit /b 1', f'cd /d "{out}"']
     for name in ("before", "now"):
-        lines.append(f'cl /nologo /O2 /MT /EHsc /W4 /WX /GS {name}_main.cpp /Fo"{out}\\{name}.obj" '
+        lines.append(f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W4 /WX /GS {name}_main.cpp /Fo"{out}\\{name}.obj" '
                      f'/Fe"{out}\\{name}.exe" /link kernel32.lib || exit /b 1')
     bat.write_text("\n".join(lines) + "\n")
     r = subprocess.run(["cmd.exe", "/c", str(bat)], capture_output=True, text=True, timeout=600)

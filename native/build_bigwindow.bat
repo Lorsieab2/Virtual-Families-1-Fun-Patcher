@@ -15,5 +15,5 @@ cl /nologo /O2 /MT /W4 /WX /LD /GS "%ROOT%\native\vf1bigwindow\vf1bigwindow.c" /
 if not exist "%BUILD%\vf1bigwindow.dll" exit /b 1
 if /i not "%~1"=="harness" exit /b 0
 cl /nologo /O2 /MT /W4 /WX /LD /GS /DVF1_TEST "%ROOT%\native\vf1bigwindow\vf1bigwindow.c" /Fo"%BUILD%\vf1bigwindow_test.obj" /Fe"%BUILD%\vf1bigwindow.test.dll" /link user32.lib kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
-cl /nologo /O2 /MT /W4 /WX /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\vf1bigwindow\big_window_harness.c" /Fo"%BUILD%\big_window_harness.obj" /Fe"%BUILD%\big_window_harness.exe" /link user32.lib kernel32.lib /BASE:0x30000000 /DYNAMICBASE:NO || exit /b 1
+cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /W4 /WX /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\vf1bigwindow\big_window_harness.c" /Fo"%BUILD%\big_window_harness.obj" /Fe"%BUILD%\big_window_harness.exe" /link user32.lib kernel32.lib /BASE:0x30000000 /DYNAMICBASE:NO || exit /b 1
 if not exist "%BUILD%\big_window_harness.exe" exit /b 1
