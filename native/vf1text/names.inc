@@ -164,13 +164,16 @@ static unsigned Crc32(const unsigned char *p, unsigned n) {
     return ~c;
 }
 
+// Every file call on the slot's Names file goes by ../common/long_path.h (included by the router): a path past MAX_PATH
+// (a deep save folder) by its long form, a shorter one as it always did; its buffers hold any path the router makes
+// (VF1_ROUTE_CAP). This DLL has no log of its own: a failed write is counted (VF1Text_NamesFailed) and tried again.
 static void LoadBook(int slot) {
     NameBook &book = Books[slot];
     if (book.loaded) return;
-    char path[MAX_PATH + 96], data[MAX_PATH + 96], names[MAX_PATH + 96];
+    char path[VF1_ROUTE_CAP], data[VF1_ROUTE_CAP], names[VF1_ROUTE_CAP];
     if (!NamesPath(slot, path, sizeof path, data, names)) return;     // no game state yet: try again later
     book.loaded = true;
-    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return;
     DWORD size = GetFileSize(h, 0);
     if (size == INVALID_FILE_SIZE || size > (8u << 20)) { CloseHandle(h); return; }
@@ -246,7 +249,7 @@ static void LoadBooks() { for (int b = 1; b <= 5; ++b) LoadBook(b); }
 static int SlotNow() { int s = CurrentSlot(); return s ? s : -1; }
 
 static bool WriteBook(int slot) {
-    char path[MAX_PATH + 96], data[MAX_PATH + 96], names[MAX_PATH + 96], temp[MAX_PATH + 104];
+    char path[VF1_ROUTE_CAP], data[VF1_ROUTE_CAP], names[VF1_ROUTE_CAP], temp[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
     if (!NamesPath(slot, path, sizeof path, data, names)) return false;
     unsigned total = sizeof NamesHeader + 1;
     for (NameEntry *e = Books[slot].first; e; e = e->next) total += (unsigned)(e->shortLen + e->fullLen) * 4 + 32;
@@ -269,19 +272,19 @@ static bool WriteBook(int slot) {
         for (int sh = 28; sh >= 0; sh -= 4) buf[n++] = "0123456789ABCDEF"[(crc >> sh) & 15];
         buf[n++] = '\n';
     }
-    CreateDirectoryA(data, 0);
-    CreateDirectoryA(names, 0);
+    vf2_long_CreateDirectory(data, 0);
+    vf2_long_CreateDirectory(names, 0);
     // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
     char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
     bool ok = false;
     HANDLE h = vf1_route_temp(path, NamesRoute.link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)
-        ? CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0) : INVALID_HANDLE_VALUE;
+        ? vf2_long_CreateFile(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0) : INVALID_HANDLE_VALUE;
     if (h != INVALID_HANDLE_VALUE) {
         DWORD put = 0;
         BOOL w = WriteFile(h, buf, n, &put, 0);
         CloseHandle(h);
-        ok = w && put == n && MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-        if (!ok) DeleteFileA(temp);
+        ok = w && put == n && vf2_long_MoveFileEx(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+        if (!ok) vf2_long_DeleteFile(temp);
     }
     Free(buf);
     if (ok) vf1_route_note(&NamesRoute);   // a link on the way to the save's own folder: written at the older place

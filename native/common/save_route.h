@@ -37,13 +37,16 @@
    vf1_route_marker is how the patcher can tell that a DLL routes (docs/per-save-folders.md section 6): every DLL
    that includes this header and writes a routed file carries it.
 
-   Header-only, file-static, kernel32 only, no C runtime, ANSI (the game's own paths are ANSI). */
+   Header-only, file-static, kernel32 only, no C runtime, ANSI (the game's own paths are ANSI). Every question and
+   folder here goes through long_path.h: a path past MAX_PATH (a deep save folder) by its wide "\\?\" form, a shorter
+   one by the ANSI call as before. */
 #pragma once
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include "long_path.h"   /* every file call on a save's path, past MAX_PATH too */
 
 #define VF1_ROUTE_DATA "Virtual Families 1 Patcher Data"   /* the older layout: one folder for every save */
 #define VF1_ROUTE_SAVES "Virtual Families 1 Patcher"       /* the save's own folders: VF1_ROUTE_SAVES\Save <S> */
@@ -120,7 +123,7 @@ static __inline int vf1_route_slot(const char *name) {
 static __inline int vf1_route_probe(const char *path, DWORD *attributes, FILETIME *written) {
     WIN32_FILE_ATTRIBUTE_DATA info;
     DWORD error;
-    if (GetFileAttributesExA(path, GetFileExInfoStandard, &info)) {
+    if (vf2_long_GetFileAttributesEx(path, GetFileExInfoStandard, &info)) {
         *attributes = info.dwFileAttributes;
         if (written) *written = info.ftLastWriteTime;
         return (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? VF1_ROUTE_DIR : VF1_ROUTE_FILE;
@@ -139,13 +142,11 @@ static __inline int vf1_route_probe(const char *path, DWORD *attributes, FILETIM
 /* A link (vf1_long_paths.is_link): a reparse point whose tag has the name-surrogate bit (a junction or a symbolic
    link; a OneDrive placeholder or a deduplicated file stands for its own data and is not one). */
 static __inline int vf1_route_is_link(const char *path, DWORD attributes) {
-    WIN32_FIND_DATAA found;
-    HANDLE h;
+    DWORD found = 0, tag = 0;
+    FILETIME written;
     if (!(attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
-    h = FindFirstFileA(path, &found);
-    if (h == INVALID_HANDLE_VALUE) return 0;
-    FindClose(h);
-    return (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && (found.dwReserved0 & 0x20000000u) != 0;
+    if (!vf2_long_find(path, &found, &written, &tag)) return 0;   /* FindFirstFile on the path itself */
+    return (found & FILE_ATTRIBUTE_REPARSE_POINT) && (tag & 0x20000000u) != 0;
 }
 
 /* `r` = where save file `save`'s (its full path, as the game's MakePath gives it) file of `kind` ("Children",
@@ -303,7 +304,7 @@ static __inline int vf1_route_helper_at(const char *path, const char *suffix, ch
                 for (i = 0; i < 2; ++i) {
                     char kept = older[made[i]];
                     older[made[i]] = 0;
-                    CreateDirectoryA(older, 0);
+                    vf2_long_CreateDirectory(older, 0);
                     older[made[i]] = kept;
                 }
             m = 0;
@@ -353,8 +354,8 @@ static __inline int vf1_route_helper(const Vf1Route *r, const char *suffix, char
 
 /* The older layout's two folders, made: where an earlier family's file is set aside (it never moves). */
 static __inline void vf1_route_make_older_folders(const Vf1Route *r) {
-    CreateDirectoryA(r->olderParent, 0);
-    CreateDirectoryA(r->olderFolder, 0);
+    vf2_long_CreateDirectory(r->olderParent, 0);
+    vf2_long_CreateDirectory(r->olderFolder, 0);
 }
 
 /* `len` bytes of `line` (its "\r\n" included) appended to this DLL's own log: "<this DLL's name>.log" beside it. */

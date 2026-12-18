@@ -36,15 +36,29 @@ REVIVE_DIR = SAVE_DIR + "\\Virtual Families 1 Patcher Data\\Revive"
 class ReviveWorld(HistoryWorld):
     """One emulated process: the vanilla Virtual Families executable + the Revive DLL."""
 
-    def __init__(self, exe, dll, setting=1, **kw):
+    def __init__(self, exe, dll, setting=1, save_dir=None, **kw):
+        """`save_dir`: the game's save folder (SAVE_DIR when not given): a deep one (kids_emu.deep_folder) puts the
+        DLL's files past MAX_PATH while the game's own save paths stay under it."""
         self.save_counter = 0
         self.spawn_age_override = None
         self.extra_children = {}          # what vf1kids.dll answers (slot -> (sex, name)), when it is "loaded"
         self.kids_revived = []
+        self.save_dir = save_dir or SAVE_DIR
         super().__init__(exe, dll, setting=setting, **kw)
         vtable = self.e.r32(self.state)
         self.e.w32(vtable + 0x34, self.e.r32(GS_VTABLE_LOAD))
         self.e.w32(vtable + 0x38, self.e.r32(GS_VTABLE_SAVE))
+        if self.save_dir != SAVE_DIR:
+            # MakeGameStatePath of this folder: a stub of its own in the vtable's slot (the harness's own answers
+            # SAVE_DIR; one address takes one stand-in)
+            self.fs.mkdirs(self.save_dir)
+            stub = self.e.fake_code(b"\xC2\x04\x00")
+            self.e.w32(vtable + L.LDW_PATH_VSLOT, stub)
+
+            def make_path(emu):
+                emu.write(self.path_buffer, f"{self.save_dir}\\Virtual Families{emu.arg(0)}.ldw".encode("ascii") + b"\0")
+                return self.path_buffer, 4
+            self.e.seam_live(stub, make_path)
 
     # ------------------------------------------------------------------ install
     def _win32(self):
@@ -86,7 +100,7 @@ class ReviveWorld(HistoryWorld):
         def save(emu):
             n = emu.arg(0)
             self.saves.append(n)
-            path = lambda k: f"{SAVE_DIR}\\Virtual Families{k}.ldw"  # noqa: E731
+            path = lambda k: f"{self.save_dir}\\Virtual Families{k}.ldw"  # noqa: E731
             if n == 0:
                 self.fs.write(path(0), b"options")
                 return 1, 4
@@ -381,11 +395,44 @@ class ReviveWorld(HistoryWorld):
         slot = s32(self.e.call(self.e.dll_export("VF1Revive_Revive"), (i, how)))
         return slot, s32(self.e.r32(how))
 
+    def own_folder(self, kind, slot=1):
+        """Save <slot>'s own Data\\<kind> folder in this world's save folder, made as the player's move makes it."""
+        folder = f"{self.save_dir}\\Virtual Families 1 Patcher\\Save {slot}\\Data\\{kind}"
+        self.fs.mkdirs(folder)
+        return folder
+
+    def save_path(self, n=None):
+        return f"{self.save_dir}\\Virtual Families{n or self.slot}.ldw"
+
+    def sidecar_path(self, n=None, kind="Revive"):
+        """The older layout's file of save `n` (Revive's, or `kind`'s)."""
+        return f"{self.save_dir}\\Virtual Families 1 Patcher Data\\{kind}\\Virtual Families{n or self.slot}.ldw.dat"
+
     def sidecar(self, n=None):
-        return self.fs.read(f"{REVIVE_DIR}\\Virtual Families{n or self.slot}.ldw.dat")
+        return self.fs.read(self.sidecar_path(n))
+
+    def capture_log(self, name="vf1revive.log"):
+        """The DLL's own log (`name` beside it), kept from now on: the list of lines it writes (each with its "\\r\\n").
+        Every other CreateFileW / WriteFile / CloseHandle is answered as before."""
+        lines, handle = [], 0x7E570000
+        create, write, close = (self.e.imports[n] for n in ("CreateFileW", "WriteFile", "CloseHandle"))
+
+        def create_w(emu):
+            return (handle, 28) if emu.wstr(emu.arg(0)).lower().endswith(name.lower()) else create(emu)
+
+        def write_file(emu):
+            if emu.arg(0) != handle:
+                return write(emu)
+            lines.append(emu.read(emu.arg(1), emu.arg(2)).decode("latin-1"))
+            if emu.arg(3):
+                emu.w32(emu.arg(3), emu.arg(2))
+            return 1, 20
+        self.e.imports.update({"CreateFileW": create_w, "WriteFile": write_file,
+                               "CloseHandle": lambda emu: (1, 4) if emu.arg(0) == handle else close(emu)})
+        return lines
 
     def save_bytes(self, n=None):
-        return self.fs.read(f"{SAVE_DIR}\\Virtual Families{n or self.slot}.ldw")
+        return self.fs.read(self.save_path(n))
 
     def forget(self):
         """The DLL's snapshots in memory are dropped and read back from the file, as a load does."""

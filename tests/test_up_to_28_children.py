@@ -258,7 +258,8 @@ def _build_variant(source: str, out_dir: Path) -> Path:
     (out_dir / "vf1kids.cpp").write_text(source, encoding="utf-8", newline="\n")
     shutil.copyfile(SRC / "vf1kids_sites.h", out_dir / "vf1kids_sites.h")
     (out_dir.parent / "common").mkdir(exist_ok=True)             # the source's "../common/save_route.h"
-    shutil.copyfile(ROOT / "native" / "common" / "save_route.h", out_dir.parent / "common" / "save_route.h")
+    for name in ("save_route.h", "long_path.h"):                  # the router's own "long_path.h" too
+        shutil.copyfile(ROOT / "native" / "common" / name, out_dir.parent / "common" / name)
     (out_dir / "build.bat").write_text(
         "@echo off\r\n"
         f'call "{VCVARS}" >nul || exit /b 1\r\n'

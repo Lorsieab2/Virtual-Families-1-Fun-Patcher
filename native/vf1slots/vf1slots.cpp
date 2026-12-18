@@ -445,7 +445,10 @@ static int Decode(const unsigned char *in, unsigned n) {
     return 1;
 }
 
-static const unsigned kPathCap = MAX_PATH + 96;
+// Every path buffer of the file: the router's own (../common/save_route.h), so its deepest place fits; a path past
+// MAX_PATH (a deep save folder) is read, written and set aside by its long form (../common/long_path.h). A name that
+// does not fit is refused, never cut.
+static const unsigned kPathCap = VF1_ROUTE_CAP;
 static unsigned Append(char *out, unsigned n, const char *s) {
     while (*s && n + 1 < kPathCap) out[n++] = *s++;
     out[n] = 0;
@@ -487,8 +490,11 @@ static bool MoveAside(const char *path, const char *kind, const char *name = 0, 
     const char *base = name ? name : path;
     unsigned n = 0;
     while (base[n]) ++n;
+    unsigned m = 0;
+    while (kind[m]) ++m;
     if (error) *error = ERROR_BAD_PATHNAME;
-    if (n < 4) return false;
+    // "<name less .dat>.<kind>-<k>.dat": a set-aside name that does not fit is refused (the file stays), never cut
+    if (n < 4 || n - 4 + 1 + m + 1 + 3 + 4 + 1 > kPathCap) return false;
     for (unsigned k = 1; k < 1000; ++k) {
         unsigned a = 0;
         for (; a < n - 4; ++a) aside[a] = base[a];
@@ -498,7 +504,7 @@ static bool MoveAside(const char *path, const char *kind, const char *name = 0, 
         a = Append(aside, a, "-");
         a = AppendNumber(aside, a, k);
         a = Append(aside, a, ".dat");
-        if (MoveFileExA(path, aside, 0)) return true;
+        if (vf2_long_MoveFileEx(path, aside, 0)) return true;
         DWORD e = GetLastError();
         if (error) *error = e;
         if (e != ERROR_ALREADY_EXISTS && e != ERROR_FILE_EXISTS) return false;
@@ -520,7 +526,7 @@ static void AfterLoad(void *state, int slot) {
     HANDLE h = INVALID_HANDLE_VALUE;
     DWORD error = 0;
     for (unsigned k = 0; k < 5; ++k) {
-        h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+        h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
         if (h != INVALID_HANDLE_VALUE) break;
         error = GetLastError();
         if (error != ERROR_SHARING_VIOLATION && error != ERROR_LOCK_VIOLATION && error != ERROR_ACCESS_DENIED) break;
@@ -562,7 +568,7 @@ static void AfterSave(void *state, int slot) {
     if (!Paths(state, slot, data, folder, path)) { VF1Slots_Status.lastSave = 3; return; }
     Capture();
     CountHidden();
-    bool there = GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+    bool there = vf2_long_GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES;
     bool ours = there && gListSlot == slot && gListHasFile;
     // A file that is not this list's (an earlier family's after a start over, or one that did not match the loaded
     // save) is moved aside at every save, even one with nothing beyond the eight places: left in place it could
@@ -586,7 +592,7 @@ static void AfterSave(void *state, int slot) {
             return;
         }
         if (!Paths(state, slot, data, folder, other)) { VF1Slots_Status.lastSave = 3; return; }
-        there = GetFileAttributesA(other) != INVALID_FILE_ATTRIBUTES;
+        there = vf2_long_GetFileAttributes(other) != INVALID_FILE_ATTRIBUTES;
     }
     gRoute = first;
     Append(data, 0, gRoute.parent);
@@ -598,22 +604,22 @@ static void AfterSave(void *state, int slot) {
     }
     static unsigned char file[kFileSize];
     Encode(file);
-    CreateDirectoryA(data, 0);
-    CreateDirectoryA(folder, 0);
+    vf2_long_CreateDirectory(data, 0);
+    vf2_long_CreateDirectory(folder, 0);
     // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
     char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
     if (!vf1_route_temp(path, gRoute.link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) {
         VF1Slots_Status.lastSave = 3;
         return;
     }
-    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE h = vf2_long_CreateFile(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) { VF1Slots_Status.lastSave = 3; return; }
     DWORD written = 0;
     BOOL ok = WriteFile(h, file, kFileSize, &written, 0) && written == kFileSize;
     if (ok) ok = FlushFileBuffers(h);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING)) {
-        DeleteFileA(temp);
+    if (!ok || !vf2_long_MoveFileEx(temp, path, MOVEFILE_REPLACE_EXISTING)) {
+        vf2_long_DeleteFile(temp);
         VF1Slots_Status.lastSave = 3;
         return;
     }

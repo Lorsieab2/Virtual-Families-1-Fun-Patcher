@@ -16,6 +16,8 @@
 //   9. Without a file name (the save not known yet): only the living count.
 //  10. Numerals: I, IV, IX, XIV, XL, MMMCMXCIX; nothing past 3999; a namesake at MMMCMXCIX gets no number.
 //  11. UTF-8 names (a Unicode name box): compared byte for byte.
+//  12. A save folder past MAX_PATH (a deep one): the file, its folders and its temporary file by their long form
+//      (../common/long_path.h), written and read back as in a short folder.
 //
 // Exit code 0 when every check passes; the last line is "<checks> checks, <failures> failed".
 #define _CRT_SECURE_NO_WARNINGS
@@ -144,6 +146,17 @@ int main(int argc, char **argv) {
     const char *unicode[] = { "Zo\xC3\xAB \xE5\xB1\xB1\xE7\x94\xB0" };
     CHECK(next(0, "Zo\xC3\xAB \xE5\xB1\xB1\xE7\x94\xB0", unicode, 1) == 2, "11 a UTF-8 namesake: II");
     CHECK(next(0, "Zoe \xE5\xB1\xB1\xE7\x94\xB0", unicode, 1) == 0, "11 compared byte for byte");
+
+    static char deep[MAX_PATH * 2];
+    strcpy(deep, "deep");
+    while (strlen(g_root) + strlen(deep) < 200) strcat(deep, "\\a deep save folder");
+    strcat(deep, "\\Virtual Families 1 Patcher\\Save 1\\Data\\Number Names\\"
+                 "Virtual Families 1 Number Names - Save 1.dat");
+    CHECK(strlen(g_root) + 1 + strlen(deep) > MAX_PATH, "12 the file is past MAX_PATH");
+    CHECK(given(deep, "Chip Kenobi", 2) == 1, "12 Given makes a file past MAX_PATH and its folders");
+    CHECK(next(deep, "Chip Kenobi", 0, 0) == 3 && given(deep, "Chip Kenobi", 3) == 1,
+          "12 ... reads it back and adds to it");
+    CHECK(next(deep, "Chip Kenobi", 0, 0) == 4 && gNnSize == 66, "12 ... every line kept");
 
     printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
