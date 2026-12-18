@@ -19,6 +19,7 @@ one colour level.
 """
 from __future__ import annotations
 
+import collections
 import os
 import subprocess
 import sys
@@ -201,9 +202,11 @@ def test_the_pins_are_the_vanilla_bytes_and_the_header_is_fresh(vanilla_dir):
 
 
 def test_the_shipped_masks_are_shape_only_and_fresh(vanilla_dir, workbench, tmp_path):
-    """Each mask is a 1-bit black-and-white picture (no game pixel can be in it), made from the workbench's mask for
-    the vanilla sheet it names after the owner's descriptions fix it (steps 2 and 3 of
-    docs/skin-tones/fixing-masks-from-descriptions.md); the held baby is the only skin of carrying.png."""
+    """Each mask is an 8-bit greyscale picture (no game pixel can be in it; tools/vf1_skin_masks.py writes 8 bits
+    since 2026-12-13) holding only three levels: 0 (not skin), MASK_OUTLINE (254, the skin's see-through outline) and
+    255 (skin). It is made from the workbench's mask for the vanilla sheet it names after the owner's descriptions fix
+    it (steps 2 and 3 of docs/skin-tones/fixing-masks-from-descriptions.md); the held baby is the only skin of
+    carrying.png."""
     pytest.importorskip("numpy")
     pytest.importorskip("PIL.Image")
     import json
@@ -219,14 +222,19 @@ def test_the_shipped_masks_are_shape_only_and_fresh(vanilla_dir, workbench, tmp_
     assert [t["sheet"] for t in table] == [s[0] for s in M.SHEETS]
     for t in table:
         png = (M.OUT / t["sheet"]).read_bytes()
-        assert png[24:29] == bytes([1, 0, 0, 0, 0])              # 1 bit, greyscale, no interlace
-        w, h, rows = M.read_mask_bits(png)
+        assert png[24:29] == bytes([8, 0, 0, 0, 0])              # 8 bits, greyscale, no interlace
+        w, h, rows = M.read_mask_values(png)
         assert (w, h) == (t["width"], t["height"]) and t["skin_pixels"] > 0
-    w, h, rows = M.read_mask_bits((M.OUT / "carrying.png").read_bytes())
+        counts = collections.Counter(b"".join(rows))
+        assert set(counts) <= {0, M.MASK_OUTLINE, 255}, f"{t['sheet']}: a level other than 0, 254 and 255"
+        assert counts[M.MASK_OUTLINE] == t["outline_pixels"]
+        assert counts[M.MASK_OUTLINE] + counts[255] == t["skin_pixels"]
+        assert "part_skin_pixels" not in t                        # no part share: the shipped masks are not --soft
+    w, h, rows = M.read_mask_values((M.OUT / "carrying.png").read_bytes())
     cell = w // M.CARRYING_COLUMNS
     for y, row in enumerate(rows):
         for x in range(w):
-            if row[x >> 3] >> (7 - (x & 7)) & 1:
+            if row[x]:
                 assert y < h // 6 and M.BABY_CELL * cell <= x < (M.BABY_CELL + 1) * cell
 
 
