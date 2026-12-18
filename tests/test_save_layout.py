@@ -68,6 +68,7 @@ def test_folder_names_are_matched_whatever_their_case(tmp_path):
     f"{DATA}/Custom Events/Written Events.dat",                 # every save's
     f"{DATA}/Item Slots/Virtual Families1.ldw.earlier-2.dat",   # an earlier family's: never moved, never deleted
     f"{DATA}/Last Names/Virtual Families3.ldw.earlier-1.dat",
+    f"{DATA}/Last Names/Virtual Families3.ldw.new-family.dat",  # a new family's fresh file: vf1last keeps it here
     f"{DATA}/Revive/Before Backfill 2026-12-01 10-00-00/Virtual Families1.ldw.dat",  # several saves' copies
     f"{DATA}/Children/Virtual Families0.ldw.dat",               # the options file has no sidecar
     f"{DATA}/Children/Virtual Families6.ldw.dat",               # not a slot
@@ -412,6 +413,8 @@ OLDER_PLACE = {
     ("patcher/vf1_log_tools.py", "_check_slot_ini"): "Slot <S>.ini",                     # never moves
     ("patcher/vf1_revive_backfill.py", "apply_folder"): "Before Backfill <date>",      # several saves' copies: never moves
     ("patcher/vf1_patcher_gui.py", "_show_backup_chooser"): "the folder's name in the Backups window's words",  # shown
+    # a new family's fresh Last Names file, vf1last.dll's while the earlier family's could not be set aside: never moves
+    ("patcher/vf1_last_names.py", "fresh_base"): "a new family's fresh file",
 }
 # The functions that may take a save's own kind folder (kind_folders(...)[1]) without the router, with the reason:
 OWN_PLACE = {

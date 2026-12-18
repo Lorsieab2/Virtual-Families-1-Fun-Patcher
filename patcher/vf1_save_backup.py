@@ -440,9 +440,46 @@ def backup_contents(backup: Path, links: list[Path] | None = None) -> dict[Path,
     under a short name in the backup's Long Paths folder, at its own place). Nothing behind a link (a junction or
     a symbolic link) is listed; each link met is added to ``links`` when given."""
     root = Path(backup)
-    out = {p: root / p for p in files_to_back_up(root, links) if not (p.parts and p.parts[0] == LONG_PATHS)}
+    out = {p: root / p for p in files_to_back_up(root, links)
+           if not (p.parts and p.parts[0] == LONG_PATHS) and p != Path(NOTED_FRESH)}
     out.update(long_places(root, links))
     return out
+
+
+# vf1last.dll's note of the fresh file each family uses (vf1_last_names.NOTE, beside the DLL, not in the save folder),
+# kept in a backup for its slots (Codex on #331, "Preserve noted-only fresh-file state in backups"): one line a fresh
+# file, "<slot>\t<0 Last Names, 1 Number Names>\t<its number>", so a restore puts back a fresh file noted but never
+# made. Only numbers are kept: a restore never writes a path the file names. Not one of the backup's files.
+NOTED_FRESH = "Noted Fresh Files (Fun Patcher).txt"
+
+
+def _keep_noted_fresh(staging: Path, save_folder: Path) -> None:
+    import vf1_last_names
+    noted = vf1_last_names.noted_numbers(save_folder)
+    if noted:
+        lp.long_path(staging / NOTED_FRESH).write_bytes(
+            "".join(f"{slot}\t{kind}\t{k}\r\n" for (slot, kind), k in sorted(noted.items())).encode("utf-8"))
+
+
+def noted_fresh_in(backup: Path) -> dict[tuple[int, int], int]:
+    """The fresh files a backup's NOTED_FRESH names: (slot, kind) -> number. A line that is not three plain numbers in
+    range is passed by, as is a file that is not there or cannot be read."""
+    import vf1_last_names
+    found: dict[tuple[int, int], int] = {}
+    if lp.is_link(Path(backup) / NOTED_FRESH):
+        return found
+    try:
+        text = lp.long_path(Path(backup) / NOTED_FRESH).read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return found
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 3 or not all(p.isascii() and p.isdigit() for p in parts):
+            continue
+        slot, kind, k = (int(p) for p in parts)
+        if 1 <= slot <= 5 and kind in (0, 1) and 1 <= k <= vf1_last_names.FRESH_MOST:
+            found[(slot, kind)] = max(k, found.get((slot, kind), 0))
+    return found
 
 
 def long_places(backup: Path, links: list[Path] | None = None) -> dict[Path, Path]:
@@ -584,6 +621,7 @@ def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str
                 _keep_times(place, copied.times)   # the pause rewrote it
             paused_saves.append((copied.relative, original, paused))
         _rematch_children(staging, result, paused_saves, stored_at)
+        _keep_noted_fresh(staging, save_folder)
         result.backup_folder = _finish_backup(staging, when, suffix)
     except (OSError, BackupError) as exc:
         where = _set_aside(staging, INCOMPLETE)
@@ -924,7 +962,8 @@ _BACKUP_NAME = re.compile(
 # "Virtual Families3.ldw" (the slot save), its sidecar "...3.ldw.dat" and "...3.ldw.unreadable-K.dat".
 # Files N+20 and N+40 are the game's two older autosave copies of slot N, so they belong to
 # slot N; 0 is the shared options file (never rotated: the game rotates only n > 0); 20 and 40 are never written, so they name no slot.
-_SLOT_LDW = re.compile(r"^(?:.*\D)?(\d+)\.ldw(?:\.dat|\.txt|\.(?:unreadable|earlier)-\d+\.dat)?$", re.IGNORECASE)
+_SLOT_LDW = re.compile(r"^(?:.*\D)?(\d+)\.ldw(?:\.dat|\.txt|\.(?:unreadable|earlier)-\d+\.dat|\.new-family(?:-\d+)?\.dat)?$",
+                       re.IGNORECASE)
 # The patcher's per-save files: "Slot 3.ini", "Slot 3 Achievements.ini" ...
 _SLOT_NAMED = re.compile(r"^Slot (\d+)\b.*$", re.IGNORECASE)
 ENGINE_LOG = "ldwLog.txt"
@@ -1085,10 +1124,13 @@ class RestorePlan:
     # Links in the backup or the save folder (never followed), and a link in the save folder in the way of a file of
     # the backup (the restore is refused: the file would be written into the place the link names).
     links: list[Path] = field(default_factory=list)
+    # Slots no file of the plan changes whose lines of vf1last.dll's note differ from the backup's (NOTED_FRESH): the
+    # restore sets them as the backup has them (Codex on #331, "Include note-only differences in restore planning").
+    note_slots: list[int] = field(default_factory=list)
 
     @property
     def changes(self) -> int:
-        return len(self.replace) + len(self.add) + len(self.remove)
+        return len(self.replace) + len(self.add) + len(self.remove) + len(self.note_slots)
 
 
 def _same_file(a: Path, b: Path) -> bool:
@@ -1172,6 +1214,19 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
         if not _inside(save_folder, save_folder / relative):
             raise RestoreRefused(T("save_backup.not_inside", "This backup cannot be restored: {file} is not a place "
                                    "inside {folder}. Nothing was changed.", file=relative, folder=save_folder.name))
+    # A slot whose files all match the backup can still differ in the note of the fresh file its family uses: such a
+    # slot is a change too (its files match, so the note is checked against them as they are now).
+    import vf1_last_names
+    held = noted_fresh_in(backup)
+    by_files = _slots_by_files(plan)
+    for each in ([slot] if slot is not None else range(1, 6)):
+        try:
+            differs = each not in by_files and vf1_last_names.sync_note(save_folder, [each], held, write=False)
+        except vf1_last_names.NoteUnreadable as exc:
+            raise RestoreRefused(T("save_backup.note_unreadable", "This backup cannot be restored right now: {error} "
+                                   "Nothing was changed.", error=exc)) from exc
+        if differs:
+            plan.note_slots.append(each)
     return plan
 
 
@@ -1290,6 +1345,7 @@ def restore_backup(
                                place=before.backup_folder if before else T("save_backup.the_save_folder",
                                                                            "the save folder")))
     done: list[Path] = []
+    notes: list = []
     started = T("save_backup.started_restore_again", "{exe} was started during the restore. Quit it from its own menu "
                 "and restore again.", exe=game_exe_name(save_folder))
     try:
@@ -1303,8 +1359,12 @@ def restore_backup(
                 raise BackupError(started)
             done.append(relative)
             lp.long_path(save_folder / relative).unlink()
+        # vf1last.dll's note of the fresh file each family uses matches the restored files (Codex on #331)
+        import vf1_last_names
+        notes = vf1_last_names.sync_note(save_folder, restored_slots(plan), noted_fresh_in(backup))
     except (OSError, BackupError) as exc:
-        problems = _roll_back(save_folder, before, done)
+        import vf1_last_names
+        problems = vf1_last_names.restore_notes(notes) + _roll_back(save_folder, before, done)
         if problems:
             raise BackupError(T("save_backup.restore_failed_not_put_back", "The restore failed ({error}) and some "
                                 "files could not be put back: {files}. Your saves as they were before the restore are "
@@ -1329,10 +1389,17 @@ def link_refusal(link: Path) -> str:
 
 
 def restored_slots(plan: RestorePlan) -> list[int]:
-    """The slots a restore changed: the one restored, or each slot (1 to 5) a file of a whole-folder restore names."""
+    """The slots a restore changed: the one restored, or each slot (1 to 5) a file of a whole-folder restore names or
+    whose note lines it sets (plan.note_slots)."""
+    return [plan.slot] if plan.slot is not None else sorted(set(_slots_by_files(plan)) | set(plan.note_slots))
+
+
+def _slots_by_files(plan: RestorePlan) -> list[int]:
+    """Each slot (1 to 5) a file the plan replaces, adds or removes belongs to (a one-slot plan: that slot, when any)."""
     changed = plan.replace + plan.add + plan.remove
-    return [plan.slot] if plan.slot is not None else sorted(
-        {owner for owner in (file_slot(p) for p in changed) if isinstance(owner, int) and 1 <= owner <= 5})
+    if plan.slot is not None:
+        return [plan.slot] if changed else []
+    return sorted({owner for owner in (file_slot(p) for p in changed) if isinstance(owner, int) and 1 <= owner <= 5})
 
 
 def note_restore(plan: RestorePlan, before: BackupResult | None, when: datetime) -> list[Path]:

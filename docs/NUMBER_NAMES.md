@@ -36,7 +36,9 @@ lines. It lives in the save's own folder, so Copy, Move and Delete Player Slot a
 slot's other files (Copy renames its "- Save <N>"). A file whose first line is not the header is never replaced. A new
 family in the slot moves the earlier family's file aside as `<name>.earlier-<k>.dat`, as vf1last.dll does with the
 Last Names file, even while the setting is off (turned on again later, the new family starts with no used numbers and
-the default `auto<TAB>on`).
+the default `auto<TAB>on`). When that move fails (the file held open, access denied), the new family starts a fresh
+file beside it, `<name>.new-family.dat`, used instead while it is there (by vf1numbers.dll through vf1last.dll, and by
+the patcher), as the Last Names file's (docs/LAST_NAMES.md: the next numbered one, `<name>.new-family-<k>.dat`, when the family before's fresh file cannot be moved aside either; the newest is the family's; the note beside vf1last.dll); the earlier family's file is left exactly as it was.
 
 ## The DLLs
 

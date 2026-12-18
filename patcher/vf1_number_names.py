@@ -164,11 +164,28 @@ def pending(folder: Path, slot: int, order: str = "appearance") -> Numbering:
 # "used<TAB><name without its number><TAB><n>" for every number ever used for the name.
 SETTING_HEADER = "VF1 NUMBER NAMES v1"
 AUTO_ON, AUTO_OFF = "on", "off"
+# A new family whose earlier family's file vf1last.dll could not set aside (held open, access denied) starts a fresh
+# file beside it, "<name>.new-family.dat" (the owner, 2026-12-17, "Start a fresh file"): it is the family's file while
+# it is there, and the earlier family's is never read or written for the new family (docs/NUMBER_NAMES.md).
+NEW_FAMILY = ".new-family.dat"
+
+
+def base_path(folder: Path, slot: int) -> Path:
+    """The slot's Number Names file itself (its fresh files are named after it)."""
+    return (Path(folder) / gen.PATCHER_FOLDER / f"Save {slot}" / "Data" / "Number Names"
+            / f"Virtual Families 1 Number Names - Save {slot}.dat")
 
 
 def setting_path(folder: Path, slot: int) -> Path:
-    return (Path(folder) / gen.PATCHER_FOLDER / f"Save {slot}" / "Data" / "Number Names"
-            / f"Virtual Families 1 Number Names - Save {slot}.dat")
+    path = base_path(folder, slot)
+    import vf1_last_names                   # the same lookup as the Last Names file's (vf1last.cpp InUse)
+    return vf1_last_names.family_fresh(path) or path
+
+
+def waiting_line(folder: Path, slot: int) -> str | None:
+    """The plain line when the slot's new family's Number Names file could not be made yet; None: nothing waits."""
+    import vf1_last_names
+    return vf1_last_names.waiting_text(setting_path(folder, slot))
 
 
 def link_to(folder: Path, slot: int) -> Path | None:
@@ -178,8 +195,9 @@ def link_to(folder: Path, slot: int) -> Path | None:
 
 
 def read_lines(folder: Path, slot: int) -> list[str] | None:
+    path = setting_path(folder, slot)       # vf1_last_names.NoteUnreadable: the family's file is not known now
     try:
-        text = lp.long_path(setting_path(folder, slot)).read_bytes().decode("utf-8-sig")
+        text = lp.long_path(path).read_bytes().decode("utf-8-sig")
     except (OSError, UnicodeError):
         return None
     lines = text.splitlines()

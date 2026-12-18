@@ -322,7 +322,8 @@ def test_a_new_family_moves_the_earlier_familys_file_aside(built):
 def test_an_earlier_familys_file_that_cannot_be_set_aside_is_logged_and_kept(built):
     """Another program holds the earlier family's Last Names file open (it can be read, not renamed): the new family's
     set-aside fails, vf1last.log names the file, Windows' error and its words, and says it was kept where it is, once
-    (the loop over both layouts stops at the failure); nothing is made beside it."""
+    (the loop over both layouts stops at the failure); no ".earlier-<k>.dat" is made (the new family's fresh file:
+    the tests below)."""
     from route_seams import earlier_aside_line, held_open
     w = world(built)
     w.set_family_name("Hopkins")
@@ -332,9 +333,353 @@ def test_an_earlier_familys_file_that_cannot_be_set_aside_is_logged_and_kept(bui
     w.set_villager(0, "Ann", 1, years=26)
     w.adopt_founder(0)                                  # the Family Tree was empty: a new family
     earlier = w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")
-    assert [to for _from, to in refused] == [earlier]
+    assert {to for _from, to in refused} == {earlier}, "the set-aside, then tried again quietly before each read"
     assert seams.notes.count(earlier_aside_line(w.file_path(), 32)) == 1
     assert w.fs.read(earlier) is None
+
+
+# ------------------------------------------------------------------ the earlier family's file could not be set aside
+# The owner (2026-12-17, "Start a fresh file"): the new family never keeps using the earlier family's file. It starts a
+# fresh one, "<save file>.new-family.dat" in the older layout's Last Names folder (where no wipe reaches it, as the
+# ".earlier-<k>.dat" files), read and written instead while the earlier family's file is still there; the earlier
+# family's file stays exactly as it was. Each later read tries the set-aside again; once it works the fresh file
+# becomes the family's file.
+OLD = b"VF1 LAST NAMES v1\nrule\tmother\nperson\tAnn Hopkins\t3\t4\tF\tlist\nused\tOldname\n"
+
+
+def fresh_path(w):
+    return w.file_path().replace(".ldw.dat", ".ldw.new-family.dat")
+
+
+def fresh_line(fresh, stuck):
+    return f"So the new family starts a fresh file, {fresh}: {stuck} is never read or written for the new family.\r\n"
+
+
+def restarted(built, w, **kw):
+    """The game closed and started again: a new process (the DLL's memory fresh) over the very same files."""
+    again = world(built, **kw)
+    again.fs.files.update(w.fs.files)
+    again.fs.dirs |= w.fs.dirs
+    return again
+
+
+def held_new_family(built, error=32, **kw):
+    """The earlier family's file (its rule From the mother, Ann's own rule Random from the list, the name Oldname) held
+    open by another program; then a new family (Ann Hopkins, the founder of an empty Family Tree) and its husband."""
+    from route_seams import held_open
+    w = world(built, **kw)
+    w.set_family_name("Hopkins")
+    w.fs.write(w.file_path(), OLD)
+    seams = w.route_seams()
+    refused = held_open(seams, w.file_path(), error)
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # the Family Tree was empty: a new family
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    return w, seams, refused
+
+
+@pytest.mark.parametrize("error", [32, 5], ids=["held open", "access denied"])
+def test_a_new_family_whose_earlier_file_cannot_be_set_aside_starts_a_fresh_file(built, error):
+    from route_seams import earlier_aside_line
+    w, seams, refused = held_new_family(built, error)
+    assert w.name(0) == "Ann Hopkins"
+    assert born(w) == ["Cid Hunter"], "the new family's rule (the default, From the father), never the earlier one's"
+    assert w.fs.read(w.file_path()) == OLD, "the earlier family's file, byte for byte"
+    assert w.fs.read(fresh_path(w)) == b"VF1 LAST NAMES v1\nused\tHopkins\nused\tHunter\n"
+    assert seams.notes[:2] == [earlier_aside_line(w.file_path(), error), fresh_line(fresh_path(w), w.file_path())]
+    assert {to for _from, to in refused} == {w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")}
+    assert len(refused) > 1, "the set-aside, then tried again (quietly) before each read"
+    assert not any(".earlier-" in k for k in w.fs.files)
+
+
+def test_the_new_family_never_sees_the_earlier_familys_names_or_rules(built):
+    """The new family's rule (set in the Last Names window, which writes the fresh file: vf1_last_names.record_path)
+    is Random from ever-used names: each draw is one of the new family's names, never the earlier family's."""
+    w, _seams, _refused = held_new_family(built)
+    w.fs.write(fresh_path(w), w.fs.read(fresh_path(w)) + b"rule\trandom\n")
+    for slot, seed in zip(range(5, 9), (1, 2, 3, 4)):   # Spawn Child (VF1Last_Give, as vf1fun.dll asks): a draw each
+        w.e.call(w.e.dll_export("VF1Last_Seed"), (seed,))
+        w.set_villager(slot, f"Kid{seed}", 0, years=1)
+        assert w.give(slot, HOW_BORN, 1, 0) == 1
+        last = w.name(slot).split()[-1]
+        assert last in ("Hopkins", "Hunter"), last
+    assert w.fs.read(w.file_path()) == OLD
+
+
+def test_after_a_restart_the_new_familys_fresh_file_is_still_the_one_read(built):
+    from route_seams import held_open
+    first, _seams, _refused = held_new_family(built)
+    born(first)
+    w = restarted(built, first)
+    seams = w.route_seams()
+    held_open(seams, w.file_path())                     # still held by the other program
+    w.set_family_name("Hopkins")
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w, names=("Dot",)) == ["Dot Hunter"]
+    assert w.fs.read(w.file_path()) == OLD, "the earlier family's file, byte for byte"
+    assert w.fs.read(fresh_path(w)) == b"VF1 LAST NAMES v1\nused\tHopkins\nused\tHunter\n"
+    from route_seams import earlier_aside_line
+    assert seams.notes == [earlier_aside_line(w.file_path(), 32)], "said once in the new session, then quietly"
+
+
+def test_once_the_earlier_file_can_move_the_fresh_file_becomes_the_familys(built):
+    first, _seams, _refused = held_new_family(built)
+    w = restarted(built, first)                         # the other program let go of it
+    seams = w.route_seams()
+    w.set_family_name("Hopkins")
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w) == ["Cid Hunter"]
+    earlier = w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")
+    assert w.fs.read(earlier) == OLD, "set aside at last, never changed"
+    assert w.rules_text() == "VF1 LAST NAMES v1\nused\tHopkins\nused\tHunter\n" and w.fs.read(fresh_path(w)) is None
+    assert seams.notes == [f"The earlier family's file {w.file_path()} was set aside as {earlier} at last.\r\n",
+                           f"The new family's file {fresh_path(w)} is now {w.file_path()}.\r\n"]
+
+
+def test_a_new_family_while_a_fresh_file_is_used_sets_that_one_aside_too(built):
+    """The family that used the fresh file is an earlier family too: its file is set aside (".earlier-<k>.dat"), and
+    the next family starts a fresh file of its own while the first file is still held."""
+    w, seams, _refused = held_new_family(built)
+    used = w.fs.read(fresh_path(w))
+    w.e.w32(L.FAMILY_TREE, 0)                           # Start Over: the Family Tree is empty again
+    w.set_family_name("Ortiz")
+    w.set_villager(3, "Eve", 1, years=26)
+    w.adopt_founder(3)
+    earlier = w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")
+    assert w.fs.read(earlier) == used
+    assert w.fs.read(fresh_path(w)) == b"VF1 LAST NAMES v1\nused\tOrtiz\n"
+    assert w.fs.read(w.file_path()) == OLD
+    assert (f"A new family began while the family before it still used its fresh file {fresh_path(w)}; that file "
+            f"was set aside as {earlier}.\r\n") in seams.notes
+
+
+def numbered_fresh(w, k):
+    return w.file_path().replace(".ldw.dat", f".ldw.new-family-{k}.dat")
+
+
+def second_family_with_both_held(built):
+    """held_new_family, then another program holds the fresh file open too, and the player starts over again: Eve
+    Ortiz founds a new family (an empty Family Tree)."""
+    from route_seams import held_open
+    w, seams, _refused = held_new_family(built)
+    first = w.fs.read(fresh_path(w))
+    held_open(seams, fresh_path(w))
+    w.e.w32(L.FAMILY_TREE, 0)                           # Start Over: the Family Tree is empty again
+    w.set_family_name("Ortiz")
+    w.set_villager(0, "Eve", 1, years=26)
+    w.adopt_founder(0)
+    return w, seams, first
+
+
+def test_a_new_family_never_takes_a_held_fresh_file_of_the_family_before(built):
+    """The review of #331 (1a): the earlier family's file and the family before's fresh file both held open. The
+    newest family starts the next numbered fresh file, never the family before's: it is born under its own rule (the
+    default, From the father), never the family before's names, and both held files stay byte for byte."""
+    w, seams, first = second_family_with_both_held(built)
+    second = numbered_fresh(w, 2)
+    assert w.fs.read(second) == b"VF1 LAST NAMES v1\nused\tOrtiz\n"
+    assert w.fs.read(fresh_path(w)) == first and w.fs.read(w.file_path()) == OLD
+    assert fresh_line(second, w.file_path()) in seams.notes
+    w.fs.write(fresh_path(w), first + b"rule\tmother\n")    # were the family before's file read, its rule would show
+    first = w.fs.read(fresh_path(w))
+    w.set_villager(1, "Gus Lane", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w) == ["Cid Lane"]
+    assert w.fs.read(second) == b"VF1 LAST NAMES v1\nused\tOrtiz\nused\tLane\n"
+    assert w.fs.read(fresh_path(w)) == first and w.fs.read(w.file_path()) == OLD
+
+
+def test_after_a_restart_the_newest_fresh_file_is_the_one_read(built):
+    from route_seams import held_open
+    first_world, _seams, first = second_family_with_both_held(built)
+    w = restarted(built, first_world)
+    seams = w.route_seams()
+    held_open(seams, w.file_path())
+    held_open(seams, fresh_path(w))
+    w.set_family_name("Ortiz")
+    w.start_family(0, "Eve Ortiz", 1, 26)
+    w.set_villager(1, "Gus Lane", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w) == ["Cid Lane"]
+    assert w.fs.read(numbered_fresh(w, 2)) == b"VF1 LAST NAMES v1\nused\tOrtiz\nused\tLane\n"
+    assert w.fs.read(fresh_path(w)) == first and w.fs.read(w.file_path()) == OLD
+
+
+def test_a_family_before_whose_fresh_file_can_move_now_is_never_the_new_familys(built):
+    """The review of #331 (1b): the earlier family's file can move now, the family before's fresh file cannot. The
+    new family's own file is a fresh one too (the family before's fresh file would be read instead of the family's
+    file otherwise), and the family before's fresh file never takes the family file's place."""
+    from route_seams import held_open
+    w, seams, _refused = held_new_family(built)
+    first = w.fs.read(fresh_path(w))
+    w2 = restarted(built, w)                            # the other program let go of the earlier family's file...
+    seams = w2.route_seams()
+    held_open(seams, fresh_path(w2))                    # ...and holds the family before's fresh file now
+    w2.set_family_name("Ortiz")
+    w2.set_villager(0, "Eve", 1, years=26)
+    w2.adopt_founder(0)
+    assert w2.fs.read(w2.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")) == OLD
+    assert w2.fs.read(fresh_path(w2)) == first, "never moved into the family file's place, never written"
+    assert w2.fs.read(numbered_fresh(w2, 2)) == b"VF1 LAST NAMES v1\nused\tOrtiz\n"
+    w2.set_villager(1, "Gus Lane", 0, years=27, head=7, body=8)
+    assert w2.marry(0, 1) == 1
+    assert born(w2) == ["Cid Lane"]
+    assert w2.fs.read(fresh_path(w2)) == first and w2.rules_text() is None
+
+
+MARKS = "C:\\Game\\Virtual Families 1 Patcher Files\\vf1last.new-family.txt"
+
+
+def unmakeable_new_family(built):
+    """The review of #331 (2): the earlier family's file cannot be set aside, and its folder denies every new file (the
+    fresh file and its temporary file cannot be made either)."""
+    from route_seams import held_open
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.fs.write(w.file_path(), OLD)
+    seams = w.route_seams()
+    held_open(seams, w.file_path(), 5)
+    w.fs.mkdirs(MARKS.rsplit("\\", 1)[0])               # the folder vf1last.dll is in
+    folder = w.fs.key(w.file_path().rsplit("\\", 1)[0])
+    previous = w.e.imports["CreateFileA"]
+
+    def create(e):
+        path = w.fs.key(e.cstr(e.arg(0)))
+        if path.startswith(folder + "\\") and path != w.fs.key(w.file_path()) and e.arg(4) != 3:
+            seams.set_error(5)
+            return 0xFFFFFFFF, 28
+        return previous(e)
+    w.e.imports["CreateFileA"] = create
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # the Family Tree was empty: a new family
+    return w, seams
+
+
+def test_a_fresh_file_that_cannot_be_made_is_noted_so_a_restart_never_reads_the_earlier_file(built):
+    w, seams = unmakeable_new_family(built)
+    assert w.fs.read(fresh_path(w)) is None and w.fs.read(w.file_path()) == OLD
+    assert w.fs.read(MARKS) == (fresh_path(w) + "\r\n").encode()
+    assert any(n.startswith(f"The new family's fresh file {fresh_path(w)} could not be made (Windows error 5") and
+               "also after a restart (noted in vf1last.new-family.txt beside vf1last.dll)" in n for n in seams.notes)
+    again = restarted(built, w)                         # the folder lets new files be made again; the file still held
+    from route_seams import held_open
+    held_open(again.route_seams(), again.file_path(), 5)
+    again.set_family_name("Hopkins")
+    again.start_family(0, "Ann Hopkins", 1, 26)
+    again.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert again.marry(0, 1) == 1
+    assert born(again) == ["Cid Hunter"], "the new family's rule, never the earlier family's (From the mother)"
+    assert again.fs.read(again.file_path()) == OLD
+    assert again.fs.read(fresh_path(again)) == b"VF1 LAST NAMES v1\nused\tHunter\n"
+
+
+def test_once_the_noted_family_takes_its_file_the_note_is_cleared(built):
+    w, _seams = unmakeable_new_family(built)
+    again = restarted(built, w)                         # the other program let go: the earlier file moves at last
+    seams = again.route_seams()
+    again.set_family_name("Hopkins")
+    again.start_family(0, "Ann Hopkins", 1, 26)
+    again.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert again.marry(0, 1) == 1
+    assert born(again) == ["Cid Hunter"]
+    earlier = again.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")
+    assert again.fs.read(earlier) == OLD
+    assert again.fs.read(MARKS) == b""
+    assert again.rules_text() == "VF1 LAST NAMES v1\nused\tHunter\n", "the new family's own file, from nothing"
+    assert seams.notes == [f"The earlier family's file {again.file_path()} was set aside as {earlier} at last.\r\n"]
+
+
+def test_a_note_that_cannot_be_taken_out_keeps_the_fresh_file(built):
+    """The earlier family's file moves at last, but the note beside the DLL cannot be changed: the family keeps its
+    fresh file (made now), so no later session takes the family's own file for an earlier family's."""
+    w, _seams = unmakeable_new_family(built)
+    again = restarted(built, w)
+    seams = again.route_seams()
+    previous = again.e.imports["CreateFileW"]
+
+    def create(e):                                      # the note is read-only: it reads, it is never written
+        if again.fs.key(e.wstr(e.arg(0))) == again.fs.key(MARKS) and e.arg(4) != 3:
+            seams.set_error(5)
+            return 0xFFFFFFFF, 28
+        return previous(e)
+    again.e.imports["CreateFileW"] = create
+    again.set_family_name("Hopkins")
+    again.start_family(0, "Ann Hopkins", 1, 26)
+    again.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert again.marry(0, 1) == 1
+    assert born(again) == ["Cid Hunter"]
+    assert again.fs.read(fresh_path(again)) == b"VF1 LAST NAMES v1\nused\tHunter\n" and again.rules_text() is None
+    assert any(n.startswith("The note that the new family's file is ") for n in seams.notes)
+    third = restarted(built, again)                     # the note can be changed again: the fresh file takes its place
+    third.route_seams()
+    third.set_family_name("Hopkins")
+    third.start_family(0, "Ann Hopkins", 1, 26)
+    third.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert third.marry(0, 1) == 1
+    assert born(third, names=("Dot",)) == ["Dot Hunter"]
+    assert third.rules_text() == "VF1 LAST NAMES v1\nused\tHunter\n" and third.fs.read(MARKS) == b""
+    assert third.fs.read(third.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")) == OLD
+    assert third.fs.read(third.file_path().replace(".ldw.dat", ".ldw.earlier-2.dat")) is None
+
+
+def test_nothing_that_can_be_written_is_said_plainly(built):
+    """Neither the fresh file nor the note beside the DLL can be made: vf1last.log says plainly that after a restart
+    the earlier family's file would be read again."""
+    from route_seams import held_open
+    w = world(built)
+    w.fs.locked.add(w.fs.key(MARKS))
+    w.set_family_name("Hopkins")
+    w.fs.write(w.file_path(), OLD)
+    seams = w.route_seams()
+    held_open(seams, w.file_path(), 5)
+    w.fs.mkdirs(MARKS.rsplit("\\", 1)[0])               # the folder vf1last.dll is in
+    folder = w.fs.key(w.file_path().rsplit("\\", 1)[0])
+    previous = w.e.imports["CreateFileA"]
+
+    def create(e):
+        path = w.fs.key(e.cstr(e.arg(0)))
+        if path.startswith(folder + "\\") and path != w.fs.key(w.file_path()) and e.arg(4) != 3:
+            seams.set_error(5)
+            return 0xFFFFFFFF, 28
+        return previous(e)
+    w.e.imports["CreateFileA"] = create
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)
+    assert any("nothing else could be written to keep that after a restart" in n and
+               "after a restart it would be read again." in n for n in seams.notes)
+    assert w.fs.read(w.file_path()) == OLD
+
+
+def test_a_quiet_retry_that_sets_aside_one_of_two_copies_is_said(built):
+    """The review of #331 (minor): both layouts hold the earlier family's file; on a quiet retry the first moves, the
+    second cannot. The one that moved is said."""
+    from route_seams import held_open
+    w = world(built)
+    w.set_family_name("Hopkins")
+    own = own_file(w)
+    w.fs.write(own, OLD)
+    w.fs.write(w.file_path(), b"VF1 LAST NAMES v1\nrule\tfather\nused\tOlder\n")
+    seams = w.route_seams()
+    held_open(seams, own)                               # both held at the new family: neither moves
+    held_open(seams, w.file_path())
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)
+    w2 = restarted(built, w)
+    seams2 = w2.route_seams()
+    held_open(seams2, own)                              # now the older one moves, the own one is still held
+    w2.set_family_name("Hopkins")
+    w2.start_family(0, "Ann Hopkins", 1, 26)
+    w2.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w2.marry(0, 1) == 1
+    born(w2)
+    earlier = w2.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")
+    assert w2.fs.read(earlier) == b"VF1 LAST NAMES v1\nrule\tfather\nused\tOlder\n" and w2.fs.read(own) == OLD
+    assert f"The earlier family's file {w2.file_path()} was set aside as {earlier} at last.\r\n" in seams2.notes
 
 
 # ---------------------------------------------------------------------------------------------- one folder per save

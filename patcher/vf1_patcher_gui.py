@@ -1561,6 +1561,9 @@ class VF1PatcherGUI:
         self.skin_tone_twins_vars = [tk.IntVar(value=v) for v in patcher.SKIN_TONE_TWINS_DEFAULT]
         self._skin_tone_folder: str | None = None       # the output folder the drop-down's tone was read from
         self.output_dir_var.trace_add("write", self._load_skin_tone_preference)
+        # vf1last.dll's note of a fresh file it could not make is read where the patched copies keep it
+        self.output_dir_var.trace_add("write", self._remember_dll_folders)
+        self.game_dir_var.trace_add("write", self._remember_dll_folders)
         self._skin_tone_window: tk.Toplevel | None = None
         self._skin_preview: dict[str, object] = {}
 
@@ -2202,6 +2205,13 @@ class VF1PatcherGUI:
         dialog.twins_zero_note = zero_note
         self._hold(dialog)
         return dialog
+
+    def _remember_dll_folders(self, *_args) -> None:
+        """The folders vf1last.dll may be in (the patched copy's and the game folder's "Virtual Families 1 Patcher
+        Files"): the Last Names window and Number Names read its note of a fresh file it could not make there."""
+        import vf1_save_folder
+        dirs = [clean_path_text(v.get()) for v in (self.output_dir_var, self.game_dir_var)]
+        last_names.remember_dll_folders([Path(d) / vf1_save_folder.PATCHER_FILES_FOLDER for d in dirs if d])
 
     def _load_skin_tone_preference(self, *_args, force: bool = False) -> None:
         """The drop-down shows the modded output folder's own Preferred skin tone (settings.ini [SkinTones]; No
@@ -4592,7 +4602,9 @@ class VF1PatcherGUI:
                 else T("gui.restore_what_slot", "Save {slot} only", slot=slot))
         lines = ([T("gui.restore_replace_line", "Replace: {path}", path=path) for path in plan.replace]
                  + [T("gui.restore_add_line", "Add: {path}", path=path) for path in plan.add]
-                 + [T("gui.restore_remove_line", "Remove: {path}", path=path) for path in plan.remove])
+                 + [T("gui.restore_remove_line", "Remove: {path}", path=path) for path in plan.remove]
+                 + [T("gui.restore_note_line", "Set as in the backup: which Last Names file Save {slot}'s family "
+                      "uses (vf1last.new-family.txt)", slot=each) for each in plan.note_slots])
         shown = "\n".join(lines[:20])
         if len(lines) > 20:
             shown += "\n" + T("gui.restore_and_more", "... and {count} more", count=len(lines) - 20)
@@ -5220,10 +5232,23 @@ class VF1PatcherGUI:
         dialog.bind("<Destroy>", lambda event: self._regrab(parent) if event.widget is dialog else None, add="+")
         return dialog
 
-    def _show_repair_checklist(self, parent: tk.Toplevel, folder: Path, info, result, rec=None) -> tk.Toplevel:
+    def _show_repair_checklist(self, parent: tk.Toplevel, folder: Path, info, result,
+                               rec=None) -> tk.Toplevel | None:
         """`rec`: the read-only reconciliation (vf1_reconcile.Reconciliation) whose questions are asked here, the
         error it stopped on, or None (not run)."""
         title = T("gui.repair_logs", "Repair Saves & Logs")
+        import vf1_number_names
+        try:
+            # Read before the window opens: while the note beside vf1last.dll cannot be read, the family's Number Names
+            # file is not known (vf1_last_names.NoteUnreadable), and the window does not open.
+            auto_on = vf1_number_names.read_auto(folder, info.slot)
+            number_waiting = vf1_number_names.waiting_line(folder, info.slot)
+        except OSError as exc:
+            self._regrab(parent)
+            self.status_var.set(T("gui.repair_check_failed", "Repair Saves & Logs: the logs could not be checked; "
+                                  "nothing was changed."))
+            messagebox.showerror(title, patcher.shown_path(exc), parent=parent)
+            return None
         window, frame = self._scrolling_dialog(title)
         window.transient(parent)
         ttk.Label(frame, text=f"{folder.name}\n{_who(info)}: {result.summary}", font=("Segoe UI", 10, "bold"),
@@ -5239,8 +5264,6 @@ class VF1PatcherGUI:
         # the save's own setting, the "auto" line of its Number Names file (vf1_number_names). On, vf1numbers.dll
         # numbers a baby named like someone at home, and every Repair numbers the duplicates (the row below ticked and
         # held); off, nothing is numbered unless the row below is ticked. Kept when Repair is pressed.
-        import vf1_number_names
-        auto_on = vf1_number_names.read_auto(folder, info.slot)
         auto_var = tk.BooleanVar(master=window, value=auto_on)
         numbering: dict = {"var": None, "tick": None, "found": False, "forced": False}
         # The repairs of what is wrong; then what older records lack (the Virtual Villagers patcher's retroactive
@@ -5259,6 +5282,10 @@ class VF1PatcherGUI:
                     "gui.number_auto", "Number family members who share a name automatically (Soda I, Soda II...), "
                     "in the game and the logs"))
                 auto_tick.pack(anchor="w", pady=(6, 0))
+                waiting = number_waiting
+                if waiting:                 # vf1last.dll could not make the new family's fresh file yet
+                    ttk.Label(frame, text=waiting, foreground="#a01010", wraplength=640, justify="left").pack(
+                        anchor="w", padx=(20, 0))
                 shown_rows.append(("number_names_auto", auto_tick))
             var = tk.BooleanVar(master=window, value=(fix.default if fix is not None else row.questions > 0))
             line = ttk.Frame(frame)
@@ -5465,7 +5492,13 @@ class VF1PatcherGUI:
                     for r in log_tools.check(folder, info.slot, answers={**pending, **given}).repairs):
                 ids.remove(log_tools.LOST_ID)       # its repair was only the answers now changed or cleared
             given = {**pending, **given}
-            numbering_now["on"] = vf1_number_names.read_auto(folder, info.slot)
+            try:
+                numbering_now["on"] = vf1_number_names.read_auto(folder, info.slot)
+            except OSError as exc:              # vf1_last_names.NoteUnreadable: the family's file is not known now
+                self._regrab(window)
+                self.status_var.set(T("gui.repair_nothing_repaired", "Repair Saves & Logs: nothing was repaired."))
+                messagebox.showerror(title, patcher.shown_path(exc), parent=window)
+                return
             done = None
             backup = None
             message = []
@@ -5920,6 +5953,7 @@ class VF1PatcherGUI:
         rule_var = tk.StringVar()
         problem_var = tk.StringVar()
         unfit_var = tk.StringVar()
+        waiting_var = tk.StringVar()
         state: dict = {"slots": [], "rows": [], "tree": None, "living": set(), "vars": {}, "labels": {}, "marks": {},
                        "typed": set(), "pinned": set(), "held": set(), "unfit": {}, "how": None, "random": None}
         filling = [False]
@@ -5946,8 +5980,11 @@ class VF1PatcherGUI:
         rule_box.grid(row=3, column=1, columnspan=3, sticky="w", pady=(8, 0))
         people = ttk.LabelFrame(frame, text=T("gui.everyone_in_tree", "Everyone in the family tree"), padding=8)
         people.grid(row=4, column=0, columnspan=4, sticky="we", pady=(10, 0))
-        ttk.Label(frame, textvariable=unfit_var, foreground="#a01010", wraplength=640, justify="left").grid(
-            row=5, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        notes = ttk.Frame(frame)
+        notes.grid(row=5, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        # vf1last.dll could not make the new family's fresh file yet: nothing of the earlier family's is shown
+        ttk.Label(notes, textvariable=waiting_var, foreground="#a01010", wraplength=640, justify="left").pack(anchor="w")
+        ttk.Label(notes, textvariable=unfit_var, foreground="#a01010", wraplength=640, justify="left").pack(anchor="w")
         by_generation = ttk.LabelFrame(frame, text=T("gui.by_generation", "By generation"), padding=8)
         by_generation.grid(row=6, column=0, columnspan=4, sticky="we", pady=(10, 0))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=640, justify="left").grid(
@@ -6099,18 +6136,29 @@ class VF1PatcherGUI:
             unfit_var.set(T("gui.last_names_left", "Left as they are (no last name could be given): {people}.",
                             people="; ".join(left)) if left else "")
 
-        def load_people() -> None:
+        def load_people(quiet: bool = False) -> None:
             for child in people.winfo_children():
                 child.destroy()
             state.update(rows=[], tree=None, vars={}, labels={}, marks={}, typed=set(), pinned=set(), held=set(),
                          unfit={}, how=None)
             info, where = chosen_slot(), folder()
+            waiting_var.set("")
             if info is None or where is None or info.problem:
                 load_generations()
                 refresh_check()
                 return
             try:
+                waiting_var.set(last_names.waiting_line(where, info.slot) or "")
                 rec = last_names.read(where, info.slot)
+            except last_names.NoteUnreadable as exc:
+                # The family's file is not known while the note beside vf1last.dll cannot be read: nothing of either
+                # family's is shown, and Save does nothing (state["tree"] stays None).
+                problem_var.set(patcher.shown_path(exc))
+                if not quiet:
+                    messagebox.showerror(T("gui.last_names", "Last Names"), patcher.shown_path(exc), parent=dialog)
+                load_generations()
+                refresh_check()
+                return
             except last_names.RecordError as exc:
                 problem_var.set(patcher.shown_path(exc))
                 rec = last_names.Record()
@@ -6490,7 +6538,7 @@ class VF1PatcherGUI:
             except (last_names.LastNamesError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.last_names_nothing", "Last Names: nothing was changed."))
                 messagebox.showerror(T("gui.last_names", "Last Names"), patcher.shown_path(exc), parent=dialog)
-                load_people()
+                load_people(quiet=True)             # the error is shown once
                 return
             self.status_var.set(T("gui.last_names_saved_status", "Last Names: Save {slot} saved.", slot=info.slot))
             self._log_history_links(E("gui.last_names", "Last Names"), where, [info.slot])
@@ -6522,6 +6570,7 @@ class VF1PatcherGUI:
         dialog._vf1_slot_list = slot_list  # type: ignore[attr-defined]
         dialog._vf1_rule_var = rule_var  # type: ignore[attr-defined]
         dialog._vf1_rows = state  # type: ignore[attr-defined]
+        dialog._vf1_waiting_var = waiting_var  # type: ignore[attr-defined]
         dialog._vf1_problem_var = problem_var  # type: ignore[attr-defined]
         dialog._vf1_unfit_var = unfit_var  # type: ignore[attr-defined]
         dialog._vf1_save_button = save_button  # type: ignore[attr-defined]
