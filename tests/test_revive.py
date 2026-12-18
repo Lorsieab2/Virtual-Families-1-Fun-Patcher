@@ -354,6 +354,23 @@ def test_a_helper_file_that_is_a_link_is_never_written_through(built):
     assert seams.notes == [helper_line(own_tmp, path)]
 
 
+def test_a_deep_save_folder_routes_the_sidecar_to_the_older_layout(built):
+    """save_route.h rule 1: a save's own place is used only when its length plus 32 is under 260. In a folder this deep
+    there is no room, so even after the player's move made the save's own Revive folder the router uses the older layout: the sidecar lands there, never in the save's own Revive
+    folder, and round-trips (written, read back at the next load)."""
+    from kids_emu import deep_folder
+    w = family(built, save_dir=deep_folder(rb_save_dir()))
+    own = f"{w.own_folder('Revive', w.slot)}\\Virtual Families{w.slot}.ldw.dat"
+    older = f"{w.sidecar_path().rsplit(chr(92), 1)[0]}\\Virtual Families{w.slot}.ldw.dat"
+    w.die(2)
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.fs.read(own) is None, "written in the save's own folder although it has no room there"
+    side = rb.read_sidecar(w.fs.read(older))
+    assert side is not None and (side.save_hash, side.save_size) == (gen.fnv1a64(w.save_bytes()), len(w.save_bytes()))
+    assert w.forget() == 1 and w.count() == 1 and w.status()["lastLoad"] == 1 and w.name(0) == "Cal"
+    assert not w.e.too_long, w.e.too_long
+
+
 def test_a_deep_save_folder_keeps_the_sidecar(built):
     """A save folder so deep (about 205 characters) that the game's save paths stay under MAX_PATH but the sidecar,
     its temporary file, its backup's and its set-aside name are past it (260): each is written, rotated with the save,

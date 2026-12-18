@@ -1150,8 +1150,22 @@ def scenario_deep_save_folder(make):
         assert any(c[2].lower().endswith("virtual families1.ldw.dat") for c in moved_files), moved_files
 
 
+def scenario_deep_save_folder_routes_to_the_older_layout(make):
+    """save_route.h rule 1: a save's own place is used only when its length plus 32 is under 260. In a folder this deep
+    there is no room, so the router uses the older layout: the sidecar lands there, never in the save's own folder,
+    and round-trips (the round-trip scenario's checks, then the file's place)."""
+    w = make()
+    w.save_dir = deep_folder(SAVE_DIR)
+    w.fs.mkdirs(w.save_dir)
+    moved(w, 1)                                    # the player's move made the save's own folder
+    scenario_sidecar_round_trip(w)
+    assert w.fs.read(own_sidecar_path(w, 1)) is None, "written in the save's own folder although it has no room there"
+    assert w.fs.read(w.sidecar_path(1)) is not None
+    assert not w.e.too_long, w.e.too_long
+
+
 FACTORY = [scenario_births_near_the_limit, scenario_stock_odds_unchanged, scenario_limit_counts_lifetime_births,
-           scenario_deep_save_folder]
+           scenario_deep_save_folder, scenario_deep_save_folder_routes_to_the_older_layout]
 
 
 def scenario_stock_when_off(w: KidsWorld):

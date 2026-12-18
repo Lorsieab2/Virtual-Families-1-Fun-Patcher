@@ -682,6 +682,29 @@ def test_another_familys_file_is_not_used(built):
 
 
 # ----------------------------------------------------------------- a deep save folder (native/common/long_path.h)
+def test_a_deep_save_folder_routes_the_tones_file_to_the_older_layout(built):
+    """save_route.h rule 1: a save's own place is used only when its length plus 32 is under 260. In a folder this deep
+    there is no room, so the router uses the older layout: the tones file lands there, never in the save's own Skin
+    Tones folder, and round-trips (written, its tones given back at the next load)."""
+    from history_scenarios import SAVE_DIR
+    from kids_emu import deep_folder
+    w = family(built, save_dir=deep_folder(SAVE_DIR))
+    own_dir = f"{w.save_dir}\\Virtual Families 1 Patcher\\Save 1\\Data\\Skin Tones"   # the player's move made it
+    w.fs.mkdirs(own_dir)
+    own = f"{own_dir}\\Virtual Families1.ldw.dat"
+    older = f"{w.sidecar_path(1, 'Skin Tones').rsplit(chr(92), 1)[0]}\\Virtual Families1.ldw.dat"
+    assert w.load() == 1
+    tones = {s: w.tone(s) for s in range(4)}
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.fs.read(own) is None, "written in the save's own folder although it has no room there"
+    mine = w.fs.read(older)
+    assert st.read(mine) is not None and gen.sidecar_key(mine) == (gen.fnv1a64(w.save_bytes()), len(w.save_bytes()))
+    for s in range(4):
+        w.set_tone(s, 15)
+    assert w.load() == 1 and w.status()["lastLoad"] == 1 and {s: w.tone(s) for s in range(4)} == tones
+    assert not w.e.too_long, w.e.too_long
+
+
 def test_a_deep_save_folder_keeps_the_tones_file(built):
     """A save folder so deep (about 205 characters) that the game's save paths stay under MAX_PATH but the tones
     file, its temporary file, its backup's and its set-aside name are past it (260): each is written, rotated with the
