@@ -35,6 +35,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "../common/long_path.h"   // a file past MAX_PATH (a deep save folder) by its long form
 
 #ifndef NN_HEADER
 #error "define NN_HEADER (the Number Names file's first line) before including number_names.h"
@@ -122,8 +123,8 @@ static bool NnRead(const char *path) {
     gNnSize = 0;
     gNnPresent = gNnOurs = false;
     if (!path || !path[0]) return false;
-    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
-                           FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return false;
     gNnPresent = true;
     DWORD got = 0;
@@ -194,7 +195,7 @@ static int NnNext(const char *file, const char *name, const char *const *living,
     return highest + 1;
 }
 
-// Every folder of `path` up to its file, made when missing (CreateDirectoryA on each; one that is there is fine).
+// Every folder of `path` up to its file, made when missing (CreateDirectory on each; one that is there is fine).
 static void NnMakeFolders(const char *path) {
     char part[MAX_PATH * 2];
     unsigned n = NnLen(path);
@@ -203,7 +204,7 @@ static void NnMakeFolders(const char *path) {
         if (path[i] != '\\') continue;
         NnCopy(part, path, i);
         part[i] = 0;
-        CreateDirectoryA(part, 0);
+        vf2_long_CreateDirectory(part, 0);
     }
 }
 
@@ -244,13 +245,13 @@ static bool NnGiven(const char *file, const char *name, int number) {
     NnCopy(tmp, file, fn);
     NnCopy(tmp + fn, ".used-tmp", 10);
     NnMakeFolders(file);
-    HANDLE h = CreateFileA(tmp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE h = vf2_long_CreateFile(tmp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD wrote = 0;
     BOOL ok = WriteFile(h, out, m, &wrote, 0) && wrote == m && FlushFileBuffers(h);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(tmp, file, MOVEFILE_REPLACE_EXISTING)) {
-        DeleteFileA(tmp);
+    if (!ok || !vf2_long_MoveFileEx(tmp, file, MOVEFILE_REPLACE_EXISTING)) {
+        vf2_long_DeleteFile(tmp);
         return false;
     }
     NnCopy(gNnText, out, m);
