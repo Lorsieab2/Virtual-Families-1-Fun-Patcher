@@ -682,6 +682,42 @@ def test_a_start_over_never_replaces_a_file_still_held(built):
     assert w.sidecar(1) == first
 
 
+def test_a_deep_save_folder_keeps_the_list(built, monkeypatch):
+    """A save folder so deep (about 205 characters) that the game's save path stays under MAX_PATH but the Item Slots
+    file, its temporary file and its set-aside names are past it (260), in the older layout and in the save's own
+    folder: each is written, read back and set aside (".unreadable-<k>", ".earlier-<k>", both layouts) by its long
+    form (native/common/long_path.h), exactly as in a short folder (the very tests above, run in the deep folder).
+    Before it the ANSI calls failed there (ERROR_FILENAME_EXCED_RANGE): the items past the eight places were never
+    kept and were lost at the next load."""
+    import sys
+    from kids_emu import deep_folder
+    me = sys.modules[__name__]
+    deep = deep_folder(SAVE_DIR)
+    monkeypatch.setattr(me, "SAVE_DIR", deep)
+    monkeypatch.setattr(me, "SIDECAR", deep + "\\Virtual Families 1 Patcher Data\\Item Slots\\Virtual Families{n}.ldw"
+                                              "{rest}.dat")
+    monkeypatch.setattr(me, "OWN_FOLDER", deep + "\\Virtual Families 1 Patcher\\Save {n}\\Data\\Item Slots")
+    made = []
+
+    def deep_world(built, **kw):
+        w = SlotsWorld(built, **kw)
+        made.append(w)
+        return w
+    monkeypatch.setattr(me, "world", deep_world)
+    for test in (test_the_list_is_kept_beside_the_save_and_the_save_stays_the_games, test_a_damaged_file_is_moved_aside,
+                 test_a_start_over_sets_the_earlier_familys_file_aside_without_hidden_items):
+        # (the save's own place past MAX_PATH is never routed to, so the own-folder tests have no deep twin:
+        # save_route.h rule 1 keeps the older place, as the Python router does)
+        made.clear()
+        test(built)
+        assert len(made) == 1, test.__name__
+        w = made[0]
+        assert len(deep + "\\Virtual Families1.ldw") < 260 < len(SIDECAR.format(n=1, rest="")), test.__name__
+        assert not w.e.too_long, (test.__name__, w.e.too_long)   # no ANSI call was ever given a path past its limit
+        moved = [c for c in w.e.long_calls if c[0] == "MoveFileExW"]
+        assert moved and all(len(c[1]) >= 248 for c in moved), (test.__name__, moved)
+
+
 def test_without_sdl_the_drag_still_works(built):
     w = world(built, sdl=False)
     assert w.installed == 1 and w.watch is None
