@@ -27,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import vf1_kids_sites as K  # noqa: E402
 
-from kids_emu import Emu, EmuError  # noqa: E402
+from kids_emu import Emu, EmuError, deep_folder  # noqa: E402
 from route_seams import RouteSeams, link_line  # noqa: E402
 from unicorn.x86_const import UC_X86_REG_EDI, UC_X86_REG_ESI, UC_X86_REG_ESP  # noqa: E402
 
@@ -1129,7 +1129,29 @@ ALL = [
     scenario_shut_sidecar_is_retried_never_set_aside,
     scenario_long_path_set_aside, scenario_revive_gives_an_extra_child_their_place_back,
 ] + ROUTED
-FACTORY = [scenario_births_near_the_limit, scenario_stock_odds_unchanged, scenario_limit_counts_lifetime_births]
+
+
+def scenario_deep_save_folder(make):
+    """A save folder so deep (about 205 characters) that the game's save path stays under MAX_PATH but the sidecar,
+    its temporary file, its backup's and its set-aside name are past it (260): each is written, read back, rotated
+    with the save and set aside by its long form (native/common/long_path.h), exactly as in a short folder, in the
+    older layout and in the save's own folder. Before it the ANSI calls failed there (Windows' own answer,
+    ERROR_FILENAME_EXCED_RANGE): no sidecar was ever written and the children past the stock six were lost at the
+    next load, with nothing in the log saying why."""
+    for scenario in (scenario_sidecar_round_trip, scenario_sidecar_follows_backup,
+                     scenario_unreadable_sidecar_is_kept_aside, scenario_sidecar_in_the_saves_own_folder):
+        w = make()
+        w.save_dir = deep_folder(SAVE_DIR)
+        w.fs.mkdirs(w.save_dir)
+        assert len(w.save_path(41)) < 260 < len(w.sidecar_path(1)), (len(w.save_path(41)), len(w.sidecar_path(1)))
+        scenario(w)
+        assert not w.e.too_long, w.e.too_long                 # no ANSI call was ever given a path past its limit
+        moved_files = [c for c in w.e.long_calls if c[0] == "MoveFileExW"]
+        assert any(c[2].lower().endswith("virtual families1.ldw.dat") for c in moved_files), moved_files
+
+
+FACTORY = [scenario_births_near_the_limit, scenario_stock_odds_unchanged, scenario_limit_counts_lifetime_births,
+           scenario_deep_save_folder]
 
 
 def scenario_stock_when_off(w: KidsWorld):

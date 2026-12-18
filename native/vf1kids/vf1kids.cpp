@@ -546,7 +546,8 @@ static bool Transient(DWORD e) {
 // Opens for reading, trying a file another program holds open again a few times.
 static HANDLE OpenForRead(const char *path, DWORD *error) {
     for (unsigned k = 0;; ++k) {
-        HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+        HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                                       0);
         if (h != INVALID_HANDLE_VALUE) { *error = 0; return h; }
         DWORD e = GetLastError();
         if (!Transient(e) || k + 1 >= kOpenTries) { *error = e; return h; }
@@ -578,8 +579,13 @@ static int HashFile(const char *path, unsigned long long *hash, unsigned *size) 
     return r;
 }
 
-// Every sidecar path buffer: SidecarPath refuses a path that does not fit.
-static const unsigned kSidecarPathCap = MAX_PATH + 64;
+// Every sidecar path buffer: SidecarPath refuses a path that does not fit (never cut). The router's own
+// (../common/save_route.h), so its deepest place fits; a path past MAX_PATH (a deep save folder) is read and written
+// by its long form (../common/long_path.h).
+static const unsigned kSidecarPathCap = VF1_ROUTE_CAP;
+
+// The Windows error of the last write or set-aside that failed (logged with it: nothing fails silently).
+static DWORD WriteError, AsideError;
 
 static unsigned Length(const char *s) { unsigned n = 0; while (s[n]) ++n; return n; }
 
@@ -605,18 +611,18 @@ static bool SidecarPath(void *state, int slot, char *out, unsigned cap, char *sa
 }
 
 static void EnsureFolders(const char *children) {
-    char path[MAX_PATH];
+    char path[kSidecarPathCap];
     unsigned n = Length(children);
-    if (n + 1 >= MAX_PATH) return;
+    if (n + 1 >= kSidecarPathCap) return;
     Copy(path, children, n + 1);
     unsigned cut = n;
     while (cut > 0 && path[cut - 1] != '\\') --cut;
     if (cut > 1) {
         path[cut - 1] = 0;
-        CreateDirectoryA(path, 0);
+        vf2_long_CreateDirectory(path, 0);
         path[cut - 1] = '\\';
     }
-    CreateDirectoryA(path, 0);
+    vf2_long_CreateDirectory(path, 0);
 }
 
 // FILE_OK (read and valid), FILE_MISSING, FILE_DAMAGED (opened, failed validation) or FILE_SHUT.
@@ -699,15 +705,29 @@ static bool WriteSidecar(const char *path, const char *folder, const char *link,
     EnsureFolders(folder);
     // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
     char temp[kSidecarPathCap + 8], helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    WriteError = ERROR_FILENAME_EXCED_RANGE;
     if (!vf1_route_temp(path, link, ".tmp", temp, sizeof(temp), helperLink, sizeof(helperLink))) return false;
-    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return false;
+    HANDLE h = vf2_long_CreateFile(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) { WriteError = GetLastError(); return false; }
     DWORD written = 0;
-    BOOL ok = WriteFile(h, FileBuffer, size, &written, 0) && written == size;
-    if (ok) ok = FlushFileBuffers(h);
+    BOOL ok = WriteFile(h, FileBuffer, size, &written, 0);
+    if (!ok) {
+        WriteError = GetLastError();               // captured right after the failing call
+    } else if (written != size) {
+        ok = FALSE;
+        WriteError = 0;                            // no Windows error: a short write, logged as one
+        Log("the sidecar's temporary file was written short (short write, %u of %u bytes): %s", written, size, temp);
+    } else if (!FlushFileBuffers(h)) {
+        ok = FALSE;
+        WriteError = GetLastError();
+    }
     CloseHandle(h);
-    if (!ok) { DeleteFileA(temp); return false; }
-    if (!MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING)) { DeleteFileA(temp); return false; }
+    if (!ok) { vf2_long_DeleteFile(temp); return false; }
+    if (!vf2_long_MoveFileEx(temp, path, MOVEFILE_REPLACE_EXISTING)) {
+        WriteError = GetLastError();               // the file itself is kept as it was; the temporary file goes
+        vf2_long_DeleteFile(temp);
+        return false;
+    }
     vf1_route_note_at(helperLink, temp);     // its temporary file written in the older place because of a link
     return true;
 }
@@ -717,6 +737,7 @@ static bool MoveAside(const char *path) {
     // "<path less .dat>.unreadable-NNN.dat": the path plus 16 characters at most, and the nul.
     char aside[kSidecarPathCap + 32];
     unsigned n = Length(path);
+    AsideError = ERROR_FILENAME_EXCED_RANGE;
     if (n < 4 || n + 17 > sizeof(aside)) return false;
     Copy(aside, path, n - 4);
     for (unsigned k = 1; k < 1000; ++k) {
@@ -729,8 +750,9 @@ static bool MoveAside(const char *path) {
         do { digits[d++] = (char)('0' + v % 10); v /= 10; } while (v);
         while (d) aside[m++] = digits[--d];
         Copy(aside + m, ".dat", 5);
-        if (MoveFileExA(path, aside, 0)) return true;
-        if (GetLastError() != ERROR_ALREADY_EXISTS && GetLastError() != ERROR_FILE_EXISTS) return false;
+        if (vf2_long_MoveFileEx(path, aside, 0)) return true;
+        AsideError = GetLastError();
+        if (AsideError != ERROR_ALREADY_EXISTS && AsideError != ERROR_FILE_EXISTS) return false;
     }
     return false;
 }
@@ -809,7 +831,8 @@ static void AfterLoad(void *state, int slot) {
         bool moved = MoveAside(path);
         VF1Kids_Status.lastLoad = moved ? 5 : 7;
         Log(moved ? "slot %u: an unreadable sidecar was moved aside"
-                  : "slot %u: an unreadable sidecar could not be moved aside; it is left as it is", (unsigned)slot);
+                  : "slot %u: an unreadable sidecar could not be moved aside (Windows error %u); it is left as it is",
+                      (unsigned)slot, AsideError);
     }
     if (r == FILE_OK && hashed && Loaded.saveHash == hash && Loaded.saveSize == size && SameFamily(Loaded)) {
         Adopt(Loaded, true);
@@ -866,22 +889,24 @@ static bool RotateSidecars(int slot, const char *path, const char *save, const c
     }
     int old = Classify(backup, backupSave, &oldFile);
     bool clear = old == FILE_MISSING;
-    if (old == FILE_OK) clear = DeleteFileA(backup) != 0;       // its save is the one the game removes now
+    if (old == FILE_OK) clear = vf2_long_DeleteFile(backup) != 0;   // its save is the one the game removes now
     else if (old == FILE_DAMAGED || old == FILE_FOREIGN) clear = MoveAside(backup);
     // old == FILE_SHUT: the backup's sidecar is left as it is
     if (mine == FILE_OK) {
         if (clear) {
             EnsureFolders(backupFolder);
-            if (!MoveFileExA(path, backup, 0)) {
-                Log("slot %u: a sidecar could not go with its save's older copy; it is left as it is", (unsigned)slot);
+            if (!vf2_long_MoveFileEx(path, backup, 0)) {
+                Log("slot %u: a sidecar could not go with its save's older copy (Windows error %u); it is left as it is",
+                    (unsigned)slot, GetLastError());
                 return false;
             }
         }
     } else if (backups) {
-        DeleteFileA(path);                                       // validated, and its save is removed now
+        vf2_long_DeleteFile(path);                               // validated, and its save is removed now
     } else if (mine == FILE_DAMAGED || mine == FILE_FOREIGN) {
         if (!MoveAside(path)) {
-            Log("slot %u: a sidecar could not be moved aside; it is left as it is", (unsigned)slot);
+            Log("slot %u: a sidecar could not be moved aside (Windows error %u); it is left as it is",
+                (unsigned)slot, AsideError);
             return false;
         }
     }
@@ -903,7 +928,8 @@ static bool SetAsideUnreached(void *state, int slot, const char *path) {
         DWORD attributes = 0;
         if (i > n || vf1_route_probe(other, &attributes, 0) == VF1_ROUTE_ABSENT) return true;   // the same place, or none
         if (MoveAside(other)) continue;
-        Log("slot %u: a sidecar in the other folder could not be moved aside; it is left as it is", (unsigned)slot);
+        Log("slot %u: a sidecar in the other folder could not be moved aside (Windows error %u); it is left as it is",
+            (unsigned)slot, AsideError);
         return false;
     }
     return true;
@@ -935,7 +961,10 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
         vf1_route_note_at(link, path);       // a link on the way to the save's own folder: written at the older place
     } else {
         VF1Kids_Status.lastSave = 3;
-        Log("slot %u: the sidecar could not be written", (unsigned)slot);
+        if (WriteError)                      // else a short write, logged where it happened
+            Log("slot %u: the sidecar could not be written (Windows error %u)", (unsigned)slot, WriteError);
+        else
+            Log("slot %u: the sidecar could not be written (a short write)", (unsigned)slot);
     }
     return saved;
 }
