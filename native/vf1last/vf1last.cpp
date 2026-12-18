@@ -1226,9 +1226,11 @@ static bool MarksPath(wchar_t *out) {
 static void ReadMarks() {
     if (MarksRead) return;
     MarksRead = true;
-    wchar_t path[MAX_PATH];
+    wchar_t path[MAX_PATH], longPath[VF2_LONG_ROOM];
     if (!MarksPath(path)) return;
-    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    const wchar_t *note = vf2_long_wpath(path, longPath);
+    if (!note) return;
+    HANDLE h = CreateFileW(note, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return;
     DWORD got = 0;
     if (!ReadFile(h, Marks, sizeof Marks - 1, &got, 0)) got = 0;
@@ -1264,7 +1266,10 @@ static bool Marked(const char *base, char *out, unsigned cap) {
     return false;
 }
 
-// The note with `fresh` as `base`'s fresh file ("" none), written whole. 0, or Windows' error (nothing changed then).
+// The note with `fresh` as `base`'s fresh file ("" none), written whole: into its temporary file beside it
+// ("vf1last.new-family.txt.tmp"), flushed, then moved over it. Never emptied and written in place: a crash or a full
+// disk between the two would leave it empty, and a restart would read an earlier family's file again. 0, or Windows'
+// error: the temporary file removed, the note exactly as it was.
 static DWORD Mark(const char *base, const char *fresh) {
     ReadMarks();
     static char out[sizeof Marks];
@@ -1285,14 +1290,34 @@ static DWORD Mark(const char *base, const char *fresh) {
         if (m + f + 2 >= sizeof out) return ERROR_FILENAME_EXCED_RANGE;
         Copy(out + m, fresh, f); m += f; out[m++] = '\r'; out[m++] = '\n';
     }
-    wchar_t path[MAX_PATH];
+    static const wchar_t tail[] = L".tmp";
+    wchar_t path[MAX_PATH], temp[MAX_PATH + sizeof tail / sizeof tail[0]];
+    wchar_t longPath[VF2_LONG_ROOM], longTemp[VF2_LONG_ROOM];
     if (!MarksPath(path)) return ERROR_FILENAME_EXCED_RANGE;
-    HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    unsigned n = 0;
+    while (path[n]) { temp[n] = path[n]; ++n; }
+    for (unsigned i = 0; i < sizeof tail / sizeof tail[0]; ++i) temp[n + i] = tail[i];
+    const wchar_t *note = vf2_long_wpath(path, longPath), *helper = vf2_long_wpath(temp, longTemp);
+    if (!note || !helper) return ERROR_FILENAME_EXCED_RANGE;
+    // Beside this DLL, never in a save's folder (no router): one left by a crash is removed first, and so is a link
+    // there (the link itself, never what it points at), so the new text is never written through it.
+    DeleteFileW(helper);
+    HANDLE h = CreateFileW(helper, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return GetLastError();
     DWORD put = 0, error = 0;
-    if (!WriteFile(h, out, m, &put, 0) || put != m) error = GetLastError() ? GetLastError() : ERROR_WRITE_FAULT;
+    if (!WriteFile(h, out, m, &put, 0) || put != m || !FlushFileBuffers(h)) {
+        error = GetLastError();
+        if (!error) error = ERROR_WRITE_FAULT;
+    }
     CloseHandle(h);
-    if (error) return error;
+    if (!error && !MoveFileExW(helper, note, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        error = GetLastError();
+        if (!error) error = ERROR_WRITE_FAULT;
+    }
+    if (error) {
+        DeleteFileW(helper);                             // the note as it was; never its half-written text beside it
+        return error;
+    }
     Copy(Marks, out, m);
     MarksLen = m;
     return 0;
@@ -1345,12 +1370,20 @@ static void StartFresh(int kind, const char *base, const char *fresh, const char
     if (kind == KIND_LAST) vf1_route_make_older_folders(&Route);
     DWORD error = PutWhole(fresh, "", out, n, false);
     DWORD noted = Mark(base, fresh);
+    // The note could not be written, but is kept exactly as it was (Mark): when it already gives this fresh file,
+    // a restart still reads it.
+    char marked[VF1_ROUTE_CAP + 32];
+    bool kept = noted && Marked(base, marked, sizeof marked) && lstrcmpiA(marked, fresh) == 0;
     if (!say) return;
     if (!error) {
         Say("So the new family starts a fresh file, ", fresh, ": ", stuck,
             " is never read or written for the new family.");
+        if (noted && !kept)
+            Say("vf1last.new-family.txt beside vf1last.dll could not be written (",
+                ErrorText(noted, whyNote, sizeof whyNote), "), so it was kept exactly as it was.");
         return;
     }
+    if (kept) noted = 0;
     ErrorText(error, why, sizeof why);
     if (!noted)
         Say("The new family's fresh file ", fresh, " could not be made (", why, "), so the new family's names are not "

@@ -608,6 +608,7 @@ def test_a_note_that_cannot_be_taken_out_keeps_the_fresh_file(built):
             return 0xFFFFFFFF, 28
         return previous(e)
     again.e.imports["CreateFileW"] = create
+    refuse_moves_onto(again, seams, MARKS, 5)           # nor is anything moved over a read-only file
     again.set_family_name("Hopkins")
     again.start_family(0, "Ann Hopkins", 1, 26)
     again.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
@@ -625,6 +626,135 @@ def test_a_note_that_cannot_be_taken_out_keeps_the_fresh_file(built):
     assert third.rules_text() == "VF1 LAST NAMES v1\nused\tHunter\n" and third.fs.read(MARKS) == b""
     assert third.fs.read(third.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")) == OLD
     assert third.fs.read(third.file_path().replace(".ldw.dat", ".ldw.earlier-2.dat")) is None
+
+
+# ------------------------------------------------------------------------- the note is replaced whole, never in place
+# The review of #331 (an FP review; Codex, comment 4981133438): the note was rewritten in place (emptied, then
+# written), so a crash or a full disk between the two left it empty, and a restart read the earlier family's file
+# again. It is written to "vf1last.new-family.txt.tmp" beside it, flushed, then moved over it: the old note stays
+# whole until the new one is.
+MARKS_TEMP = MARKS + ".tmp"
+
+
+def refuse_moves_onto(w, seams, path, error):
+    """From now on nothing is moved over `path` (MoveFileExA/W): Windows' `error`, nothing changes."""
+    for name, text in (("MoveFileExA", "cstr"), ("MoveFileExW", "wstr")):
+        previous = w.e.imports[name]
+
+        def move(e, previous=previous, text=text):
+            if w.fs.key(getattr(e, text)(e.arg(1))) == w.fs.key(path):
+                seams.set_error(error)
+                return 0, 12
+            return previous(e)
+        w.e.imports[name] = move
+
+
+def deny_new_files(w, seams, folder):
+    """From now on `folder` denies every new file (CreateFileA but to open one that is there): access denied."""
+    folder = w.fs.key(folder)
+    previous = w.e.imports["CreateFileA"]
+
+    def create(e):
+        path = w.fs.key(e.cstr(e.arg(0)))
+        if path.startswith(folder + "\\") and path != w.fs.key(w.file_path()) and e.arg(4) != 3:
+            seams.set_error(5)
+            return 0xFFFFFFFF, 28
+        return previous(e)
+    w.e.imports["CreateFileA"] = create
+
+
+def break_note_writes(w, seams, keys, kept, error=21):
+    """From now on a write to the note's own file, or its temporary file (`keys`), stops after `kept` bytes with
+    `error` (ERROR_NOT_READY: its drive gone midway): what that, a full disk or a crash midway leaves."""
+    keys = {w.fs.key(k) for k in keys}
+    previous = w.e.imports["WriteFile"]
+
+    def write(e):
+        st = w.fs.handles.get(e.arg(0))
+        if st is not None and st["key"] in keys:
+            part = e.read(e.arg(1), min(e.arg(2), kept))
+            st["data"] += part
+            st["write"] = True
+            if e.arg(3):
+                e.w32(e.arg(3), len(part))
+            seams.set_error(error)
+            return 0, 20
+        return previous(e)
+    w.e.imports["WriteFile"] = write
+
+
+@pytest.mark.parametrize("how", ["write stops partway", "temporary file cannot be renamed"])
+def test_a_note_that_cannot_be_replaced_is_kept_whole_and_a_restart_still_reads_the_fresh_file(built, how):
+    """The fresh file could not be made, so only the note keeps it (unmakeable_new_family). The next session rewrites
+    the note while the fresh file still cannot be made, and that rewrite fails: a write that stops partway (a full disk,
+    a crash), or a note nothing can be moved over (and whose own file takes no write). The note is left exactly as it
+    was, no temporary file is left beside it, and a restart still reads the new family's fresh file."""
+    from route_seams import held_open
+    first, _seams = unmakeable_new_family(built)
+    noted = first.fs.read(MARKS)
+    assert noted == (fresh_path(first) + "\r\n").encode()
+    w = restarted(built, first)                         # the earlier file still held, the folder still denies new files
+    seams = w.route_seams()
+    held_open(seams, w.file_path(), 5)
+    deny_new_files(w, seams, w.file_path().rsplit("\\", 1)[0])
+    if how == "write stops partway":
+        break_note_writes(w, seams, (MARKS, MARKS_TEMP), kept=10)
+    else:
+        break_note_writes(w, seams, (MARKS,), kept=0)
+        refuse_moves_onto(w, seams, MARKS, 5)
+    w.set_family_name("Hopkins")
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w) == ["Cid Hunter"], "the new family's rule (the fresh file, this session's), never the earlier one's"
+    assert w.fs.read(MARKS) == noted, "the note exactly as it was"
+    assert w.fs.read(MARKS_TEMP) is None, "its temporary file removed"
+    assert w.fs.read(w.file_path()) == OLD and w.fs.read(fresh_path(w)) is None
+    assert any(n.startswith(f"The new family's fresh file {fresh_path(w)} could not be made (Windows error 5") and
+               "also after a restart (noted in vf1last.new-family.txt beside vf1last.dll)" in n for n in seams.notes), \
+        "the note still keeps it: said so, never that a restart would read the earlier file"
+    again = restarted(built, w)                         # the folder lets new files be made again; the file still held
+    held_open(again.route_seams(), again.file_path(), 5)
+    again.set_family_name("Hopkins")
+    again.start_family(0, "Ann Hopkins", 1, 26)
+    again.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert again.marry(0, 1) == 1
+    assert born(again, names=("Dot",)) == ["Dot Hunter"], "the new family's rule, never the earlier family's"
+    assert again.fs.read(again.file_path()) == OLD
+    assert again.fs.read(fresh_path(again)) == b"VF1 LAST NAMES v1\nused\tHunter\n"
+
+
+def test_the_note_is_written_through_its_temporary_file(built):
+    """Every write of the note goes to "vf1last.new-family.txt.tmp", flushed, then moved over the note (replacing it,
+    written through): the note itself is never opened for writing."""
+    w = world(built)
+    opened = []
+    previous = w.e.imports["CreateFileW"]
+
+    def create(e):
+        opened.append((w.fs.key(e.wstr(e.arg(0))), e.arg(4)))
+        return previous(e)
+    w.e.imports["CreateFileW"] = create
+    moves = []
+    previous_move = w.e.imports["MoveFileExW"]
+
+    def move(e):
+        moves.append((w.fs.key(e.wstr(e.arg(0))), w.fs.key(e.wstr(e.arg(1))), e.arg(2)))
+        return previous_move(e)
+    w.e.imports["MoveFileExW"] = move
+    from route_seams import held_open
+    w.set_family_name("Hopkins")
+    w.fs.write(w.file_path(), OLD)
+    seams = w.route_seams()
+    held_open(seams, w.file_path(), 5)
+    w.fs.mkdirs(MARKS.rsplit("\\", 1)[0])
+    deny_new_files(w, seams, w.file_path().rsplit("\\", 1)[0])
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)
+    assert w.fs.read(MARKS) == (fresh_path(w) + "\r\n").encode() and w.fs.read(MARKS_TEMP) is None
+    assert (w.fs.key(MARKS), 2) not in opened, "the note itself never emptied (CREATE_ALWAYS)"
+    assert (w.fs.key(MARKS_TEMP), 2) in opened
+    assert (w.fs.key(MARKS_TEMP), w.fs.key(MARKS), 1 | 8) in moves   # MOVEFILE_REPLACE_EXISTING | WRITE_THROUGH
 
 
 def test_nothing_that_can_be_written_is_said_plainly(built):

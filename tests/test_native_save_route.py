@@ -158,9 +158,21 @@ def test_every_writer_asks_the_router_for_its_temporary_file(relative):
     """A writer's ".tmp" is never built beside the answer by hand (a ".tmp" there that is a link would be written
     through): it asks vf1_route_temp, with the file's own link, and logs the helper's line after the move."""
     lines = [line for _n, line in code_lines(text(relative))]
-    tmp = [line for line in lines if '".tmp"' in line]
+    tmp = [line for line in lines if '".tmp"' in line and 'L".tmp"' not in line]
     assert tmp and all(re.search(r'vf1_route_temp\(path, [\w.]+, ".tmp", temp,', line) for line in tmp), tmp
     assert sum("vf1_route_note_at(helperLink, temp)" in line for line in lines) == len(tmp)
+
+
+def test_the_only_wide_temporary_file_is_vf1lasts_note_beside_the_dll():
+    """vf1last's note (vf1last.new-family.txt, beside the DLL, never in a save's folder: no router) is the one file
+    written through a wide ".tmp": removed before it is made (a link there removed, never written through), then
+    moved over the note."""
+    for relative in WRITER_SOURCES:
+        wide = [line for _n, line in code_lines(text(relative)) if 'L".tmp"' in line]
+        assert len(wide) == (1 if relative == "vf1last/vf1last.cpp" else 0), (relative, wide)
+    mark = body("vf1last/vf1last.cpp", "Mark")
+    assert mark.index("DeleteFileW(helper)") < mark.index("CreateFileW(helper")
+    assert "MoveFileExW(helper, note, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)" in mark
 
 
 def test_an_earlier_familys_file_is_set_aside_in_the_older_layout():
