@@ -799,3 +799,36 @@ def test_a_rename_carries_the_original_looks_and_gender_presentation_files(folde
         "P -1 416E6E 1 9 9\r\n"), "her entry and the founder key follow her; Bob and a dead namesake stay"
     assert files["Gender Presentation"].read_bytes().decode("ascii") == (
         f"VFP GENDER PRESENTATION 1\r\nGame: VF1\r\nFounder: {new}\r\nP 0 {new} 1 0\r\n")
+
+
+def test_the_window_says_so_and_changes_nothing_while_the_note_cannot_be_read(app, save, tmp_path, monkeypatch):
+    """Codex on #331 ("Refuse family-file lookups when the note is unreadable"): the note beside vf1last.dll is held by
+    another program. The window shows why in an error box, shows nothing of the earlier family's file, and Save
+    changes nothing."""
+    from test_rename_family import options_bytes
+    (save / "Virtual Families1.ldw").write_bytes(bytes(family_save()))
+    (save / "Virtual Families0.ldw").write_bytes(options_bytes(["Hopkins", "", "", "", ""]))
+    old = ln.record_path(save, 1)
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_bytes(b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n")
+    fresh = layout.older_place(save, ln.FOLDER, "Virtual Families1.ldw.new-family.dat")
+    real = Path.read_bytes
+
+    def locked(self):
+        if self.name == ln.NOTE:
+            raise PermissionError(13, "The process cannot access the file because it is being used by another "
+                                      "process", str(self))
+        return real(self)
+    try:
+        ln.remember_dll_folders([noted(tmp_path, fresh)])
+        monkeypatch.setattr(Path, "read_bytes", locked)
+        dialog = app._show_last_names_dialog(app._save_folders()[1])
+        errors = [args for kind, args in app.shown if kind == "showerror"]
+        assert errors and ln.NOTE in errors[-1][1] and "try again" in errors[-1][1]
+        assert dialog._vf1_rule_var.get() != "From the mother", "never the earlier family's rule"
+        dialog._vf1_start()
+        dialog.destroy()
+    finally:
+        monkeypatch.undo()
+        ln.remember_dll_folders([])
+    assert old.read_bytes() == b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n"

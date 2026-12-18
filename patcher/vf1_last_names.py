@@ -357,11 +357,12 @@ def _same(a: Path | str, b: Path | str) -> bool:
 
 
 def noted_fresh(path: Path) -> tuple[int, Path | None]:
-    """The fresh file of ``path`` a note of vf1last.dll's names (vf1last.cpp Marked) and its number; (0, None): none."""
+    """The fresh file of ``path`` a note of vf1last.dll's names (vf1last.cpp Marked) and its number; (0, None): none.
+    NoteUnreadable when a note is there but cannot be read: the family's file is then not known, and nothing falls back
+    to the earlier family's (Codex on #331, "Refuse family-file lookups when the note is unreadable")."""
     for folder in _dll_folders:
-        try:
-            raw = lp.long_path(Path(folder) / NOTE).read_bytes()
-        except OSError:
+        raw = _read_note(Path(folder) / NOTE)
+        if raw is None:
             continue
         text = _note_decode(raw)                        # the DLL's paths, in the ANSI code page
         for line in text.splitlines():

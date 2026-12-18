@@ -190,3 +190,22 @@ def test_a_slot_tool_fails_when_the_note_cannot_be_read(save, note, monkeypatch)
     lock_note(monkeypatch)
     with pytest.raises(OSError):
         ln.retarget_note(save, 2, 1)
+
+def test_a_locked_note_stops_every_family_file_lookup(save, note, monkeypatch):
+    """Codex on #331 ("Refuse family-file lookups when the note is unreadable"): Save 2's Last Names fresh file and
+    Save 1's Number Names fresh file 2 are noted, never made. While the note cannot be read, nothing falls back to the
+    earlier family's file: reading and writing stop, and that file stays byte for byte."""
+    import vf1_number_names as nn
+    old = earlier_file(save)
+    old.write_bytes(OLD)
+    numbers = nn.base_path(save, 1)
+    numbers.parent.mkdir(parents=True, exist_ok=True)
+    numbers.write_bytes(b"VF1 NUMBER NAMES v1\nauto\toff\n")
+    lock_note(monkeypatch)
+    for lookup in (lambda: ln.record_path(save, 2), lambda: ln.read(save, 2), lambda: ln.waiting_line(save, 2),
+                   lambda: ln.write(save, 2, ln.Record("father")), lambda: nn.setting_path(save, 1),
+                   lambda: nn.read_auto(save, 1), lambda: nn.waiting_line(save, 1)):
+        with pytest.raises(ln.NoteUnreadable):
+            lookup()
+    monkeypatch.undo()
+    assert old.read_bytes() == OLD and numbers.read_bytes() == b"VF1 NUMBER NAMES v1\nauto\toff\n"
