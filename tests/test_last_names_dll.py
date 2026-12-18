@@ -753,8 +753,39 @@ def test_the_note_is_written_through_its_temporary_file(built):
     w.adopt_founder(0)
     assert w.fs.read(MARKS) == (fresh_path(w) + "\r\n").encode() and w.fs.read(MARKS_TEMP) is None
     assert (w.fs.key(MARKS), 2) not in opened, "the note itself never emptied (CREATE_ALWAYS)"
-    assert (w.fs.key(MARKS_TEMP), 2) in opened
+    assert (w.fs.key(MARKS_TEMP), 1) in opened, "CREATE_NEW: never over a file or a link there"
+    assert not [o for o in opened if o[0] == w.fs.key(MARKS_TEMP) and o[1] != 1]
     assert (w.fs.key(MARKS_TEMP), w.fs.key(MARKS), 1 | 8) in moves   # MOVEFILE_REPLACE_EXISTING | WRITE_THROUGH
+
+
+@pytest.mark.parametrize("error", [5, 32], ids=["access denied", "held open"])
+def test_a_temporary_file_that_cannot_be_removed_is_never_written_through(built, error):
+    """Codex on #334 (comment 4983505837): a "vf1last.new-family.txt.tmp" already there (a link whose target could
+    be written) that cannot be removed: the note is not written at all. The temporary file (or what it points at)
+    stays byte for byte, the note stays as it was (here: never made), and it is said plainly."""
+    from route_seams import held_open
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.fs.write(w.file_path(), OLD)
+    seams = w.route_seams()
+    held_open(seams, w.file_path(), 5)
+    w.fs.mkdirs(MARKS.rsplit("\\", 1)[0])
+    w.fs.write(MARKS_TEMP, b"SOMEONE ELSE'S FILE")
+    deny_new_files(w, seams, w.file_path().rsplit("\\", 1)[0])
+    previous = w.e.imports["DeleteFileW"]
+
+    def delete(e):
+        if w.fs.key(e.wstr(e.arg(0))) == w.fs.key(MARKS_TEMP):
+            seams.set_error(error)
+            return 0, 4
+        return previous(e)
+    w.e.imports["DeleteFileW"] = delete
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)
+    assert w.fs.read(MARKS_TEMP) == b"SOMEONE ELSE'S FILE"
+    assert w.fs.read(MARKS) is None and w.fs.read(w.file_path()) == OLD
+    assert any("nothing else could be written to keep that after a restart (vf1last.new-family.txt beside "
+               f"vf1last.dll: Windows error {error}" in n for n in seams.notes), seams.notes
 
 
 def refuse_note_reads(w, seams, error):

@@ -1329,10 +1329,17 @@ static DWORD Mark(const char *base, const char *fresh) {
     const wchar_t *note = vf2_long_wpath(path, longPath), *helper = vf2_long_wpath(temp, longTemp);
     if (!note || !helper) return ERROR_FILENAME_EXCED_RANGE;
     // Beside this DLL, never in a save's folder (no router): one left by a crash is removed first, and so is a link
-    // there (the link itself, never what it points at), so the new text is never written through it.
-    DeleteFileW(helper);
-    HANDLE h = CreateFileW(helper, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return GetLastError();
+    // there (the link itself, never what it points at). One that cannot be removed stops the write (Codex on #334),
+    // and the new one is made only where nothing is (CREATE_NEW), so the new text is never written through a link.
+    if (!DeleteFileW(helper)) {
+        DWORD gone = GetLastError();
+        if (gone != ERROR_FILE_NOT_FOUND && gone != ERROR_PATH_NOT_FOUND) return gone ? gone : ERROR_ACCESS_DENIED;
+    }
+    HANDLE h = CreateFileW(helper, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
+        return error ? error : ERROR_OPEN_FAILED;
+    }
     DWORD put = 0, error = 0;
     if (!WriteFile(h, out, m, &put, 0) || put != m || !FlushFileBuffers(h)) {
         error = GetLastError();

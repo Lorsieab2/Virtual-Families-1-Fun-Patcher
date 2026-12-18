@@ -166,16 +166,21 @@ class FileSystem:
             if disposition == 3 and not exists:
                 fs.last_error = ERROR_FILE_NOT_FOUND
                 return INVALID, 28
-            if disposition == 4 and not exists:
+            if disposition == 1:                    # CREATE_NEW: never over a file (nor a link) that is there
+                if exists:
+                    fs.last_error = 80              # ERROR_FILE_EXISTS
+                    return INVALID, 28
+                fs.files[k] = b""
+            elif disposition == 4 and not exists:
                 fs.files[k] = b""
             elif disposition == 2:                  # CREATE_ALWAYS
                 fs.files[k] = b""
-            elif disposition not in (3, 4):
+            elif disposition not in (1, 3, 4):
                 raise EmuError(f"CreateFileA disposition {disposition}")
             h = fs.next
             fs.next += 4
             fs.handles[h] = {"key": k, "data": bytearray(fs.files[k]), "pos": 0,
-                             "write": disposition == 4 or bool(access & (0x40000000 | FILE_APPEND_DATA))}
+                             "write": disposition in (1, 4) or bool(access & (0x40000000 | FILE_APPEND_DATA))}
             return h, 28
 
         def read_file(e):
