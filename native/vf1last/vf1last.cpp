@@ -320,6 +320,10 @@ static char FileBuf[64 * 1024 + 2];
 static unsigned FileLen;
 static bool FileGood;           // the file is there and starts with the header
 static bool FileMissing;        // there is no file
+// Every path buffer of the file: the router's own cap (../common/save_route.h), so its deepest place fits (a path that
+// does not fit is refused, never cut); a path past MAX_PATH (a deep save folder) is read, written and set aside by its
+// long form (../common/long_path.h, included by the router). A failed write leaves the file as it was (the next given
+// name tries again).
 static char FilePath[VF1_ROUTE_CAP + 32];
 static const char Header[] = "VF1 LAST NAMES v1";
 
@@ -388,7 +392,7 @@ static bool InUse(int kind, int slot, char *out, unsigned cap, bool *fresh);
 static void ReadFileFor(int slot) {
     FileLen = 0; FileGood = false; FileMissing = false; FilePath[0] = 0;
     if (!InUse(KIND_LAST, slot, FilePath, sizeof FilePath, nullptr)) { FilePath[0] = 0; return; }
-    HANDLE h = CreateFileA(FilePath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
+    HANDLE h = vf2_long_CreateFile(FilePath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
                            FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) { FileMissing = GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND; return; }
     DWORD got = 0;
@@ -521,7 +525,7 @@ static bool UsedListed(const char *u, unsigned un) {
     return found;
 }
 
-static void EnsureFolder(const char *path) { CreateDirectoryA(path, 0); }
+static void EnsureFolder(const char *path) { vf2_long_CreateDirectory(path, 0); }
 
 // Adds "used<TAB><last>" to the slot's file when it is not there (a new file starts with the header). Never touches a
 // file whose first line is not the header, or one that could not be read.
@@ -551,18 +555,18 @@ static DWORD PutWhole(const char *path, const char *link, const char *out, unsig
     char temp[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM + 32], helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
     if (!vf1_route_temp(path, link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink))
         return ERROR_FILENAME_EXCED_RANGE;
-    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE h = vf2_long_CreateFile(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return GetLastError();
     DWORD written = 0, error = 0;
     BOOL ok = WriteFile(h, out, m, &written, 0) && written == m;
     if (ok) ok = FlushFileBuffers(h);
     if (!ok) error = GetLastError();
     CloseHandle(h);
-    if (ok && !MoveFileExA(temp, path, (replace ? MOVEFILE_REPLACE_EXISTING : 0) | MOVEFILE_WRITE_THROUGH)) {
+    if (ok && !vf2_long_MoveFileEx(temp, path, (replace ? MOVEFILE_REPLACE_EXISTING : 0) | MOVEFILE_WRITE_THROUGH)) {
         ok = FALSE;
         error = GetLastError();
     }
-    if (!ok) { DeleteFileA(temp); return error ? error : ERROR_WRITE_FAULT; }
+    if (!ok) { vf2_long_DeleteFile(temp); return error ? error : ERROR_WRITE_FAULT; }
     vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
     return 0;
 }
@@ -899,7 +903,7 @@ static bool IsSibling(const unsigned char *v) {
 }
 static void NumberBorn(unsigned char *child, bool inTree) {
     if (!NumbersNext || !NumbersNumeral || !NumbersGiven || !child) return;
-    static char whole[WholeCap], u[4 * WholeCap], file[MAX_PATH + 160], numeral[24];
+    static char whole[WholeCap], u[4 * WholeCap], file[VF1_ROUTE_CAP + 32], numeral[24];
     Whole((const char *)(child + VName), NameField, whole);
     if (!whole[0] || !NumbersUtf8(whole, u, sizeof u)) return;
     const char *living[Households];
@@ -1063,8 +1067,8 @@ static int __fastcall AdoptCandidateHook(void *manager, void *, int voice, int g
 // names are used (a new family's fresh file is set aside among its family file's); `moved` gets the name it took.
 static bool MoveAside(const char *path, const Vf1Route *route, const char *as = nullptr, char *moved = nullptr,
                       unsigned movedCap = 0, bool say = true) {
-    char aside[MAX_PATH + 160];
-    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return true;
+    char aside[VF1_ROUTE_CAP + 32];
+    if (vf2_long_GetFileAttributes(path) == INVALID_FILE_ATTRIBUTES) return true;
     const char *base = as ? as : route ? route->older : path;
     unsigned n = Len(base);
     DWORD error = ERROR_FILENAME_EXCED_RANGE;
@@ -1082,9 +1086,9 @@ static bool MoveAside(const char *path, const Vf1Route *route, const char *as = 
             do { digits[d++] = (char)('0' + v % 10); v /= 10; } while (v);
             while (d) aside[m++] = digits[--d];
             Copy(aside + m, ".dat", 5);
-            if (GetFileAttributesA(aside) != INVALID_FILE_ATTRIBUTES) continue;
+            if (vf2_long_GetFileAttributes(aside) != INVALID_FILE_ATTRIBUTES) continue;
             if (moved && Len(aside) < movedCap) Copy(moved, aside, Len(aside) + 1);
-            if (MoveFileExA(path, aside, 0)) return true;
+            if (vf2_long_MoveFileEx(path, aside, 0)) return true;
             error = GetLastError();
             if (error != ERROR_ALREADY_EXISTS && error != ERROR_FILE_EXISTS) break;
         }
@@ -1121,7 +1125,7 @@ static bool WaitLogged[2][6];      // the failed set-aside was said this session
 static bool MoveLogged[2][6];      // the fresh file that could not take the file's place was said this session
 static char Using[2][6][VF1_ROUTE_CAP + 32];   // the fresh file the slot's family uses ("" none known)
 
-static bool Exists(const char *path) { return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES; }
+static bool Exists(const char *path) { return vf2_long_GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES; }
 
 static bool Put(char *out, unsigned cap, const char *s) {
     unsigned n = Len(s);
@@ -1403,7 +1407,7 @@ static bool InUse(int kind, int slot, char *out, unsigned cap, bool *fresh) {
     }
     if (queued) {
         if (kind == KIND_LAST && Route.own) { EnsureFolder(Route.parent); EnsureFolder(Route.folder); }
-        if (!MoveFileExA(held, path, MOVEFILE_WRITE_THROUGH)) {      // never over a file that is there
+        if (!vf2_long_MoveFileEx(held, path, MOVEFILE_WRITE_THROUGH)) {      // never over a file that is there
             char why[300];
             DWORD error = GetLastError();
             if (!MoveLogged[kind][slot])

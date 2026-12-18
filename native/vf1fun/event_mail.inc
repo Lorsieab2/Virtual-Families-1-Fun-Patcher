@@ -389,19 +389,27 @@ static void EventMailAfterLoad(void *state, int slot) {
     gMailNatural = false;
     if (!gMailOn || slot < 1 || slot > 5) return;
     gMailShut[slot] = false;
-    char save[MAX_PATH], folder[MAX_PATH + 64], path[kOutfitPathCap];
+    char save[MAX_PATH], folder[kOutfitPathCap], path[kOutfitPathCap];
     if (!EvMailPaths(state, slot, save, folder, path)) return;
     DWORD error = 0;
     HANDLE h = OutfitOpen(path, &error);
     if (h == INVALID_HANDLE_VALUE) {
-        if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) gMailShut[slot] = true;
+        if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) {
+            gMailShut[slot] = true;
+            FunFileLog(path, "could not be read", error, "; it is kept, and not written over this session.");
+        }
         return;
     }
     static unsigned char file[kMailHead + EV_MAIL_MAX * 12 + 8 + 1];
     DWORD got = 0;
     BOOL ok = ReadFile(h, file, sizeof file, &got, 0);
+    error = ok ? 0 : GetLastError();
     CloseHandle(h);
-    if (!ok) { gMailShut[slot] = true; return; }
+    if (!ok) {
+        gMailShut[slot] = true;
+        FunFileLog(path, "could not be read", error, "; it is kept, and not written over this session.");
+        return;
+    }
     unsigned long long saveSum = 0;
     unsigned saveSize = 0;
     if (!EvMailSaveSum(save, &saveSum, &saveSize)) { gMailShut[slot] = true; return; }
@@ -444,9 +452,9 @@ static void EvMailTake(const unsigned char *file, unsigned got, unsigned long lo
 // After theGameState::Save(slot) succeeded: the file holds the picked e-mails waiting now, for the save just written.
 static void EventMailAfterSave(void *state, int slot) {
     if (!gMailOn || slot < 1 || slot > 5 || gMailShut[slot]) return;
-    char save[MAX_PATH], folder[MAX_PATH + 64], path[kOutfitPathCap];
+    char save[MAX_PATH], folder[kOutfitPathCap], path[kOutfitPathCap];
     if (!EvMailPaths(state, slot, save, folder, path)) return;
-    if (gMailCount == 0 && GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return;   // nothing to keep
+    if (gMailCount == 0 && vf2_long_GetFileAttributes(path) == INVALID_FILE_ATTRIBUTES) return;   // nothing to keep
     unsigned long long saveSum = 0;
     unsigned saveSize = 0;
     if (!EvMailSaveSum(save, &saveSum, &saveSize)) return;
@@ -459,22 +467,32 @@ static bool EvMailWrite(const char *folder, const char *path, unsigned long long
     char temp[kOutfitPathCap + 8];
     static unsigned char file[kMailHead + EV_MAIL_MAX * 12 + 8];
     unsigned size = EvMailEncode(file, saveSum, saveSize);
-    char parent[MAX_PATH + 64];
+    char parent[kOutfitPathCap];
     snprintf(parent, sizeof parent, "%s", folder);
     char *cut = strrchr(parent, '\\');
-    if (cut) { *cut = 0; CreateDirectoryA(parent, 0); }
-    CreateDirectoryA(folder, 0);
+    if (cut) { *cut = 0; vf2_long_CreateDirectory(parent, 0); }
+    vf2_long_CreateDirectory(folder, 0);
     // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
     char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
-    if (!vf1_route_temp(path, gEvMailLink, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) return false;
-    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return false;
-    DWORD written = 0;
-    BOOL ok = WriteFile(h, file, size, &written, 0) && written == size;
-    if (ok) ok = FlushFileBuffers(h);
+    if (!vf1_route_temp(path, gEvMailLink, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) {
+        FunFileLog(path, "could not be written", ERROR_FILENAME_EXCED_RANGE, "; the one there is kept as it was.");
+        return false;
+    }
+    HANDLE h = vf2_long_CreateFile(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        FunFileLog(path, "could not be written", GetLastError(), "; the one there is kept as it was.");
+        return false;
+    }
+    DWORD written = 0, error = 0;
+    BOOL ok = FunWriteWhole(h, file, size, &written, &error);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        DeleteFileA(temp);
+    if (ok && !vf2_long_MoveFileEx(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        ok = FALSE;
+        error = GetLastError();
+    }
+    if (!ok) {
+        vf2_long_DeleteFile(temp);   // the file itself is kept as it was; the temporary file goes
+        FunFileLogShort(path, "could not be written", error, written, size, "; the one there is kept as it was.");
         return false;
     }
     vf1_route_note_at(gEvMailLink, path);   // a link on the way to the save's own folder: written at the older place

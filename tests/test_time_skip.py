@@ -182,6 +182,11 @@ extern "C" __declspec(dllexport) void __cdecl T_MailSave(void *state, int slot) 
     gMail[0].cost = 0;
     EventMailAfterSave(state, slot);
 }
+extern "C" __declspec(dllexport) int __cdecl T_MailLoad(void *state, int slot) {   // the e-mails a load brings back
+    gMailOn = true;
+    EventMailAfterLoad(state, slot);
+    return gMailCount;
+}
 extern "C" __declspec(dllexport) int __cdecl T_Charged() { return gTimeSkip.charged; }
 extern "C" __declspec(dllexport) int __cdecl T_InSave() { return gTimeSkip.inSave; }
 extern "C" __declspec(dllexport) int __cdecl T_Click() { return TimeSkipClicked((HWND)0x77) ? 1 : 0; }
@@ -884,10 +889,10 @@ class Files:
         })
 
 
-def fake_state(e):
-    """theGameState with a vtable whose +0xC (the slot's save path) answers SAVE_PATH."""
-    text = e.alloc(64)
-    e.write(text, SAVE_PATH.encode() + b"\0")
+def fake_state(e, save_path=SAVE_PATH):
+    """theGameState with a vtable whose +0xC (the slot's save path) answers `save_path` (SAVE_PATH)."""
+    text = e.alloc(len(save_path) + 64)
+    e.write(text, save_path.encode() + b"\0")
     code = e.fake_code(b"\xB8" + struct.pack("<I", text) + b"\xC2\x04\x00")   # mov eax, text; ret 4
     vtable = e.alloc(0x40)
     e.w32(vtable + 0xC, code)
@@ -1035,6 +1040,64 @@ def test_the_event_mail_file_goes_where_the_router_says(emu, disk, moved):
     written, other = (own, older) if moved else (older, own)
     assert disk.disk[written][:8] == b"VF1EMAIL" and other not in disk.disk
     assert struct.unpack_from("<Q", disk.disk[written], 16)[0] == fnv(disk.disk[SAVE_PATH])
+
+
+def _deep_save(emu, disk):
+    """A save folder of about 205 characters (kids_emu.deep_folder): the save's own path still fits MAX_PATH, the
+    patcher's files beside it ("...\\Virtual Families 1 Patcher Data\\<Kind>\\<save>.dat") are past it. The game's
+    save is there, and theGameState names it. (that folder, the save's path)"""
+    import kids_emu
+    folder = kids_emu.deep_folder("C:\\Saves", 205)
+    save_path = folder + "\\Virtual Families1.ldw"
+    assert len(save_path) < 260
+    disk.disk[save_path] = b"the deep save the game wrote" * 10
+    emu.state = fake_state(emu, save_path)
+    return folder, save_path
+
+
+def test_a_deep_save_folder_keeps_the_skip(emu, disk):
+    """The skip file in a deep save folder (past MAX_PATH): written by its long form (native/common/long_path.h), the
+    skip goes on after a load with no new charge, and another family's file is kept aside there; no ANSI file call is
+    ever given a path past its limit."""
+    folder, save_path = _deep_save(emu, disk)
+    skip = folder + "\\Virtual Families 1 Patcher Data\\Time Skip\\Virtual Families1.ldw.dat"
+    assert len(skip) > 260
+    set_money(emu, 9000)
+    assert start(emu, 9) is None
+    frames(emu, 6)                                             # 3 of 9 years, $2,000 charged
+    save(emu)
+    assert disk.disk[skip] == skip_file(disk.disk[save_path], 9, 3, 6, 1)
+    assert set(disk.disk) == {SAVE_PATH, save_path, skip}      # the .tmp was swapped in (MoveFileEx)
+    frames(emu, 6)
+    load(emu)
+    assert state(emu) == (1, 6, 3) and emu.call(emu.dll_export("T_Charged")) == 1
+    other = skip_file(b"an older save" * 10, 9, 3, 6, 1)
+    disk.disk[skip] = other
+    load(emu)
+    assert skip not in disk.disk and disk.disk[skip[:-4] + ".unreadable-1.dat"] == other   # kept aside
+    assert not emu.too_long, emu.too_long
+    assert {"CreateFileW", "MoveFileExW"} <= {call[0] for call in emu.long_calls}
+
+
+def test_a_deep_save_folder_keeps_the_event_mail(emu, disk):
+    """The Event Mail file in a deep save folder (past MAX_PATH, its folder past CreateDirectoryA's limit too): written
+    by its long form, its e-mail comes back at the next load, and a damaged file is kept aside there; no ANSI file call
+    is ever given a path past its limit."""
+    folder, save_path = _deep_save(emu, disk)
+    mail = folder + "\\Virtual Families 1 Patcher Data\\Event Mail\\Virtual Families1.ldw.dat"
+    assert len(mail) > 260
+    emu.call(emu.dll_export("T_MailSave"), (emu.state, 1))
+    assert disk.disk[mail][:8] == b"VF1EMAIL"
+    assert struct.unpack_from("<Q", disk.disk[mail], 16)[0] == fnv(disk.disk[save_path])
+    assert set(disk.disk) == {SAVE_PATH, save_path, mail}
+    emu.seam(0x424030, lambda e: (0, 4))                       # the computer's e-mails: none of the game's own waits
+    emu.seam(0x424500, lambda e: (0, 4))                       # ... and the picked one goes back on it
+    assert emu.call(emu.dll_export("T_MailLoad"), (emu.state, 1)) == 1
+    disk.disk[mail] = b"not an e-mail file"
+    assert emu.call(emu.dll_export("T_MailLoad"), (emu.state, 1)) == 0
+    assert mail not in disk.disk and disk.disk[mail[:-4] + ".unreadable-1.dat"] == b"not an e-mail file"
+    assert not emu.too_long, emu.too_long
+    assert {"CreateDirectoryW", "CreateFileW", "MoveFileExW"} <= {call[0] for call in emu.long_calls}
 
 
 def test_a_skip_saved_before_its_first_step_charges_once_then(emu, disk):

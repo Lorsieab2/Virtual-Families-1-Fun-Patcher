@@ -24,7 +24,7 @@ from conftest import ROOT  # noqa: E402
 
 VCVARS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat")
 SRC = ROOT / "native" / "vf1numbers"
-HARNESS_CHECKS = 41
+HARNESS_CHECKS = 45
 NUMBERS_FILE = ("Virtual Families 1 Patcher\\Save 1\\Data\\Number Names\\"
                 "Virtual Families 1 Number Names - Save 1.dat")
 

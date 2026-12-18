@@ -235,7 +235,7 @@ def test_a_set_aside_that_fails_is_never_silent(relative, function):
     anything (no MOVEFILE_REPLACE_EXISTING), but a rename that fails is logged: vf1_route_aside_failed names the file,
     Windows' error (its number and words) and says the file was kept where it is, in the DLL's own log."""
     code = body(relative, function)
-    assert re.findall(r"MoveFileExA\(([^()]*)\)", code) == ["path, aside, 0"]
+    assert re.findall(r"vf2_long_MoveFileEx\(([^()]*)\)", code) == ["path, aside, 0"]
     assert ".unreadable-" in code and "vf1_route_" not in code.replace("vf1_route_aside_failed(", "")
     assert silent_set_aside_failures(code) == []
     assert code.count("vf1_route_aside_failed(path, ") == 1
@@ -245,7 +245,7 @@ def test_the_item_slots_set_aside_that_fails_is_never_silent():
     """vf1slots' MoveAside also sets an earlier family's file aside (".earlier-<k>.dat", its own rule): the unreadable
     one's failure is logged where it is asked for, with the error MoveAside gives back."""
     move = body("vf1slots/vf1slots.cpp", "MoveAside")
-    assert re.findall(r"MoveFileExA\(([^()]*)\)", move) == ["path, aside, 0"]
+    assert re.findall(r"vf2_long_MoveFileEx\(([^()]*)\)", move) == ["path, aside, 0"]
     assert move.count("if (error) *error = ") == 2
     load = body("vf1slots/vf1slots.cpp", "AfterLoad")
     asked = load.index('MoveAside(path, "unreadable", 0, &error)')
@@ -257,14 +257,14 @@ def test_an_earlier_familys_set_aside_that_fails_is_never_silent():
     moved again): a rename that fails is logged with vf1_route_earlier_aside_failed (the file, Windows' error and its
     words, kept where it is), in vf1last.log (its Last Names and Number Names files) and vf1slots.log."""
     move = body("vf1last/vf1last.cpp", "MoveAside")
-    assert re.findall(r"MoveFileExA\(([^()]*)\)", move) == ["path, aside, 0"]
+    assert re.findall(r"vf2_long_MoveFileEx\(([^()]*)\)", move) == ["path, aside, 0"]
     assert ".earlier-" in move and "static bool MoveAside(" in text("vf1last/vf1last.cpp")
     assert silent_set_aside_failures(move, "vf1_route_earlier_aside_failed") == []
     assert move.count("vf1_route_earlier_aside_failed(path, ") == 1
     # a quiet "return" (none left to set aside) is only the "no file" one
     quiet = [line.strip() for _n, line in code_lines(move) if re.search(r"\breturn\b(?! false)", line)]
-    assert quiet == ["if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return true;",
-                     "if (MoveFileExA(path, aside, 0)) return true;"]
+    assert quiet == ["if (vf2_long_GetFileAttributes(path) == INVALID_FILE_ATTRIBUTES) return true;",
+                     "if (vf2_long_MoveFileEx(path, aside, 0)) return true;"]
     # the new family's loop stops at the first failure: logged once, not once for each try; a try again after it was
     # said (InUse) is quiet (`say` false), and only then
     family = body("vf1last/vf1last.cpp", "SetAsideAll")

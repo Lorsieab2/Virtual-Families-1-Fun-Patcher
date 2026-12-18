@@ -375,6 +375,65 @@ def test_a_helper_file_that_is_a_link_is_never_written_through(built):
     assert seams.notes == [helper_line(own_tmp, path)]
 
 
+def test_a_deep_save_folder_routes_the_sidecar_to_the_older_layout(built):
+    """save_route.h rule 1: a save's own place is used only when its length plus 32 is under 260. In a folder this deep
+    there is no room, so even after the player's move made the save's own Revive folder the router uses the older layout: the sidecar lands there, never in the save's own Revive
+    folder, and round-trips (written, read back at the next load)."""
+    from kids_emu import deep_folder
+    w = family(built, save_dir=deep_folder(rb_save_dir()))
+    own = f"{w.own_folder('Revive', w.slot)}\\Virtual Families{w.slot}.ldw.dat"
+    older = f"{w.sidecar_path().rsplit(chr(92), 1)[0]}\\Virtual Families{w.slot}.ldw.dat"
+    w.die(2)
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.fs.read(own) is None, "written in the save's own folder although it has no room there"
+    side = rb.read_sidecar(w.fs.read(older))
+    assert side is not None and (side.save_hash, side.save_size) == (gen.fnv1a64(w.save_bytes()), len(w.save_bytes()))
+    assert w.forget() == 1 and w.count() == 1 and w.status()["lastLoad"] == 1 and w.name(0) == "Cal"
+    assert not w.e.too_long, w.e.too_long
+
+
+def test_a_deep_save_folder_keeps_the_sidecar(built):
+    """A save folder so deep (about 205 characters) that the game's save paths stay under MAX_PATH but the sidecar,
+    its temporary file, its backup's and its set-aside name are past it (260): each is written, rotated with the save,
+    read back and set aside by its long form (native/common/long_path.h), exactly as in a short folder. So deep a
+    folder has no room for the save's own place (save_route.h rule 1), so the files are in the older layout. Before it the ANSI calls failed there (Windows' own answer,
+    ERROR_FILENAME_EXCED_RANGE): no sidecar was ever written and no death was kept for a revival."""
+    from kids_emu import deep_folder
+    w = family(built, save_dir=deep_folder(rb_save_dir()))
+    folder = w.sidecar_path().rsplit("\\", 1)[0]
+    path, copy = (f"{folder}\\Virtual Families{n}.ldw.dat" for n in (w.slot, w.slot + 20))
+    assert len(w.save_path(w.slot + 20)) < 260 < len(path), (len(w.save_path(w.slot + 20)), len(path))
+    w.die(2)
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1        # the first sidecar goes with its save to N + 20
+    side = rb.read_sidecar(w.fs.read(path))
+    assert side is not None and (side.save_hash, side.save_size) == (gen.fnv1a64(w.save_bytes()), len(w.save_bytes()))
+    older = rb.read_sidecar(w.fs.read(copy))
+    assert older is not None and older.save_hash == gen.fnv1a64(w.save_bytes(w.slot + 20))
+    assert w.forget() == 1 and w.count() == 1 and w.status()["lastLoad"] == 1 and w.name(0) == "Cal"
+    bad = bytearray(w.fs.read(path))
+    bad[100] ^= 1
+    w.fs.write(path, bytes(bad))
+    w.forget()
+    assert w.status()["lastLoad"] == 5 and w.count() == 0
+    assert w.fs.read(path.replace(".ldw.dat", ".ldw.unreadable-1.dat")) == bytes(bad), "moved aside, never deleted"
+    assert not w.e.too_long, w.e.too_long                     # no ANSI call was ever given a path past its limit
+    assert ("MoveFileExW", path + ".tmp", path) in w.e.long_calls, w.e.long_calls
+
+
+def test_a_sidecar_that_cannot_be_written_is_logged_with_the_windows_error(built):
+    """Nothing fails silently (the Virtual Families 2 patcher's PR #790): a Revive file that cannot be written is
+    logged in vf1revive.log with its whole path, past MAX_PATH too, and Windows' own error; the save is kept."""
+    from kids_emu import deep_folder
+    w = family(built, save_dir=deep_folder(rb_save_dir()))
+    lines = w.capture_log()
+    path = w.sidecar_path()
+    w.fs.locked.add(w.fs.key(path + ".tmp"))                  # another program holds its temporary file
+    w.die(2)
+    assert w.save_game() == 1 and w.save_bytes() is not None and w.sidecar() is None
+    assert f'slot 1: the Revive file "{path}" could not be written (Windows error 32)\r\n' in lines, lines
+
+
 # ---------------------------------------------------------------- reviving
 def test_a_child_comes_back_as_who_they_were_at_the_age_they_died(built):
     w = family(built)
