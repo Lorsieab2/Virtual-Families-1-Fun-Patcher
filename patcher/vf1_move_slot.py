@@ -494,6 +494,7 @@ class _Done:
     moved: list = field(default_factory=list)                    # [Move, rewritten?]
     removed_dirs: list[Path] = field(default_factory=list)       # the source's folders left empty, removed
     options: bool = False
+    notes: list = field(default_factory=list)                    # vf1last's notes changed, as they were
 
 
 def _rewrite(path: Path, data: bytes, times: tuple[int, int]) -> None:
@@ -663,9 +664,13 @@ def move_slot(
         for marker in cs.kind_markers(folder, source, target):     # an empty Save <S>\Data\<kind> says where its
             cs._make_folders(marker / "-", done.made)              # file starts: Save <T>'s says the same
         _remove_empty_folders(plan, done)
+        # vf1last.dll's note: the target's old lines go, the moved family's follow it (Codex on #331)
+        import vf1_last_names
+        done.notes = vf1_last_names.retarget_note(folder, target, source, keep_source=False)
         verify(plan)
     except Exception as exc:  # noqa: BLE001 -- every failure is rolled back
-        problems = _roll_back(plan, done)
+        import vf1_last_names
+        problems = vf1_last_names.restore_notes(done.notes) + _roll_back(plan, done)
         if problems:
             raise MoveError(T(
                 "move_slot.failed_not_put_back",

@@ -170,9 +170,14 @@ AUTO_ON, AUTO_OFF = "on", "off"
 NEW_FAMILY = ".new-family.dat"
 
 
-def setting_path(folder: Path, slot: int) -> Path:
-    path = (Path(folder) / gen.PATCHER_FOLDER / f"Save {slot}" / "Data" / "Number Names"
+def base_path(folder: Path, slot: int) -> Path:
+    """The slot's Number Names file itself (its fresh files are named after it)."""
+    return (Path(folder) / gen.PATCHER_FOLDER / f"Save {slot}" / "Data" / "Number Names"
             / f"Virtual Families 1 Number Names - Save {slot}.dat")
+
+
+def setting_path(folder: Path, slot: int) -> Path:
+    path = base_path(folder, slot)
     import vf1_last_names                   # the same lookup as the Last Names file's (vf1last.cpp InUse)
     return vf1_last_names.family_fresh(path) or path
 

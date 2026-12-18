@@ -799,6 +799,7 @@ def copy_slot(
     made: list[Path] = []
     moved: list[tuple[Path, Path]] = []
     aside_made: list[Path] = []
+    notes: list[tuple[Path, bytes]] = []
     try:
         _target_as_planned(plan)
         if plan.aside_folder is not None:
@@ -828,6 +829,10 @@ def copy_slot(
         _write_atomically(folder / options.path, options.data)
         for marker in kind_markers(folder, source, target):        # an empty Save <S>\Data\<kind> says where its
             _make_folders(marker / "-", made)                      # file starts: Save <T>'s says the same
+        # vf1last.dll's note of the fresh file each family uses: the replaced family's lines go, the copied
+        # family's follow its fresh files (Codex on #331)
+        import vf1_last_names
+        notes = vf1_last_names.retarget_note(folder, target, source)
         # Read the copy back through the same readers the slot list uses.
         menu = lp.long_path(folder / options.path).read_bytes()
         copied = lp.long_path(rename.save_path(folder, target)).read_bytes()
@@ -841,7 +846,8 @@ def copy_slot(
             if lp.long_path(folder / write.path).read_bytes() != write.data:
                 raise CopyError(T("copy_slot.not_read_back", "{file} did not read back as written.", file=write.path))
     except (OSError, CopyError, save_format.SaveFormatError) as exc:
-        problems = _undo(folder, done, made, moved, aside_made)
+        import vf1_last_names
+        problems = vf1_last_names.restore_notes(notes) + _undo(folder, done, made, moved, aside_made)
         if problems:
             raise CopyError(T(
                 "copy_slot.failed_not_put_back",

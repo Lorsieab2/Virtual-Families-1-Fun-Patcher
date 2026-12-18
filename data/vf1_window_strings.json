@@ -3162,6 +3162,14 @@
    ]
   },
   {
+   "name": "delete_slot.note_not_updated",
+   "english": "The note of new families' files beside vf1last.dll could not be updated ({error}); a family started in Save {slot} later could find its own Last Names file set aside.",
+   "room": 498,
+   "where": [
+    "patcher/vf1_delete_slot.py"
+   ]
+  },
+  {
    "name": "delete_slot.only_slots",
    "english": "There are only save slots 1 to 5.",
    "room": 99,

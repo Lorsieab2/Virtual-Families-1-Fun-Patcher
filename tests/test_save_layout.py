@@ -414,7 +414,7 @@ OLDER_PLACE = {
     ("patcher/vf1_revive_backfill.py", "apply_folder"): "Before Backfill <date>",      # several saves' copies: never moves
     ("patcher/vf1_patcher_gui.py", "_show_backup_chooser"): "the folder's name in the Backups window's words",  # shown
     # a new family's fresh Last Names file, vf1last.dll's while the earlier family's could not be set aside: never moves
-    ("patcher/vf1_last_names.py", "record_path"): "a new family's fresh file",
+    ("patcher/vf1_last_names.py", "fresh_base"): "a new family's fresh file",
 }
 # The functions that may take a save's own kind folder (kind_folders(...)[1]) without the router, with the reason:
 OWN_PLACE = {

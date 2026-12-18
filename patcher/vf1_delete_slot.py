@@ -473,4 +473,14 @@ def delete_slot(folder: Path, slot: int, processes=None, now: datetime | None = 
         except (OSError, cs.CopyError) as exc:
             result.notes.append(T("delete_slot.menu_not_updated", "The slot menu could not be updated ({error}); the "
                                   "game rebuilds it when it starts.", error=exc))
+    # vf1last.dll's note of the fresh file the deleted family used: its lines go (Codex on #331), so a family started
+    # in the slot later never has its own file taken for an earlier family's
+    if not os.path.lexists(lp.long_path(rename.save_path(folder, slot))):
+        import vf1_last_names
+        try:
+            vf1_last_names.retarget_note(folder, slot)
+        except OSError as exc:
+            result.notes.append(T("delete_slot.note_not_updated", "The note of new families' files beside "
+                                  "vf1last.dll could not be updated ({error}); a family started in Save {slot} later "
+                                  "could find its own Last Names file set aside.", error=exc, slot=slot))
     return result

@@ -273,11 +273,17 @@ class Record:
         self.clashed = {k for k in self.clashed if not (k[0] == key[0] and k[3] == key[3])}
 
 
+def fresh_base(folder: Path, slot: int) -> Path:
+    """The Last Names file whose fresh files and ".earlier-<k>.dat" names vf1last.dll gives: the older layout's, whatever
+    the router says (it never moves)."""
+    return layout.older_place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat")
+
+
 def record_path(folder: Path, slot: int) -> Path:
     """The slot's Last Names file, where the router says it is (vf1_save_layout.place): read and written there. While
     the new family's fresh file is there (vf1last.dll could not set the earlier family's file aside), that one: in the
     older layout's folder whatever the router says, as the DLL keeps it."""
-    fresh = family_fresh(layout.older_place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat"))
+    fresh = family_fresh(fresh_base(folder, slot))
     if fresh is not None:
         return fresh
     return layout.place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat")
@@ -317,7 +323,7 @@ def noted_fresh(path: Path) -> tuple[int, Path | None]:
             raw = lp.long_path(Path(folder) / NOTE).read_bytes()
         except OSError:
             continue
-        text = raw.decode("mbcs" if os.name == "nt" else "latin-1", errors="replace")
+        text = vf1_text.decode(raw)                     # the DLL's ANSI paths, read as every ANSI file is
         for line in text.splitlines():
             line = line.strip()
             if not line:
@@ -326,6 +332,82 @@ def noted_fresh(path: Path) -> tuple[int, Path | None]:
                 if _same(line, _fresh_name(path, k)):
                     return k, _fresh_name(path, k)
     return 0, None
+
+
+def _note_bases(folder: Path, slot: int) -> list[Path]:
+    """The files of the slot whose fresh files the note may name: the Last Names file (the older layout's, as the DLL
+    names it) and the Number Names file."""
+    import vf1_number_names
+    return [fresh_base(folder, slot),
+            vf1_number_names.base_path(folder, slot)]
+
+
+def _fresh_number(line: str, base: Path) -> int:
+    for k in range(1, FRESH_MOST + 1):
+        if _same(line, _fresh_name(base, k)):
+            return k
+    return 0
+
+
+def retarget_note(folder: Path, target: int, source: int | None = None,
+                  keep_source: bool = True) -> list[tuple[Path, bytes]]:
+    """vf1last.dll's note follows the slot tools (Codex on #331): the lines of slot ``target`` of ``folder`` are
+    dropped (a replaced, moved-over or deleted family's), and with ``source`` that slot's lines are carried to
+    ``target`` with its fresh files (kept for the source on a copy, ``keep_source``; dropped on a move). Every other
+    line is kept byte for byte. Returns (note, bytes before) for each note changed, for restore_notes; OSError when
+    one cannot be written (the notes changed before it are put back first)."""
+    changed: list[tuple[Path, bytes]] = []
+    targets = _note_bases(folder, target)
+    sources = _note_bases(folder, source) if source is not None else []
+    for dll in _dll_folders:
+        note = Path(dll) / NOTE
+        try:
+            raw = lp.long_path(note).read_bytes()
+        except OSError:
+            continue
+        out: list[bytes] = []
+        carried: list[bytes] = []
+        for line in raw.splitlines():
+            text = vf1_text.decode(line).strip()
+            if not text:
+                continue
+            if any(_fresh_number(text, base) for base in targets):
+                continue                                # the target's family is gone from that slot
+            kept = True
+            for i, base in enumerate(sources):
+                k = _fresh_number(text, base)
+                if k:
+                    carried.append(vf1_text.encode(str(_fresh_name(targets[i], k))))
+                    kept = keep_source
+            if kept:
+                out.append(line)
+        new = b"".join(b + b"\r\n" for b in out + carried)
+        if new == raw:
+            continue
+        try:
+            _write_note(note, new)
+        except OSError:
+            restore_notes(changed)
+            raise
+        changed.append((note, raw))
+    return changed
+
+
+def _write_note(note: Path, data: bytes) -> None:
+    temp = note.with_name(note.name + ".tmp")
+    lp.long_path(temp).write_bytes(data)
+    os.replace(lp.long_path(temp), lp.long_path(note))
+
+
+def restore_notes(changed: list[tuple[Path, bytes]]) -> list[str]:
+    """Each note retarget_note changed put back as it was; the ones that could not be, by name."""
+    problems = []
+    for note, data in reversed(changed):
+        try:
+            _write_note(note, data)
+        except OSError as exc:
+            problems.append(f"{lp.shown_path(note)} ({exc})")
+    return problems
 
 
 def newest_fresh(path: Path) -> Path | None:
