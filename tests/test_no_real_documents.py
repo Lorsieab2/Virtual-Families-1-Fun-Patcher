@@ -20,24 +20,29 @@ import vf1_patcher as vp
 import vf1_save_backup as sb
 import vf1_save_folder as sf
 
-windows = pytest.mark.skipif(sys.platform != "win32", reason="the lookups are Windows'")
+GUARD = getattr(conftest, "REAL_DOCUMENTS_GUARD", None)        # None where there is no ctypes.windll (not Windows)
+GUARD_NAMES = sorted(conftest._RealDocumentsGuard.NAMES)
+windows = pytest.mark.skipif(sys.platform != "win32" or not hasattr(ctypes, "windll"),
+                             reason="the lookups are Windows'")
+guarded = pytest.mark.skipif(GUARD is None, reason="no ctypes.windll here, so no shell32 to guard (not Windows)")
 
 
 def test_every_documents_lookup_is_the_tests_own_folder():
     documents = Path(os.environ["VF1_TEST_DOCUMENTS_ROOT"])
-    assert documents.is_dir() and conftest.REAL_DOCUMENTS_GUARD.calls == []
+    assert documents.is_dir()
+    assert GUARD is None or GUARD.calls == []
     assert vp.documents_dir() == documents
     assert sf.documents_folder() == documents
     assert sb.documents_folder() == documents
     assert vp.save_dir_for_exe("Virtual Families - Modded 1.5.exe") == documents / "LDW" / "Virtual Families - Modded 1"
     assert sf.save_root_for(Path("C:/nowhere/Virtual Families - Modded.exe")) == documents
-    assert conftest.REAL_DOCUMENTS_GUARD.calls == []
+    assert GUARD is None or GUARD.calls == []
 
 
-@windows
-@pytest.mark.parametrize("name", sorted(conftest.REAL_DOCUMENTS_GUARD.NAMES))
+@guarded
+@pytest.mark.parametrize("name", GUARD_NAMES)
 def test_the_guard_refuses_a_real_lookup_and_fails_the_test(name):
-    guard = conftest.REAL_DOCUMENTS_GUARD
+    guard = GUARD
     assert isinstance(ctypes.windll.shell32, type(guard))
     before = len(guard.calls)
     status = getattr(ctypes.windll.shell32, name)(None, 5, None, 0, None)
@@ -48,7 +53,7 @@ def test_the_guard_refuses_a_real_lookup_and_fails_the_test(name):
     del guard.calls[before:]                                    # this one was made on purpose
 
 
-@windows
+@guarded
 def test_other_shell32_functions_still_reach_windows():
     assert ctypes.windll.shell32.IsUserAnAdmin() in (0, 1)
 
