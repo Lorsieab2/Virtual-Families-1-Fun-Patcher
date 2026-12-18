@@ -1,0 +1,123 @@
+"""No test resolves the real Documents folder (the owner's rule, 2026-12-17).
+
+The patcher finds Documents three ways: vf1_patcher.documents_dir (SHGetFolderPathW, then a home-relative guess),
+vf1_save_folder.documents_folder and vf1_save_backup.documents_folder (SHGetKnownFolderPath). tests/conftest.py points
+all three at the test's own Documents folder (VF1_TEST_DOCUMENTS_ROOT, the same folder the native harnesses get), and
+puts a guard on ctypes.windll.shell32: a Documents lookup through it never reaches Windows, and the test that made one
+fails. The lookups themselves are tested here against a fake shell32.
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+import conftest
+import vf1_patcher as vp
+import vf1_save_backup as sb
+import vf1_save_folder as sf
+
+windows = pytest.mark.skipif(sys.platform != "win32", reason="the lookups are Windows'")
+
+
+def test_every_documents_lookup_is_the_tests_own_folder():
+    documents = Path(os.environ["VF1_TEST_DOCUMENTS_ROOT"])
+    assert documents.is_dir() and conftest.REAL_DOCUMENTS_GUARD.calls == []
+    assert vp.documents_dir() == documents
+    assert sf.documents_folder() == documents
+    assert sb.documents_folder() == documents
+    assert vp.save_dir_for_exe("Virtual Families - Modded 1.5.exe") == documents / "LDW" / "Virtual Families - Modded 1"
+    assert sf.save_root_for(Path("C:/nowhere/Virtual Families - Modded.exe")) == documents
+    assert conftest.REAL_DOCUMENTS_GUARD.calls == []
+
+
+@windows
+@pytest.mark.parametrize("name", sorted(conftest.REAL_DOCUMENTS_GUARD.NAMES))
+def test_the_guard_refuses_a_real_lookup_and_fails_the_test(name):
+    guard = conftest.REAL_DOCUMENTS_GUARD
+    assert isinstance(ctypes.windll.shell32, type(guard))
+    before = len(guard.calls)
+    status = getattr(ctypes.windll.shell32, name)(None, 5, None, 0, None)
+    assert status in (0, -2147467259)                           # FALSE / E_FAIL: Windows was never asked
+    assert guard.calls[before:] == [name]
+    with pytest.raises(pytest.fail.Exception, match="resolved the real Documents"):
+        guard.check("this test")                               # what conftest does after every test
+    del guard.calls[before:]                                    # this one was made on purpose
+
+
+@windows
+def test_other_shell32_functions_still_reach_windows():
+    assert ctypes.windll.shell32.IsUserAnAdmin() in (0, 1)
+
+
+# ---------------------------------------------------------------- the lookups themselves, on a fake shell32
+class _FakeShell32:
+    """Answers the Documents lookups with `answer` (None: they fail), never asking Windows."""
+
+    def __init__(self, answer: str | None):
+        self.answer, self.calls = answer, []
+        owner = self
+
+        class _Fn:
+            def __init__(self, name):
+                self.name, self.argtypes, self.restype = name, None, None
+
+            def __call__(self, *args):
+                owner.calls.append(self.name)
+                if owner.answer is None:
+                    return -2147467259
+                if self.name == "SHGetFolderPathW":
+                    args[4].value = owner.answer
+                else:                                           # SHGetKnownFolderPath(id, flags, token, byref(out))
+                    args[3]._obj.value = owner.answer
+                return 0
+
+        self.SHGetFolderPathW = _Fn("SHGetFolderPathW")
+        self.SHGetKnownFolderPath = _Fn("SHGetKnownFolderPath")
+
+
+class _FakeOle32:
+    def __init__(self):
+        class _Free:
+            argtypes = restype = None
+
+            def __call__(self, pointer):
+                return None                                     # the fake's string is Python's: nothing to free
+        self.CoTaskMemFree = _Free()
+
+
+@pytest.fixture
+def fake_shell32(monkeypatch):
+    def install(answer):
+        fake = _FakeShell32(answer)
+        monkeypatch.setattr(ctypes.windll, "shell32", fake)
+        monkeypatch.setattr(ctypes.windll, "ole32", _FakeOle32())
+        return fake
+    return install
+
+
+@windows
+@pytest.mark.parametrize("lookup", ["patcher", "save_folder", "save_backup"])
+def test_each_lookup_takes_what_windows_answers(fake_shell32, lookup):
+    fake = fake_shell32(r"X:\Redirected\Documents")
+    real = conftest.REAL_DOCUMENTS_LOOKUPS[lookup]
+    assert real() == Path(r"X:\Redirected\Documents")
+    assert fake.calls == ["SHGetFolderPathW" if lookup == "patcher" else "SHGetKnownFolderPath"]
+
+
+@windows
+@pytest.mark.parametrize("lookup", ["save_folder", "save_backup"])
+def test_the_known_folder_lookups_never_guess(fake_shell32, lookup):
+    fake_shell32(None)
+    assert conftest.REAL_DOCUMENTS_LOOKUPS[lookup]() is None
+
+
+@windows
+def test_the_patchers_lookup_falls_back_to_the_home_folder(fake_shell32, monkeypatch, tmp_path):
+    fake_shell32(None)
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert conftest.REAL_DOCUMENTS_LOOKUPS["patcher"]() == tmp_path / "Documents"

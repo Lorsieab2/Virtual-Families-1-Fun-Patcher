@@ -31,11 +31,28 @@ REAL_LOOKUPS = (b"SHGetSpecialFolderPath", b"SHGetFolderPath", b"SHGetKnownFolde
                 b"SHGetFolderLocation", b"SHGetSpecialFolderLocation")
 
 
+def _cl_lines(bat: Path) -> list[str]:
+    return [line for line in bat.read_text(encoding="utf-8").splitlines() if re.match(r"\s*cl\s", line)]
+
+
 def test_the_seam_is_test_only():
+    """No shipped DLL is built with the seam: every DLL line (cl ... /LD) of every native\\build*.bat leaves it out,
+    and so do the release scripts. A build script's test harness (an .exe it makes beside the DLL for the tests, e.g.
+    build_gamelog.bat's game_log_harness.exe) is built with it, as every harness in tests/ is."""
     header = HEADER.read_text(encoding="utf-8")
     assert f"#ifdef {SEAM}" in header
+    dll_lines = harness_lines = 0
     for bat in sorted((ROOT / "native").glob("build*.bat")):
-        assert SEAM not in bat.read_text(encoding="utf-8"), bat.name
+        for line in _cl_lines(bat):
+            if re.search(r"/LD\b", line):
+                dll_lines += 1
+                assert SEAM not in line, f"a shipped DLL built with the test seam: {bat.name}: {line}"
+            else:
+                harness_lines += 1
+                assert f"/D{SEAM}" in line, f"a test harness built without the seam: {bat.name}: {line}"
+    assert dll_lines >= 20 and harness_lines >= 7
+    assert any("game_log_harness" in line and f"/D{SEAM}" in line for line in _cl_lines(ROOT / "native" /
+                                                                                       "build_gamelog.bat"))
     for py in ("tools/package_release.py", "scripts/build_release.py"):
         if (ROOT / py).is_file():
             assert SEAM not in (ROOT / py).read_text(encoding="utf-8"), py
