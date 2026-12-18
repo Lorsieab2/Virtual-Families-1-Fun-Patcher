@@ -218,6 +218,19 @@ def auto_number_tick(auto: bool, found: bool, ticked: bool, forced: bool) -> tup
     return ticked, False
 
 
+def restore_note_line(slot: int, kinds) -> str:
+    """Restore Saves' line for a slot whose files match the backup but whose lines of vf1last.dll's note do not: names
+    the file whose line differs (``kinds``: 0 the Last Names file, 1 the Number Names file; RestorePlan.note_kinds)."""
+    if 0 in kinds and 1 in kinds:
+        return T("gui.restore_note_line_both", "Set as in the backup: which Last Names and Number Names files Save "
+                 "{slot}'s family uses (vf1last.new-family.txt)", slot=slot)
+    if 1 in kinds:
+        return T("gui.restore_note_line_numbers", "Set as in the backup: which Number Names file Save {slot}'s family "
+                 "uses (vf1last.new-family.txt)", slot=slot)
+    return T("gui.restore_note_line", "Set as in the backup: which Last Names file Save {slot}'s family "
+             "uses (vf1last.new-family.txt)", slot=slot)
+
+
 def settings_warning_line(setting_id: str) -> str:
     """The bold red warning at the end of a row's description ("" for any other row)."""
     return f"**{T(EVENT_PICK_WARNING)}**" if setting_id in EVENT_PICK_WARNING_ROWS else ""
@@ -4603,8 +4616,7 @@ class VF1PatcherGUI:
         lines = ([T("gui.restore_replace_line", "Replace: {path}", path=path) for path in plan.replace]
                  + [T("gui.restore_add_line", "Add: {path}", path=path) for path in plan.add]
                  + [T("gui.restore_remove_line", "Remove: {path}", path=path) for path in plan.remove]
-                 + [T("gui.restore_note_line", "Set as in the backup: which Last Names file Save {slot}'s family "
-                      "uses (vf1last.new-family.txt)", slot=each) for each in plan.note_slots])
+                 + [restore_note_line(each, plan.note_kinds.get(each, [0, 1])) for each in plan.note_slots])
         shown = "\n".join(lines[:20])
         if len(lines) > 20:
             shown += "\n" + T("gui.restore_and_more", "... and {count} more", count=len(lines) - 20)
