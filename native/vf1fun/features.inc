@@ -70,7 +70,11 @@ static bool PatcherDataFolder(wchar_t *out, int cap, bool make) {
         return false;
     if (swprintf(out, cap, L"%s\\Virtual Families 1 Patcher Data", folder) < 0)
         return false;
-    if (make) CreateDirectoryW(out, 0);
+    if (make) {                     // past MAX_PATH (a deep save folder) by its long form (../common/long_path.h)
+        wchar_t form[VF2_LONG_ROOM];
+        const wchar_t *at = vf2_long_wpath(out, form);
+        if (at) CreateDirectoryW(at, 0);
+    }
     return true;
 }
 
