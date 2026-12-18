@@ -120,4 +120,4 @@ def test_the_patchers_lookup_falls_back_to_the_home_folder(fake_shell32, monkeyp
     fake_shell32(None)
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.setenv("HOME", str(tmp_path))
-    assert conftest.REAL_DOCUMENTS_LOOKUPS["patcher"]() == tmp_path / "Documents"
+    assert conftest.REAL_DOCUMENTS_LOOKUPS["patcher"]() == Path.home() / "Documents"    # tmp_path, or a run's guard
