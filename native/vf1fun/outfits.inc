@@ -243,9 +243,67 @@ static int DecodeOutfits(const unsigned char *in, unsigned n) {
     return 1;
 }
 
+// A per-save file (Outfits, Event Mail, Time Skip) that could not be read, written or moved aside: one line, with the
+// Windows error, in this DLL's own log ("vf1fun.log" beside it, where the router's link lines go too: save_route.h
+// vf1_route_note_at), in English as every log line:
+//   <Kind> file <name>: <what> (Windows error <n>)<after>
+// `path` is the file's ("...\<Kind>\<name>"). Nothing fails silently; the data is kept whatever the line says.
+// A write that wrote fewer bytes than asked has no Windows error: `error` 0 with `wrote` / `want` says
+// "(short write, <put> of <want> bytes)" instead, never a stale code.
+static void FunFileLogShort(const char *path, const char *what, DWORD error, DWORD wrote, DWORD want,
+                            const char *after) {
+    const char *prev = path, *last = path;
+    for (const char *p = path; *p; ++p)
+        if (*p == '\\' || *p == '/') { prev = last; last = p + 1; }
+    int kind = last > prev ? (int)(last - prev - 1) : 0;
+    char line[512];
+    int n = error || !want
+        ? snprintf(line, sizeof line, "%.*s file %s: %s (Windows error %lu)%s\r\n", kind, prev, last, what,
+                   (unsigned long)error, after)
+        : snprintf(line, sizeof line, "%.*s file %s: %s (short write, %lu of %lu bytes)%s\r\n", kind, prev, last,
+                   what, (unsigned long)wrote, (unsigned long)want, after);
+    if (n <= 0 || n >= (int)sizeof line) return;
+    wchar_t log[MAX_PATH + 8];
+    HMODULE module = 0;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (LPCWSTR)vf1_route_marker, &module))
+        return;
+    DWORD m = GetModuleFileNameW(module, log, MAX_PATH);
+    if (m == 0 || m >= MAX_PATH) return;
+    DWORD dot = m;
+    for (DWORD i = 0; i < m; ++i) {
+        if (log[i] == L'\\' || log[i] == L'/') dot = m;
+        else if (log[i] == L'.') dot = i;
+    }
+    wcscpy_s(log + dot, MAX_PATH + 8 - dot, L".log");        // "...\vf1fun.dll" -> "...\vf1fun.log"
+    HANDLE h = CreateFileW(log, FILE_APPEND_DATA, FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) return;
+    DWORD put = 0;
+    WriteFile(h, line, (DWORD)n, &put, 0);
+    CloseHandle(h);
+}
+
+static void FunFileLog(const char *path, const char *what, DWORD error, const char *after) {
+    FunFileLogShort(path, what, error, 0, 0, after);
+}
+
+// WriteFile of `want` bytes, then FlushFileBuffers: 0 when both worked, else the Windows error captured right after
+// the failing call, or 0 with `*put` < `want` for a short write (FunFileLogShort says which).
+static BOOL FunWriteWhole(HANDLE h, const void *data, DWORD want, DWORD *put, DWORD *error) {
+    *put = 0;
+    *error = 0;
+    if (!WriteFile(h, data, want, put, 0)) { *error = GetLastError(); return FALSE; }
+    if (*put != want) return FALSE;
+    if (!FlushFileBuffers(h)) { *error = GetLastError(); return FALSE; }
+    return TRUE;
+}
+
+// Every file call on a per-save file here goes by ../common/long_path.h (through save_route.h): a path past MAX_PATH
+// (a deep save folder) by its long form, a shorter one by the very ANSI call as before.
 static HANDLE OutfitOpen(const char *path, DWORD *error) {
     for (unsigned k = 0;; ++k) {
-        HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+        HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                                       0);
         if (h != INVALID_HANDLE_VALUE) { *error = 0; return h; }
         DWORD e = GetLastError();
         bool transient = e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED;
@@ -255,6 +313,8 @@ static HANDLE OutfitOpen(const char *path, DWORD *error) {
 }
 
 typedef const char *(__thiscall *SavePathFn)(void *state, int slot);  // theGameState vtable +0xC (MakePath)
+// Every per-save path buffer here (Outfits, Event Mail, Time Skip): above the router's own (VF1_ROUTE_CAP), so its
+// deepest place fits; a path that does not fit is refused, never cut.
 static const unsigned kOutfitPathCap = MAX_PATH + 160;
 // The slot's sidecar where the router (native/common/save_route.h) puts it: the older layout's "<save folder>\Virtual
 // Families 1 Patcher Data\Outfits\<save>.dat" or the save's own "...\Virtual Families 1 Patcher\Save <S>\Data\Outfits\
@@ -272,17 +332,21 @@ static bool OutfitPaths(void *state, int slot, char *folder, char *sidecar, char
     return true;
 }
 
-// True when the damaged file is now beside itself ("<name>.unreadable-N.dat"); it is never deleted.
+// True when the damaged file is now beside itself ("<name>.unreadable-N.dat"); it is never deleted. A file that could
+// not be moved is logged (FunFileLog) and kept as it is.
 static bool OutfitMoveAside(const char *path) {
     char aside[kOutfitPathCap + 32];
     size_t n = strlen(path);
-    if (n < 4 || n + 20 > sizeof aside) return false;
-    for (unsigned k = 1; k < 1000; ++k) {
-        snprintf(aside, sizeof aside, "%.*s.unreadable-%u.dat", (int)(n - 4), path, k);
-        if (MoveFileExA(path, aside, 0)) return true;
-        DWORD e = GetLastError();
-        if (e != ERROR_ALREADY_EXISTS && e != ERROR_FILE_EXISTS) return false;
+    DWORD e = ERROR_FILENAME_EXCED_RANGE;
+    if (n >= 4 && n + 20 <= sizeof aside) {
+        for (unsigned k = 1; k < 1000; ++k) {
+            snprintf(aside, sizeof aside, "%.*s.unreadable-%u.dat", (int)(n - 4), path, k);
+            if (vf2_long_MoveFileEx(path, aside, 0)) return true;
+            e = GetLastError();
+            if (e != ERROR_ALREADY_EXISTS && e != ERROR_FILE_EXISTS) break;
+        }
     }
+    FunFileLog(path, "could not be moved aside", e, "; it is kept as it is.");
     return false;
 }
 
@@ -291,20 +355,27 @@ static void OutfitsAfterLoad(void *state, int slot) {
     if (!gOutfitFixOn || slot < 1 || slot > 5) return;
     ForgetOutfits();
     gOutfitShut[slot] = false;
-    char folder[MAX_PATH + 64], path[kOutfitPathCap];
+    char folder[kOutfitPathCap], path[kOutfitPathCap];
     if (!OutfitPaths(state, slot, folder, path)) return;
     DWORD error = 0;
     HANDLE h = OutfitOpen(path, &error);
     if (h == INVALID_HANDLE_VALUE) {
-        if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND)
+        if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) {
             gOutfitShut[slot] = true;  // there but could not be opened: never replaced unread
+            FunFileLog(path, "could not be read", error, "; it is kept, and not written over this session.");
+        }
         return;                        // missing (an old save): none known, the stock game's pictures
     }
     unsigned char file[kOutfitFileSize + 1];
     DWORD got = 0;
     BOOL ok = ReadFile(h, file, sizeof file, &got, 0);
+    error = ok ? 0 : GetLastError();
     CloseHandle(h);
-    if (!ok) { gOutfitShut[slot] = true; return; }
+    if (!ok) {
+        gOutfitShut[slot] = true;
+        FunFileLog(path, "could not be read", error, "; it is kept, and not written over this session.");
+        return;
+    }
     if (DecodeOutfits(file, got) < 0 && !OutfitMoveAside(path))
         gOutfitShut[slot] = true;  // a damaged file that could not be moved is kept, and not replaced
 }
@@ -312,31 +383,42 @@ static void OutfitsAfterLoad(void *state, int slot) {
 // After theGameState::Save(slot) succeeded: the sidecar describes the tray just saved.
 static void OutfitsAfterSave(void *state, int slot) {
     if (!gOutfitFixOn || slot < 1 || slot > 5 || gOutfitShut[slot]) return;
-    char folder[MAX_PATH + 64], path[kOutfitPathCap], temp[kOutfitPathCap + 8], link[kOutfitPathCap];
+    char folder[kOutfitPathCap], path[kOutfitPathCap], temp[kOutfitPathCap + 8], link[kOutfitPathCap];
     if (!OutfitPaths(state, slot, folder, path, link)) return;
     bool any = false;
     for (unsigned k = 0; k < kOutfitPlaces; ++k)
         if (OutfitPicture((int)k, gOutfits[k].item) >= 0) any = true;
-    if (!any && GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES)
+    if (!any && vf2_long_GetFileAttributes(path) == INVALID_FILE_ATTRIBUTES)
         return;  // nothing to remember and no file to keep up to date
     unsigned char file[kOutfitFileSize];
     EncodeOutfits(file);
-    char parent[MAX_PATH + 64];
+    char parent[kOutfitPathCap];
     snprintf(parent, sizeof parent, "%s", folder);
     char *cut = strrchr(parent, '\\');
-    if (cut) { *cut = 0; CreateDirectoryA(parent, 0); }
-    CreateDirectoryA(folder, 0);
+    if (cut) { *cut = 0; vf2_long_CreateDirectory(parent, 0); }
+    vf2_long_CreateDirectory(folder, 0);
     // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
     char helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
-    if (!vf1_route_temp(path, link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) return;
-    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return;
-    DWORD written = 0;
-    BOOL ok = WriteFile(h, file, kOutfitFileSize, &written, 0) && written == kOutfitFileSize;
-    if (ok) ok = FlushFileBuffers(h);
+    if (!vf1_route_temp(path, link, ".tmp", temp, sizeof temp, helperLink, sizeof helperLink)) {
+        FunFileLog(path, "could not be written", ERROR_FILENAME_EXCED_RANGE, "; the one there is kept as it was.");
+        return;
+    }
+    HANDLE h = vf2_long_CreateFile(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        FunFileLog(path, "could not be written", GetLastError(), "; the one there is kept as it was.");
+        return;
+    }
+    DWORD written = 0, error = 0;
+    BOOL ok = FunWriteWhole(h, file, kOutfitFileSize, &written, &error);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING)) {
-        DeleteFileA(temp);
+    if (ok && !vf2_long_MoveFileEx(temp, path, MOVEFILE_REPLACE_EXISTING)) {
+        ok = FALSE;
+        error = GetLastError();
+    }
+    if (!ok) {
+        vf2_long_DeleteFile(temp);   // the file itself is kept as it was; the temporary file goes
+        FunFileLogShort(path, "could not be written", error, written, kOutfitFileSize,
+                        "; the one there is kept as it was.");
     } else {
         vf1_route_note_at(link, path);   // a link on the way to the save's own folder: written at the older place
         vf1_route_note_at(helperLink, temp);   // its temporary file written in the older place because of a link
