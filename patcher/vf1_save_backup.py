@@ -1220,7 +1220,12 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     held = noted_fresh_in(backup)
     by_files = _slots_by_files(plan)
     for each in ([slot] if slot is not None else range(1, 6)):
-        if each not in by_files and vf1_last_names.sync_note(save_folder, [each], held, write=False):
+        try:
+            differs = each not in by_files and vf1_last_names.sync_note(save_folder, [each], held, write=False)
+        except vf1_last_names.NoteUnreadable as exc:
+            raise RestoreRefused(T("save_backup.note_unreadable", "This backup cannot be restored right now: {error} "
+                                   "Nothing was changed.", error=exc)) from exc
+        if differs:
             plan.note_slots.append(each)
     return plan
 

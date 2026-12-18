@@ -133,3 +133,60 @@ def test_the_note_is_read_in_the_windows_ansi_code_page(tmp_path, monkeypatch):
             ln.fresh_base(folder, 3), 1))]
     finally:
         ln.remember_dll_folders([])
+
+def lock_note(monkeypatch, when=lambda: True):
+    """The note beside the DLL is there but cannot be read (another program holds it: a sharing violation) while
+    ``when()`` is true."""
+    real = Path.read_bytes
+
+    def read_bytes(self):
+        if self.name == ln.NOTE and when():
+            raise PermissionError(13, "The process cannot access the file because it is being used by another "
+                                      "process", str(self))
+        return real(self)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+
+
+def test_a_restore_fails_and_puts_everything_back_when_the_note_cannot_be_read(save, note, monkeypatch):
+    """Codex on #331 ("Fail the restore when an existing note cannot be read"): the note is locked once the safety
+    backup is made. The restore fails, says so, and every file and the note are as they were."""
+    backed_up(save)
+    last_fresh(save, 1).write_bytes(b"VF1 LAST NAMES v1\nused\tChanged\n")
+    before = note.read_bytes()
+    backups = save / "Backups"
+    lock_note(monkeypatch, lambda: any("(before restore)" in p.name and not p.name.endswith(sb.IN_PROGRESS)
+                                       for p in backups.iterdir()))
+    with pytest.raises(sb.BackupError) as failed:
+        restore(save, 1)
+    assert "put back" in str(failed.value) and ln.NOTE in str(failed.value)
+    monkeypatch.undo()
+    assert last_fresh(save, 1).read_bytes() == b"VF1 LAST NAMES v1\nused\tChanged\n"
+    assert note.read_bytes() == before
+
+
+def test_planning_a_restore_refuses_when_the_note_cannot_be_read(save, note, monkeypatch):
+    earlier_file(save).write_bytes(OLD)
+    backed_up(save)
+    backup = sorted((save / "Backups").iterdir())[0]
+    before = note.read_bytes()
+    lock_note(monkeypatch)
+    with pytest.raises(sb.RestoreRefused) as refused:
+        sb.plan_restore(save, backup, 2)
+    assert ln.NOTE in str(refused.value) and "try again" in str(refused.value)
+    monkeypatch.undo()
+    assert note.read_bytes() == before and len(list((save / "Backups").iterdir())) == 1
+
+
+def test_a_backup_fails_when_the_note_cannot_be_read(save, note, monkeypatch):
+    lock_note(monkeypatch)
+    with pytest.raises(sb.BackupError) as failed:
+        backed_up(save)
+    assert ln.NOTE in str(failed.value) and "NOT a usable backup" in str(failed.value)
+    monkeypatch.undo()
+    assert sb.list_backups(save) == []
+
+
+def test_a_slot_tool_fails_when_the_note_cannot_be_read(save, note, monkeypatch):
+    lock_note(monkeypatch)
+    with pytest.raises(OSError):
+        ln.retarget_note(save, 2, 1)

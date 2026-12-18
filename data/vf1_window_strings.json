@@ -11813,6 +11813,14 @@
    ]
   },
   {
+   "name": "last_names.note_unreadable",
+   "english": "The note of new families' files beside vf1last.dll ({path}) cannot be read right now ({error}). Close any program that has it open and try again.",
+   "room": 435,
+   "where": [
+    "patcher/vf1_last_names.py"
+   ]
+  },
+  {
    "name": "last_names.nothing_chosen",
    "english": "Every family member chosen already has that name; nothing was changed.",
    "room": 210,
@@ -27717,6 +27725,14 @@
    "name": "save_backup.not_resumed",
    "english": "The game could not be resumed (status {status}). Close it from Task Manager if it stays frozen.",
    "room": 285,
+   "where": [
+    "patcher/vf1_save_backup.py"
+   ]
+  },
+  {
+   "name": "save_backup.note_unreadable",
+   "english": "This backup cannot be restored right now: {error} Nothing was changed.",
+   "room": 210,
    "where": [
     "patcher/vf1_save_backup.py"
    ]
