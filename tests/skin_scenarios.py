@@ -188,7 +188,7 @@ class SkinWorld(ReviveWorld):
         return self.e.cstr(self.e.call(self.e.dll_export("VF1Skin_ToneName"), (tone,)))
 
     def sidecar(self, n=None):
-        return self.fs.read(f"{SKIN_DIR}\\Virtual Families{n or self.slot}.ldw.dat")
+        return self.fs.read(self.sidecar_path(n, "Skin Tones"))
 
     # ------------------------------------------------------------------ the game
     def rename(self, slot, name):

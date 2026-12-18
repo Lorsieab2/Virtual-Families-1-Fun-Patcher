@@ -149,18 +149,22 @@ static void Append(wchar_t *out, unsigned cap, const wchar_t *a, const wchar_t *
 }
 
 // ---------------------------------------------------------------- the DLL's own log (vf1skin.log beside it)
+// `fmt`'s first "%u" is `a`, its second `b`; its "%s" is `s` (a file's path).
 static bool LogStarted;
-static void Log(const char *fmt, unsigned a = 0) {
+static void Log(const char *fmt, unsigned a = 0, unsigned b = 0, const char *s = 0) {
     wchar_t path[MAX_PATH];
     Append(path, MAX_PATH, Folder, L"vf1skin.log");
-    char line[200];
-    unsigned len = 0;
+    char line[VF1_ROUTE_CAP + 200];   // room for a tones file's whole path (save_route.h)
+    unsigned len = 0, which = 0;
     for (const char *f = fmt; *f && len + 14 < sizeof(line); ++f) {
         if (f[0] == '%' && f[1] == 'u') {
             char d[12];
-            unsigned k = 0, v = a;
+            unsigned k = 0, v = which++ ? b : a;
             do { d[k++] = (char)('0' + v % 10); v /= 10; } while (v && k < 11);
             while (k) line[len++] = d[--k];
+            ++f;
+        } else if (f[0] == '%' && f[1] == 's') {
+            for (const char *p = s; p && *p && len + 14 < sizeof(line); ++p) line[len++] = *p;
             ++f;
         } else {
             line[len++] = *f;
@@ -2668,7 +2672,8 @@ static bool Transient(DWORD e) { return e == ERROR_SHARING_VIOLATION || e == ERR
 
 static HANDLE OpenForRead(const char *path, DWORD *error) {
     for (unsigned k = 0;; ++k) {
-        HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+        HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                                       0);
         if (h != INVALID_HANDLE_VALUE) { *error = 0; return h; }
         DWORD e = GetLastError();
         if (!Transient(e) || k + 1 >= kOpenTries) { *error = e; return h; }
@@ -2678,16 +2683,20 @@ static HANDLE OpenForRead(const char *path, DWORD *error) {
 
 static int OpenFailure(DWORD e) { return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? FILE_MISSING : FILE_SHUT; }
 
+// The Windows error of the last save file that could not be read whole, of the last write and of the last set-aside
+// that failed (each logged with it: nothing fails silently).
+static DWORD HashError, WriteError, AsideError;
+
 static int HashFile(const char *path, unsigned long long *hash, unsigned *size) {
     DWORD error = 0;
     HANDLE h = OpenForRead(path, &error);
-    if (h == INVALID_HANDLE_VALUE) return OpenFailure(error);
+    if (h == INVALID_HANDLE_VALUE) { HashError = error; return OpenFailure(error); }
     unsigned long long v = kFnvBasis;
     unsigned total = 0;
     int r = FILE_OK;
     for (;;) {
         DWORD got = 0;
-        if (!ReadFile(h, HashBuffer, sizeof(HashBuffer), &got, 0)) { r = FILE_SHUT; break; }
+        if (!ReadFile(h, HashBuffer, sizeof(HashBuffer), &got, 0)) { HashError = GetLastError(); r = FILE_SHUT; break; }
         if (!got) break;
         v = Fnv(v, HashBuffer, got);
         total += got;
@@ -2698,7 +2707,10 @@ static int HashFile(const char *path, unsigned long long *hash, unsigned *size) 
     return r;
 }
 
-static const unsigned kSidecarPathCap = MAX_PATH + 64;
+// Every tones file path buffer: SidecarPath refuses a path that does not fit (never cut). The router's own
+// (../common/save_route.h), so its deepest place fits; a path past MAX_PATH (a deep save folder) is read and written
+// by its long form (../common/long_path.h).
+static const unsigned kSidecarPathCap = VF1_ROUTE_CAP;
 
 // The slot's file where the router (native/common/save_route.h) puts it: the older layout's "Virtual Families 1
 // Patcher Data\Skin Tones\<save file>.dat" or the save's own "Virtual Families 1 Patcher\Save <S>\Data\Skin Tones\...",
@@ -2722,18 +2734,18 @@ static bool SidecarPath(void *state, int slot, char *out, unsigned cap, char *sa
 }
 
 static void EnsureFolders(const char *tones) {
-    char path[MAX_PATH];
+    char path[kSidecarPathCap];
     unsigned n = Length(tones);
-    if (n + 1 >= MAX_PATH) return;
+    if (n + 1 >= sizeof(path)) return;
     Copy(path, tones, n + 1);
     unsigned cut = n;
     while (cut > 0 && path[cut - 1] != '\\') --cut;
     if (cut > 1) {
         path[cut - 1] = 0;
-        CreateDirectoryA(path, 0);
+        vf2_long_CreateDirectory(path, 0);
         path[cut - 1] = '\\';
     }
-    CreateDirectoryA(path, 0);
+    vf2_long_CreateDirectory(path, 0);
 }
 
 static bool EntryValid(const Entry &e) {
@@ -2811,15 +2823,29 @@ static bool WriteSidecar(const char *path, const char *folder, const char *link,
     EnsureFolders(folder);
     // its temporary file: beside it, or in the older place when that file's own place is a link (save_route.h)
     char temp[kSidecarPathCap + 8], helperLink[VF1_ROUTE_CAP + VF1_ROUTE_HELPER_ROOM];
+    WriteError = ERROR_FILENAME_EXCED_RANGE;                // a name that does not fit is refused, never cut
     if (!vf1_route_temp(path, link, ".tmp", temp, sizeof(temp), helperLink, sizeof(helperLink))) return false;
-    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return false;
+    HANDLE h = vf2_long_CreateFile(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) { WriteError = GetLastError(); return false; }
     DWORD written = 0;
-    BOOL ok = WriteFile(h, FileBuffer, size, &written, 0) && written == size;
-    if (ok) ok = FlushFileBuffers(h);
+    BOOL ok = WriteFile(h, FileBuffer, size, &written, 0);
+    if (!ok) {
+        WriteError = GetLastError();                        // captured right after the failing call
+    } else if (written != size) {
+        ok = FALSE;
+        WriteError = 0;                                     // no Windows error: a short write, logged as one
+        Log("the skin tones' file's temporary file was written short (short write, %u of %u bytes): \"%s\"", written, size, temp);
+    } else if (!FlushFileBuffers(h)) {
+        ok = FALSE;
+        WriteError = GetLastError();
+    }
     CloseHandle(h);
-    if (!ok) { DeleteFileA(temp); return false; }
-    if (!MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING)) { DeleteFileA(temp); return false; }
+    if (!ok) { vf2_long_DeleteFile(temp); return false; }
+    if (!vf2_long_MoveFileEx(temp, path, MOVEFILE_REPLACE_EXISTING)) {
+        WriteError = GetLastError();
+        vf2_long_DeleteFile(temp);
+        return false;
+    }
     vf1_route_note_at(helperLink, temp);     // its temporary file written in the older place because of a link
     return true;
 }
@@ -2827,6 +2853,7 @@ static bool WriteSidecar(const char *path, const char *folder, const char *link,
 static bool MoveAside(const char *path) {
     char aside[kSidecarPathCap + 32];
     unsigned n = Length(path);
+    AsideError = ERROR_FILENAME_EXCED_RANGE;                // a name that does not fit is refused, never cut
     if (n < 4 || n + 17 > sizeof(aside)) return false;
     Copy(aside, path, n - 4);
     for (unsigned k = 1; k < 1000; ++k) {
@@ -2839,8 +2866,9 @@ static bool MoveAside(const char *path) {
         do { digits[d++] = (char)('0' + v % 10); v /= 10; } while (v);
         while (d) aside[m++] = digits[--d];
         Copy(aside + m, ".dat", 5);
-        if (MoveFileExA(path, aside, 0)) return true;
-        if (GetLastError() != ERROR_ALREADY_EXISTS && GetLastError() != ERROR_FILE_EXISTS) return false;
+        if (vf2_long_MoveFileEx(path, aside, 0)) return true;
+        AsideError = GetLastError();
+        if (AsideError != ERROR_ALREADY_EXISTS && AsideError != ERROR_FILE_EXISTS) return false;
     }
     return false;
 }
@@ -2902,7 +2930,8 @@ static void AfterLoad(void *state, int slot) {
         bool moved = MoveAside(path);
         VF1Skin_Status.lastLoad = moved ? 5 : 7;
         Log(moved ? "slot %u: an unreadable skin tones' file was moved aside"
-                  : "slot %u: an unreadable skin tones' file could not be moved aside; it is left as it is", (unsigned)slot);
+                  : "slot %u: an unreadable skin tones' file could not be moved aside (Windows error %u); it is left as "
+                    "it is", (unsigned)slot, AsideError);
         if (!moved) { Suspended = true; return; }
     }
     if (r == FILE_OK && hashed && Loaded.saveHash == hash && Loaded.saveSize == size) {
@@ -2946,20 +2975,35 @@ static bool RotateSidecars(const char *path, const char *save, const char *backu
     if (mine == FILE_SHUT) return false;
     int old = Classify(backup, backupSave, &OldFile);
     bool clear = old == FILE_MISSING;
-    if (old == FILE_OK) clear = DeleteFileA(backup) != 0;
-    else if (old == FILE_DAMAGED || old == FILE_FOREIGN) clear = MoveAside(backup);
+    if (old == FILE_OK) {
+        clear = vf2_long_DeleteFile(backup) != 0;
+        if (!clear)
+            Log("the older copy's skin tones file \"%s\" could not be removed (Windows error %u)", GetLastError(), 0,
+                backup);
+    } else if (old == FILE_DAMAGED || old == FILE_FOREIGN) {
+        clear = MoveAside(backup);
+        if (!clear)
+            Log("the older copy's skin tones file \"%s\" could not be moved aside (Windows error %u)", AsideError, 0,
+                backup);
+    }
     if (mine == FILE_OK) {
         if (clear) {
             EnsureFolders(backupFolder);
-            if (!MoveFileExA(path, backup, 0)) {
-                Log("a skin tones file could not go with its save's older copy; it is left as it is");
+            if (!vf2_long_MoveFileEx(path, backup, 0)) {
+                Log("a skin tones file could not go with its save's older copy (Windows error %u); it is left as it is",
+                    GetLastError());
                 return false;
             }
         }
     } else if (backups) {
-        DeleteFileA(path);
+        if (!vf2_long_DeleteFile(path))
+            Log("the skin tones file \"%s\" of the save's older copy could not be removed (Windows error %u)",
+                GetLastError(), 0, path);
     } else if (mine == FILE_DAMAGED || mine == FILE_FOREIGN) {
-        if (!MoveAside(path)) return false;
+        if (!MoveAside(path)) {
+            Log("a skin tones file could not be moved aside (Windows error %u); it is left as it is", AsideError);
+            return false;
+        }
     }
     return true;
 }
@@ -2979,7 +3023,8 @@ static bool SetAsideUnreached(void *state, int slot, const char *path) {
         DWORD attributes = 0;
         if (i > n || vf1_route_probe(other, &attributes, 0) == VF1_ROUTE_ABSENT) return true;   // the same place, or none
         if (!MoveAside(other)) {
-            Log("a skin tones file in the other folder could not be moved aside; it is left as it is");
+            Log("a skin tones file in the other folder could not be moved aside (Windows error %u); it is left as it is",
+                AsideError);
             return false;
         }
     }
@@ -3005,12 +3050,20 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
     if (!EntryCount) { VF1Skin_Status.lastSave = 2; return saved; }
     unsigned long long hash = 0;
     unsigned size = 0;
-    if (HashFile(save, &hash, &size) == FILE_OK && WriteSidecar(path, folder, link, hash, size)) {
+    bool hashed = HashFile(save, &hash, &size) == FILE_OK;
+    if (hashed && WriteSidecar(path, folder, link, hash, size)) {
         VF1Skin_Status.lastSave = 1;
         vf1_route_note_at(link, path);       // a link on the way to the save's own folder: written at the older place
     } else {
-        VF1Skin_Status.lastSave = 3;
-        Log("slot %u: the skin tones' file could not be written", (unsigned)slot);
+        VF1Skin_Status.lastSave = 3;         // the save itself was written; only its skin tones' file was not
+        if (!hashed)
+            Log("slot %u: the save \"%s\" could not be read, so its skin tones' file was not written (Windows error %u)",
+                (unsigned)slot, HashError, save);
+        else if (WriteError)                 // else a short write, logged where it happened
+            Log("slot %u: the skin tones' file \"%s\" could not be written (Windows error %u)", (unsigned)slot,
+                WriteError, path);
+        else
+            Log("slot %u: the skin tones' file \"%s\" could not be written (a short write)", (unsigned)slot, 0, path);
     }
     return saved;
 }

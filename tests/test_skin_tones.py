@@ -681,6 +681,54 @@ def test_another_familys_file_is_not_used(built):
     assert other is not None
 
 
+# ----------------------------------------------------------------- a deep save folder (native/common/long_path.h)
+@pytest.mark.parametrize("own", [False, True], ids=["older_layout", "saves_own_folder"])
+def test_a_deep_save_folder_keeps_the_tones_file(built, own):
+    """A save folder so deep (about 205 characters) that the game's save paths stay under MAX_PATH but the tones
+    file, its temporary file, its backup's and its set-aside name are past it (260): each is written, rotated with the
+    save, read back and set aside by its long form (native/common/long_path.h), exactly as in a short folder, in the
+    older layout and in the save's own folder. Before it the ANSI calls failed there (Windows' own answer,
+    ERROR_FILENAME_EXCED_RANGE): no tones file was written and every tone was rolled again at the next load."""
+    from history_scenarios import SAVE_DIR
+    from kids_emu import deep_folder
+    w = family(built, save_dir=deep_folder(SAVE_DIR))
+    folder = w.own_folder("Skin Tones", 1) if own else w.sidecar_path(1, "Skin Tones").rsplit("\\", 1)[0]
+    path, copy = (f"{folder}\\Virtual Families{n}.ldw.dat" for n in (1, 21))
+    assert len(w.save_path(21)) < 260 < len(path), (len(w.save_path(21)), len(path))
+    assert w.load() == 1
+    tones = {s: w.tone(s) for s in range(4)}
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1
+    assert w.save_game() == 1 and w.status()["lastSave"] == 1            # the first file goes with its save to 21
+    mine = w.fs.read(path)
+    assert st.read(mine) is not None and gen.sidecar_key(mine) == (gen.fnv1a64(w.save_bytes()), len(w.save_bytes()))
+    older = w.fs.read(copy)
+    assert st.read(older) is not None and gen.sidecar_key(older) == (gen.fnv1a64(w.save_bytes(21)),
+                                                                     len(w.save_bytes(21)))
+    for s in range(4):                                                     # the session forgets; the file gives back
+        w.set_tone(s, 15)
+    assert w.load() == 1 and w.status()["lastLoad"] == 1 and {s: w.tone(s) for s in range(4)} == tones
+    damaged = bytearray(mine)
+    damaged[60] ^= 0xFF
+    w.fs.write(path, bytes(damaged))
+    assert w.load() == 1 and w.status()["lastLoad"] == 5
+    assert w.fs.read(path.replace(".ldw.dat", ".ldw.unreadable-1.dat")) == bytes(damaged), "set aside, never deleted"
+    assert not w.e.too_long, w.e.too_long                     # no ANSI call was ever given a path past its limit
+    assert ("MoveFileExW", path + ".tmp", path) in w.e.long_calls, w.e.long_calls
+
+
+def test_a_tones_file_that_cannot_be_written_is_logged_with_the_windows_error(built):
+    """Nothing fails silently: a tones file that cannot be written is logged in vf1skin.log with its whole path, past
+    MAX_PATH too, and Windows' own error; the save is kept."""
+    from history_scenarios import SAVE_DIR
+    from kids_emu import deep_folder
+    w = family(built, save_dir=deep_folder(SAVE_DIR))
+    lines = w.capture_log("vf1skin.log")
+    path = w.sidecar_path(1, "Skin Tones")
+    w.fs.locked.add(w.fs.key(path + ".tmp"))                  # another program holds its temporary file
+    assert w.load() == 1 and w.save_game() == 1 and w.save_bytes() is not None and w.sidecar() is None
+    assert f'slot 1: the skin tones\' file "{path}" could not be written (Windows error 32)\r\n' in lines, lines
+
+
 def test_every_tone_path_reads_the_newest_shipped_masks():
     """The owner (2026-12-04): "Use the newest masks for everything even picture studio". The DLL reads only "Skin
     Masks\\<sheet>" beside itself (the installed payload/SkinMasks); the preview, Picture Studio and the Picture Maker
