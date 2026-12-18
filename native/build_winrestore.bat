@@ -15,5 +15,5 @@ cl /nologo /O2 /MT /W4 /WX /LD /GS "%ROOT%\native\vf1winrestore\vf1winrestore.c"
 if not exist "%BUILD%\vf1winrestore.dll" exit /b 1
 if /i not "%~1"=="harness" exit /b 0
 cl /nologo /O2 /MT /W4 /WX /LD /GS /DVF1_TEST "%ROOT%\native\vf1winrestore\vf1winrestore.c" /Fo"%BUILD%\vf1winrestore_test.obj" /Fe"%BUILD%\vf1winrestore.test.dll" /link user32.lib kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
-cl /nologo /O2 /MT /W4 /WX /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\vf1winrestore\window_restore_harness.c" /Fo"%BUILD%\window_restore_harness.obj" /Fe"%BUILD%\window_restore_harness.exe" /link user32.lib kernel32.lib || exit /b 1
+cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /W4 /WX /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\vf1winrestore\window_restore_harness.c" /Fo"%BUILD%\window_restore_harness.obj" /Fe"%BUILD%\window_restore_harness.exe" /link user32.lib kernel32.lib || exit /b 1
 if not exist "%BUILD%\window_restore_harness.exe" exit /b 1

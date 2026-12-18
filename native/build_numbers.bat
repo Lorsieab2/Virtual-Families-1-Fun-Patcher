@@ -18,6 +18,6 @@ call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\v
 cl /nologo /O2 /MT /EHsc /W4 /WX /LD /GS "%ROOT%\native\vf1numbers\vf1numbers.cpp" /Fo"%BUILD%\vf1numbers.obj" /Fe"%BUILD%\vf1numbers.dll" /link kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
 if not exist "%BUILD%\vf1numbers.dll" exit /b 1
 if /I "%1"=="harness" (
-  cl /nologo /O2 /MT /EHsc /W4 /WX "%ROOT%\native\vf1numbers\numbers_harness.cpp" /Fo"%BUILD%\numbers_harness.obj" /Fe"%BUILD%\numbers_harness.exe" /link kernel32.lib || exit /b 1
+  cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W4 /WX "%ROOT%\native\vf1numbers\numbers_harness.cpp" /Fo"%BUILD%\numbers_harness.obj" /Fe"%BUILD%\numbers_harness.exe" /link kernel32.lib || exit /b 1
   if not exist "%BUILD%\numbers_harness.exe" exit /b 1
 )

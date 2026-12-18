@@ -824,7 +824,12 @@ def _check_sidecars(report: Report, folder: Path, slot: int, saves: dict[int, by
 
 
 def _check_last_names(report: Report, folder: Path, slot: int) -> None:
-    path = last_names.record_path(folder, slot)
+    try:
+        path = last_names.record_path(folder, slot)
+    except last_names.NoteUnreadable as exc:     # which file the family uses is not known now: nothing is read
+        report.add(_rel(folder, last_names.fresh_base(folder, slot)), "UNCHECKED",
+                   T("log_tools.unreadable", "could not be read ({error})", error=exc))
+        return
     label = _rel(folder, path)
     try:
         raw = _read(path)

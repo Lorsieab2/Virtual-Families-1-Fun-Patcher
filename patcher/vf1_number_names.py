@@ -195,8 +195,9 @@ def link_to(folder: Path, slot: int) -> Path | None:
 
 
 def read_lines(folder: Path, slot: int) -> list[str] | None:
+    path = setting_path(folder, slot)       # vf1_last_names.NoteUnreadable: the family's file is not known now
     try:
-        text = lp.long_path(setting_path(folder, slot)).read_bytes().decode("utf-8-sig")
+        text = lp.long_path(path).read_bytes().decode("utf-8-sig")
     except (OSError, UnicodeError):
         return None
     lines = text.splitlines()

@@ -418,7 +418,7 @@ def wrap_harness(tmp_path_factory):
     exe = out / "ingame_wrap_harness.exe"
     bat = out / "build.bat"           # a batch file: cmd.exe /c with quoted arguments mangles the quotes
     bat.write_text(f'@echo off\ncall "{VCVARS}" >nul || exit /b 1\n'
-                   f'cl /nologo /O2 /W4 /WX /EHsc "{HARNESS}" /Fo"{out}\\\\" /Fe"{exe}" || exit /b 1\n')
+                   f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /W4 /WX /EHsc "{HARNESS}" /Fo"{out}\\\\" /Fe"{exe}" || exit /b 1\n')
     r = subprocess.run(["cmd.exe", "/c", str(bat)], capture_output=True, text=True, timeout=300)
     assert r.returncode == 0 and exe.is_file(), r.stdout + r.stderr
     return exe

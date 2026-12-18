@@ -15,5 +15,5 @@ cl /nologo /O2 /MT /W4 /WX /LD /GS "%ROOT%\native\vf1fsmouse\vf1fsmouse.c" /Fo"%
 if not exist "%BUILD%\vf1fsmouse.dll" exit /b 1
 if /i not "%~1"=="harness" exit /b 0
 cl /nologo /O2 /MT /W4 /WX /LD /GS /DVF1_TEST "%ROOT%\native\vf1fsmouse\vf1fsmouse.c" /Fo"%BUILD%\vf1fsmouse_test.obj" /Fe"%BUILD%\vf1fsmouse.test.dll" /link kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
-cl /nologo /O2 /MT /W4 /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\vf1fsmouse\fullscreen_mouse_harness.c" /Fo"%BUILD%\fullscreen_mouse_harness.obj" /Fe"%BUILD%\fullscreen_mouse_harness.exe" /link user32.lib kernel32.lib /BASE:0x30000000 /DYNAMICBASE:NO || exit /b 1
+cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /W4 /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\vf1fsmouse\fullscreen_mouse_harness.c" /Fo"%BUILD%\fullscreen_mouse_harness.obj" /Fe"%BUILD%\fullscreen_mouse_harness.exe" /link user32.lib kernel32.lib /BASE:0x30000000 /DYNAMICBASE:NO || exit /b 1
 if not exist "%BUILD%\fullscreen_mouse_harness.exe" exit /b 1

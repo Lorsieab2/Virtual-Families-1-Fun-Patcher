@@ -295,6 +295,46 @@ FRESH_MOST = 64                             # vf1last.cpp FreshMost
 # patched copies it knows (remember_dll_folders: the patcher window gives them).
 NOTE = "vf1last.new-family.txt"
 _dll_folders: list[Path] = []
+# The note's paths are in Windows' ANSI code page (CP_ACP), as vf1last.dll builds every path (native/common/
+# long_path.h), not the game's name text (Codex on #331, "Decode note paths using the Windows ANSI code page").
+NOTE_CODEC = "mbcs"
+
+
+class NoteUnreadable(OSError):
+    """The note beside vf1last.dll is there but cannot be read now (another program holds it): a tool that would
+    change or keep it stops, as it does when the note cannot be written (Codex on #331, "Fail the restore when an
+    existing note cannot be read"), with words a player can read."""
+
+
+def _read_note(note: Path) -> bytes | None:
+    """The note's bytes; None when it is not there (the DLL reads no note as an empty one); NoteUnreadable when it is
+    there but cannot be read."""
+    try:
+        return lp.long_path(note).read_bytes()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as exc:
+        raise NoteUnreadable(T("last_names.note_unreadable", "The note of new families' files beside vf1last.dll "
+                               "({path}) cannot be read right now ({error}). Close any program that has it open and "
+                               "try again.", path=lp.shown_path(note), error=exc.strerror or exc)) from exc
+
+
+def _note_decode(raw: bytes) -> str:
+    """A line (or the whole) of the note as the DLL wrote it: a byte the code page lacks reads as U+FFFD, so that line
+    names no file (never raises). Not on Windows (no ANSI code page): UTF-8."""
+    try:
+        return raw.decode(NOTE_CODEC, "replace")
+    except LookupError:
+        return raw.decode("utf-8", "replace")
+
+
+def _note_encode(text: str) -> bytes:
+    """A path as the DLL writes it in the note: a letter the code page lacks becomes "?" (as WideCharToMultiByte
+    gives it), so that line names no file and is never taken for another. Not on Windows: UTF-8."""
+    try:
+        return text.encode(NOTE_CODEC, "replace")
+    except LookupError:
+        return text.encode("utf-8", "replace")
 
 
 def remember_dll_folders(folders) -> None:
@@ -317,13 +357,14 @@ def _same(a: Path | str, b: Path | str) -> bool:
 
 
 def noted_fresh(path: Path) -> tuple[int, Path | None]:
-    """The fresh file of ``path`` a note of vf1last.dll's names (vf1last.cpp Marked) and its number; (0, None): none."""
+    """The fresh file of ``path`` a note of vf1last.dll's names (vf1last.cpp Marked) and its number; (0, None): none.
+    NoteUnreadable when a note is there but cannot be read: the family's file is then not known, and nothing falls back
+    to the earlier family's (Codex on #331, "Refuse family-file lookups when the note is unreadable")."""
     for folder in _dll_folders:
-        try:
-            raw = lp.long_path(Path(folder) / NOTE).read_bytes()
-        except OSError:
+        raw = _read_note(Path(folder) / NOTE)
+        if raw is None:
             continue
-        text = vf1_text.decode(raw)                     # the DLL's ANSI paths, read as every ANSI file is
+        text = _note_decode(raw)                        # the DLL's paths, in the ANSI code page
         for line in text.splitlines():
             line = line.strip()
             if not line:
@@ -355,20 +396,24 @@ def retarget_note(folder: Path, target: int, source: int | None = None,
     dropped (a replaced, moved-over or deleted family's), and with ``source`` that slot's lines are carried to
     ``target`` with its fresh files (kept for the source on a copy, ``keep_source``; dropped on a move). Every other
     line is kept byte for byte. Returns (note, bytes before) for each note changed, for restore_notes; OSError when
-    one cannot be written (the notes changed before it are put back first)."""
+    one cannot be written, or NoteUnreadable when one is there but cannot be read (the notes changed before it are put
+    back first)."""
     changed: list[tuple[Path, bytes]] = []
     targets = _note_bases(folder, target)
     sources = _note_bases(folder, source) if source is not None else []
     for dll in _dll_folders:
         note = Path(dll) / NOTE
         try:
-            raw = lp.long_path(note).read_bytes()
-        except OSError:
+            raw = _read_note(note)
+        except NoteUnreadable:
+            restore_notes(changed)
+            raise
+        if raw is None:
             continue
         out: list[bytes] = []
         carried: list[bytes] = []
         for line in raw.splitlines():
-            text = vf1_text.decode(line).strip()
+            text = _note_decode(line).strip()
             if not text:
                 continue
             if any(_fresh_number(text, base) for base in targets):
@@ -377,7 +422,7 @@ def retarget_note(folder: Path, target: int, source: int | None = None,
             for i, base in enumerate(sources):
                 k = _fresh_number(text, base)
                 if k:
-                    carried.append(vf1_text.encode(str(_fresh_name(targets[i], k))))
+                    carried.append(_note_encode(str(_fresh_name(targets[i], k))))
                     kept = keep_source
             if kept:
                 out.append(line)
@@ -400,12 +445,11 @@ def noted_numbers(folder: Path, slots=range(1, 6)) -> dict[tuple[int, int], int]
     found: dict[tuple[int, int], int] = {}
     bases = [((slot, i), base) for slot in slots for i, base in enumerate(_note_bases(folder, slot))]
     for dll in _dll_folders:
-        try:
-            raw = lp.long_path(Path(dll) / NOTE).read_bytes()
-        except OSError:
+        raw = _read_note(Path(dll) / NOTE)              # NoteUnreadable: the backup fails, never leaves it out
+        if raw is None:
             continue
         for line in raw.splitlines():
-            text = vf1_text.decode(line).strip()
+            text = _note_decode(line).strip()
             for key, base in bases:
                 k = _fresh_number(text, base) if text else 0
                 if k > found.get(key, 0):
@@ -413,13 +457,17 @@ def noted_numbers(folder: Path, slots=range(1, 6)) -> dict[tuple[int, int], int]
     return found
 
 
-def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = None) -> list[tuple[Path, bytes]]:
+def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = None,
+              write: bool = True) -> list[tuple[Path, bytes]]:
     """vf1last.dll's note matches restored files (Codex on #331, "Synchronize fresh-file marks when restoring a
     backup"): for each slot of ``slots`` (the ones a restore changed) each line of its Last Names and Number Names
     fresh files becomes the newest fresh file there now (vf1last.cpp NewestFresh), or the one the backup's note named
     (``held``, noted_numbers) when that is newer (it was noted but never made: vf1last.cpp InUse), or goes when there
     is none: a line left naming a family the restore took away would hide the restored family's own file. Every other
-    line is kept byte for byte. Returns as retarget_note does."""
+    line is kept byte for byte, and a line that already names the right fresh file stays where it is, so a note that
+    already matches is never written. With ``write`` False nothing is written: the notes that would change are
+    returned (restore planning, Codex on #331 "Include note-only differences in restore planning"). Returns as
+    retarget_note does."""
     changed: list[tuple[Path, bytes]] = []
     held = held or {}
     keyed = [((slot, i), base) for slot in slots for i, base in enumerate(_note_bases(folder, slot))]
@@ -429,26 +477,36 @@ def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = Non
     now = []
     for key, base in keyed:
         k = max(_newest(base)[0], held.get(key, 0))
-        now.append((base, _fresh_name(base, k) if k else None))
+        now.append((base, k))
     needs_note = any(held.get(key, 0) for key, _base in keyed)
     for dll in _dll_folders:
         note = Path(dll) / NOTE
         try:
-            raw = lp.long_path(note).read_bytes()
-        except FileNotFoundError:
+            raw = _read_note(note)
+        except NoteUnreadable:                          # never taken as matching: the restore fails and is undone
+            restore_notes(changed if write else [])
+            raise
+        if raw is None:
             if not (needs_note and lp.long_path(Path(dll)).is_dir()):
                 continue
             raw = b""                                   # the DLL reads no note as an empty one
-        except OSError:
-            continue
+        lines = [line for line in raw.splitlines() if _note_decode(line).strip()]
         out: list[bytes] = []
-        for line in raw.splitlines():
-            text = vf1_text.decode(line).strip()
-            if text and not any(_fresh_number(text, base) for base in bases):
-                out.append(line)
-        out += [vf1_text.encode(str(fresh)) for _base, fresh in now if fresh is not None]
+        kept: set[int] = set()
+        for line in lines:
+            text = _note_decode(line).strip()
+            at = next((i for i, base in enumerate(bases) if _fresh_number(text, base)), None)
+            if at is None:
+                out.append(line)                        # another slot's, or another save folder's
+            elif at not in kept and now[at][1] and _fresh_number(text, bases[at]) == now[at][1]:
+                out.append(line)                        # already the right one: kept where it is
+                kept.add(at)
+        out += [_note_encode(str(_fresh_name(base, k))) for i, (base, k) in enumerate(now) if k and i not in kept]
+        if out == lines:
+            continue
         new = b"".join(b + b"\r\n" for b in out)
-        if new == raw:
+        if not write:
+            changed.append((note, raw))
             continue
         try:
             _write_note(note, new)

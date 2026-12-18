@@ -63,7 +63,7 @@ def one_page(tmp_path_factory):
     _toolchain()
     out = tmp_path_factory.mktemp("one_page_build")
     src = ROOT / "native" / "vf1text" / "vf1text.cpp"
-    r = _compile(out, f'cl /nologo /O2 /MT /EHsc /W4 /WX /LD /GS- /DVF1TEXT_LETTER_PAGES=1 "{src}" '
+    r = _compile(out, f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W4 /WX /LD /GS- /DVF1TEXT_LETTER_PAGES=1 "{src}" '
                       f'/Fo"{out}\\vf1text.obj" /Fe"{out}\\vf1text.dll" /link kernel32.lib gdi32.lib /NXCOMPAT '
                       f'/SAFESEH:NO')
     assert r.returncode == 0 and (out / "vf1text.dll").is_file(), r.stdout + r.stderr
@@ -285,7 +285,7 @@ def test_windows_tells_of_every_dll_load(tmp_path):
     src = tmp_path / "notice.c"
     src.write_text(NATIVE_NOTICE)
     exe = tmp_path / "notice.exe"
-    r = _compile(tmp_path, f'cl /nologo /W4 /WX "{src}" /Fe"{exe}" /Fo"{tmp_path}\\notice.obj"')
+    r = _compile(tmp_path, f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /W4 /WX "{src}" /Fe"{exe}" /Fo"{tmp_path}\\notice.obj"')
     assert r.returncode == 0 and exe.is_file(), r.stdout + r.stderr
     run = subprocess.run([str(exe)], capture_output=True, text=True)
     assert run.returncode == 0, run.stdout + run.stderr

@@ -13,5 +13,5 @@ call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\v
 cl /nologo /O2 /MT /W4 /WX /LD /GS "%ROOT%\native\vf1gamelog\vf1gamelog.c" /Fo"%BUILD%\vf1gamelog.obj" /Fe"%BUILD%\vf1gamelog.dll" /link kernel32.lib shell32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
 if not exist "%BUILD%\vf1gamelog.dll" exit /b 1
 if /i not "%~1"=="harness" exit /b 0
-cl /nologo /O2 /MT /W4 /WX /GS "%ROOT%\native\vf1gamelog\game_log_harness.c" /Fo"%BUILD%\game_log_harness.obj" /Fe"%BUILD%\game_log_harness.exe" /link kernel32.lib shell32.lib || exit /b 1
+cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /W4 /WX /GS "%ROOT%\native\vf1gamelog\game_log_harness.c" /Fo"%BUILD%\game_log_harness.obj" /Fe"%BUILD%\game_log_harness.exe" /link kernel32.lib shell32.lib || exit /b 1
 if not exist "%BUILD%\game_log_harness.exe" exit /b 1

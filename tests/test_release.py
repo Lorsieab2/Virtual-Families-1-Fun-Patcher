@@ -169,8 +169,22 @@ def test_every_bundled_module_imports_from_the_bundle_alone(bundle, tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+# The bundled patcher run as its own program (-I, from its folder), with its Documents the test's own
+# (tests/conftest.py, VF1_TEST_DOCUMENTS_ROOT): an apply works out the save folder, and no test resolves the real one.
+_BUNDLED = ("import os, sys\n"
+            "from pathlib import Path\n"
+            "folder = sys.argv[1]\n"
+            "sys.path.insert(0, folder)\n"
+            "sys.argv = [os.path.join(folder, 'vf1_patcher.py'), *sys.argv[2:]]\n"
+            "import vf1_patcher, vf1_save_backup, vf1_save_folder\n"
+            "documents = Path(os.environ['VF1_TEST_DOCUMENTS_ROOT'])\n"
+            "vf1_patcher.documents_dir = lambda: documents\n"
+            "vf1_save_folder.documents_folder = vf1_save_backup.documents_folder = lambda: documents\n"
+            "sys.exit(vf1_patcher.main(sys.argv[1:]))\n")
+
+
 def run_bundled(folder, *args):
-    return subprocess.run([sys.executable, "-I", str(folder / "vf1_patcher.py"), *args],
+    return subprocess.run([sys.executable, "-I", "-c", _BUNDLED, str(folder), *args],
                           capture_output=True, text=True, cwd=folder)
 
 

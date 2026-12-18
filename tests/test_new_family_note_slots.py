@@ -147,6 +147,7 @@ def test_a_restore_from_before_any_fresh_file_drops_the_slots_lines(save, note):
 
 
 def test_the_note_is_read_as_the_dll_writes_it():
-    """The DLL writes its ANSI paths; the patcher reads them with vf1_text, as every other ANSI file."""
+    """The DLL writes its paths in Windows' ANSI code page (CP_ACP); the patcher reads and writes the note in the same
+    code page (Codex on #331, "Decode note paths using the Windows ANSI code page"), never as the game's name text."""
     src = (Path(ln.__file__)).read_text(encoding="utf-8")
-    assert "vf1_text.decode(raw)" in src and '"mbcs"' not in src
+    assert ln.NOTE_CODEC == "mbcs" and "_note_decode(raw)" in src and "vf1_text.decode(raw)" not in src

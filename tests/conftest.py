@@ -32,6 +32,78 @@ def _own_picture_studio_pictures(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("VF1_PICTURE_STUDIO_PICTURES", str(tmp_path_factory.mktemp("pss") / "Picture Studio Pictures"))
 
 
+# ------------------------------------------------------------------------------------- never the real Documents
+# The owner's rule (2026-12-17): no test resolves the real Documents folder (both Documents\LDW folders are read-only
+# and nothing under OneDrive is touched). Each test gets a Documents folder of its own under the run's tmp folder:
+# * the patcher's three lookups (vf1_patcher.documents_dir, vf1_save_folder.documents_folder,
+#   vf1_save_backup.documents_folder) answer with it; the real ones are kept in REAL_DOCUMENTS_LOOKUPS, for
+#   tests/test_no_real_documents.py, which runs them against a fake shell32 only;
+# * the native harnesses get it through VF1_TEST_DOCUMENTS_ROOT (native/common/save_folder.h's test-only seam: every
+#   harness is compiled with /DVF1_TEST_DOCUMENTS_ROOT and never asks Windows; tests/test_documents_seam.py);
+# * ctypes.windll.shell32's Documents lookups are guarded: one never reaches Windows (it fails as Windows' would),
+#   and the test that made it fails.
+import ctypes  # noqa: E402
+
+import vf1_save_backup  # noqa: E402
+import vf1_save_folder  # noqa: E402
+
+REAL_DOCUMENTS_LOOKUPS = {"patcher": vf1_patcher.documents_dir, "save_folder": vf1_save_folder.documents_folder,
+                          "save_backup": vf1_save_backup.documents_folder}
+
+
+class _RealDocumentsGuard:
+    """Stands in for ctypes.windll.shell32: its Documents lookups are refused and recorded, the rest are Windows'."""
+
+    NAMES = frozenset({"SHGetKnownFolderPath", "SHGetFolderPathA", "SHGetFolderPathW", "SHGetKnownFolderIDList",
+                       "SHGetFolderLocation", "SHGetSpecialFolderLocation", "SHGetSpecialFolderPathA",
+                       "SHGetSpecialFolderPathW"})
+
+    def __init__(self, real):
+        object.__setattr__(self, "_real", real)
+        object.__setattr__(self, "calls", [])
+        object.__setattr__(self, "_refused", {})
+
+    def __getattr__(self, name):
+        if name not in self.NAMES:
+            return getattr(self._real, name)
+        guard = self
+
+        class _Refused:
+            argtypes = restype = errcheck = None
+
+            def __call__(self, *args):
+                guard.calls.append(name)
+                return 0 if name.startswith("SHGetSpecialFolderPath") else -2147467259   # FALSE, or E_FAIL
+        return self._refused.setdefault(name, _Refused())
+
+    def __setattr__(self, name, value):
+        setattr(self._real, name, value)
+
+    def check(self, test: str) -> None:
+        made, self.calls[:] = list(self.calls), []
+        if made:
+            pytest.fail(f"{test} resolved the real Documents folder ({', '.join(made)}); a test uses its own "
+                        f"(tests/conftest.py)", pytrace=False)
+
+
+REAL_DOCUMENTS_GUARD = None
+if hasattr(ctypes, "windll"):
+    REAL_DOCUMENTS_GUARD = _RealDocumentsGuard(ctypes.windll.shell32)
+    ctypes.windll.shell32 = REAL_DOCUMENTS_GUARD
+
+
+@pytest.fixture(autouse=True)
+def _own_documents_folder(request, tmp_path_factory, monkeypatch):
+    documents = tmp_path_factory.mktemp("documents")
+    monkeypatch.setenv("VF1_TEST_DOCUMENTS_ROOT", str(documents))
+    monkeypatch.setattr(vf1_patcher, "documents_dir", lambda: documents)
+    monkeypatch.setattr(vf1_save_folder, "documents_folder", lambda: documents)
+    monkeypatch.setattr(vf1_save_backup, "documents_folder", lambda: documents)
+    yield documents
+    if REAL_DOCUMENTS_GUARD is not None:
+        REAL_DOCUMENTS_GUARD.check(request.node.nodeid)
+
+
 @pytest.fixture(scope="session")
 def vanilla_dir() -> Path:
     value = os.environ.get("VF1_VANILLA_DIR")
