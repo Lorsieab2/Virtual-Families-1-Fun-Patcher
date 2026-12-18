@@ -4602,7 +4602,9 @@ class VF1PatcherGUI:
                 else T("gui.restore_what_slot", "Save {slot} only", slot=slot))
         lines = ([T("gui.restore_replace_line", "Replace: {path}", path=path) for path in plan.replace]
                  + [T("gui.restore_add_line", "Add: {path}", path=path) for path in plan.add]
-                 + [T("gui.restore_remove_line", "Remove: {path}", path=path) for path in plan.remove])
+                 + [T("gui.restore_remove_line", "Remove: {path}", path=path) for path in plan.remove]
+                 + [T("gui.restore_note_line", "Set as in the backup: which Last Names file Save {slot}'s family "
+                      "uses (vf1last.new-family.txt)", slot=each) for each in plan.note_slots])
         shown = "\n".join(lines[:20])
         if len(lines) > 20:
             shown += "\n" + T("gui.restore_and_more", "... and {count} more", count=len(lines) - 20)

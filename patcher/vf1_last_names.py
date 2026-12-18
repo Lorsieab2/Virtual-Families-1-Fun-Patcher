@@ -413,13 +413,17 @@ def noted_numbers(folder: Path, slots=range(1, 6)) -> dict[tuple[int, int], int]
     return found
 
 
-def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = None) -> list[tuple[Path, bytes]]:
+def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = None,
+              write: bool = True) -> list[tuple[Path, bytes]]:
     """vf1last.dll's note matches restored files (Codex on #331, "Synchronize fresh-file marks when restoring a
     backup"): for each slot of ``slots`` (the ones a restore changed) each line of its Last Names and Number Names
     fresh files becomes the newest fresh file there now (vf1last.cpp NewestFresh), or the one the backup's note named
     (``held``, noted_numbers) when that is newer (it was noted but never made: vf1last.cpp InUse), or goes when there
     is none: a line left naming a family the restore took away would hide the restored family's own file. Every other
-    line is kept byte for byte. Returns as retarget_note does."""
+    line is kept byte for byte, and a line that already names the right fresh file stays where it is, so a note that
+    already matches is never written. With ``write`` False nothing is written: the notes that would change are
+    returned (restore planning, Codex on #331 "Include note-only differences in restore planning"). Returns as
+    retarget_note does."""
     changed: list[tuple[Path, bytes]] = []
     held = held or {}
     keyed = [((slot, i), base) for slot in slots for i, base in enumerate(_note_bases(folder, slot))]
@@ -429,7 +433,7 @@ def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = Non
     now = []
     for key, base in keyed:
         k = max(_newest(base)[0], held.get(key, 0))
-        now.append((base, _fresh_name(base, k) if k else None))
+        now.append((base, k))
     needs_note = any(held.get(key, 0) for key, _base in keyed)
     for dll in _dll_folders:
         note = Path(dll) / NOTE
@@ -441,14 +445,23 @@ def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = Non
             raw = b""                                   # the DLL reads no note as an empty one
         except OSError:
             continue
+        lines = [line for line in raw.splitlines() if vf1_text.decode(line).strip()]
         out: list[bytes] = []
-        for line in raw.splitlines():
+        kept: set[int] = set()
+        for line in lines:
             text = vf1_text.decode(line).strip()
-            if text and not any(_fresh_number(text, base) for base in bases):
-                out.append(line)
-        out += [vf1_text.encode(str(fresh)) for _base, fresh in now if fresh is not None]
+            at = next((i for i, base in enumerate(bases) if _fresh_number(text, base)), None)
+            if at is None:
+                out.append(line)                        # another slot's, or another save folder's
+            elif at not in kept and now[at][1] and _fresh_number(text, bases[at]) == now[at][1]:
+                out.append(line)                        # already the right one: kept where it is
+                kept.add(at)
+        out += [vf1_text.encode(str(_fresh_name(base, k))) for i, (base, k) in enumerate(now) if k and i not in kept]
+        if out == lines:
+            continue
         new = b"".join(b + b"\r\n" for b in out)
-        if new == raw:
+        if not write:
+            changed.append((note, raw))
             continue
         try:
             _write_note(note, new)

@@ -1124,10 +1124,13 @@ class RestorePlan:
     # Links in the backup or the save folder (never followed), and a link in the save folder in the way of a file of
     # the backup (the restore is refused: the file would be written into the place the link names).
     links: list[Path] = field(default_factory=list)
+    # Slots no file of the plan changes whose lines of vf1last.dll's note differ from the backup's (NOTED_FRESH): the
+    # restore sets them as the backup has them (Codex on #331, "Include note-only differences in restore planning").
+    note_slots: list[int] = field(default_factory=list)
 
     @property
     def changes(self) -> int:
-        return len(self.replace) + len(self.add) + len(self.remove)
+        return len(self.replace) + len(self.add) + len(self.remove) + len(self.note_slots)
 
 
 def _same_file(a: Path, b: Path) -> bool:
@@ -1211,6 +1214,14 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
         if not _inside(save_folder, save_folder / relative):
             raise RestoreRefused(T("save_backup.not_inside", "This backup cannot be restored: {file} is not a place "
                                    "inside {folder}. Nothing was changed.", file=relative, folder=save_folder.name))
+    # A slot whose files all match the backup can still differ in the note of the fresh file its family uses: such a
+    # slot is a change too (its files match, so the note is checked against them as they are now).
+    import vf1_last_names
+    held = noted_fresh_in(backup)
+    by_files = _slots_by_files(plan)
+    for each in ([slot] if slot is not None else range(1, 6)):
+        if each not in by_files and vf1_last_names.sync_note(save_folder, [each], held, write=False):
+            plan.note_slots.append(each)
     return plan
 
 
@@ -1373,10 +1384,17 @@ def link_refusal(link: Path) -> str:
 
 
 def restored_slots(plan: RestorePlan) -> list[int]:
-    """The slots a restore changed: the one restored, or each slot (1 to 5) a file of a whole-folder restore names."""
+    """The slots a restore changed: the one restored, or each slot (1 to 5) a file of a whole-folder restore names or
+    whose note lines it sets (plan.note_slots)."""
+    return [plan.slot] if plan.slot is not None else sorted(set(_slots_by_files(plan)) | set(plan.note_slots))
+
+
+def _slots_by_files(plan: RestorePlan) -> list[int]:
+    """Each slot (1 to 5) a file the plan replaces, adds or removes belongs to (a one-slot plan: that slot, when any)."""
     changed = plan.replace + plan.add + plan.remove
-    return [plan.slot] if plan.slot is not None else sorted(
-        {owner for owner in (file_slot(p) for p in changed) if isinstance(owner, int) and 1 <= owner <= 5})
+    if plan.slot is not None:
+        return [plan.slot] if changed else []
+    return sorted({owner for owner in (file_slot(p) for p in changed) if isinstance(owner, int) and 1 <= owner <= 5})
 
 
 def note_restore(plan: RestorePlan, before: BackupResult | None, when: datetime) -> list[Path]:

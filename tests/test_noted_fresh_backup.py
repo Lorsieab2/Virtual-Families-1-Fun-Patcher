@@ -64,3 +64,49 @@ def test_a_failed_note_write_leaves_the_old_note_whole(save, note, monkeypatch):
         ln.retarget_note(save, 2)
     assert note.read_bytes() == before
     assert sorted(p.name for p in note.parent.iterdir()) == [ln.NOTE]
+
+
+def drop_line(note: Path, path: Path) -> None:
+    note.write_bytes(b"".join(line + b"\r\n" for line in note.read_bytes().splitlines()
+                              if str(path).encode() not in line))
+
+
+def test_a_note_only_difference_is_restored(save, note):
+    """Codex on #331 ("Include note-only differences in restore planning"): Save 2's files match the backup, only the
+    note lost its line. The restore is not "nothing to restore": it puts the line back."""
+    earlier_file(save).write_bytes(OLD)
+    backed_up(save)
+    drop_line(note, last_fresh(save, 2))
+    assert ln.read(save, 2).used == ["OldFamily"]
+    plan = sb.plan_restore(save, sorted((save / "Backups").iterdir())[0], 2)
+    assert plan.changes == 1 and plan.note_slots == [2] and not (plan.replace or plan.add or plan.remove)
+    restore(save, 2)
+    assert str(last_fresh(save, 2)) in noted_lines(note)
+    assert ln.read(save, 2).used == []
+    assert earlier_file(save).read_bytes() == OLD
+
+
+def test_a_whole_folder_restore_syncs_a_slot_whose_files_match(save, note):
+    """Only Save 1's files changed; Save 2's note line, lost since the backup, comes back too."""
+    earlier_file(save).write_bytes(OLD)
+    backed_up(save)
+    drop_line(note, last_fresh(save, 2))
+    last_fresh(save, 1).write_bytes(b"VF1 LAST NAMES v1\nused\tChanged\n")
+    restore(save, None)
+    assert str(last_fresh(save, 2)) in noted_lines(note)
+    assert ln.read(save, 2).used == []
+    assert ln.read(save, 1).used == ["Smith"]
+
+
+def test_a_restore_with_nothing_different_changes_nothing(save, note):
+    """Save 2's files and note lines match the backup (a whole-folder restore of this fixture always has files to
+    change: the backup's family saves are Paused)."""
+    earlier_file(save).write_bytes(OLD)
+    backed_up(save)
+    before = note.read_bytes()
+    backup = sorted((save / "Backups").iterdir())[0]
+    plan = sb.plan_restore(save, backup, 2)
+    assert plan.changes == 0 and plan.note_slots == []
+    result = restore(save, 2)
+    assert result.before_restore is None and note.read_bytes() == before
+    assert len(list((save / "Backups").iterdir())) == 1
