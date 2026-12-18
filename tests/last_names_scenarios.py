@@ -204,7 +204,10 @@ class LastNamesWorld(HistoryWorld):
 
     # ------------------------------------------------------------------ the Last Names file
     def file_path(self, slot=None):
-        return LAST_NAMES_FILE.format(slot=slot or self.slot)
+        """The older layout's Last Names file, in the save folder the world's game builds its save paths in (the
+        harness's SAVE_DIR, read now: a deep-folder test sets it)."""
+        import history_scenarios
+        return LAST_NAMES_FILE.replace(SAVE_DIR, history_scenarios.SAVE_DIR, 1).format(slot=slot or self.slot)
 
     def write_rules(self, text: str, slot=None):
         path = self.file_path(slot)

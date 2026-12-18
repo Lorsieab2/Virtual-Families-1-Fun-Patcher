@@ -544,6 +544,45 @@ def test_vf1funs_own_people(built):
     assert w.give(5, HOW_SPOUSE) == 0 and w.name(5) == "Kim Lee", "a name with a last name is kept"
 
 
+def test_a_deep_save_folder_reads_writes_and_sets_aside_by_the_long_form(built, monkeypatch):
+    """A save folder so deep (about 205 characters) that the game's save path stays under MAX_PATH but the Last Names
+    file, its temporary file, its set-aside name and the Number Names file are past it (260): each is read, written
+    and set aside by its long form (native/common/long_path.h), exactly as in a short folder. (The Last Names file is
+    in the older layout there: the save's own place does not fit MAX_PATH, the router's rule 1; the Number Names file
+    has its one place, the save's own folder.) Before it the ANSI calls failed there (Windows' own answer,
+    ERROR_FILENAME_EXCED_RANGE): the family's rules were never read, no used name was ever written, and a new family
+    inherited the earlier one's."""
+    import history_scenarios
+    from kids_emu import deep_folder
+    monkeypatch.setattr(history_scenarios, "SAVE_DIR", deep_folder(history_scenarios.SAVE_DIR))
+    save = f"{history_scenarios.SAVE_DIR}\\Virtual Families1.ldw"
+
+    # the older layout: the family's rule read, the used name written (through its .tmp, moved over the file)
+    w = family(built, rules="VF1 LAST NAMES v1\nrule\tmother\n")
+    assert len(save) < 260 < len(w.file_path()), (len(save), len(w.file_path()))
+    assert born(w) == ["Cid Hopkins"], "the deep file's rule is read: from the mother"
+    assert w.rules_text() == "VF1 LAST NAMES v1\nrule\tmother\nused\tHopkins\n"
+    assert not w.e.too_long, w.e.too_long                 # no ANSI call was ever given a path past its limit
+    assert any(c[0] == "MoveFileExW" and c[2].lower() == w.file_path().lower() for c in w.e.long_calls), w.e.long_calls
+
+    # a new family: the earlier family's Last Names file and its Number Names file set aside, never deleted
+    w = world(built)
+    w.set_family_name("Hopkins")
+    numbers = f"{w.root()}\\Data\\Number Names\\Virtual Families 1 Number Names - Save 1.dat"
+    assert len(numbers) > 260
+    w.fs.write(w.file_path(), b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n")
+    w.fs.mkdirs(numbers.rsplit("\\", 1)[0])
+    w.fs.write(numbers, b"numbers of the earlier family\n")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # the Family Tree was empty: a new family
+    earlier = w.fs.read(w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat"))
+    assert earlier == b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n", "moved aside, never deleted"
+    assert w.rules_text() == "VF1 LAST NAMES v1\nused\tHopkins\n"
+    assert w.fs.read(numbers.replace(".dat", ".earlier-1.dat")) == b"numbers of the earlier family\n"
+    assert w.fs.read(numbers) is None
+    assert not w.e.too_long, w.e.too_long
+
+
 def test_nothing_is_given_while_the_patch_is_off(built):
     w = family(built, setting=0)
     assert born(w) == ["Cid"]
