@@ -757,6 +757,91 @@ def test_the_note_is_written_through_its_temporary_file(built):
     assert (w.fs.key(MARKS_TEMP), w.fs.key(MARKS), 1 | 8) in moves   # MOVEFILE_REPLACE_EXISTING | WRITE_THROUGH
 
 
+def refuse_note_reads(w, seams, error):
+    """Opening the note beside the DLL fails with Windows' `error` (32: another program holds it; 5: access denied)
+    while the returned set holds "on"; `discard("on")` lets it be read again."""
+    state = {"on"}
+    previous = w.e.imports["CreateFileW"]
+
+    def create(e):
+        if "on" in state and w.fs.key(e.wstr(e.arg(0))) == w.fs.key(MARKS):
+            seams.set_error(error)
+            return 0xFFFFFFFF, 28
+        return previous(e)
+    w.e.imports["CreateFileW"] = create
+    return state
+
+
+def unreadable_note_line(error):
+    from route_seams import ASIDE_WORDS
+    return (f"vf1last.new-family.txt beside vf1last.dll could not be read (Windows error {error}: {ASIDE_WORDS[error]}), "
+            "so no family's Last Names or Number Names file is read or written until it can be: an earlier family's "
+            "file is never taken for a new family's.\r\n")
+
+
+@pytest.mark.parametrize("error", [32, 5], ids=["held open", "access denied"])
+def test_a_note_that_cannot_be_read_never_lets_the_earlier_familys_file_be_read(built, error):
+    """Codex on #331 (comment 4983060220): the fresh file was noted only (it could not be made); after a restart the
+    note cannot be read (another program holds it, or access is denied). A note that is not there is no note, but one
+    that cannot be read is never taken for an empty one: no family file is read or written (the new family's own rule,
+    the default, From the father; never the earlier family's From the mother), said once in vf1last.log, and the
+    earlier family's file stays byte for byte. Once the note can be read again (the same session) it is: the earlier
+    family's file is set aside and the new family's file starts from nothing."""
+    first, _seams = unmakeable_new_family(built)
+    other = b"C:\\Other Saves\\Virtual Families3.ldw.new-family-2.dat\r\n"   # another slot's line: never dropped
+    first.fs.write(MARKS, first.fs.read(MARKS) + other)
+    noted = first.fs.read(MARKS)
+    w = restarted(built, first)                         # the other program let go of the earlier family's file
+    seams = w.route_seams()
+    locked = refuse_note_reads(w, seams, error)         # held open from the start of the session
+    w.set_family_name("Hopkins")
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w) == ["Cid Hunter"], "never the earlier family's rule (From the mother)"
+    assert w.fs.read(w.file_path()) == OLD, "the earlier family's file, never read for the new family nor written"
+    assert w.fs.read(MARKS) == noted, "never rewritten from a note it could not read"
+    assert w.fs.read(MARKS_TEMP) is None
+    assert seams.notes.count(unreadable_note_line(error)) == 1, seams.notes
+    locked.discard("on")                                # the note can be read again: a later call reads it
+    assert born(w, names=("Dot",)) == ["Dot Hunter"]
+    earlier = w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")
+    assert w.fs.read(earlier) == OLD
+    assert w.rules_text() == "VF1 LAST NAMES v1\nused\tHunter\n", "the new family's own file, from nothing"
+    assert w.fs.read(MARKS) == other, "this family's line taken out; the other slot's kept"
+
+
+def test_a_new_family_while_the_note_cannot_be_read_never_rewrites_it(built):
+    """The independent review of #331 (issuecomment-7853630993): the note held open from the start of the session,
+    and a new family starts (its earlier family's file held too, so it starts a fresh file, which would be noted). The
+    note is never rewritten from the empty copy of a note it could not read: every other slot's line survives."""
+    from route_seams import held_open
+    first, _seams = unmakeable_new_family(built)
+    other = b"C:\\Other Saves\\Virtual Families3.ldw.new-family-2.dat\r\n"
+    first.fs.write(MARKS, first.fs.read(MARKS) + other)
+    noted = first.fs.read(MARKS)
+    w = restarted(built, first)
+    seams = w.route_seams()
+    held_open(seams, w.file_path(), 5)
+    refuse_note_reads(w, seams, 32)
+    w.set_family_name("Ortiz")
+    w.set_villager(0, "Eve", 1, years=26)
+    w.adopt_founder(0)                                  # an empty Family Tree: a new family
+    assert w.fs.read(MARKS) == noted and w.fs.read(MARKS_TEMP) is None
+    assert w.fs.read(w.file_path()) == OLD
+    assert seams.notes.count(unreadable_note_line(32)) == 1, seams.notes
+
+
+def test_a_missing_note_is_no_note(built):
+    """No note beside the DLL (never written, or removed): nothing is noted, nothing is said, and the family's own
+    file is read as always."""
+    w = family(built, rules="VF1 LAST NAMES v1\nrule\tmother\n")
+    seams = w.route_seams()
+    assert w.fs.read(MARKS) is None
+    assert born(w) == ["Cid Hopkins"]
+    assert not any("vf1last.new-family.txt" in n for n in seams.notes)
+
+
 def test_nothing_that_can_be_written_is_said_plainly(built):
     """Neither the fresh file nor the note beside the DLL can be made: vf1last.log says plainly that after a restart
     the earlier family's file would be read again."""

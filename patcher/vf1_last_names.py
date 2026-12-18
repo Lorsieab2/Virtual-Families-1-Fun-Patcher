@@ -458,7 +458,7 @@ def noted_numbers(folder: Path, slots=range(1, 6)) -> dict[tuple[int, int], int]
 
 
 def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = None,
-              write: bool = True) -> list[tuple[Path, bytes]]:
+              write: bool = True, kinds=(0, 1)) -> list[tuple[Path, bytes]]:
     """vf1last.dll's note matches restored files (Codex on #331, "Synchronize fresh-file marks when restoring a
     backup"): for each slot of ``slots`` (the ones a restore changed) each line of its Last Names and Number Names
     fresh files becomes the newest fresh file there now (vf1last.cpp NewestFresh), or the one the backup's note named
@@ -466,11 +466,12 @@ def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = Non
     is none: a line left naming a family the restore took away would hide the restored family's own file. Every other
     line is kept byte for byte, and a line that already names the right fresh file stays where it is, so a note that
     already matches is never written. With ``write`` False nothing is written: the notes that would change are
-    returned (restore planning, Codex on #331 "Include note-only differences in restore planning"). Returns as
-    retarget_note does."""
+    returned (restore planning, Codex on #331 "Include note-only differences in restore planning"). ``kinds``: the
+    lines it looks at (0 Last Names, 1 Number Names; restore planning asks each, to name it). Returns as retarget_note
+    does."""
     changed: list[tuple[Path, bytes]] = []
     held = held or {}
-    keyed = [((slot, i), base) for slot in slots for i, base in enumerate(_note_bases(folder, slot))]
+    keyed = [((slot, i), base) for slot in slots for i, base in enumerate(_note_bases(folder, slot)) if i in kinds]
     bases = [base for _key, base in keyed]
     if not bases:
         return changed

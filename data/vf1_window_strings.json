@@ -10397,6 +10397,22 @@
    ]
   },
   {
+   "name": "gui.restore_note_line_both",
+   "english": "Set as in the backup: which Last Names and Number Names files Save {slot}'s family uses (vf1last.new-family.txt)",
+   "room": 336,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.restore_note_line_numbers",
+   "english": "Set as in the backup: which Number Names file Save {slot}'s family uses (vf1last.new-family.txt)",
+   "room": 288,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.restore_nothing",
    "english": "Your saves already match this backup; there is nothing to restore.",
    "room": 198,

@@ -86,6 +86,28 @@ def test_a_note_only_difference_is_restored(save, note):
     assert earlier_file(save).read_bytes() == OLD
 
 
+def test_a_note_only_difference_names_the_file_whose_line_differs(save, note):
+    """The confirmation names the right file: the Last Names file's line, the Number Names file's, or both."""
+    import vf1_number_names as nn
+    from vf1_patcher_gui import restore_note_line
+    numbers = ln._fresh_name(nn.base_path(save, 2), 1)
+    note.write_bytes(note.read_bytes() + str(numbers).encode() + b"\r\n")
+    earlier_file(save).write_bytes(OLD)
+    backed_up(save)
+    backup = sorted((save / "Backups").iterdir())[0]
+    full = note.read_bytes()
+    for dropped, kinds, words in (([numbers], [1], "which Number Names file Save 2's family uses"),
+                                  ([last_fresh(save, 2)], [0], "which Last Names file Save 2's family uses"),
+                                  ([numbers, last_fresh(save, 2)], [0, 1],
+                                   "which Last Names and Number Names files Save 2's family uses")):
+        note.write_bytes(full)
+        for path in dropped:
+            drop_line(note, path)
+        plan = sb.plan_restore(save, backup, 2)
+        assert plan.note_slots == [2] and plan.note_kinds == {2: kinds}, dropped
+        assert words in restore_note_line(2, plan.note_kinds[2])
+
+
 def test_a_whole_folder_restore_syncs_a_slot_whose_files_match(save, note):
     """Only Save 1's files changed; Save 2's note line, lost since the backup, comes back too."""
     earlier_file(save).write_bytes(OLD)

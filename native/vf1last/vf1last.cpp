@@ -1223,19 +1223,48 @@ static bool MarksPath(wchar_t *out) {
     return true;
 }
 
-static void ReadMarks() {
-    if (MarksRead) return;
-    MarksRead = true;
+static bool MarksSaid;                                   // the note could not be read: said (again once it was read)
+
+// The note read once (its bytes as written: the ANSI code page's, as every path the DLL builds). 0 when it is read,
+// or is not there (no note: nothing noted). Any other failure (another program holds it, access denied, a read
+// error) is tried again briefly, then said once in vf1last.log and returned: it is never taken for an empty note
+// (Codex on #331, comment 4983060220), and the next lookup tries again.
+static DWORD ReadMarks() {
+    if (MarksRead) return 0;
     wchar_t path[MAX_PATH], longPath[VF2_LONG_ROOM];
-    if (!MarksPath(path)) return;
-    const wchar_t *note = vf2_long_wpath(path, longPath);
-    if (!note) return;
-    HANDLE h = CreateFileW(note, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return;
-    DWORD got = 0;
-    if (!ReadFile(h, Marks, sizeof Marks - 1, &got, 0)) got = 0;
-    CloseHandle(h);
-    MarksLen = got;
+    const wchar_t *note = MarksPath(path) ? vf2_long_wpath(path, longPath) : nullptr;
+    if (!note) { MarksRead = true; MarksLen = 0; return 0; }   // no folder known for it: nothing can be noted
+    DWORD error = 0;
+    for (int tries = 0; tries < 5; ++tries) {
+        if (tries) Sleep(20);
+        HANDLE h = CreateFileW(note, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+        if (h == INVALID_HANDLE_VALUE) {
+            error = GetLastError();
+            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) { error = 0; MarksLen = 0; break; }
+            if (!error) error = ERROR_OPEN_FAILED;
+            continue;
+        }
+        DWORD got = 0;
+        BOOL ok = ReadFile(h, Marks, sizeof Marks - 1, &got, 0);
+        error = ok ? 0 : GetLastError();
+        if (!ok && !error) error = ERROR_READ_FAULT;
+        CloseHandle(h);
+        if (ok) { MarksLen = got; break; }
+    }
+    if (!error) {
+        MarksRead = true;
+        MarksSaid = false;
+        return 0;
+    }
+    MarksLen = 0;
+    if (!MarksSaid) {
+        char why[300];
+        Say("vf1last.new-family.txt beside vf1last.dll could not be read (", ErrorText(error, why, sizeof why),
+            "), so no family's Last Names or Number Names file is read or written until it can be: an earlier "
+            "family's file is never taken for a new family's.");
+        MarksSaid = true;
+    }
+    return error;
 }
 
 // Whether the line at `line` (`n` characters) is a fresh file of `base`: "<base less .dat>.new-family", any case.
@@ -1271,7 +1300,7 @@ static bool Marked(const char *base, char *out, unsigned cap) {
 // disk between the two would leave it empty, and a restart would read an earlier family's file again. 0, or Windows'
 // error: the temporary file removed, the note exactly as it was.
 static DWORD Mark(const char *base, const char *fresh) {
-    ReadMarks();
+    if (DWORD error = ReadMarks()) return error;         // never written over from a note it could not read
     static char out[sizeof Marks];
     unsigned m = 0, f = Len(fresh);
     bool had = false;
@@ -1405,6 +1434,9 @@ static bool InUse(int kind, int slot, char *out, unsigned cap, bool *fresh) {
     if (slot < 1 || slot > 5 || !KindPaths(kind, slot, path, sizeof path, base, sizeof base)) return false;
     if (Using[kind][slot][0]) Put(held, sizeof held, Using[kind][slot]);
     else {
+        // A note that cannot be read may name a fresh file that could not be made: no file for this lookup (the
+        // family reads no rules and keeps no names now), never the earlier family's (ReadMarks says it once).
+        if (ReadMarks()) return false;
         // the noted one when it is newer than every one there (it could not be made), else the newest there
         char marked[VF1_ROUTE_CAP + 32];
         bool noted = Marked(base, marked, sizeof marked);
