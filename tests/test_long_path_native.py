@@ -196,9 +196,9 @@ def test_a_path_made_full_names_the_file_the_short_call_names(long_calls, tmp_pa
     assert len(dotted) == len(up) == length
     assert long_calls(f"write\t{dotted}\tdot", f"read\t{dotted}", f"write\t{up}\tup") == ["ok", "ok dot", "ok"]
     assert lp.long_path(deep / "Save 1" / ("x" * (length - len(head)))).read_bytes() == b"dot"
-    assert not lp.long_path(deep / "Save 1.").exists()
+    assert "Save 1." not in os.listdir(lp.long_path(deep))      # (a path ending in a dot drops it: list instead)
     assert lp.long_path(deep / ("y" * (length - len(head_up)))).read_bytes() == b"up"
-    assert not lp.long_path(deep / "sub").exists()
+    assert "sub" not in os.listdir(lp.long_path(deep))
 
 
 def test_every_call_works_past_max_path(long_calls, tmp_path):

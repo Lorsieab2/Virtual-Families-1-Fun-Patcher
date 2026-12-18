@@ -682,17 +682,16 @@ def test_another_familys_file_is_not_used(built):
 
 
 # ----------------------------------------------------------------- a deep save folder (native/common/long_path.h)
-@pytest.mark.parametrize("own", [False, True], ids=["older_layout", "saves_own_folder"])
-def test_a_deep_save_folder_keeps_the_tones_file(built, own):
+def test_a_deep_save_folder_keeps_the_tones_file(built):
     """A save folder so deep (about 205 characters) that the game's save paths stay under MAX_PATH but the tones
     file, its temporary file, its backup's and its set-aside name are past it (260): each is written, rotated with the
-    save, read back and set aside by its long form (native/common/long_path.h), exactly as in a short folder, in the
-    older layout and in the save's own folder. Before it the ANSI calls failed there (Windows' own answer,
+    save, read back and set aside by its long form (native/common/long_path.h), exactly as in a short folder. So deep
+    a folder has no room for the save's own place (save_route.h rule 1), so the files are in the older layout. Before it the ANSI calls failed there (Windows' own answer,
     ERROR_FILENAME_EXCED_RANGE): no tones file was written and every tone was rolled again at the next load."""
     from history_scenarios import SAVE_DIR
     from kids_emu import deep_folder
     w = family(built, save_dir=deep_folder(SAVE_DIR))
-    folder = w.own_folder("Skin Tones", 1) if own else w.sidecar_path(1, "Skin Tones").rsplit("\\", 1)[0]
+    folder = w.sidecar_path(1, "Skin Tones").rsplit("\\", 1)[0]
     path, copy = (f"{folder}\\Virtual Families{n}.ldw.dat" for n in (1, 21))
     assert len(w.save_path(21)) < 260 < len(path), (len(w.save_path(21)), len(path))
     assert w.load() == 1

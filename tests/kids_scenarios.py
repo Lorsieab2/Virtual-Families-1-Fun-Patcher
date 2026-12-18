@@ -1134,12 +1134,12 @@ ALL = [
 def scenario_deep_save_folder(make):
     """A save folder so deep (about 205 characters) that the game's save path stays under MAX_PATH but the sidecar,
     its temporary file, its backup's and its set-aside name are past it (260): each is written, read back, rotated
-    with the save and set aside by its long form (native/common/long_path.h), exactly as in a short folder, in the
-    older layout and in the save's own folder. Before it the ANSI calls failed there (Windows' own answer,
+    with the save and set aside by its long form (native/common/long_path.h), exactly as in a short folder. So deep
+    a folder has no room for the save's own place (save_route.h rule 1), so the sidecar is in the older layout. Before it the ANSI calls failed there (Windows' own answer,
     ERROR_FILENAME_EXCED_RANGE): no sidecar was ever written and the children past the stock six were lost at the
     next load, with nothing in the log saying why."""
     for scenario in (scenario_sidecar_round_trip, scenario_sidecar_follows_backup,
-                     scenario_unreadable_sidecar_is_kept_aside, scenario_sidecar_in_the_saves_own_folder):
+                     scenario_unreadable_sidecar_is_kept_aside):
         w = make()
         w.save_dir = deep_folder(SAVE_DIR)
         w.fs.mkdirs(w.save_dir)

@@ -354,16 +354,15 @@ def test_a_helper_file_that_is_a_link_is_never_written_through(built):
     assert seams.notes == [helper_line(own_tmp, path)]
 
 
-@pytest.mark.parametrize("own", [False, True], ids=["older_layout", "saves_own_folder"])
-def test_a_deep_save_folder_keeps_the_sidecar(built, own):
+def test_a_deep_save_folder_keeps_the_sidecar(built):
     """A save folder so deep (about 205 characters) that the game's save paths stay under MAX_PATH but the sidecar,
     its temporary file, its backup's and its set-aside name are past it (260): each is written, rotated with the save,
-    read back and set aside by its long form (native/common/long_path.h), exactly as in a short folder, in the older
-    layout and in the save's own folder. Before it the ANSI calls failed there (Windows' own answer,
+    read back and set aside by its long form (native/common/long_path.h), exactly as in a short folder. So deep a
+    folder has no room for the save's own place (save_route.h rule 1), so the files are in the older layout. Before it the ANSI calls failed there (Windows' own answer,
     ERROR_FILENAME_EXCED_RANGE): no sidecar was ever written and no death was kept for a revival."""
     from kids_emu import deep_folder
     w = family(built, save_dir=deep_folder(rb_save_dir()))
-    folder = w.own_folder("Revive", w.slot) if own else w.sidecar_path().rsplit("\\", 1)[0]
+    folder = w.sidecar_path().rsplit("\\", 1)[0]
     path, copy = (f"{folder}\\Virtual Families{n}.ldw.dat" for n in (w.slot, w.slot + 20))
     assert len(w.save_path(w.slot + 20)) < 260 < len(path), (len(w.save_path(w.slot + 20)), len(path))
     w.die(2)
