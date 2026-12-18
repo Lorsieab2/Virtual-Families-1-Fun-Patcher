@@ -128,9 +128,15 @@ def test_a_restore_that_brings_a_fresh_file_back_notes_it(save, note, slot):
 
 def test_a_restore_from_before_any_fresh_file_drops_the_slots_lines(save, note):
     """The backup is from before the new family's fresh files: the restored family's own file is the one read, so the
-    slot's lines go (a line left would hide it behind a fresh file of a family that is gone)."""
+    slot's lines go (a line left would hide it behind a fresh file of a family that is gone). Before them the note
+    named none of Save 1's (a backup keeps the noted lines: test_noted_fresh_backup)."""
+    noted = note.read_bytes()
     last_fresh(save, 1).unlink()
+    note.write_bytes(b"".join(line + b"\r\n" for line in noted.splitlines()
+                              if not any(vf1_text.encode(str(p)) == line
+                                         for p in (last_fresh(save, 1), numbers_fresh(save, 1, 2)))))
     backed_up(save)
+    note.write_bytes(noted)
     last_fresh(save, 1).write_bytes(b"VF1 LAST NAMES v1\nused\tNewer\n")
     restore(save, 1)
     lines = noted_lines(note)

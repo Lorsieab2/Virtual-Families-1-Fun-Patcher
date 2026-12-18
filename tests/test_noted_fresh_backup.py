@@ -1,0 +1,66 @@
+"""A fresh file vf1last.dll noted but could not make is kept in a backup (Codex on #331, "Preserve noted-only
+fresh-file state in backups"): Back Up Saves keeps each slot's lines of vf1last.new-family.txt, a restore puts them
+back, so the restored family never reads the earlier family's file. The note is written whole or not at all.
+
+Every test works on the shared save folder fixture of Copy Player Slot (test_copy_slot) and the note of
+test_new_family_note_slots: Save 2's Last Names fresh file is noted, never made.
+"""
+from pathlib import Path
+
+import pytest
+
+import vf1_last_names as ln
+import vf1_save_backup as sb
+import vf1_save_layout as layout
+from test_copy_slot import save  # noqa: F401 -- the shared save folder fixture
+from test_new_family_note_slots import OTHER, backed_up, last_fresh, note, noted_lines, restore  # noqa: F401
+
+OLD = b"VF1 LAST NAMES v1\nused\tOldFamily\n"
+
+
+def earlier_file(folder: Path) -> Path:
+    """Save 2's own Last Names file: the earlier family's, which the noted fresh file keeps unread."""
+    path = layout.place(folder, ln.FOLDER, "Virtual Families2.ldw.dat")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+@pytest.mark.parametrize("slot", [2, None], ids=["the slot", "the whole folder"])
+def test_a_noted_only_fresh_file_survives_backup_and_restore(save, note, slot):
+    old = earlier_file(save)
+    old.write_bytes(OLD)
+    assert not last_fresh(save, 2).exists()
+    assert ln.read(save, 2).used == [], "the noted fresh file keeps the earlier family's names unread"
+    backed_up(save)
+    # Since then the note lost Save 2's line (another restore took it away) and the file changed.
+    note.write_bytes(b"".join(line + b"\r\n" for line in note.read_bytes().splitlines()
+                              if str(last_fresh(save, 2)).encode() not in line))
+    old.write_bytes(OLD + b"used\tLater\n")
+    restore(save, slot)
+    lines = noted_lines(note)
+    assert str(last_fresh(save, 2)) in lines, "the backup's noted-only line is back"
+    assert ln.record_path(save, 2) == last_fresh(save, 2)
+    assert ln.read(save, 2).used == []
+    assert old.read_bytes() == OLD, "the earlier family's file is restored, never deleted"
+    assert str(OTHER) in lines
+
+
+def test_the_backup_keeps_the_note_lines_out_of_its_files(save, note):
+    """The lines are kept beside the backup's files, never restored into the save folder as a file."""
+    result = backed_up(save)
+    assert sb.NOTED_FRESH not in {p.name for p in sb.backup_contents(result.backup_folder)}
+    assert (result.backup_folder / sb.NOTED_FRESH).is_file()
+
+
+def test_a_failed_note_write_leaves_the_old_note_whole(save, note, monkeypatch):
+    """The note is written to a temporary file beside it, then put in its place: a failure between the two leaves the
+    old note as it was and no temporary file behind."""
+    before = note.read_bytes()
+
+    def broken(_a, _b):
+        raise OSError("replace failed")
+    monkeypatch.setattr(ln.os, "replace", broken)
+    with pytest.raises(OSError):
+        ln.retarget_note(save, 2)
+    assert note.read_bytes() == before
+    assert sorted(p.name for p in note.parent.iterdir()) == [ln.NOTE]

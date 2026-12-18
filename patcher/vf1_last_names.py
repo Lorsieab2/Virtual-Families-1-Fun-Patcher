@@ -393,21 +393,52 @@ def retarget_note(folder: Path, target: int, source: int | None = None,
     return changed
 
 
-def sync_note(folder: Path, slots) -> list[tuple[Path, bytes]]:
+def noted_numbers(folder: Path, slots=range(1, 6)) -> dict[tuple[int, int], int]:
+    """The fresh files the notes name for ``slots`` of ``folder``, made or not (Codex on #331, "Preserve noted-only
+    fresh-file state in backups"): (slot, 0 Last Names / 1 Number Names) -> the fresh file's number, the newest a note
+    names. Back Up Saves keeps them, so a restore puts back a fresh file that was noted but never made."""
+    found: dict[tuple[int, int], int] = {}
+    bases = [((slot, i), base) for slot in slots for i, base in enumerate(_note_bases(folder, slot))]
+    for dll in _dll_folders:
+        try:
+            raw = lp.long_path(Path(dll) / NOTE).read_bytes()
+        except OSError:
+            continue
+        for line in raw.splitlines():
+            text = vf1_text.decode(line).strip()
+            for key, base in bases:
+                k = _fresh_number(text, base) if text else 0
+                if k > found.get(key, 0):
+                    found[key] = k
+    return found
+
+
+def sync_note(folder: Path, slots, held: dict[tuple[int, int], int] | None = None) -> list[tuple[Path, bytes]]:
     """vf1last.dll's note matches restored files (Codex on #331, "Synchronize fresh-file marks when restoring a
     backup"): for each slot of ``slots`` (the ones a restore changed) each line of its Last Names and Number Names
-    fresh files becomes the newest fresh file there now (vf1last.cpp NewestFresh), or goes when there is none: a line
-    left naming a family the restore took away would hide the restored family's own file. Every other line is kept
-    byte for byte. Returns as retarget_note does."""
+    fresh files becomes the newest fresh file there now (vf1last.cpp NewestFresh), or the one the backup's note named
+    (``held``, noted_numbers) when that is newer (it was noted but never made: vf1last.cpp InUse), or goes when there
+    is none: a line left naming a family the restore took away would hide the restored family's own file. Every other
+    line is kept byte for byte. Returns as retarget_note does."""
     changed: list[tuple[Path, bytes]] = []
-    bases = [base for slot in slots for base in _note_bases(folder, slot)]
+    held = held or {}
+    keyed = [((slot, i), base) for slot in slots for i, base in enumerate(_note_bases(folder, slot))]
+    bases = [base for _key, base in keyed]
     if not bases:
         return changed
-    now = [(base, _newest(base)[1]) for base in bases]
+    now = []
+    for key, base in keyed:
+        k = max(_newest(base)[0], held.get(key, 0))
+        now.append((base, _fresh_name(base, k) if k else None))
+    needs_note = any(held.get(key, 0) for key, _base in keyed)
     for dll in _dll_folders:
         note = Path(dll) / NOTE
         try:
             raw = lp.long_path(note).read_bytes()
+        except FileNotFoundError:
+            if not (needs_note and lp.long_path(Path(dll)).is_dir()):
+                continue
+            raw = b""                                   # the DLL reads no note as an empty one
         except OSError:
             continue
         out: list[bytes] = []
@@ -429,9 +460,18 @@ def sync_note(folder: Path, slots) -> list[tuple[Path, bytes]]:
 
 
 def _write_note(note: Path, data: bytes) -> None:
+    """The note written whole: a temporary file beside it, then moved over it, so a failure leaves the old note as it
+    was and the temporary file is taken away."""
     temp = note.with_name(note.name + ".tmp")
-    lp.long_path(temp).write_bytes(data)
-    os.replace(lp.long_path(temp), lp.long_path(note))
+    try:
+        lp.long_path(temp).write_bytes(data)
+        os.replace(lp.long_path(temp), lp.long_path(note))
+    except OSError:
+        try:
+            lp.long_path(temp).unlink()
+        except OSError:
+            pass
+        raise
 
 
 def restore_notes(changed: list[tuple[Path, bytes]]) -> list[str]:

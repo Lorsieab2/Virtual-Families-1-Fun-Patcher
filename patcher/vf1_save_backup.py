@@ -440,9 +440,46 @@ def backup_contents(backup: Path, links: list[Path] | None = None) -> dict[Path,
     under a short name in the backup's Long Paths folder, at its own place). Nothing behind a link (a junction or
     a symbolic link) is listed; each link met is added to ``links`` when given."""
     root = Path(backup)
-    out = {p: root / p for p in files_to_back_up(root, links) if not (p.parts and p.parts[0] == LONG_PATHS)}
+    out = {p: root / p for p in files_to_back_up(root, links)
+           if not (p.parts and p.parts[0] == LONG_PATHS) and p != Path(NOTED_FRESH)}
     out.update(long_places(root, links))
     return out
+
+
+# vf1last.dll's note of the fresh file each family uses (vf1_last_names.NOTE, beside the DLL, not in the save folder),
+# kept in a backup for its slots (Codex on #331, "Preserve noted-only fresh-file state in backups"): one line a fresh
+# file, "<slot>\t<0 Last Names, 1 Number Names>\t<its number>", so a restore puts back a fresh file noted but never
+# made. Only numbers are kept: a restore never writes a path the file names. Not one of the backup's files.
+NOTED_FRESH = "Noted Fresh Files (Fun Patcher).txt"
+
+
+def _keep_noted_fresh(staging: Path, save_folder: Path) -> None:
+    import vf1_last_names
+    noted = vf1_last_names.noted_numbers(save_folder)
+    if noted:
+        lp.long_path(staging / NOTED_FRESH).write_bytes(
+            "".join(f"{slot}\t{kind}\t{k}\r\n" for (slot, kind), k in sorted(noted.items())).encode("utf-8"))
+
+
+def noted_fresh_in(backup: Path) -> dict[tuple[int, int], int]:
+    """The fresh files a backup's NOTED_FRESH names: (slot, kind) -> number. A line that is not three plain numbers in
+    range is passed by, as is a file that is not there or cannot be read."""
+    import vf1_last_names
+    found: dict[tuple[int, int], int] = {}
+    if lp.is_link(Path(backup) / NOTED_FRESH):
+        return found
+    try:
+        text = lp.long_path(Path(backup) / NOTED_FRESH).read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return found
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 3 or not all(p.isascii() and p.isdigit() for p in parts):
+            continue
+        slot, kind, k = (int(p) for p in parts)
+        if 1 <= slot <= 5 and kind in (0, 1) and 1 <= k <= vf1_last_names.FRESH_MOST:
+            found[(slot, kind)] = max(k, found.get((slot, kind), 0))
+    return found
 
 
 def long_places(backup: Path, links: list[Path] | None = None) -> dict[Path, Path]:
@@ -584,6 +621,7 @@ def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str
                 _keep_times(place, copied.times)   # the pause rewrote it
             paused_saves.append((copied.relative, original, paused))
         _rematch_children(staging, result, paused_saves, stored_at)
+        _keep_noted_fresh(staging, save_folder)
         result.backup_folder = _finish_backup(staging, when, suffix)
     except (OSError, BackupError) as exc:
         where = _set_aside(staging, INCOMPLETE)
@@ -1307,7 +1345,7 @@ def restore_backup(
             lp.long_path(save_folder / relative).unlink()
         # vf1last.dll's note of the fresh file each family uses matches the restored files (Codex on #331)
         import vf1_last_names
-        notes = vf1_last_names.sync_note(save_folder, restored_slots(plan))
+        notes = vf1_last_names.sync_note(save_folder, restored_slots(plan), noted_fresh_in(backup))
     except (OSError, BackupError) as exc:
         import vf1_last_names
         problems = vf1_last_names.restore_notes(notes) + _roll_back(save_folder, before, done)

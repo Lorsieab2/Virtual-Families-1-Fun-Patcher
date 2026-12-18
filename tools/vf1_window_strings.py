@@ -153,7 +153,7 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
                            "INCOMPLETE", "BEFORE_RESTORE", "BEFORE_RENAME", "BEFORE_SPEED_CHANGE", "BEFORE_COPY",
                            "BEFORE_MOVE", "BEFORE_LAST_NAMES",
                            "BEFORE_SKIN_TONES", "BEFORE_REPAIR", "DELETING", "ENGINE_LOG", "PATCHER_SLOT_ROOT",
-                           "SHARED", "RESTORED", "LONG_PATHS", "LONG_PATHS_INDEX"),
+                           "SHARED", "RESTORED", "LONG_PATHS", "LONG_PATHS_INDEX", "NOTED_FRESH"),
     "vf1_copy_slot.py": ("NOT_COPIED", "REGENERATED", "REPLACED", "LOGS_ROOT", "EVENT_MAIL", "LAST_NAMES",
                          "ITEM_SLOTS", "TIME_SKIP", "DATA_FOLDERS"),
     "vf1_move_slot.py": ("REPLACED",),
