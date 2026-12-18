@@ -268,6 +268,69 @@ def test_while_the_earlier_familys_file_waits_the_new_familys_fresh_file_is_read
     assert f"static const unsigned FreshMost = {ln.FRESH_MOST};" in cpp
 
 
+def noted(tmp_path, *fresh: Path) -> Path:
+    """vf1last.dll's note beside it (vf1last.new-family.txt): the fresh file each family uses, as the DLL writes it."""
+    dll = tmp_path / "Game" / "Virtual Families 1 Patcher Files"
+    dll.mkdir(parents=True, exist_ok=True)
+    (dll / ln.NOTE).write_bytes(b"".join(str(f).encode("mbcs") + b"\r\n" for f in fresh))
+    return dll
+
+
+@pytest.fixture
+def dll_folders():
+    yield ln.remember_dll_folders
+    ln.remember_dll_folders([])
+
+
+def test_a_noted_fresh_file_that_could_not_be_made_shows_nothing_of_the_earlier_family(tmp_path, dll_folders):
+    """The coordinator, after the review of #331: vf1last.dll could not make the new family's fresh file (its folder
+    denies new files) and noted it beside itself. The patcher reads that note: it never shows the earlier family's
+    file as the new family's. It shows nothing (no rule, no used names), with a plain line why."""
+    old = ln.record_path(tmp_path, 2)
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n")
+    fresh = layout.older_place(tmp_path, ln.FOLDER, "Virtual Families2.ldw.new-family.dat")
+    assert ln.waiting_line(tmp_path, 2) is None
+    dll_folders([noted(tmp_path, fresh)])
+    assert ln.record_path(tmp_path, 2) == fresh
+    rec = ln.read(tmp_path, 2)
+    assert rec.rule is None and rec.used == []
+    line = ln.waiting_line(tmp_path, 2)
+    assert line and "kept aside" in line and "could not be made yet" in line and str(fresh) in line
+    assert old.read_bytes() == b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n"
+    # another save's note never counts for this one; once the fresh file is there, it is the family's (no line)
+    dll_folders([noted(tmp_path, layout.older_place(tmp_path, ln.FOLDER, "Virtual Families3.ldw.new-family.dat"))])
+    assert ln.record_path(tmp_path, 2) == old and ln.waiting_line(tmp_path, 2) is None
+    dll_folders([noted(tmp_path, fresh)])
+    fresh.write_bytes(b"VF1 LAST NAMES v1\nused\tHopkins\n")
+    assert ln.record_path(tmp_path, 2) == fresh and ln.waiting_line(tmp_path, 2) is None
+    assert ln.read(tmp_path, 2).used == ["Hopkins"]
+
+
+def test_the_note_or_the_newest_fresh_file_whichever_is_newer(tmp_path, dll_folders):
+    old = ln.record_path(tmp_path, 2)
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"VF1 LAST NAMES v1\nrule\tmother\n")
+    first = layout.older_place(tmp_path, ln.FOLDER, "Virtual Families2.ldw.new-family.dat")
+    first.write_bytes(b"VF1 LAST NAMES v1\nused\tHopkins\n")
+    second = first.with_name("Virtual Families2.ldw.new-family-2.dat")
+    dll_folders([noted(tmp_path, second)])              # the second family's could not be made
+    assert ln.record_path(tmp_path, 2) == second and ln.read(tmp_path, 2).used == []
+    second.write_bytes(b"VF1 LAST NAMES v1\nused\tOrtiz\n")
+    third = first.with_name("Virtual Families2.ldw.new-family-3.dat")
+    third.write_bytes(b"VF1 LAST NAMES v1\nused\tLane\n")
+    assert ln.record_path(tmp_path, 2) == third, "a note older than the newest fresh file there"
+
+
+def test_the_window_shows_the_line_and_the_patcher_remembers_the_dll_folder():
+    gui = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
+    assert "last_names.waiting_line(where, info.slot)" in gui
+    assert "vf1_number_names.waiting_line(folder, info.slot)" in gui
+    assert "last_names.remember_dll_folders(" in gui
+    assert f'"{ln.NOTE}"' not in gui and (ROOT / "native" / "vf1last" / "vf1last.cpp").read_text(
+        encoding="utf-8").count(f'L"{ln.NOTE}"') == 1
+
+
 def test_the_newest_fresh_file_is_the_familys(tmp_path):
     """The review of #331: a new family that began while the family before still used a fresh file it could not set
     aside has the next numbered one, "<save file>.new-family-<k>.dat"; the newest there is the family's (vf1last.cpp
@@ -695,6 +758,27 @@ def test_the_window_sets_the_rules_and_renames_after_asking(app, save, monkeypat
     dialog._vf1_rows["rows"][0][1].set("X" * 1300)
     assert "too long" in dialog._vf1_problem_var.get() and str(dialog._vf1_save_button.cget("state")) == "disabled"
     dialog.destroy()
+
+
+def test_the_window_never_shows_the_earlier_familys_file_while_the_fresh_one_waits(app, save, tmp_path):
+    """vf1last.dll noted a fresh file it could not make: the window shows nothing of the earlier family's file (its
+    rule From the mother, its own rules) and says why in plain words."""
+    from test_rename_family import options_bytes
+    (save / "Virtual Families1.ldw").write_bytes(bytes(family_save()))
+    (save / "Virtual Families0.ldw").write_bytes(options_bytes(["Hopkins", "", "", "", ""]))
+    old = ln.record_path(save, 1)
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_bytes(b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n")
+    fresh = layout.older_place(save, ln.FOLDER, "Virtual Families1.ldw.new-family.dat")
+    try:
+        ln.remember_dll_folders([noted(tmp_path, fresh)])
+        dialog = app._show_last_names_dialog(app._save_folders()[1])
+        assert dialog._vf1_rule_var.get() == "From the father", "the new family's (none yet), never the earlier one's"
+        assert "kept aside" in dialog._vf1_waiting_var.get() and any("kept aside" in s for s in text_of(dialog))
+        dialog.destroy()
+    finally:
+        ln.remember_dll_folders([])
+    assert old.read_bytes() == b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n"
 
 def test_a_rename_carries_the_original_looks_and_gender_presentation_files(folder):
     """vf1origlook / vf1gender key each person by villager slot and stored name, the file by the founder's name: a

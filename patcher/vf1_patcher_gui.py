@@ -1561,6 +1561,9 @@ class VF1PatcherGUI:
         self.skin_tone_twins_vars = [tk.IntVar(value=v) for v in patcher.SKIN_TONE_TWINS_DEFAULT]
         self._skin_tone_folder: str | None = None       # the output folder the drop-down's tone was read from
         self.output_dir_var.trace_add("write", self._load_skin_tone_preference)
+        # vf1last.dll's note of a fresh file it could not make is read where the patched copies keep it
+        self.output_dir_var.trace_add("write", self._remember_dll_folders)
+        self.game_dir_var.trace_add("write", self._remember_dll_folders)
         self._skin_tone_window: tk.Toplevel | None = None
         self._skin_preview: dict[str, object] = {}
 
@@ -2202,6 +2205,13 @@ class VF1PatcherGUI:
         dialog.twins_zero_note = zero_note
         self._hold(dialog)
         return dialog
+
+    def _remember_dll_folders(self, *_args) -> None:
+        """The folders vf1last.dll may be in (the patched copy's and the game folder's "Virtual Families 1 Patcher
+        Files"): the Last Names window and Number Names read its note of a fresh file it could not make there."""
+        import vf1_save_folder
+        dirs = [clean_path_text(v.get()) for v in (self.output_dir_var, self.game_dir_var)]
+        last_names.remember_dll_folders([Path(d) / vf1_save_folder.PATCHER_FILES_FOLDER for d in dirs if d])
 
     def _load_skin_tone_preference(self, *_args, force: bool = False) -> None:
         """The drop-down shows the modded output folder's own Preferred skin tone (settings.ini [SkinTones]; No
@@ -5259,6 +5269,10 @@ class VF1PatcherGUI:
                     "gui.number_auto", "Number family members who share a name automatically (Soda I, Soda II...), "
                     "in the game and the logs"))
                 auto_tick.pack(anchor="w", pady=(6, 0))
+                waiting = vf1_number_names.waiting_line(folder, info.slot)
+                if waiting:                 # vf1last.dll could not make the new family's fresh file yet
+                    ttk.Label(frame, text=waiting, foreground="#a01010", wraplength=640, justify="left").pack(
+                        anchor="w", padx=(20, 0))
                 shown_rows.append(("number_names_auto", auto_tick))
             var = tk.BooleanVar(master=window, value=(fix.default if fix is not None else row.questions > 0))
             line = ttk.Frame(frame)
@@ -5920,6 +5934,7 @@ class VF1PatcherGUI:
         rule_var = tk.StringVar()
         problem_var = tk.StringVar()
         unfit_var = tk.StringVar()
+        waiting_var = tk.StringVar()
         state: dict = {"slots": [], "rows": [], "tree": None, "living": set(), "vars": {}, "labels": {}, "marks": {},
                        "typed": set(), "pinned": set(), "held": set(), "unfit": {}, "how": None, "random": None}
         filling = [False]
@@ -5946,8 +5961,11 @@ class VF1PatcherGUI:
         rule_box.grid(row=3, column=1, columnspan=3, sticky="w", pady=(8, 0))
         people = ttk.LabelFrame(frame, text=T("gui.everyone_in_tree", "Everyone in the family tree"), padding=8)
         people.grid(row=4, column=0, columnspan=4, sticky="we", pady=(10, 0))
-        ttk.Label(frame, textvariable=unfit_var, foreground="#a01010", wraplength=640, justify="left").grid(
-            row=5, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        notes = ttk.Frame(frame)
+        notes.grid(row=5, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        # vf1last.dll could not make the new family's fresh file yet: nothing of the earlier family's is shown
+        ttk.Label(notes, textvariable=waiting_var, foreground="#a01010", wraplength=640, justify="left").pack(anchor="w")
+        ttk.Label(notes, textvariable=unfit_var, foreground="#a01010", wraplength=640, justify="left").pack(anchor="w")
         by_generation = ttk.LabelFrame(frame, text=T("gui.by_generation", "By generation"), padding=8)
         by_generation.grid(row=6, column=0, columnspan=4, sticky="we", pady=(10, 0))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=640, justify="left").grid(
@@ -6105,10 +6123,12 @@ class VF1PatcherGUI:
             state.update(rows=[], tree=None, vars={}, labels={}, marks={}, typed=set(), pinned=set(), held=set(),
                          unfit={}, how=None)
             info, where = chosen_slot(), folder()
+            waiting_var.set("")
             if info is None or where is None or info.problem:
                 load_generations()
                 refresh_check()
                 return
+            waiting_var.set(last_names.waiting_line(where, info.slot) or "")
             try:
                 rec = last_names.read(where, info.slot)
             except last_names.RecordError as exc:
@@ -6522,6 +6542,7 @@ class VF1PatcherGUI:
         dialog._vf1_slot_list = slot_list  # type: ignore[attr-defined]
         dialog._vf1_rule_var = rule_var  # type: ignore[attr-defined]
         dialog._vf1_rows = state  # type: ignore[attr-defined]
+        dialog._vf1_waiting_var = waiting_var  # type: ignore[attr-defined]
         dialog._vf1_problem_var = problem_var  # type: ignore[attr-defined]
         dialog._vf1_unfit_var = unfit_var  # type: ignore[attr-defined]
         dialog._vf1_save_button = save_button  # type: ignore[attr-defined]

@@ -173,8 +173,14 @@ NEW_FAMILY = ".new-family.dat"
 def setting_path(folder: Path, slot: int) -> Path:
     path = (Path(folder) / gen.PATCHER_FOLDER / f"Save {slot}" / "Data" / "Number Names"
             / f"Virtual Families 1 Number Names - Save {slot}.dat")
-    import vf1_last_names                   # the same lookup as the Last Names file's (vf1last.cpp NewestFresh)
-    return vf1_last_names.newest_fresh(path) or path
+    import vf1_last_names                   # the same lookup as the Last Names file's (vf1last.cpp InUse)
+    return vf1_last_names.family_fresh(path) or path
+
+
+def waiting_line(folder: Path, slot: int) -> str | None:
+    """The plain line when the slot's new family's Number Names file could not be made yet; None: nothing waits."""
+    import vf1_last_names
+    return vf1_last_names.waiting_text(setting_path(folder, slot))
 
 
 def link_to(folder: Path, slot: int) -> Path | None:

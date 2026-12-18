@@ -11749,6 +11749,14 @@
    ]
   },
   {
+   "name": "last_names.fresh_waiting",
+   "english": "The earlier family's file is kept aside, and the new family's file could not be made yet ({path}), so nothing of the earlier family's is shown as the new family's.",
+   "room": 489,
+   "where": [
+    "patcher/vf1_last_names.py"
+   ]
+  },
+  {
    "name": "last_names.no_slot",
    "english": "There is no save slot {slot}.",
    "room": 87,

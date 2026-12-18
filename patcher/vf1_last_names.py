@@ -277,25 +277,92 @@ def record_path(folder: Path, slot: int) -> Path:
     """The slot's Last Names file, where the router says it is (vf1_save_layout.place): read and written there. While
     the new family's fresh file is there (vf1last.dll could not set the earlier family's file aside), that one: in the
     older layout's folder whatever the router says, as the DLL keeps it."""
-    fresh = newest_fresh(layout.older_place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat"))
+    fresh = family_fresh(layout.older_place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat"))
     if fresh is not None:
         return fresh
     return layout.place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat")
 
 
 FRESH_MOST = 64                             # vf1last.cpp FreshMost
+# vf1last.dll's note beside itself: the fresh file each family uses, one path a line (vf1last.cpp Mark), so a fresh
+# file it could not make still keeps the earlier family's file unread. The patcher reads it in the folders of the
+# patched copies it knows (remember_dll_folders: the patcher window gives them).
+NOTE = "vf1last.new-family.txt"
+_dll_folders: list[Path] = []
+
+
+def remember_dll_folders(folders) -> None:
+    """The folders vf1last.dll may be in (each patched copy's "Virtual Families 1 Patcher Files")."""
+    global _dll_folders
+    found: list[Path] = []
+    for f in folders:
+        if f and Path(f) not in found:
+            found.append(Path(f))
+    _dll_folders = found
+
+
+def _fresh_name(path: Path, k: int) -> Path:
+    stem = path.name[:-len(".dat")]
+    return path.with_name(f"{stem}{NEW_FAMILY}" if k == 1 else f"{stem}.new-family-{k}.dat")
+
+
+def _same(a: Path | str, b: Path | str) -> bool:
+    return os.path.normcase(os.path.normpath(lp.shown_path(a))) == os.path.normcase(os.path.normpath(lp.shown_path(b)))
+
+
+def noted_fresh(path: Path) -> tuple[int, Path | None]:
+    """The fresh file of ``path`` a note of vf1last.dll's names (vf1last.cpp Marked) and its number; (0, None): none."""
+    for folder in _dll_folders:
+        try:
+            raw = lp.long_path(Path(folder) / NOTE).read_bytes()
+        except OSError:
+            continue
+        text = raw.decode("mbcs" if os.name == "nt" else "latin-1", errors="replace")
+        for line in text.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            for k in range(1, FRESH_MOST + 1):
+                if _same(line, _fresh_name(path, k)):
+                    return k, _fresh_name(path, k)
+    return 0, None
 
 
 def newest_fresh(path: Path) -> Path | None:
     """The newest of ``path``'s fresh files there (vf1last.cpp NewestFresh): "<name less .dat>.new-family.dat", then
     "...new-family-<k>.dat" for a new family that began while the one before still used its fresh file; None: none."""
-    stem = path.name[:-len(".dat")]
-    newest = None
+    return _newest(path)[1]
+
+
+def _newest(path: Path) -> tuple[int, Path | None]:
+    newest: tuple[int, Path | None] = (0, None)
     for k in range(1, FRESH_MOST + 1):
-        fresh = path.with_name(f"{stem}{NEW_FAMILY}" if k == 1 else f"{stem}.new-family-{k}.dat")
+        fresh = _fresh_name(path, k)
         if lp.long_path(fresh).is_file():
-            newest = fresh
+            newest = (k, fresh)
     return newest
+
+
+def family_fresh(path: Path) -> Path | None:
+    """The fresh file the family uses (vf1last.cpp InUse): the noted one when it is newer than every one there (the
+    DLL could not make it: it may not be there), else the newest there; None: the family uses ``path`` itself."""
+    k, newest = _newest(path)
+    at, marked = noted_fresh(path)
+    return marked if at > k else newest
+
+
+def waiting_text(fresh: Path) -> str | None:
+    """The plain line while the family's fresh file is noted but not there (None when it is there)."""
+    if lp.long_path(fresh).is_file() or NEW_FAMILY[:-len(".dat")] not in fresh.name:
+        return None
+    return T("last_names.fresh_waiting", "The earlier family's file is kept aside, and the new family's file could "
+             "not be made yet ({path}), so nothing of the earlier family's is shown as the new family's.",
+             path=lp.shown_path(fresh))
+
+
+def waiting_line(folder: Path, slot: int) -> str | None:
+    """The plain line when the slot's new family's Last Names file could not be made yet; None: nothing waits."""
+    return waiting_text(record_path(folder, slot))
 
 
 def usable_last_name(last: str) -> bool:
