@@ -1291,6 +1291,7 @@ def restore_backup(
                                place=before.backup_folder if before else T("save_backup.the_save_folder",
                                                                            "the save folder")))
     done: list[Path] = []
+    notes: list = []
     started = T("save_backup.started_restore_again", "{exe} was started during the restore. Quit it from its own menu "
                 "and restore again.", exe=game_exe_name(save_folder))
     try:
@@ -1304,8 +1305,12 @@ def restore_backup(
                 raise BackupError(started)
             done.append(relative)
             lp.long_path(save_folder / relative).unlink()
+        # vf1last.dll's note of the fresh file each family uses matches the restored files (Codex on #331)
+        import vf1_last_names
+        notes = vf1_last_names.sync_note(save_folder, restored_slots(plan))
     except (OSError, BackupError) as exc:
-        problems = _roll_back(save_folder, before, done)
+        import vf1_last_names
+        problems = vf1_last_names.restore_notes(notes) + _roll_back(save_folder, before, done)
         if problems:
             raise BackupError(T("save_backup.restore_failed_not_put_back", "The restore failed ({error}) and some "
                                 "files could not be put back: {files}. Your saves as they were before the restore are "

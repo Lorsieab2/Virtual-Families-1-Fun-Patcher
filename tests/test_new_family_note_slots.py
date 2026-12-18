@@ -96,6 +96,50 @@ def test_a_failed_copy_puts_the_note_back(save, note, monkeypatch):
     assert note.read_bytes() == before
 
 
+def restore(save, slot, minutes=5):
+    import vf1_save_backup as sb
+    from datetime import timedelta
+    backups = sorted((save / "Backups").iterdir())
+    return sb.restore_backup(save, backups[0], slot, Processes(), NOW + timedelta(minutes=minutes))
+
+
+def backed_up(save, minutes=1):
+    import vf1_save_backup as sb
+    from datetime import timedelta
+    return sb.copy_save_folder(save, NOW + timedelta(minutes=minutes))
+
+
+@pytest.mark.parametrize("slot", [1, None], ids=["the slot", "the whole folder"])
+def test_a_restore_that_brings_a_fresh_file_back_notes_it(save, note, slot):
+    """Codex on #331 ("Synchronize fresh-file marks when restoring a backup"): the backup holds Save 1's fresh file;
+    since then a later family's fresh file (Number Names 2, never made) was noted. After the restore the note names
+    the fresh files the restore brought back, so the restored family's file is the one read."""
+    backed_up(save)
+    later = last_fresh(save, 1, 2)                     # a later family's, noted, never made
+    note.write_bytes(note.read_bytes().replace(vf1_text.encode(str(last_fresh(save, 1))), vf1_text.encode(str(later))))
+    last_fresh(save, 1).unlink()                       # the later family's tools moved it aside
+    restore(save, slot)
+    lines = noted_lines(note)
+    assert str(last_fresh(save, 1)) in lines and str(later) not in lines
+    assert ln.record_path(save, 1) == last_fresh(save, 1)
+    assert ln.read(save, 1).used == ["Smith"]
+    assert str(last_fresh(save, 2)) in lines and str(OTHER) in lines, "another slot's lines stay"
+
+
+def test_a_restore_from_before_any_fresh_file_drops_the_slots_lines(save, note):
+    """The backup is from before the new family's fresh files: the restored family's own file is the one read, so the
+    slot's lines go (a line left would hide it behind a fresh file of a family that is gone)."""
+    last_fresh(save, 1).unlink()
+    backed_up(save)
+    last_fresh(save, 1).write_bytes(b"VF1 LAST NAMES v1\nused\tNewer\n")
+    restore(save, 1)
+    lines = noted_lines(note)
+    assert not last_fresh(save, 1).exists()
+    assert str(last_fresh(save, 1)) not in lines and str(numbers_fresh(save, 1, 2)) not in lines
+    assert ln.record_path(save, 1) == layout.place(save, ln.FOLDER, "Virtual Families1.ldw.dat")
+    assert str(last_fresh(save, 2)) in lines and str(OTHER) in lines
+
+
 def test_the_note_is_read_as_the_dll_writes_it():
     """The DLL writes its ANSI paths; the patcher reads them with vf1_text, as every other ANSI file."""
     src = (Path(ln.__file__)).read_text(encoding="utf-8")

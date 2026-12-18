@@ -393,6 +393,41 @@ def retarget_note(folder: Path, target: int, source: int | None = None,
     return changed
 
 
+def sync_note(folder: Path, slots) -> list[tuple[Path, bytes]]:
+    """vf1last.dll's note matches restored files (Codex on #331, "Synchronize fresh-file marks when restoring a
+    backup"): for each slot of ``slots`` (the ones a restore changed) each line of its Last Names and Number Names
+    fresh files becomes the newest fresh file there now (vf1last.cpp NewestFresh), or goes when there is none: a line
+    left naming a family the restore took away would hide the restored family's own file. Every other line is kept
+    byte for byte. Returns as retarget_note does."""
+    changed: list[tuple[Path, bytes]] = []
+    bases = [base for slot in slots for base in _note_bases(folder, slot)]
+    if not bases:
+        return changed
+    now = [(base, _newest(base)[1]) for base in bases]
+    for dll in _dll_folders:
+        note = Path(dll) / NOTE
+        try:
+            raw = lp.long_path(note).read_bytes()
+        except OSError:
+            continue
+        out: list[bytes] = []
+        for line in raw.splitlines():
+            text = vf1_text.decode(line).strip()
+            if text and not any(_fresh_number(text, base) for base in bases):
+                out.append(line)
+        out += [vf1_text.encode(str(fresh)) for _base, fresh in now if fresh is not None]
+        new = b"".join(b + b"\r\n" for b in out)
+        if new == raw:
+            continue
+        try:
+            _write_note(note, new)
+        except OSError:
+            restore_notes(changed)
+            raise
+        changed.append((note, raw))
+    return changed
+
+
 def _write_note(note: Path, data: bytes) -> None:
     temp = note.with_name(note.name + ".tmp")
     lp.long_path(temp).write_bytes(data)
