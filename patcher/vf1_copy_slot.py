@@ -144,7 +144,7 @@ _NAMES = re.compile(r"^Virtual Families(\d+)\.ldw\.txt$", re.IGNORECASE)    # vf
 EVENT_MAIL = "Event Mail"                # vf1fun event_mail.inc: picked e-mails waiting on the computer
 TIME_SKIP = "Time Skip"                  # vf1fun time_skip.inc: the Choose Time Skip Amount skip under way
 LAST_NAMES = "Last Names"                # vf1_last_names: the family's last-name rules (Virtual Families<N>.ldw.dat)
-_LAST_NAMES = re.compile(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+|\.new-family)?\.dat$",   # and earlier families,
+_LAST_NAMES = re.compile(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+|\.new-family(?:-\d+)?)?\.dat$",   # and earlier families,
                          re.IGNORECASE)                                       # and a new family's fresh file
 ITEM_SLOTS = "Item Slots"               # vf1slots: Scrollable Item Slots' list (Virtual Families<N>.ldw.dat)
 _ITEM_SLOTS = re.compile(r"^Virtual Families(\d+)\.ldw(\.(?:unreadable|earlier)-\d+)?\.dat$", re.IGNORECASE)

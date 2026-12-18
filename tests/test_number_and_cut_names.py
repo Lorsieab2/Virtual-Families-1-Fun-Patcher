@@ -326,6 +326,10 @@ def test_while_the_earlier_familys_file_waits_the_new_familys_fresh_file_is_the_
     fresh.write_bytes(b"VF1 NUMBER NAMES v1\n")
     assert nn.setting_path(tmp_path, 1) == fresh
     assert nn.read_auto(tmp_path, 1) is True and nn.read_used(tmp_path, 1) == {}
+    second = old.with_name("Virtual Families 1 Number Names - Save 1.new-family-2.dat")
+    second.write_bytes(b"VF1 NUMBER NAMES v1\nauto\toff\n")
+    assert nn.setting_path(tmp_path, 1) == second, "the newest fresh file (the review of #331)"
+    second.unlink()
     fresh.unlink()
     assert nn.setting_path(tmp_path, 1) == old
 

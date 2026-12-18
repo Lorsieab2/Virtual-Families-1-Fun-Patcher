@@ -173,8 +173,8 @@ NEW_FAMILY = ".new-family.dat"
 def setting_path(folder: Path, slot: int) -> Path:
     path = (Path(folder) / gen.PATCHER_FOLDER / f"Save {slot}" / "Data" / "Number Names"
             / f"Virtual Families 1 Number Names - Save {slot}.dat")
-    fresh = path.with_name(path.stem + NEW_FAMILY)
-    return fresh if lp.long_path(fresh).is_file() else path
+    import vf1_last_names                   # the same lookup as the Last Names file's (vf1last.cpp NewestFresh)
+    return vf1_last_names.newest_fresh(path) or path
 
 
 def link_to(folder: Path, slot: int) -> Path | None:

@@ -277,10 +277,25 @@ def record_path(folder: Path, slot: int) -> Path:
     """The slot's Last Names file, where the router says it is (vf1_save_layout.place): read and written there. While
     the new family's fresh file is there (vf1last.dll could not set the earlier family's file aside), that one: in the
     older layout's folder whatever the router says, as the DLL keeps it."""
-    fresh = layout.older_place(folder, FOLDER, f"Virtual Families{slot}.ldw{NEW_FAMILY}")
-    if lp.long_path(fresh).is_file():
+    fresh = newest_fresh(layout.older_place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat"))
+    if fresh is not None:
         return fresh
     return layout.place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat")
+
+
+FRESH_MOST = 64                             # vf1last.cpp FreshMost
+
+
+def newest_fresh(path: Path) -> Path | None:
+    """The newest of ``path``'s fresh files there (vf1last.cpp NewestFresh): "<name less .dat>.new-family.dat", then
+    "...new-family-<k>.dat" for a new family that began while the one before still used its fresh file; None: none."""
+    stem = path.name[:-len(".dat")]
+    newest = None
+    for k in range(1, FRESH_MOST + 1):
+        fresh = path.with_name(f"{stem}{NEW_FAMILY}" if k == 1 else f"{stem}.new-family-{k}.dat")
+        if lp.long_path(fresh).is_file():
+            newest = fresh
+    return newest
 
 
 def usable_last_name(last: str) -> bool:

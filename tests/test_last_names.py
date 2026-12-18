@@ -262,8 +262,32 @@ def test_while_the_earlier_familys_file_waits_the_new_familys_fresh_file_is_read
     ln.write(tmp_path, 2, ln.Record("random", {}, ["Hunter"], []))
     assert fresh.read_bytes() == b"VF1 LAST NAMES v1\nrule\trandom\nused\tHopkins\nused\tHunter\n"
     assert old.read_bytes() == b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n"
-    # the same name as the DLL's
-    assert f'"{ln.NEW_FAMILY}"' in (ROOT / "native" / "vf1last" / "vf1last.cpp").read_text(encoding="utf-8")
+    # the same name as the DLL's, and the same most it looks for
+    cpp = (ROOT / "native" / "vf1last" / "vf1last.cpp").read_text(encoding="utf-8")
+    assert f'"{ln.NEW_FAMILY[:-len(".dat")]}"' in cpp
+    assert f"static const unsigned FreshMost = {ln.FRESH_MOST};" in cpp
+
+
+def test_the_newest_fresh_file_is_the_familys(tmp_path):
+    """The review of #331: a new family that began while the family before still used a fresh file it could not set
+    aside has the next numbered one, "<save file>.new-family-<k>.dat"; the newest there is the family's (vf1last.cpp
+    NewestFresh), never an older family's. Each goes with its slot too."""
+    old = ln.record_path(tmp_path, 2)
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n")
+    first = layout.older_place(tmp_path, ln.FOLDER, "Virtual Families2.ldw.new-family.dat")
+    first.write_bytes(b"VF1 LAST NAMES v1\nrule\tfather\nused\tHopkins\n")
+    second = layout.older_place(tmp_path, ln.FOLDER, "Virtual Families2.ldw.new-family-2.dat")
+    second.write_bytes(b"VF1 LAST NAMES v1\nused\tOrtiz\n")
+    assert ln.record_path(tmp_path, 2) == second
+    assert ln.read(tmp_path, 2).used == ["Ortiz"]
+    third = second.with_name("Virtual Families2.ldw.new-family-12.dat")
+    third.write_bytes(b"VF1 LAST NAMES v1\n")
+    assert ln.record_path(tmp_path, 2) == third
+    rel = Path(layout.DATA) / "Last Names" / third.name
+    assert rel in cs.slot_files(tmp_path, 2) and sb.file_slot(rel) == 2
+    assert cs._renumber(third.name, 2, 4) == "Virtual Families4.ldw.new-family-12.dat"
+    assert vs.file_owner(rel) == (2, "new family's last names file")
 
 
 # ---------------------------------------------------------------------------------------------- a save to rename

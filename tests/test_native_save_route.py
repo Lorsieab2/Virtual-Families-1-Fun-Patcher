@@ -178,9 +178,9 @@ def test_an_earlier_familys_file_is_set_aside_in_the_older_layout():
     # only: the save's own folder, never routed) stays beside itself.
     last = body("vf1last/vf1last.cpp", "SetAsideAll")
     # both layouts' files (rule 5) are set aside: routed again after each, as the next read would be
-    assert "for (int k = 0; k < 2 && KindPaths(kind, slot, path, sizeof path, fresh, sizeof fresh) && Exists(path); ++k)" \
+    assert "for (int k = 0; k < 2 && KindPaths(kind, slot, path, sizeof path, base, sizeof base) && Exists(path); ++k)" \
         in last
-    assert "if (!MoveAside(path, kind == KIND_LAST ? &Route : nullptr, nullptr, moved, movedCap, say)) return false;" \
+    assert "if (!MoveAside(path, kind == KIND_LAST ? &Route : nullptr, nullptr, moved, sizeof moved, say)) return false;" \
         in last
     assert "if (kind == KIND_NUMBERS) return NumbersPath(slot, path, cap)" in body("vf1last/vf1last.cpp", "KindPaths")
     assert "for (int kind = KIND_LAST; kind <= KIND_NUMBERS; ++kind)" in body("vf1last/vf1last.cpp", "NewFamily")
@@ -269,8 +269,8 @@ def test_an_earlier_familys_set_aside_that_fails_is_never_silent():
     # said (InUse) is quiet (`say` false), and only then
     family = body("vf1last/vf1last.cpp", "SetAsideAll")
     assert re.search(r"if \(!MoveAside\(path, [^;]*, say\)\) return false;", family)
-    assert "if (SetAsideAll(kind, slot, true, stuck" in body("vf1last/vf1last.cpp", "NewFamily")
-    assert "if (!SetAsideAll(kind, slot, !said, stuck" in body("vf1last/vf1last.cpp", "InUse")
+    assert "bool fileLeft = !SetAsideAll(kind, slot, true, false, stuck" in body("vf1last/vf1last.cpp", "NewFamily")
+    assert "if (!SetAsideAll(kind, slot, !said, true, stuck" in body("vf1last/vf1last.cpp", "InUse")
     save = body("vf1slots/vf1slots.cpp", "AfterSave")
     asked = save.index('MoveAside(other, "earlier", gRoute.older, &error)')
     assert re.match(r"MoveAside\(other, \"earlier\", gRoute.older, &error\)\) \{\s*vf1_route_earlier_aside_failed\("

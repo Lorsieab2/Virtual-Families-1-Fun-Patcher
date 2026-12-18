@@ -280,6 +280,56 @@ def test_a_number_names_file_that_cannot_be_set_aside_gives_the_new_family_a_fre
     assert again.fs.read(path) == old
 
 
+def test_a_new_family_never_takes_a_held_number_names_fresh_file_of_the_family_before(built):
+    """The review of #331 (1): the earlier family's Number Names file and the family before's fresh file both held
+    open. The newest family starts "<name>.new-family-2.dat", and vf1numbers.dll is given that one, also after a
+    restart; both held files stay byte for byte."""
+    import last_names_scenarios as LS
+    from last_names_scenarios import SAVE_DIR, LastNamesWorld
+    from route_seams import held_open
+    numbers = stand_in()
+    w = LastNamesWorld(built["exe"], built["dll"], numbers=numbers)
+    path = SAVE_DIR + "\\" + NUMBERS_FILE
+    fresh = path[:-len(".dat")] + ".new-family.dat"
+    second = path[:-len(".dat")] + ".new-family-2.dat"
+    old = b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid Hunter\t2\n"
+    w.fs.write(path, old)
+    seams = w.route_seams()
+    held_open(seams, path)
+    w.set_family_name("Hopkins")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # a new family: the fresh file
+    before = b"VF1 NUMBER NAMES v1\nused\tCid Hunter\t3\n"
+    w.fs.write(fresh, before)                           # the family before's numbers
+    held_open(seams, fresh)
+    w.e.w32(LS.L.FAMILY_TREE, 0)                        # Start Over: the Family Tree is empty again
+    w.set_family_name("Ortiz")
+    w.set_villager(0, "Eve", 1, years=26)
+    w.adopt_founder(0)
+    assert w.fs.read(second) == b"VF1 NUMBER NAMES v1\n"
+    assert w.fs.read(fresh) == before and w.fs.read(path) == old
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    numbers.calls.clear()
+    born(w)
+    assert numbers.calls and {c[1].lower() for c in numbers.calls} == {second.lower()}
+
+    numbers = stand_in()                                # the game closed and started again, both still held
+    again = LastNamesWorld(built["exe"], built["dll"], numbers=numbers)
+    again.fs.files.update(w.fs.files)
+    again.fs.dirs |= w.fs.dirs
+    seams = again.route_seams()
+    held_open(seams, path)
+    held_open(seams, fresh)
+    again.set_family_name("Ortiz")
+    again.start_family(0, "Eve Ortiz", 1, 26)
+    again.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert again.marry(0, 1) == 1
+    born(again)
+    assert numbers.calls and {c[1].lower() for c in numbers.calls} == {second.lower()}
+    assert again.fs.read(path) == old and again.fs.read(fresh) == before
+
+
 def test_without_the_dll_nothing_is_numbered(built):
     w = family(built, stand_in(loads=False))
     w.add_child(2, "Cid Hunter", 0)

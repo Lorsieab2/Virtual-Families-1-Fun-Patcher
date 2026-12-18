@@ -488,10 +488,10 @@ def file_owner(relative) -> tuple[int, str] | None:
         owner = slot_of_save_number(int(m.group(1))) if m else None
         role = "names file"
     elif kind == "Last Names":              # vf1last / vf1_last_names: the family's last-name rules
-        m = re.match(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+|\.new-family)?\.dat$", name, re.IGNORECASE)
+        m = re.match(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+|\.new-family(?:-\d+)?)?\.dat$", name, re.IGNORECASE)
         owner = slot_of_save_number(int(m.group(1))) if m else None
         role = ("last names file" if not m or not m.group(2) else "new family's last names file"
-                if m.group(2).lower() == ".new-family" else "earlier family's last names file")
+                if m.group(2).lower().startswith(".new-family") else "earlier family's last names file")
     else:
         pattern = (r"^Virtual Families(\d+)\.ldw(\.(?:unreadable|earlier)-\d+)?\.dat$" if kind == "Item Slots"
                    else _CHILDREN.pattern)  # vf1slots: Scrollable Item Slots' list beyond the tray (and earlier ones)
