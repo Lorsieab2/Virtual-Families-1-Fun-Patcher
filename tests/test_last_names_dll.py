@@ -443,7 +443,9 @@ def test_once_the_earlier_file_can_move_the_fresh_file_becomes_the_familys(built
 
 def test_a_new_family_while_a_fresh_file_is_used_sets_that_one_aside_too(built):
     """The family that used the fresh file is an earlier family too: its file is set aside (".earlier-<k>.dat"), and
-    the next family starts a fresh file of its own while the first file is still held."""
+    the next family starts a fresh file of its own while the first file is still held. The number climbs only while
+    the note cannot be changed (Codex on #335): here no note can be written, nor is any there, so it is number 1
+    again."""
     w, seams, _refused = held_new_family(built)
     used = w.fs.read(fresh_path(w))
     w.e.w32(L.FAMILY_TREE, 0)                           # Start Over: the Family Tree is empty again
@@ -453,6 +455,7 @@ def test_a_new_family_while_a_fresh_file_is_used_sets_that_one_aside_too(built):
     earlier = w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")
     assert w.fs.read(earlier) == used
     assert w.fs.read(fresh_path(w)) == b"VF1 LAST NAMES v1\nused\tOrtiz\n"
+    assert w.fs.read(numbered_fresh(w, 2)) is None
     assert w.fs.read(w.file_path()) == OLD
     assert (f"A new family began while the family before it still used its fresh file {fresh_path(w)}; that file "
             f"was set aside as {earlier}.\r\n") in seams.notes
@@ -860,6 +863,134 @@ def test_a_new_family_while_the_note_cannot_be_read_never_rewrites_it(built):
     w.adopt_founder(0)                                  # an empty Family Tree: a new family
     assert w.fs.read(MARKS) == noted and w.fs.read(MARKS_TEMP) is None
     assert w.fs.read(w.file_path()) == OLD
+    assert seams.notes.count(unreadable_note_line(32)) == 1, seams.notes
+
+
+FAMILY_BEFORE = b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n"
+
+
+def new_family_under_a_locked_note(built):
+    """The independent review of #334 (issuecomment-7872613248): the family before used its fresh file number 2, noted
+    beside the DLL. The note is held open from the start of the session when a new family begins: the family before's
+    fresh file is set aside, but its note line cannot be taken out. Then the game closes before the note is read."""
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.fs.mkdirs(MARKS.rsplit("\\", 1)[0])
+    stale = numbered_fresh(w, 2)
+    w.fs.write(stale, FAMILY_BEFORE)
+    w.fs.write(MARKS, (stale + "\r\n").encode())
+    seams = w.route_seams()
+    refuse_note_reads(w, seams, 32)
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # an empty Family Tree: a new family
+    return w, seams
+
+
+def test_a_new_family_while_the_note_cannot_be_read_takes_a_number_above_its_lines(built):
+    """The new family's fresh file is numbered above every one a family before used (the noted one there, 2): never 1,
+    which the stale note line (2) would outrank after a restart."""
+    w, _seams = new_family_under_a_locked_note(built)
+    assert w.fs.read(w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")) == FAMILY_BEFORE
+    assert w.fs.read(numbered_fresh(w, 3)) == b"VF1 LAST NAMES v1\nused\tHopkins\n"
+    assert w.fs.read(fresh_path(w)) is None and w.fs.read(numbered_fresh(w, 2)) is None
+    assert w.fs.read(MARKS) == (numbered_fresh(w, 2) + "\r\n").encode(), "never rewritten from a note it could not read"
+
+
+def test_after_a_restart_the_new_familys_fresh_file_outranks_a_stale_note_line(built):
+    """The game closed before the note could be read: after a restart the note (still naming the family before's
+    number 2) is read, and the new family keeps its own fresh file, its rule and its used names. It takes the family
+    file's place; it is never set aside as an earlier family's."""
+    first, _seams = new_family_under_a_locked_note(built)
+    own = [p for p in (fresh_path(first), numbered_fresh(first, 3)) if first.fs.read(p) is not None]
+    assert len(own) == 1, own                           # the new family's fresh file (whatever its number)
+    first.fs.write(own[0], first.fs.read(own[0]) + b"rule\tmother\n")   # the new family's rule, set in the window
+    w = restarted(built, first)
+    seams = w.route_seams()
+    w.set_family_name("Hopkins")
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w) == ["Cid Hopkins"], "the new family's own rule (From the mother), kept"
+    assert w.rules_text() == "VF1 LAST NAMES v1\nused\tHopkins\nrule\tmother\n"
+    assert w.fs.read(w.file_path().replace(".ldw.dat", ".ldw.earlier-2.dat")) is None, "never set aside"
+    assert w.fs.read(w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")) == FAMILY_BEFORE
+    assert w.fs.read(MARKS) == b""
+    assert f"The new family's file {own[0]} is now {w.file_path()}.\r\n" in seams.notes
+
+
+def test_fresh_numbers_never_climb_while_the_note_can_be_changed(built):
+    """Codex on #335: while the earlier family's file stays held, family after family starts over. Each family before's
+    fresh file is set aside and the note can be changed, so each new family takes number 1 again: the number never
+    climbs past what the DLL and the patcher look for."""
+    from route_seams import held_open
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.fs.mkdirs(MARKS.rsplit("\\", 1)[0])
+    w.fs.write(w.file_path(), OLD)
+    seams = w.route_seams()
+    held_open(seams, w.file_path(), 5)
+    for name in ("Ortiz", "Lane", "Quinn", "Reyes"):
+        w.e.w32(L.FAMILY_TREE, 0)                       # Start Over: the Family Tree is empty again
+        w.set_family_name(name)
+        w.set_villager(0, "Eve", 1, years=26)
+        w.adopt_founder(0)
+        assert w.fs.read(fresh_path(w)) == f"VF1 LAST NAMES v1\nused\t{name}\n".encode()
+        assert w.fs.read(MARKS) == (fresh_path(w) + "\r\n").encode()
+    assert not any(".new-family-" in k for k in w.fs.files)
+    assert w.fs.read(w.file_path()) == OLD
+
+
+def test_a_fresh_file_in_use_is_noted_at_the_first_good_read(built):
+    """The note could not be read when the new family began while its earlier family's file was held: once the note
+    can be read (the same session), the new family's fresh file is noted, the stale line taken out."""
+    from route_seams import held_open
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.fs.mkdirs(MARKS.rsplit("\\", 1)[0])
+    w.fs.write(w.file_path(), OLD)
+    stale = numbered_fresh(w, 2)
+    w.fs.write(MARKS, (stale + "\r\n").encode())       # a family before's line: its fresh file was never made
+    seams = w.route_seams()
+    held_open(seams, w.file_path(), 5)
+    locked = refuse_note_reads(w, seams, 32)
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)
+    assert w.fs.read(MARKS) == (stale + "\r\n").encode()
+    locked.discard("on")
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w) == ["Cid Hunter"]
+    assert w.fs.read(MARKS) == (fresh_path(w) + "\r\n").encode()
+    assert w.fs.read(fresh_path(w)) == b"VF1 LAST NAMES v1\nused\tHopkins\nused\tHunter\n"
+    assert w.fs.read(w.file_path()) == OLD
+
+
+def test_a_note_held_for_long_never_makes_each_lookup_wait(built):
+    """The independent review of #334 (nit): while the note is held open, a lookup waited about 80 ms (four tries
+    20 ms apart) on the game's thread, every lookup, so births hitched. After one failed series of tries, every lookup
+    for the next 10 seconds tries once without waiting; then a whole series again. A note let go is read at once."""
+    first, _seams = unmakeable_new_family(built)
+    w = restarted(built, first)
+    seams = w.route_seams()
+    locked = refuse_note_reads(w, seams, 32)
+    sleeps, clock = [], {"now": 5000}
+    w.e.imports["Sleep"] = lambda e: (sleeps.append(e.arg(0)), 0)[1:] + (4,)
+    w.e.imports["GetTickCount"] = lambda e: (clock["now"], 0)
+    w.set_family_name("Hopkins")
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    for name in ("Cid", "Dot", "Eve"):
+        clock["now"] += 1000
+        born(w, names=(name,))
+    assert sleeps == [20] * 4, "one series, then one quick try a lookup"
+    clock["now"] += 10000
+    born(w, names=("Fay",))
+    assert sleeps == [20] * 8, "a whole series again once the rest is over"
+    locked.discard("on")
+    born(w, names=("Gus",))
+    assert sleeps == [20] * 8, "read at the first try"
+    assert w.rules_text() == "VF1 LAST NAMES v1\nused\tHunter\n"
     assert seams.notes.count(unreadable_note_line(32)) == 1, seams.notes
 
 

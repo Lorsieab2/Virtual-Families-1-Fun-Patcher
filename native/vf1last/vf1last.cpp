@@ -1224,18 +1224,24 @@ static bool MarksPath(wchar_t *out) {
 }
 
 static bool MarksSaid;                                   // the note could not be read: said (again once it was read)
+static bool MarksWaiting;                                // a series of tries failed at MarksFailedAt
+static DWORD MarksFailedAt;
+static const DWORD MarksRest = 10000;                    // ms after a failed series: one try a lookup, no waits
 
 // The note read once (its bytes as written: the ANSI code page's, as every path the DLL builds). 0 when it is read,
 // or is not there (no note: nothing noted). Any other failure (another program holds it, access denied, a read
 // error) is tried again briefly, then said once in vf1last.log and returned: it is never taken for an empty note
-// (Codex on #331, comment 4983060220), and the next lookup tries again.
+// (Codex on #331, comment 4983060220), and the next lookup tries again. Once a series of tries failed, every lookup
+// for the next MarksRest ms tries just once, without waiting: a note held for long never makes each birth wait on the
+// game's thread (the independent review of #334, issuecomment-7872613248).
 static DWORD ReadMarks() {
     if (MarksRead) return 0;
     wchar_t path[MAX_PATH], longPath[VF2_LONG_ROOM];
     const wchar_t *note = MarksPath(path) ? vf2_long_wpath(path, longPath) : nullptr;
     if (!note) { MarksRead = true; MarksLen = 0; return 0; }   // no folder known for it: nothing can be noted
     DWORD error = 0;
-    for (int tries = 0; tries < 5; ++tries) {
+    const int most = MarksWaiting && GetTickCount() - MarksFailedAt < MarksRest ? 1 : 5;
+    for (int tries = 0; tries < most; ++tries) {
         if (tries) Sleep(20);
         HANDLE h = CreateFileW(note, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
         if (h == INVALID_HANDLE_VALUE) {
@@ -1253,9 +1259,10 @@ static DWORD ReadMarks() {
     }
     if (!error) {
         MarksRead = true;
-        MarksSaid = false;
+        MarksSaid = MarksWaiting = false;
         return 0;
     }
+    if (most > 1) { MarksWaiting = true; MarksFailedAt = GetTickCount(); }   // the rest starts after a whole series
     MarksLen = 0;
     if (!MarksSaid) {
         char why[300];
@@ -1432,6 +1439,16 @@ static void StartFresh(int kind, const char *base, const char *fresh, const char
             " is never read or written for the new family, but after a restart it would be read again.");
 }
 
+// The fresh file `held` the family uses noted as `base`'s, when the note can be read and gives another (or none): a
+// new family that began while the note could not be read or written has its fresh file noted at the first good read,
+// so a stale line of a family before's is taken out then. Quietly: a note that cannot be written stays as it was (Mark),
+// and the fresh file's number is above that line's anyway (NewFamily).
+static void NoteHeld(const char *base, const char *held) {
+    char marked[VF1_ROUTE_CAP + 32];
+    if (ReadMarks() || (Marked(base, marked, sizeof marked) && lstrcmpiA(marked, held) == 0)) return;
+    Mark(base, held);
+}
+
 // The file the slot's family's lines of `kind` are read from and written to, into `out`: its own (`*fresh` false), or
 // its fresh file while an earlier family's file could not be set aside (`*fresh` true): this session's, else the one
 // the note beside this DLL gives, else the newest there. False: no path.
@@ -1460,6 +1477,7 @@ static bool InUse(int kind, int slot, char *out, unsigned cap, bool *fresh) {
         || !SetAsideFresh(base, held, !said, stuck, sizeof stuck)) {
         WaitLogged[kind][slot] = true;
         if (!queued) StartFresh(kind, base, held, stuck, !said);   // gone (a wipe, by hand) or never made: made again
+        else NoteHeld(base, held);                                 // noted at the first good read, if it was not
         if (fresh) *fresh = true;
         return Put(out, cap, held);
     }
@@ -1503,6 +1521,10 @@ static void NewFamily() {
         char path[VF1_ROUTE_CAP + 32], base[VF1_ROUTE_CAP + 32], stuck[VF1_ROUTE_CAP + 32], left[VF1_ROUTE_CAP + 32];
         char next[VF1_ROUTE_CAP + 32], newest[VF1_ROUTE_CAP + 32];
         if (!KindPaths(kind, slot, path, sizeof path, base, sizeof base)) continue;
+        // Every fresh number a family before used, before any is set aside: every one there and the one this session
+        // uses. While the note cannot be read, any of them may be in a line of it (NewFamily, below).
+        unsigned above = NewestFresh(base, newest, sizeof newest);
+        if (unsigned at = FreshNumber(base, Using[kind][slot])) if (at > above) above = at;
         Using[kind][slot][0] = 0;
         Blocked[kind][slot] = WaitLogged[kind][slot] = MoveLogged[kind][slot] = false;
         // The families before used fresh files: each is an earlier family's file now, set aside among its family
@@ -1515,9 +1537,18 @@ static void NewFamily() {
         // for an earlier family's: while it cannot be taken out, this family starts a fresh file too.
         DWORD unnoted = !freshLeft && !fileLeft ? Mark(base, "") : 0;
         if (!freshLeft && !fileLeft && !unnoted) continue;
-        // The new family starts a fresh file: the next number after every one there (never over a file).
+        // The new family starts a fresh file: the next number after every one there (never over a file), noted first.
+        // When the note cannot be changed, a family before's line stays in it, and a restart prefers a noted number
+        // above every one there: the new family's number is then above that line's (every number a family before
+        // used, while the note cannot be read), so its own fresh file is never set aside as an earlier family's (the
+        // independent review of #334, issuecomment-7872613248). Only then: numbers never climb while the note works.
         unsigned k = NewestFresh(base, newest, sizeof newest) + 1;
         if (!FreshName(base, k, next, sizeof next)) continue;
+        if (Mark(base, next)) {
+            char marked[VF1_ROUTE_CAP + 32];
+            unsigned stale = ReadMarks() ? above : Marked(base, marked, sizeof marked) ? FreshNumber(base, marked) : 0;
+            if (stale >= k && !FreshName(base, k = stale + 1, next, sizeof next)) continue;
+        }
         WaitLogged[kind][slot] = Blocked[kind][slot] = true;
         Put(Using[kind][slot], sizeof Using[kind][slot], next);
         if (!KindPaths(kind, slot, path, sizeof path, base, sizeof base)) continue;
