@@ -280,6 +280,108 @@ def test_a_number_names_file_that_cannot_be_set_aside_gives_the_new_family_a_fre
     assert again.fs.read(path) == old
 
 
+def test_a_number_names_fresh_file_only_noted_is_still_the_one_given_after_a_restart(built):
+    """The earlier family's Number Names file held open, and its fresh file cannot be made either (the save's folder
+    denies it): the note beside vf1last.dll alone keeps it. After a restart (the file still held, the fresh file can be
+    made now) vf1numbers.dll is given that fresh file, never the earlier family's, which stays byte for byte."""
+    from last_names_scenarios import SAVE_DIR, LastNamesWorld
+    from route_seams import held_open
+    marks = "C:\\Game\\Virtual Families 1 Patcher Files\\vf1last.new-family.txt"
+    numbers = stand_in()
+    w = LastNamesWorld(built["exe"], built["dll"], numbers=numbers)
+    path = SAVE_DIR + "\\" + NUMBERS_FILE
+    fresh = path[:-len(".dat")] + ".new-family.dat"
+    old = b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid Hunter\t2\n"
+    w.fs.write(path, old)
+    seams = w.route_seams()
+    held_open(seams, path)
+    w.fs.mkdirs(marks.rsplit("\\", 1)[0])               # the folder vf1last.dll is in
+    previous = w.e.imports["CreateFileA"]
+
+    def create(e):                                      # the fresh file (and its temporary file) cannot be made
+        if w.fs.key(e.cstr(e.arg(0))).startswith(w.fs.key(fresh)) and e.arg(4) != 3:
+            seams.set_error(5)
+            return 0xFFFFFFFF, 28
+        return previous(e)
+    w.e.imports["CreateFileA"] = create
+    w.set_family_name("Hopkins")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # the Family Tree was empty: a new family
+    assert w.fs.read(fresh) is None and w.fs.read(path) == old
+    assert w.fs.read(marks) == (fresh + "\r\n").encode(), "noted only"
+
+    numbers = stand_in()                                # the game closed and started again, the file still held
+    again = LastNamesWorld(built["exe"], built["dll"], numbers=numbers)
+    again.fs.files.update(w.fs.files)
+    again.fs.dirs |= w.fs.dirs
+    held_open(again.route_seams(), path)
+    again.set_family_name("Hopkins")
+    again.start_family(0, "Ann Hopkins", 1, 26)
+    again.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert again.marry(0, 1) == 1
+    born(again)
+    assert numbers.calls and {c[1].lower() for c in numbers.calls} == {fresh.lower()}
+    assert again.fs.read(path) == old and again.fs.read(fresh) == b"VF1 NUMBER NAMES v1\n"
+
+
+def test_a_number_names_note_that_cannot_be_read_never_gives_the_earlier_familys_file(built):
+    """Codex on #331 (comment 4983060220), for Number Names: the fresh file only noted; after a restart the note is
+    held open by another program. vf1numbers.dll is never given the earlier family's file (no file at all, so only the
+    living namesakes count), and that file stays byte for byte; once the note can be read, the fresh file is given."""
+    from last_names_scenarios import SAVE_DIR, LastNamesWorld
+    from route_seams import held_open
+    marks = "C:\\Game\\Virtual Families 1 Patcher Files\\vf1last.new-family.txt"
+    w = LastNamesWorld(built["exe"], built["dll"], numbers=stand_in())
+    path = SAVE_DIR + "\\" + NUMBERS_FILE
+    fresh = path[:-len(".dat")] + ".new-family.dat"
+    old = b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid Hunter\t2\n"
+    w.fs.write(path, old)
+    seams = w.route_seams()
+    held_open(seams, path)
+    w.fs.mkdirs(marks.rsplit("\\", 1)[0])
+    previous = w.e.imports["CreateFileA"]
+
+    def create(e):                                      # the fresh file (and its temporary file) cannot be made
+        if w.fs.key(e.cstr(e.arg(0))).startswith(w.fs.key(fresh)) and e.arg(4) != 3:
+            seams.set_error(5)
+            return 0xFFFFFFFF, 28
+        return previous(e)
+    w.e.imports["CreateFileA"] = create
+    w.set_family_name("Hopkins")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)
+    assert w.fs.read(marks) == (fresh + "\r\n").encode(), "noted only"
+
+    numbers = stand_in(used={"Cid Hunter": {2}})        # the earlier family's numbers, were its file given
+    again = LastNamesWorld(built["exe"], built["dll"], numbers=numbers)
+    again.fs.files.update(w.fs.files)
+    again.fs.dirs |= w.fs.dirs
+    seams = again.route_seams()
+    held_open(seams, path)
+    locked = {"on"}
+    previous_w = again.e.imports["CreateFileW"]
+
+    def create_w(e):
+        if "on" in locked and again.fs.key(e.wstr(e.arg(0))) == again.fs.key(marks):
+            seams.set_error(32)
+            return 0xFFFFFFFF, 28
+        return previous_w(e)
+    again.e.imports["CreateFileW"] = create_w
+    again.set_family_name("Hopkins")
+    again.start_family(0, "Ann Hopkins", 1, 26)
+    again.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert again.marry(0, 1) == 1
+    born(again)
+    nexts = [c for c in numbers.calls if c[0] == "next"]
+    assert nexts and all(c[1] is None for c in nexts), "no file given while the note cannot be read"
+    assert again.fs.read(path) == old
+    locked.discard("on")
+    numbers.calls.clear()
+    born(again, names=("Dot",))
+    assert numbers.calls and {(c[1] or "").lower() for c in numbers.calls} == {fresh.lower()}
+    assert again.fs.read(path) == old
+
+
 def test_a_new_family_never_takes_a_held_number_names_fresh_file_of_the_family_before(built):
     """The review of #331 (1): the earlier family's Number Names file and the family before's fresh file both held
     open. The newest family starts "<name>.new-family-2.dat", and vf1numbers.dll is given that one, also after a

@@ -166,16 +166,21 @@ class FileSystem:
             if disposition == 3 and not exists:
                 fs.last_error = ERROR_FILE_NOT_FOUND
                 return INVALID, 28
-            if disposition == 4 and not exists:
+            if disposition == 1:                    # CREATE_NEW: never over a file (nor a link) that is there
+                if exists:
+                    fs.last_error = 80              # ERROR_FILE_EXISTS
+                    return INVALID, 28
+                fs.files[k] = b""
+            elif disposition == 4 and not exists:
                 fs.files[k] = b""
             elif disposition == 2:                  # CREATE_ALWAYS
                 fs.files[k] = b""
-            elif disposition not in (3, 4):
+            elif disposition not in (1, 3, 4):
                 raise EmuError(f"CreateFileA disposition {disposition}")
             h = fs.next
             fs.next += 4
             fs.handles[h] = {"key": k, "data": bytearray(fs.files[k]), "pos": 0,
-                             "write": disposition == 4 or bool(access & (0x40000000 | FILE_APPEND_DATA))}
+                             "write": disposition in (1, 4) or bool(access & (0x40000000 | FILE_APPEND_DATA))}
             return h, 28
 
         def read_file(e):
@@ -222,8 +227,9 @@ class FileSystem:
             fs.dirs.discard(k)
             return 1, 4
 
-        def move(e):
-            src, dst, flags = fs.key(e.cstr(e.arg(0))), fs.key(e.cstr(e.arg(1))), e.arg(2)
+        def move(e, wide=False):
+            text = e.wstr if wide else e.cstr
+            src, dst, flags = fs.key(text(e.arg(0))), fs.key(text(e.arg(1))), e.arg(2)
             if src in fs.locked or dst in fs.locked:
                 fs.last_error = 32
                 return 0, 12
@@ -239,11 +245,12 @@ class FileSystem:
             fs.files[dst] = fs.files.pop(src)
             return 1, 12
 
-        def delete(e):
-            if fs.key(e.cstr(e.arg(0))) in fs.locked:
+        def delete(e, wide=False):
+            k = fs.key(e.wstr(e.arg(0)) if wide else e.cstr(e.arg(0)))
+            if k in fs.locked:
                 fs.last_error = 32
                 return 0, 4
-            if fs.files.pop(fs.key(e.cstr(e.arg(0))), None) is None:
+            if fs.files.pop(k, None) is None:
                 fs.last_error = ERROR_FILE_NOT_FOUND
                 return 0, 4
             return 1, 4
@@ -334,6 +341,8 @@ class FileSystem:
             "FindFirstFileA": find_first, "FindNextFileA": find_next,
             "FindClose": lambda e: (fs.finds.pop(e.arg(0), None), 1)[1:] + (4,),
             "GetLastError": lambda e: (fs.last_error, 0), "GetLocalTime": local_time, "MoveFileExA": move,
+            # the wide twins on a short path (a "\\?\" long form goes to the ANSI seam: kids_emu._long_form_twin)
+            "MoveFileExW": lambda e: move(e, True), "DeleteFileW": lambda e: delete(e, True),
             "FlushFileBuffers": lambda e: (1, 4), "Sleep": lambda e: (0, 4),
             "lstrcmpiA": lambda e: (0 if e.cstr(e.arg(0)).lower() == e.cstr(e.arg(1)).lower() else 1, 8),
         })

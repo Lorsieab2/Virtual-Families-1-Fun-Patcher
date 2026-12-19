@@ -1127,6 +1127,9 @@ class RestorePlan:
     # Slots no file of the plan changes whose lines of vf1last.dll's note differ from the backup's (NOTED_FRESH): the
     # restore sets them as the backup has them (Codex on #331, "Include note-only differences in restore planning").
     note_slots: list[int] = field(default_factory=list)
+    # Which lines of each of those slots differ: 0 its Last Names file's, 1 its Number Names file's (the window names
+    # the right one).
+    note_kinds: dict[int, list[int]] = field(default_factory=dict)
 
     @property
     def changes(self) -> int:
@@ -1220,13 +1223,17 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     held = noted_fresh_in(backup)
     by_files = _slots_by_files(plan)
     for each in ([slot] if slot is not None else range(1, 6)):
+        if each in by_files:
+            continue
         try:
-            differs = each not in by_files and vf1_last_names.sync_note(save_folder, [each], held, write=False)
+            kinds = [kind for kind in (0, 1)
+                     if vf1_last_names.sync_note(save_folder, [each], held, write=False, kinds=(kind,))]
         except vf1_last_names.NoteUnreadable as exc:
             raise RestoreRefused(T("save_backup.note_unreadable", "This backup cannot be restored right now: {error} "
                                    "Nothing was changed.", error=exc)) from exc
-        if differs:
+        if kinds:
             plan.note_slots.append(each)
+            plan.note_kinds[each] = kinds
     return plan
 
 
