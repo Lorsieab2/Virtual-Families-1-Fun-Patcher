@@ -1521,11 +1521,8 @@ static void NewFamily() {
         char path[VF1_ROUTE_CAP + 32], base[VF1_ROUTE_CAP + 32], stuck[VF1_ROUTE_CAP + 32], left[VF1_ROUTE_CAP + 32];
         char next[VF1_ROUTE_CAP + 32], newest[VF1_ROUTE_CAP + 32];
         if (!KindPaths(kind, slot, path, sizeof path, base, sizeof base)) continue;
-        // Every fresh number a family before used, before any is set aside: the one this session uses, every one there
-        // and the one the note gives. The new family's is above them all, so a note line of a family before's that
-        // cannot be taken out (the note cannot be read or written now) never names a number above the new family's:
-        // a restart reads the new family's own fresh file, never sets it aside as an earlier family's (the independent
-        // review of #334, issuecomment-7872613248).
+        // Every fresh number a family before used, before any is set aside: every one there and the one this session
+        // uses. While the note cannot be read, any of them may be in a line of it (NewFamily, below).
         unsigned above = NewestFresh(base, newest, sizeof newest);
         if (unsigned at = FreshNumber(base, Using[kind][slot])) if (at > above) above = at;
         Using[kind][slot][0] = 0;
@@ -1540,15 +1537,18 @@ static void NewFamily() {
         // for an earlier family's: while it cannot be taken out, this family starts a fresh file too.
         DWORD unnoted = !freshLeft && !fileLeft ? Mark(base, "") : 0;
         if (!freshLeft && !fileLeft && !unnoted) continue;
-        // The new family starts a fresh file: the next number after every one there (never over a file), every one a
-        // family before used, and the one the note gives (when it can be read).
-        unsigned k = NewestFresh(base, newest, sizeof newest);
-        if (k < above) k = above;
-        char marked[VF1_ROUTE_CAP + 32];
-        if (Marked(base, marked, sizeof marked))
-            if (unsigned at = FreshNumber(base, marked)) if (at > k) k = at;
-        ++k;
+        // The new family starts a fresh file: the next number after every one there (never over a file), noted first.
+        // When the note cannot be changed, a family before's line stays in it, and a restart prefers a noted number
+        // above every one there: the new family's number is then above that line's (every number a family before
+        // used, while the note cannot be read), so its own fresh file is never set aside as an earlier family's (the
+        // independent review of #334, issuecomment-7872613248). Only then: numbers never climb while the note works.
+        unsigned k = NewestFresh(base, newest, sizeof newest) + 1;
         if (!FreshName(base, k, next, sizeof next)) continue;
+        if (Mark(base, next)) {
+            char marked[VF1_ROUTE_CAP + 32];
+            unsigned stale = ReadMarks() ? above : Marked(base, marked, sizeof marked) ? FreshNumber(base, marked) : 0;
+            if (stale >= k && !FreshName(base, k = stale + 1, next, sizeof next)) continue;
+        }
         WaitLogged[kind][slot] = Blocked[kind][slot] = true;
         Put(Using[kind][slot], sizeof Using[kind][slot], next);
         if (!KindPaths(kind, slot, path, sizeof path, base, sizeof base)) continue;

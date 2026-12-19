@@ -443,8 +443,9 @@ def test_once_the_earlier_file_can_move_the_fresh_file_becomes_the_familys(built
 
 def test_a_new_family_while_a_fresh_file_is_used_sets_that_one_aside_too(built):
     """The family that used the fresh file is an earlier family too: its file is set aside (".earlier-<k>.dat"), and
-    the next family starts a fresh file of its own while the first file is still held: numbered above the family
-    before's (the independent review of #334: a note line naming it that could not be taken out never outranks it)."""
+    the next family starts a fresh file of its own while the first file is still held. The number climbs only while
+    the note cannot be changed (Codex on #335): here no note can be written, nor is any there, so it is number 1
+    again."""
     w, seams, _refused = held_new_family(built)
     used = w.fs.read(fresh_path(w))
     w.e.w32(L.FAMILY_TREE, 0)                           # Start Over: the Family Tree is empty again
@@ -453,8 +454,8 @@ def test_a_new_family_while_a_fresh_file_is_used_sets_that_one_aside_too(built):
     w.adopt_founder(3)
     earlier = w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")
     assert w.fs.read(earlier) == used
-    assert w.fs.read(numbered_fresh(w, 2)) == b"VF1 LAST NAMES v1\nused\tOrtiz\n"
-    assert w.fs.read(fresh_path(w)) is None
+    assert w.fs.read(fresh_path(w)) == b"VF1 LAST NAMES v1\nused\tOrtiz\n"
+    assert w.fs.read(numbered_fresh(w, 2)) is None
     assert w.fs.read(w.file_path()) == OLD
     assert (f"A new family began while the family before it still used its fresh file {fresh_path(w)}; that file "
             f"was set aside as {earlier}.\r\n") in seams.notes
@@ -915,6 +916,28 @@ def test_after_a_restart_the_new_familys_fresh_file_outranks_a_stale_note_line(b
     assert w.fs.read(w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")) == FAMILY_BEFORE
     assert w.fs.read(MARKS) == b""
     assert f"The new family's file {own[0]} is now {w.file_path()}.\r\n" in seams.notes
+
+
+def test_fresh_numbers_never_climb_while_the_note_can_be_changed(built):
+    """Codex on #335: while the earlier family's file stays held, family after family starts over. Each family before's
+    fresh file is set aside and the note can be changed, so each new family takes number 1 again: the number never
+    climbs past what the DLL and the patcher look for."""
+    from route_seams import held_open
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.fs.mkdirs(MARKS.rsplit("\\", 1)[0])
+    w.fs.write(w.file_path(), OLD)
+    seams = w.route_seams()
+    held_open(seams, w.file_path(), 5)
+    for name in ("Ortiz", "Lane", "Quinn", "Reyes"):
+        w.e.w32(L.FAMILY_TREE, 0)                       # Start Over: the Family Tree is empty again
+        w.set_family_name(name)
+        w.set_villager(0, "Eve", 1, years=26)
+        w.adopt_founder(0)
+        assert w.fs.read(fresh_path(w)) == f"VF1 LAST NAMES v1\nused\t{name}\n".encode()
+        assert w.fs.read(MARKS) == (fresh_path(w) + "\r\n").encode()
+    assert not any(".new-family-" in k for k in w.fs.files)
+    assert w.fs.read(w.file_path()) == OLD
 
 
 def test_a_fresh_file_in_use_is_noted_at_the_first_good_read(built):
