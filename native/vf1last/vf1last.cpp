@@ -1123,6 +1123,8 @@ static wchar_t Folder[MAX_PATH];   // this DLL's folder (VF1Last_Startup)
 static bool Blocked[2][6];         // the slot's family uses its fresh file (in memory too: one that cannot be written)
 static bool WaitLogged[2][6];      // the failed set-aside was said this session
 static bool MoveLogged[2][6];      // the fresh file that could not take the file's place was said this session
+static bool Refused[2][6];         // the new family's fresh file would be above FreshMost: no file this session
+static_assert(FreshMost == 64, "NewFamily's log line says 64");
 static char Using[2][6][VF1_ROUTE_CAP + 32];   // the fresh file the slot's family uses ("" none known)
 
 static bool Exists(const char *path) { return vf2_long_GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES; }
@@ -1455,7 +1457,8 @@ static void NoteHeld(const char *base, const char *held) {
 static bool InUse(int kind, int slot, char *out, unsigned cap, bool *fresh) {
     char path[VF1_ROUTE_CAP + 32], base[VF1_ROUTE_CAP + 32], held[VF1_ROUTE_CAP + 32], stuck[VF1_ROUTE_CAP + 32];
     if (fresh) *fresh = false;
-    if (slot < 1 || slot > 5 || !KindPaths(kind, slot, path, sizeof path, base, sizeof base)) return false;
+    if (slot < 1 || slot > 5 || Refused[kind][slot] || !KindPaths(kind, slot, path, sizeof path, base, sizeof base))
+        return false;
     if (Using[kind][slot][0]) Put(held, sizeof held, Using[kind][slot]);
     else {
         // A note that cannot be read may name a fresh file that could not be made: no file for this lookup (the
@@ -1521,12 +1524,8 @@ static void NewFamily() {
         char path[VF1_ROUTE_CAP + 32], base[VF1_ROUTE_CAP + 32], stuck[VF1_ROUTE_CAP + 32], left[VF1_ROUTE_CAP + 32];
         char next[VF1_ROUTE_CAP + 32], newest[VF1_ROUTE_CAP + 32];
         if (!KindPaths(kind, slot, path, sizeof path, base, sizeof base)) continue;
-        // Every fresh number a family before used, before any is set aside: every one there and the one this session
-        // uses. While the note cannot be read, any of them may be in a line of it (NewFamily, below).
-        unsigned above = NewestFresh(base, newest, sizeof newest);
-        if (unsigned at = FreshNumber(base, Using[kind][slot])) if (at > above) above = at;
         Using[kind][slot][0] = 0;
-        Blocked[kind][slot] = WaitLogged[kind][slot] = MoveLogged[kind][slot] = false;
+        Blocked[kind][slot] = WaitLogged[kind][slot] = MoveLogged[kind][slot] = Refused[kind][slot] = false;
         // The families before used fresh files: each is an earlier family's file now, set aside among its family
         // file's ".earlier-<k>.dat" names (the older layout's for the Last Names file). One that cannot be moved is
         // said once (MoveAside) and left exactly as it was: never used again.
@@ -1539,16 +1538,38 @@ static void NewFamily() {
         if (!freshLeft && !fileLeft && !unnoted) continue;
         // The new family starts a fresh file: the next number after every one there (never over a file), noted first.
         // When the note cannot be changed, a family before's line stays in it, and a restart prefers a noted number
-        // above every one there: the new family's number is then above that line's (every number a family before
-        // used, while the note cannot be read), so its own fresh file is never set aside as an earlier family's (the
-        // independent review of #334, issuecomment-7872613248). Only then: numbers never climb while the note works.
+        // above every one there: the new family's number is then above that line's, so its own fresh file is never set
+        // aside as an earlier family's (the independent review of #334, issuecomment-7872613248). While the note cannot
+        // be read, that line may name any number a family before used, even one never made (only noted), so the new
+        // family takes FreshMost: a noted number is only ever one FreshNumber knows, never above FreshMost, so after a
+        // restart it never outranks the new family's (the independent review of #335, issuecomment-7873493170). Only
+        // then: numbers never climb while the note works.
         unsigned k = NewestFresh(base, newest, sizeof newest) + 1;
-        if (!FreshName(base, k, next, sizeof next)) continue;
-        if (Mark(base, next)) {
-            char marked[VF1_ROUTE_CAP + 32];
-            unsigned stale = ReadMarks() ? above : Marked(base, marked, sizeof marked) ? FreshNumber(base, marked) : 0;
-            if (stale >= k && !FreshName(base, k = stale + 1, next, sizeof next)) continue;
+        if (k <= FreshMost) {
+            if (!FreshName(base, k, next, sizeof next)) continue;
+            if (Mark(base, next)) {
+                char marked[VF1_ROUTE_CAP + 32];
+                if (ReadMarks()) {
+                    if (FreshName(base, FreshMost, marked, sizeof marked) && !Exists(marked)) k = FreshMost;
+                } else if (Marked(base, marked, sizeof marked)) {
+                    unsigned stale = FreshNumber(base, marked);
+                    if (stale >= k) k = stale + 1;
+                }
+            }
         }
+        // Above FreshMost nothing is looked for (a restart would never find it): no fresh file is started, and the
+        // family reads and writes none of its files of this kind until the game is closed (InUse), never a family
+        // before's.
+        if (k > FreshMost) {
+            char top[VF1_ROUTE_CAP + 32];
+            if (!FreshName(base, FreshMost, top, sizeof top)) top[0] = 0;
+            Refused[kind][slot] = true;
+            Say("The new family's fresh file would need a number above 64, the most looked for (", top, " is still "
+                "there or noted), so it starts none: until the game is closed none of its family's files of this kind "
+                "is read or written, and after a restart ", top, " could be read for it.");
+            continue;
+        }
+        if (!FreshName(base, k, next, sizeof next)) continue;
         WaitLogged[kind][slot] = Blocked[kind][slot] = true;
         Put(Using[kind][slot], sizeof Using[kind][slot], next);
         if (!KindPaths(kind, slot, path, sizeof path, base, sizeof base)) continue;
