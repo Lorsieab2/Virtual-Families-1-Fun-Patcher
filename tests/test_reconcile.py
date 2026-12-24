@@ -28,6 +28,7 @@ import vf1_reconcile as rc
 import vf1_reconcile_view as view
 import vf1_retro_renames as retro
 import vf1_save as save_format
+import child_documents
 from test_vf1_save import build_save, family_record, peep, villager_record
 from vf1_window_text import E
 
@@ -566,7 +567,8 @@ def test_a_run_closed_on_its_way_to_the_export_gate_writes_nothing(watched, fami
     assert watched.bg_errors == []
 
 
-_EXIT_SCRIPT = textwrap.dedent("""
+# The child's Documents are the test's own (tests/child_documents.py).
+_EXIT_SCRIPT = child_documents.PRELUDE + textwrap.dedent("""
     import sys
     import time
     from pathlib import Path

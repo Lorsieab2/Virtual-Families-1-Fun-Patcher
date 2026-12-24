@@ -126,3 +126,80 @@ def test_the_patchers_lookup_falls_back_to_the_home_folder(fake_shell32, monkeyp
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.setenv("HOME", str(tmp_path))
     assert conftest.REAL_DOCUMENTS_LOOKUPS["patcher"]() == Path.home() / "Documents"    # tmp_path, or a run's guard
+
+
+# ------------------------------------------------------------------------------------------- a test's child Python
+# conftest's redirect and guard live in the pytest process only; a test that starts another Python to run patcher
+# code puts tests/child_documents.py's PRELUDE at the top of the child's script, which does the same in the child.
+import subprocess  # noqa: E402
+
+import child_documents  # noqa: E402
+
+PATCHER = Path(__file__).resolve().parents[1] / "patcher"
+TESTS = Path(__file__).resolve().parent
+
+# Tests whose children run no patcher code that finds Documents (a build or check script, or pytest itself, under
+# conftest): they need no PRELUDE.
+NO_DOCUMENTS_CHILDREN = {
+    "test_release_only.py": "pytest --collect-only, under conftest",
+    "test_translation_pr_check.py": "scripts/translation_pr_check.py",
+    "test_translation_pr_comment.py": "scripts/translation_pr_check.py",
+    "test_unicode18.py": "scripts/build_vf1_unicode18.py",
+    "test_vf1_text.py": "scripts/build_vf1_text_tables.py",
+    "test_window_text.py": "tools/vf1_window_strings.py",
+}
+
+
+def _child(script: str, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, "-I", "-c", script, str(PATCHER), *args], capture_output=True, text=True,
+                          timeout=120)
+
+
+def test_a_childs_documents_are_the_tests_own():
+    done = _child(child_documents.PRELUDE + "import vf1_patcher as vp, vf1_save_folder as sf, vf1_save_backup as sb\n"
+                  "print(vp.documents_dir()); print(sf.documents_folder()); print(sb.documents_folder())\n")
+    assert done.returncode == 0, done.stderr
+    documents = os.environ["VF1_TEST_DOCUMENTS_ROOT"]
+    assert done.stdout.splitlines() == [documents] * 3
+
+
+def test_a_child_without_the_tests_documents_stops():
+    env = {k: v for k, v in os.environ.items() if k != "VF1_TEST_DOCUMENTS_ROOT"}
+    done = subprocess.run([sys.executable, "-I", "-c", child_documents.PRELUDE + "print('ran')\n", str(PATCHER)],
+                          capture_output=True, text=True, timeout=120, env=env)
+    assert done.returncode == child_documents.REAL_DOCUMENTS_EXIT and "ran" not in done.stdout
+
+
+@guarded
+@pytest.mark.parametrize("name", GUARD_NAMES)
+def test_a_childs_real_lookup_is_refused_and_fails_it(name):
+    done = _child(child_documents.PRELUDE + "import ctypes\n"
+                  f"print(ctypes.windll.shell32.{name}(None, 5, None, 0, None))\n")
+    assert done.returncode == child_documents.REAL_DOCUMENTS_EXIT, (done.stdout, done.stderr)
+    assert done.stdout.strip() in ("0", "-2147467259")          # FALSE / E_FAIL: Windows was never asked
+    assert name in done.stderr
+
+
+@guarded
+def test_a_childs_other_shell32_functions_still_reach_windows():
+    done = _child(child_documents.PRELUDE + "import ctypes; print(ctypes.windll.shell32.IsUserAnAdmin())\n")
+    assert done.returncode == 0 and done.stdout.strip() in ("0", "1"), done.stderr
+
+
+def test_the_child_guard_refuses_what_conftests_refuses():
+    assert all(repr(name) in child_documents.PRELUDE for name in GUARD_NAMES)
+
+
+def test_every_test_that_starts_a_child_python_gives_it_the_tests_documents():
+    """The release run found tests/test_picture_preview.py's child building the patcher's window with no redirect:
+    every test file that starts sys.executable either uses child_documents or runs no patcher code."""
+    missing = []
+    for path in sorted(TESTS.glob("test_*.py")):
+        text = path.read_text(encoding="utf-8")
+        if "sys.executable" not in text or path.name == Path(__file__).name:
+            continue
+        if path.name in NO_DOCUMENTS_CHILDREN:
+            continue
+        if "child_documents" not in text:
+            missing.append(path.name)
+    assert missing == []

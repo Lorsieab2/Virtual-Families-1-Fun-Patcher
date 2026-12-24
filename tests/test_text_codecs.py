@@ -26,6 +26,7 @@ from pathlib import Path
 
 import pytest
 
+import child_documents
 import vf1_looks_files as lf
 import vf1_move_slot as ms
 import vf1_patcher as vp
@@ -306,9 +307,10 @@ def test_directwrite_takes_a_lone_surrogate():
 
 def run_cli(*args: str) -> subprocess.CompletedProcess:
     """The patcher's command line with its output piped, as a script or another program runs it: no PYTHONIOENCODING,
-    so Python writes in the Windows code page."""
+    so Python writes in the Windows code page. Its Documents are the test's own (tests/child_documents.py)."""
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
-    return subprocess.run([sys.executable, str(PATCHER / "vf1_patcher.py"), *args], capture_output=True, env=env,
+    return subprocess.run([sys.executable, "-c", child_documents.COMMAND_LINE, str(PATCHER), *args], capture_output=True,
+                          env=env,
                           timeout=300)
 
 
