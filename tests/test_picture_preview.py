@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+import child_documents
 from conftest import MANIFEST
 
 import vf1_patcher_gui as gui
@@ -198,10 +199,12 @@ def test_the_gui_gives_the_pane_a_tk_free_scene(app):
 # Closing the patcher while the preview is drawing, without numpy (as on CI and on a player's Python without it), in
 # a separate Python: with picture kit v6 the worker thread could hold the last reference to the pane's Tk objects,
 # and Tcl aborts the whole process when one is freed off the main thread.
+# The child's Documents are the test's own (tests/child_documents.py), as in the pytest process.
 _CLOSE_MID_DRAW = r"""
 import gc, sys, threading, tkinter as tk
 sys.modules["numpy"] = None                          # numpy blocked: the plain-Python preview
 sys.path.insert(0, sys.argv[1])
+""" + child_documents.PRELUDE + r"""
 import vf1_patcher_gui as gui
 import vf1_picture_preview as preview
 from vf1_picture_kit import filter_preview

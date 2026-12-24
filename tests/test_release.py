@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+import child_documents
 import package_release
 import vf1_patcher as vp
 from conftest import ROOT
@@ -104,7 +105,8 @@ def test_the_gui_finds_its_files_from_another_folder(bundle, tmp_path):
     folder, _names = bundle
     elsewhere = tmp_path / "somewhere else ü"
     elsewhere.mkdir()
-    probe = ("import sys; sys.path.insert(0, sys.argv[1]); import vf1_patcher as vp, vf1_how_to_use as how, "
+    probe = child_documents.PRELUDE + (
+             "import sys; sys.path.insert(0, sys.argv[1]); import vf1_patcher as vp, vf1_how_to_use as how, "
              "vf1_family_tree as ft, vf1_patcher_gui as gui; "
              "assert vp.DEFAULT_MANIFEST.is_file() and vp.STUB.is_file() and how.GUIDES_PATH.is_file(); "
              "assert vp.payload_dir(vp.DEFAULT_MANIFEST).joinpath('vf1fun.dll').is_file(); "
@@ -114,8 +116,8 @@ def test_the_gui_finds_its_files_from_another_folder(bundle, tmp_path):
                             cwd=elsewhere)
     assert result.returncode == 0, result.stderr
     assert Path(result.stdout.strip()) == (folder / "manifest.json").resolve()
-    result = subprocess.run([sys.executable, "-I", str(folder / "vf1_patcher.py"), "settings"], capture_output=True,
-                            text=True, cwd=elsewhere)
+    result = subprocess.run([sys.executable, "-I", "-c", child_documents.COMMAND_LINE, str(folder), "settings"],
+                            capture_output=True, text=True, cwd=elsewhere)
     assert result.returncode == 0, result.stderr
 
 
@@ -153,7 +155,8 @@ def test_every_bundled_module_imports_from_the_bundle_alone(bundle, tmp_path):
     folder, _names = bundle
     elsewhere = tmp_path / "empty"
     elsewhere.mkdir()
-    probe = ("import importlib, sys; from pathlib import Path; folder = Path(sys.argv[1]).resolve(); "
+    probe = child_documents.PRELUDE + (
+             "import importlib, sys; from pathlib import Path; folder = Path(sys.argv[1]).resolve(); "
              "sys.path.insert(0, str(folder)); bad = []\n"
              "for p in sorted(folder.glob('*.py')):\n"
              "    try:\n"
@@ -170,21 +173,10 @@ def test_every_bundled_module_imports_from_the_bundle_alone(bundle, tmp_path):
 
 
 # The bundled patcher run as its own program (-I, from its folder), with its Documents the test's own
-# (tests/conftest.py, VF1_TEST_DOCUMENTS_ROOT): an apply works out the save folder, and no test resolves the real one.
-_BUNDLED = ("import os, sys\n"
-            "from pathlib import Path\n"
-            "folder = sys.argv[1]\n"
-            "sys.path.insert(0, folder)\n"
-            "sys.argv = [os.path.join(folder, 'vf1_patcher.py'), *sys.argv[2:]]\n"
-            "import vf1_patcher, vf1_save_backup, vf1_save_folder\n"
-            "documents = Path(os.environ['VF1_TEST_DOCUMENTS_ROOT'])\n"
-            "vf1_patcher.documents_dir = lambda: documents\n"
-            "vf1_save_folder.documents_folder = vf1_save_backup.documents_folder = lambda: documents\n"
-            "sys.exit(vf1_patcher.main(sys.argv[1:]))\n")
-
-
+# (tests/child_documents.py, VF1_TEST_DOCUMENTS_ROOT): an apply works out the save folder, and no test resolves the
+# real one.
 def run_bundled(folder, *args):
-    return subprocess.run([sys.executable, "-I", "-c", _BUNDLED, str(folder), *args],
+    return subprocess.run([sys.executable, "-I", "-c", child_documents.COMMAND_LINE, str(folder), *args],
                           capture_output=True, text=True, cwd=folder)
 
 
@@ -236,7 +228,8 @@ def test_the_picture_kit_ships_byte_for_byte_and_is_the_one_imported(bundle, tmp
     assert not any("waifu2x-ncnn-vulkan" in n.lower() or n.lower().endswith(".param") for n in names)
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
-    probe = ("import sys; sys.path.insert(0, sys.argv[1]); import vf1_picture_kit, picture_kit; "
+    probe = child_documents.PRELUDE + (
+             "import sys; sys.path.insert(0, sys.argv[1]); import vf1_picture_kit, picture_kit; "
              "print(picture_kit.__file__)")
     result = subprocess.run([sys.executable, "-I", "-c", probe, str(folder)], capture_output=True, text=True,
                             cwd=elsewhere)

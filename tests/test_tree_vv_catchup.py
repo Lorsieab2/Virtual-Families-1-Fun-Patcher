@@ -25,6 +25,8 @@ import unittest
 from pathlib import Path
 from tkinter import ttk
 
+import child_documents
+
 ROOT = Path(__file__).resolve().parents[1]
 CODE = ROOT / "patcher"
 sys.path.insert(0, str(CODE))
@@ -557,7 +559,8 @@ class WidenPopdownTests(unittest.TestCase):
 
 
 NO_TK = 3
-WHEEL_CHILD = r"""
+# The child's Documents are the test's own (tests/child_documents.py).
+WHEEL_CHILD = child_documents.PRELUDE + r"""
 import sys, tkinter
 from tkinter import ttk
 sys.path.insert(0, sys.argv[1])
