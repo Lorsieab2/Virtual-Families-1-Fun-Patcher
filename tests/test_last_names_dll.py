@@ -888,11 +888,13 @@ def new_family_under_a_locked_note(built):
 
 def test_a_new_family_while_the_note_cannot_be_read_takes_a_number_above_its_lines(built):
     """The new family's fresh file is numbered above every one a family before used (the noted one there, 2): never 1,
-    which the stale note line (2) would outrank after a restart."""
+    which the stale note line (2) would outrank after a restart. It is the highest number looked for, 64 (the
+    independent review of #335, issuecomment-7873493170): no line of the note can name one above it."""
     w, _seams = new_family_under_a_locked_note(built)
     assert w.fs.read(w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")) == FAMILY_BEFORE
-    assert w.fs.read(numbered_fresh(w, 3)) == b"VF1 LAST NAMES v1\nused\tHopkins\n"
+    assert w.fs.read(numbered_fresh(w, 64)) == b"VF1 LAST NAMES v1\nused\tHopkins\n"
     assert w.fs.read(fresh_path(w)) is None and w.fs.read(numbered_fresh(w, 2)) is None
+    assert w.fs.read(numbered_fresh(w, 3)) is None
     assert w.fs.read(MARKS) == (numbered_fresh(w, 2) + "\r\n").encode(), "never rewritten from a note it could not read"
 
 
@@ -901,7 +903,8 @@ def test_after_a_restart_the_new_familys_fresh_file_outranks_a_stale_note_line(b
     number 2) is read, and the new family keeps its own fresh file, its rule and its used names. It takes the family
     file's place; it is never set aside as an earlier family's."""
     first, _seams = new_family_under_a_locked_note(built)
-    own = [p for p in (fresh_path(first), numbered_fresh(first, 3)) if first.fs.read(p) is not None]
+    own = [p for p in (fresh_path(first), numbered_fresh(first, 3), numbered_fresh(first, 64))
+           if first.fs.read(p) is not None]
     assert len(own) == 1, own                           # the new family's fresh file (whatever its number)
     first.fs.write(own[0], first.fs.read(own[0]) + b"rule\tmother\n")   # the new family's rule, set in the window
     w = restarted(built, first)
@@ -916,6 +919,79 @@ def test_after_a_restart_the_new_familys_fresh_file_outranks_a_stale_note_line(b
     assert w.fs.read(w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")) == FAMILY_BEFORE
     assert w.fs.read(MARKS) == b""
     assert f"The new family's file {own[0]} is now {w.file_path()}.\r\n" in seams.notes
+
+
+def test_a_note_unreadable_all_session_never_lets_an_earlier_line_outrank_the_new_familys_file(built):
+    """The independent review of #335 (issuecomment-7873493170): an earlier family's fresh file number 3 was never made,
+    so it is only a line in the note. The note cannot be read for the whole session: from its start, through the new
+    family's start, until the game closes. Nothing a family before used is there, so the new family would have taken
+    number 1, and after a restart the noted 3 outranked it: its own file set aside as an earlier family's, its rule and
+    used names lost. It takes 64, the highest number looked for, which no line of the note can be above."""
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.fs.mkdirs(MARKS.rsplit("\\", 1)[0])
+    stale = numbered_fresh(w, 3)                        # noted only: never made
+    w.fs.write(MARKS, (stale + "\r\n").encode())
+    seams = w.route_seams()
+    refuse_note_reads(w, seams, 32)                     # from the session's start until the game closes
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # an empty Family Tree: a new family
+    own = numbered_fresh(w, 64)
+    assert w.fs.read(own) == b"VF1 LAST NAMES v1\nused\tHopkins\n"
+    assert w.fs.read(fresh_path(w)) is None and w.fs.read(stale) is None
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w) == ["Cid Hunter"]
+    assert w.fs.read(MARKS) == (stale + "\r\n").encode(), "never rewritten from a note it could not read"
+    assert w.fs.read(own) == b"VF1 LAST NAMES v1\nused\tHopkins\nused\tHunter\n"
+    w.fs.write(own, w.fs.read(own) + b"rule\tmother\n")  # the new family's rule, set in the window
+    again = restarted(built, w)                         # the game closed; the note can be read now
+    seams = again.route_seams()
+    again.set_family_name("Hopkins")
+    again.start_family(0, "Ann Hopkins", 1, 26)
+    again.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert again.marry(0, 1) == 1
+    assert born(again, names=("Dot",)) == ["Dot Hopkins"], "the new family's own rule (From the mother), kept"
+    assert again.rules_text() == "VF1 LAST NAMES v1\nused\tHopkins\nused\tHunter\nrule\tmother\n"
+    assert again.fs.read(again.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat")) is None, "never set aside"
+    assert again.fs.read(MARKS) == b""
+    assert f"The new family's file {own} is now {again.file_path()}.\r\n" in seams.notes
+
+
+def refused_line(top):
+    return (f"The new family's fresh file would need a number above 64, the most looked for ({top} is still there or "
+            "noted), so it starts none: until the game is closed none of its family's files of this kind is read or "
+            f"written, and after a restart {top} could be read for it.\r\n")
+
+
+def test_a_new_family_never_takes_a_number_above_64(built):
+    """The independent review of #335 (issuecomment-7873493170): the note cannot be read and fresh file number 64 is
+    there already (a family before's, held open: it cannot be set aside), so the new family cannot take 64. Number 65
+    is never looked for (a restart would never find it), so none is started, said plainly; the family before's file is
+    never read or written for the new family, also once the note can be read again."""
+    from route_seams import held_open
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.fs.mkdirs(MARKS.rsplit("\\", 1)[0])
+    top = numbered_fresh(w, 64)
+    w.fs.write(top, FAMILY_BEFORE)
+    w.fs.write(MARKS, (top + "\r\n").encode())
+    seams = w.route_seams()
+    held_open(seams, top, 32)
+    locked = refuse_note_reads(w, seams, 32)
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # an empty Family Tree: a new family
+    assert w.fs.read(numbered_fresh(w, 65)) is None, "never a number nothing looks for"
+    assert not any(".new-family-65" in k for k in w.fs.files)
+    assert w.fs.read(top) == FAMILY_BEFORE and w.fs.read(MARKS) == (top + "\r\n").encode()
+    assert refused_line(top) in seams.notes, seams.notes
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w) == ["Cid Hunter"], "never the family before's rule (From the mother)"
+    locked.discard("on")                                # the note can be read again: still never the family before's
+    assert born(w, names=("Dot",)) == ["Dot Hunter"]
+    assert w.fs.read(top) == FAMILY_BEFORE
+    assert w.fs.read(MARKS) == (top + "\r\n").encode()
 
 
 def test_fresh_numbers_never_climb_while_the_note_can_be_changed(built):
@@ -960,8 +1036,10 @@ def test_a_fresh_file_in_use_is_noted_at_the_first_good_read(built):
     w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
     assert w.marry(0, 1) == 1
     assert born(w) == ["Cid Hunter"]
-    assert w.fs.read(MARKS) == (fresh_path(w) + "\r\n").encode()
-    assert w.fs.read(fresh_path(w)) == b"VF1 LAST NAMES v1\nused\tHopkins\nused\tHunter\n"
+    own = numbered_fresh(w, 64)                         # the note could not be read when it began: number 64
+    assert w.fs.read(MARKS) == (own + "\r\n").encode()
+    assert w.fs.read(own) == b"VF1 LAST NAMES v1\nused\tHopkins\nused\tHunter\n"
+    assert w.fs.read(fresh_path(w)) is None
     assert w.fs.read(w.file_path()) == OLD
 
 
