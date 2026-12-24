@@ -203,3 +203,24 @@ def test_every_test_that_starts_a_child_python_gives_it_the_tests_documents():
         if "child_documents" not in text:
             missing.append(path.name)
     assert missing == []
+
+def test_a_childs_home_is_the_tests_own():
+    done = _child(child_documents.PRELUDE + "import os; from pathlib import Path\n"
+                  "print(Path.home()); print(os.environ['USERPROFILE']); print(os.environ['HOME'])\n")
+    assert done.returncode == 0, done.stderr
+    home = os.environ["VF1_TEST_DOCUMENTS_ROOT"] + "-home"
+    assert done.stdout.splitlines() == [home] * 3
+
+
+@guarded
+def test_a_childs_real_lookups_never_reach_windows():
+    """The patcher's own lookups (reloaded, so not redirected) in a child: each known-folder call is refused (none
+    reaches Windows), the child fails, and the home-relative guess is the test's home."""
+    done = _child(child_documents.PRELUDE + "import importlib, vf1_patcher, vf1_save_backup, vf1_save_folder\n"
+                  "for m in (vf1_patcher, vf1_save_backup, vf1_save_folder): importlib.reload(m)\n"
+                  "print(vf1_patcher.documents_dir()); print(vf1_save_folder.documents_folder()); "
+                  "print(vf1_save_backup.documents_folder())\n")
+    assert done.returncode == child_documents.REAL_DOCUMENTS_EXIT, (done.stdout, done.stderr)
+    home = Path(os.environ["VF1_TEST_DOCUMENTS_ROOT"] + "-home")
+    assert done.stdout.splitlines() == [str(home / "Documents"), "None", "None"]
+    assert done.stderr.count("SHGetFolderPathW") == 1 and done.stderr.count("SHGetKnownFolderPath") == 2

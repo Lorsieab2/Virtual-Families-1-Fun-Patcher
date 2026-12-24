@@ -7,7 +7,8 @@ it has any, with the patcher's folder as the child's sys.argv[1]. PRELUDE then d
 
 * vf1_patcher.documents_dir, vf1_save_folder.documents_folder and vf1_save_backup.documents_folder answer with
   VF1_TEST_DOCUMENTS_ROOT, the test's own folder (conftest sets it; the child inherits it), and a child started
-  without it stops at once;
+  without it stops at once; USERPROFILE and HOME (Path.home(), the patcher's home-relative Documents guess) are a
+  folder beside it, never the real home;
 * ctypes.windll.shell32's Documents lookups are refused (they fail as Windows' would), and a child that made one
   exits with REAL_DOCUMENTS_EXIT, so its test fails.
 
@@ -26,6 +27,9 @@ def _vf1_own_documents():
         sys.stderr.write("VF1_TEST_DOCUMENTS_ROOT is not set: a test's child never uses the real Documents\n")
         os._exit(%(code)d)
     documents = Path(root)
+    home = documents.parent / (documents.name + "-home")       # Path.home(): the test's, never the real one
+    home.mkdir(exist_ok=True)
+    os.environ["USERPROFILE"] = os.environ["HOME"] = str(home)
     folder = sys.argv[1]
     if folder not in sys.path:
         sys.path.insert(0, folder)
