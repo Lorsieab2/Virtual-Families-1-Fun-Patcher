@@ -131,6 +131,7 @@ def test_the_patchers_lookup_falls_back_to_the_home_folder(fake_shell32, monkeyp
 # ------------------------------------------------------------------------------------------- a test's child Python
 # conftest's redirect and guard live in the pytest process only; a test that starts another Python to run patcher
 # code puts tests/child_documents.py's PRELUDE at the top of the child's script, which does the same in the child.
+import ast  # noqa: E402
 import subprocess  # noqa: E402
 
 import child_documents  # noqa: E402
@@ -139,7 +140,7 @@ PATCHER = Path(__file__).resolve().parents[1] / "patcher"
 TESTS = Path(__file__).resolve().parent
 
 # Tests whose children run no patcher code that finds Documents (a build or check script, or pytest itself, under
-# conftest): they need no PRELUDE.
+# conftest): they need no PRELUDE, and run only a named script or module (no "-c").
 NO_DOCUMENTS_CHILDREN = {
     "test_release_only.py": "pytest --collect-only, under conftest",
     "test_translation_pr_check.py": "scripts/translation_pr_check.py",
@@ -150,13 +151,14 @@ NO_DOCUMENTS_CHILDREN = {
 }
 
 
-def _child(script: str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-I", "-c", script, str(PATCHER), *args], capture_output=True, text=True,
-                          timeout=120)
+def _child(body: str, *args: str) -> subprocess.CompletedProcess:
+    """``body`` in a child Python under PRELUDE."""
+    return subprocess.run([sys.executable, "-I", "-c", child_documents.PRELUDE + body, str(PATCHER), *args],
+                          capture_output=True, text=True, timeout=120)
 
 
 def test_a_childs_documents_are_the_tests_own():
-    done = _child(child_documents.PRELUDE + "import vf1_patcher as vp, vf1_save_folder as sf, vf1_save_backup as sb\n"
+    done = _child("import vf1_patcher as vp, vf1_save_folder as sf, vf1_save_backup as sb\n"
                   "print(vp.documents_dir()); print(sf.documents_folder()); print(sb.documents_folder())\n")
     assert done.returncode == 0, done.stderr
     documents = os.environ["VF1_TEST_DOCUMENTS_ROOT"]
@@ -173,7 +175,7 @@ def test_a_child_without_the_tests_documents_stops():
 @guarded
 @pytest.mark.parametrize("name", GUARD_NAMES)
 def test_a_childs_real_lookup_is_refused_and_fails_it(name):
-    done = _child(child_documents.PRELUDE + "import ctypes\n"
+    done = _child("import ctypes\n"
                   f"print(ctypes.windll.shell32.{name}(None, 5, None, 0, None))\n")
     assert done.returncode == child_documents.REAL_DOCUMENTS_EXIT, (done.stdout, done.stderr)
     assert done.stdout.strip() in ("0", "-2147467259")          # FALSE / E_FAIL: Windows was never asked
@@ -182,7 +184,7 @@ def test_a_childs_real_lookup_is_refused_and_fails_it(name):
 
 @guarded
 def test_a_childs_other_shell32_functions_still_reach_windows():
-    done = _child(child_documents.PRELUDE + "import ctypes; print(ctypes.windll.shell32.IsUserAnAdmin())\n")
+    done = _child("import ctypes; print(ctypes.windll.shell32.IsUserAnAdmin())\n")
     assert done.returncode == 0 and done.stdout.strip() in ("0", "1"), done.stderr
 
 
@@ -190,22 +192,76 @@ def test_the_child_guard_refuses_what_conftests_refuses():
     assert all(repr(name) in child_documents.PRELUDE for name in GUARD_NAMES)
 
 
-def test_every_test_that_starts_a_child_python_gives_it_the_tests_documents():
+def _launches(tree: ast.AST):
+    """Each [sys.executable, ...] list in ``tree``, with the function it is in (None: the module)."""
+    def walk(node, function):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.List) and child.elts and ast.unparse(child.elts[0]) == "sys.executable":
+                yield child, function
+            yield from walk(child, child if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) else function)
+    yield from walk(tree, None)
+
+
+def _assigned(scope: ast.AST, name: str) -> list[str]:
+    """The source of each value assigned to ``name`` directly in ``scope`` (not in a function inside it)."""
+    found = []
+
+    def walk(node):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in child.targets):
+                found.append(ast.unparse(child.value))
+            if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                walk(child)
+    walk(scope)
+    return found
+
+
+def _guarded_launch(tree: ast.AST, launch: ast.List, function) -> bool:
+    """A launch uses child_documents in its arguments, or through a name assigned from it in its function (else
+    the module)."""
+    for element in launch.elts:
+        if "child_documents." in ast.unparse(element):
+            return True
+        if isinstance(element, ast.Name):
+            values = (_assigned(function, element.id) if function is not None else []) or _assigned(tree, element.id)
+            if values and all("child_documents." in v for v in values):
+                return True
+    return False
+
+
+def test_every_child_python_a_test_starts_gets_the_tests_documents():
     """The release run found tests/test_picture_preview.py's child building the patcher's window with no redirect:
-    every test file that starts sys.executable either uses child_documents or runs no patcher code."""
+    every [sys.executable, ...] a test starts uses child_documents, or (in NO_DOCUMENTS_CHILDREN's files) runs a
+    named script or module, never "-c" code."""
     missing = []
     for path in sorted(TESTS.glob("test_*.py")):
-        text = path.read_text(encoding="utf-8")
-        if "sys.executable" not in text or path.name == Path(__file__).name:
+        text = path.read_text(encoding="utf-8-sig")
+        if "sys.executable" not in text:
             continue
-        if path.name in NO_DOCUMENTS_CHILDREN:
-            continue
-        if "child_documents" not in text:
-            missing.append(path.name)
+        tree = ast.parse(text)
+        for launch, function in _launches(tree):
+            where = f"{path.name}:{launch.lineno}"
+            if path.name in NO_DOCUMENTS_CHILDREN:
+                if any(ast.unparse(e) == "'-c'" for e in launch.elts):
+                    missing.append(where)
+            elif not _guarded_launch(tree, launch, function):
+                missing.append(where)
     assert missing == []
 
+
+def test_the_launch_check_finds_an_unguarded_child():
+    tree = ast.parse("import child_documents, subprocess, sys\n"
+                     "GOOD = child_documents.PRELUDE + 'print(1)'\n"
+                     "BAD = 'print(2)'\n"
+                     "def test():\n"
+                     "    subprocess.run([sys.executable, '-c', GOOD])\n"
+                     "    subprocess.run([sys.executable, '-c', BAD])\n"
+                     "    subprocess.run([sys.executable, '-c', child_documents.COMMAND_LINE])\n")
+    assert [_guarded_launch(tree, launch, function) for launch, function in _launches(tree)] == [True, False, True]
+
+
 def test_a_childs_home_is_the_tests_own():
-    done = _child(child_documents.PRELUDE + "import os; from pathlib import Path\n"
+    done = _child("import os; from pathlib import Path\n"
                   "print(Path.home()); print(os.environ['USERPROFILE']); print(os.environ['HOME'])\n")
     assert done.returncode == 0, done.stderr
     home = os.environ["VF1_TEST_DOCUMENTS_ROOT"] + "-home"
@@ -216,7 +272,7 @@ def test_a_childs_home_is_the_tests_own():
 def test_a_childs_real_lookups_never_reach_windows():
     """The patcher's own lookups (reloaded, so not redirected) in a child: each known-folder call is refused (none
     reaches Windows), the child fails, and the home-relative guess is the test's home."""
-    done = _child(child_documents.PRELUDE + "import importlib, vf1_patcher, vf1_save_backup, vf1_save_folder\n"
+    done = _child("import importlib, vf1_patcher, vf1_save_backup, vf1_save_folder\n"
                   "for m in (vf1_patcher, vf1_save_backup, vf1_save_folder): importlib.reload(m)\n"
                   "print(vf1_patcher.documents_dir()); print(vf1_save_folder.documents_folder()); "
                   "print(vf1_save_backup.documents_folder())\n")
