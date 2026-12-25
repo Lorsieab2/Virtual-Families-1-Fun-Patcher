@@ -144,7 +144,23 @@ def _seat(p: gen.Person) -> tuple[int, str]:
     return (int(m.group(1)), m.group(2)) if m else (0, "")
 
 
-def joined(save, village: gen.Village, p: gen.Person, whole_of) -> Joined | None | bool:
+def _mother_now(village: gen.Village, child: gen.Person, name: str, renames, whole_of) -> str | None:
+    """The name to write for the mother the child's own record calls ``name`` (hers at the birth). The Family Tree's
+    parent may be a later spouse, so she is that parent only when she has the name, or a Renamed record gives her the one
+    she has now. A name nobody has now is written as it is (an earlier spouse). None: who she is cannot be told."""
+    parent = village.people.get(child.mother)
+    parent_name = whole_of(parent.name) if parent is not None else None
+    now = name
+    for old, new, sex in renames:
+        if old == now and sex != "Male":
+            now = new
+    if now != name:
+        return now if now == parent_name else None
+    others = [q for q in village.people.values() if whole_of(q.name) == name and q is not parent]
+    return name if name == parent_name or not others else None
+
+
+def joined(save, village: gen.Village, p: gen.Person, whole_of, renames=()) -> Joined | None | bool:
     """How the save says ``p`` joined: the record, False when it does not say, None when it is not one added here."""
     g, seat = _seat(p)
     if p.how == "Married in":
@@ -171,11 +187,8 @@ def joined(save, village: gen.Village, p: gen.Person, whole_of) -> Joined | None
         return Joined("Arrived", _who(p, whole_of), g, "Spawn Child", couple.get("Female"), couple.get("Male"))
     if v.parent1_name != gen.NATURAL_BIRTH_FATHER or not v.parent2_name:
         return False
-    # Their record keeps the mother's name at the birth. A mother renamed since is written by the name she has now, as
-    # the family tree finds her; when it does not, and someone else has that name, who she is cannot be told.
-    found = village.people.get(p.mother)
-    mother = whole_of(found.name if found is not None else v.parent2_name)
-    if found is None and any(whole_of(q.name) == mother for q in village.people.values()):
+    mother = _mother_now(village, p, whole_of(v.parent2_name), renames, whole_of)
+    if mother is None:
         return False
     return Joined("Birth", _who(p, whole_of), g,
                   mother=Who(mother, "", v.parent2_head, v.parent2_body))
@@ -191,6 +204,7 @@ def plan(save, village: gen.Village, part: list, whole_of, changed=()) -> tuple[
     (an earlier spouse of the same name): nothing is added then, and they are listed."""
     changed = {whole_of(n) for n in changed}
     records = _records(part, changed)
+    renames = [(e.get("Old name"), e.get("New name"), (e.get("Sex") or "").strip()) for e in part if e.kind == "Renamed"]
     people = [p for p in village.people.values() if not p.upcoming and _seat(p)[0] and p.name]
     now = {whole_of(p.name) for p in people}
     names = {p.id: {whole_of(p.name)} | ({whole_of(n) for n in p.former} - now) for p in people}   # a name held now is
@@ -211,7 +225,7 @@ def plan(save, village: gen.Village, part: list, whole_of, changed=()) -> tuple[
             if len(alike) > len(set().union(*(theirs[q.id] for q in alike))):
                 untold.append(name)                     # namesakes with one head and fewer records than people
             continue
-        how = joined(save, village, p, whole_of)
+        how = joined(save, village, p, whole_of, renames)
         if how is None:
             continue
         maybe = any(named(r, p) for i, r in enumerate(records) if i not in matched)

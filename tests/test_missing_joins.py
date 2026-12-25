@@ -239,6 +239,23 @@ def test_a_mother_renamed_since_is_written_by_her_name_now(tmp_path):
     assert b"Mother: Ada" not in log.read_bytes().split(b"[backfilled", 1)[1]
 
 
+def test_a_child_of_an_earlier_spouse_keeps_their_own_mother(tmp_path):
+    """Codex, on this change: the Family Tree's parent is the spouse now, not always the mother."""
+    folder = make(tmp_path / "a", [("Dee", 1, 13, 14, "Joey", "Eve")])
+    log = write_log(folder, START)
+    repair(folder)
+    assert b"Mother: Eve\r\n" in log.read_bytes() and b"Mother: Ann" not in log.read_bytes()
+    # Eve's name is a younger child's now, and no Renamed record says who she became: not told, so not added
+    folder = make(tmp_path / "b", [("Dee", 1, 13, 14, "Joey", "Eve"), ("Eve", 1, 30, 2, "Joey", "Ann")])
+    write_log(folder, START)
+    assert [x.split(" (")[0] for x in fix(folder).lines] == ["Bob", "Eve"]
+    assert "so nothing is added: Dee." in lt.check(folder, 1).text
+    # Eve was renamed, but not to the parent the Family Tree has
+    folder = make(tmp_path / "c", [("Dee", 1, 13, 14, "Joey", "Eve")])
+    write_log(folder, START + "[2021-02-01 10:00:00] Renamed 1\r\n  Old name: Eve\r\n  New name: Ida\r\n  Sex: Female\r\n\r\n")
+    assert [x.split(" (")[0] for x in fix(folder).lines] == ["Bob"]
+
+
 def test_a_birth_recorded_afterwards_never_closes_a_pregnancy():
     conception = ("[2021-03-01 10:00:00] Conception 1\r\n  Mother: Ann\r\n    Age at conception: 26\r\n    Sex: Female\r\n"
                   "    Head: 43\r\n    Body: 3\r\n  Father: (unknown)\r\n  Babies Nursing: 2\r\n  Generation: 1\r\n\r\n")
