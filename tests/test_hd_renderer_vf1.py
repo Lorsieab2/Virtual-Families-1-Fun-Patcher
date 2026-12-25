@@ -213,7 +213,7 @@ def test_a_screen_over_the_budget_is_not_loaded_again_every_frame(tmp_path):
     code = code[:code.index("\n}\n") + 3]
     source, exe = tmp_path / "budget.c", tmp_path / "budget.exe"
     source.write_text(BUDGET_HARNESS % code, encoding="utf-8")
-    build = subprocess.run(f'call "{VCVARS}" >nul && cl /nologo /O2 /W3 /I "{HD}" /Fo"{tmp_path}\\\\" "{source}" /Fe"{exe}"',
+    build = subprocess.run(f'call "{VCVARS}" >nul && cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /W3 /I "{HD}" /Fo"{tmp_path}\\\\" "{source}" /Fe"{exe}"',
                            shell=True, capture_output=True, text=True, cwd=tmp_path, timeout=600)
     assert build.returncode == 0, build.stdout + build.stderr
     run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
