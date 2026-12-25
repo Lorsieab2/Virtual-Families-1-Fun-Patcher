@@ -23,6 +23,7 @@ import re
 from dataclasses import dataclass
 
 import vf1_genealogy as gen
+import vf1_sex_changes as sexes
 from vf1_window_text import T
 
 BACKFILLED = "backfilled, no date"
@@ -133,6 +134,18 @@ def _records(part: list, changed: set[str], whole_of) -> list[_Record]:
             for r in [r for r in theirs if r.head == head] or theirs:   # a namesake with another head keeps the name
                 r.name = whole_of(e.get("New name"))
     return out
+
+
+def sex_changed(save, part: list, names, whole_of) -> set[str]:
+    """Those whose sex changed: ``names`` (the Sex Changes file's) and those the log's "Appearance changed" records say,
+    by their whole names, the names Renamed records gave them since, and as the save stores them."""
+    said = (sexes.record_name(e.get("Name"), e.get("Old sex"), e.get("New sex")) for e in part
+            if e.kind == "Appearance changed")
+    out = {whole_of(n) for n in (*names, *said) if n}
+    for e in part:
+        if e.kind == "Renamed" and e.get("New name") and whole_of(e.get("Old name") or "") in out:
+            out.add(whole_of(e.get("New name")))
+    return set(names) | out | {v.name for v in save.villagers if v.name and whole_of(v.name) in out}
 
 
 def _same_sex(a: str, b: str, changed: bool) -> bool:

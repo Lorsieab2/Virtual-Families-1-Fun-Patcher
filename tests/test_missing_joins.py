@@ -307,6 +307,18 @@ def test_a_record_with_a_names_short_form_is_theirs(tmp_path):
     assert log.read_bytes().count(b"  Child: ") == 1
 
 
+@pytest.mark.parametrize("now", ("Dee", "Dot"))
+def test_a_sex_change_only_the_log_tells_of_keeps_the_record_theirs(tmp_path, now):
+    """Codex, on this change: with no Sex Changes file, a Female Birth and a Male family member were two people."""
+    folder = make(tmp_path, [(now, 0, 13, 14, "Joey", "Ann")])
+    change = ("[2021-01-02 10:00:00] Appearance changed 1\r\n  Name: Dee\r\n  Sex: Male\r\n  Head: 13\r\n  Body: 14\r\n"
+              "  Old sex: Female\r\n  New sex: Male\r\n\r\n")
+    renamed = ("[2021-01-03 10:00:00] Renamed 1\r\n  Old name: Dee\r\n  New name: Dot\r\n  Sex: Male\r\n  Head: 13\r\n"
+               "  Body: 14\r\n\r\n") if now == "Dot" else ""
+    write_log(folder, START + BIRTH + change + renamed)
+    assert [x.split(" (")[0] for x in fix(folder).lines] == ["Bob"]
+
+
 def test_a_birth_recorded_afterwards_never_closes_a_pregnancy():
     conception = ("[2021-03-01 10:00:00] Conception 1\r\n  Mother: Ann\r\n    Age at conception: 26\r\n    Sex: Female\r\n"
                   "    Head: 43\r\n    Body: 3\r\n  Father: (unknown)\r\n  Babies Nursing: 2\r\n  Generation: 1\r\n\r\n")
