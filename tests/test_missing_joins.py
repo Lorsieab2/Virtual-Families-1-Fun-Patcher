@@ -278,6 +278,19 @@ def test_an_adoption_recorded_afterwards_leaves_a_revival_as_it_is(tmp_path):
     assert cid.how == cid.event == "Revived (Revive a Family Member)"
 
 
+def test_a_second_record_of_one_person_never_hides_a_namesakes(tmp_path):
+    """Codex, on this change: a revival counted as a second person's record. So did the Family Tree record's child."""
+    kids = [("Dee", 1, 13, 14, "Joey", "Ann"), ("Dee", 1, 13, 20, "Joey", "Ann")]
+    revived = ("[2021-01-02 10:00:00] Arrived 1\r\n  Name: Dee\r\n  Sex: Female\r\n  Head: 13\r\n  Body: 14\r\n"
+               "  How: Revived (Revive a Family Member)\r\n\r\n")
+    tree = ("[backfilled 2021-01-02 10:00:00] Family Tree 1\r\n  Child: Dee\r\n    Sex: Female\r\n    Head: 13\r\n"
+            "    Body: 14\r\n  Generation: 1\r\n\r\n")
+    for n, more in enumerate(("", revived, tree)):
+        folder = make(tmp_path / str(n), kids)
+        write_log(folder, START + BIRTH + more)
+        assert "so nothing is added: Dee." in lt.check(folder, 1).text, more
+
+
 def test_a_birth_recorded_afterwards_never_closes_a_pregnancy():
     conception = ("[2021-03-01 10:00:00] Conception 1\r\n  Mother: Ann\r\n    Age at conception: 26\r\n    Sex: Female\r\n"
                   "    Head: 43\r\n    Body: 3\r\n  Father: (unknown)\r\n  Babies Nursing: 2\r\n  Generation: 1\r\n\r\n")

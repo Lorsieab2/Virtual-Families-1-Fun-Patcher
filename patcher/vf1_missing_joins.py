@@ -111,18 +111,21 @@ def _records(part: list, changed: set[str]) -> list[_Record]:
     for e in part:
         if e.kind == "Birth":
             add(e.get("Child"), e.sub("Child"))
-        elif e.kind == "Arrived":
+        elif e.kind == "Arrived" and not (e.get("How") or "").startswith("Revived"):    # a revival is not how they joined
             add(e.get("Name"), e)
         elif e.kind in ("Generation", "New Generation"):
             add_heir(e.get("Name"), e)
         elif e.kind == "Marriage":
             add(e.get("Married"), e.sub("Married"))
-        elif e.kind == "Family Tree":
+        elif e.kind == "Family Tree":               # who it lists with a record of their own is the same person
+            before = list(out)
             for label, value, sub in e.fields:
                 if label == "Parent":
                     add_heir(value, sub)
                 elif label in ("Parent (married in)", "Child"):
-                    add(value, sub)
+                    look = [(sub.get(k) or "").strip() for k in ("Head", "Body")]
+                    if not any(r.name == value and [r.head, r.body] == look for r in before):
+                        add(value, sub)
         elif e.kind == "Renamed" and e.get("Old name") and e.get("New name"):
             old, sex, head = e.get("Old name"), (e.get("Sex") or "").strip(), (e.get("Head") or "").strip()
             theirs = [r for r in out if r.name == old and _same_sex(r.sex, sex, old in changed)]
