@@ -12343,8 +12343,8 @@
   },
   {
    "name": "log_tools.joins_untold",
-   "english": "which of these names has no record of how they joined cannot be told (a namesake, or a name that changed), so nothing is added: {names}.",
-   "room": 408,
+   "english": "which of these names has no record of how they joined cannot be told (a namesake, or a name or look that changed), so nothing is added: {names}.",
+   "room": 432,
    "where": [
     "patcher/vf1_log_tools.py"
    ]

@@ -198,6 +198,34 @@ def test_an_heir_in_two_generations_of_the_family_tree_record_is_one_person(tmp_
     assert [x.split(":")[0] for x in fix(folder).lines] == ["Gus (head 20, body 21)"]
 
 
+RENAMED = ("[2021-02-01 10:00:00] Renamed 1\r\n  Old name: Dee\r\n  New name: Zoe\r\n  Age: 5\r\n  Sex: Female\r\n"
+           "  Head: {head}\r\n  Body: 14\r\n\r\n")
+
+
+def named_lines(folder):
+    found = fix(folder)
+    return [x.split(")")[0] + ")" for x in found.lines] if found else []
+
+
+def test_a_record_is_only_ever_one_persons(tmp_path):
+    """Codex, on this change: a record counted for two people hid someone who had none."""
+    bob = "Bob (head 12, body 19)"
+    # Dee, renamed Zoe; then a younger Dee: the logged birth is Zoe's alone
+    folder = make(tmp_path / "a", [("Zoe", 1, 13, 14, "Joey", "Ann"), ("Dee", 1, 30, 2, "Joey", "Ann")])
+    write_log(folder, START + BIRTH + RENAMED.format(head=13))
+    assert named_lines(folder) == [bob, "Dee (head 30, body 2)"]
+    # a boy and a girl named Dee, and the girl renamed: the boy's birth stays his
+    boy = BIRTH.replace("Sex: Female\r\n    Head: 13", "Sex: Male\r\n    Head: 13")
+    folder = make(tmp_path / "b", [("Dee", 0, 13, 14, "Joey", "Ann"), ("Zoe", 1, 30, 14, "Joey", "Ann")])
+    write_log(folder, START + boy + RENAMED.format(head=30))
+    assert named_lines(folder) == [bob, "Zoe (head 30, body 14)"]
+    # an earlier spouse of the same name whose marriage was logged: whose the record is cannot be told
+    folder = make(tmp_path / "c", [])
+    write_log(folder, START + "[2021-01-01 09:30:00] Marriage 1\r\n  Family member: Ann\r\n    Sex: Female\r\n"
+                              "  Married: Bob\r\n    Sex: Male\r\n    Head: 30\r\n    Body: 5\r\n  Generation: 1\r\n\r\n")
+    assert named_lines(folder) == [] and "so nothing is added: Bob." in lt.check(folder, 1).text
+
+
 def test_a_birth_recorded_afterwards_never_closes_a_pregnancy():
     conception = ("[2021-03-01 10:00:00] Conception 1\r\n  Mother: Ann\r\n    Age at conception: 26\r\n    Sex: Female\r\n"
                   "    Head: 43\r\n    Body: 3\r\n  Father: (unknown)\r\n  Babies Nursing: 2\r\n  Generation: 1\r\n\r\n")

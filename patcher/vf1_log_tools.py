@@ -1346,16 +1346,18 @@ def _kind_missing_joins(ctx: Context) -> Repair | None:
         ctx.notes[MISSING_JOINS_ID] = T("log_tools.no_log_to_add_to", "there is no Family History log to add them to.")
         return None
     book = vf1_names.Book(ctx.folder)
+    changed = history.sex_changed_names(ctx.folder, ctx.slot)
     family = gen.build_family(ctx.save, ctx.slot, data=ctx.data, sidecar=gen._sidecar(ctx.folder, ctx.slot, ctx.data),
-                              sex_changed=history.sex_changed_names(ctx.folder, ctx.slot))
-    found, unsaid, untold = joins.plan(ctx.save, family, family_part(ctx.log.entries), lambda s: book.full(ctx.slot, s))
+                              sex_changed=changed)
+    found, unsaid, untold = joins.plan(ctx.save, family, family_part(ctx.log.entries), lambda s: book.full(ctx.slot, s),
+                                      changed)
     if unsaid:
         ctx.report.add(label, "NOTE", T("log_tools.joins_unsaid", "{count} family member(s) have no record of how they "
                                         "joined, and the save does not say whether they were born, adopted or married "
                                         "in, so nothing is added: {names}.", count=len(unsaid), names=_names(unsaid)))
     if untold:
         ctx.report.add(label, "NOTE", T("log_tools.joins_untold", "which of these names has no record of how they "
-                                        "joined cannot be told (a namesake, or a name that changed), so nothing is "
+                                        "joined cannot be told (a namesake, or a name or look that changed), so nothing is "
                                         "added: {names}.", names=_names(untold)))
     if not found:
         if not unsaid and not untold:
