@@ -864,6 +864,18 @@ def _check_last_names(report: Report, folder: Path, slot: int) -> None:
         report.add(label, "OK", T("log_tools.last_names_ok", "the family's rule ({rule}), {own} own rule(s) and {used} "
                                   "last name(s) used.", rule=T(last_names.FAMILY_RULES[record.family_rule]),
                                   own=len(record.own), used=len(record.used)))
+    # Wrong last names (the Virtual Villagers patcher's check): the ones the family's rules do not give.
+    import vf1_tree_last_names as tree_names
+    try:
+        wrong = tree_names.check_wrong(folder, slot)
+    except (gen.GenealogyError, OSError, ValueError) as exc:
+        report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
+        return
+    if wrong:
+        report.add(label, "NOTE", T(
+            "log_tools.wrong_last_names", "{count} last name(s) are not what the rules give: {people}. The Tools tab's "
+            "Last Names... window, Fix wrong last names, puts them right.", count=len(wrong),
+            people=_names([f"{name} ({want.mark()})" for name, want in wrong])))
 
 
 def _check_statistics(report: Report, folder: Path, slot: int) -> None:

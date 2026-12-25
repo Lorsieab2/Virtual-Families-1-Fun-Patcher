@@ -139,6 +139,18 @@ def test_a_parents_own_rule_wins_over_the_familys(built):
     assert born(w) == ["Cid Hunter"]
 
 
+def test_a_name_the_player_said_is_one_first_name_has_no_last_name(built):
+    """The Last Names window's "'Ray' is a last name" tick, unticked: a "whole" line in the record."""
+    w = family(built, father="Billy Ray")
+    assert born(w) == ["Cid Ray"], "the second word is a last name unless the player says otherwise"
+    w = family(built, father="Billy Ray", rules="VF1 LAST NAMES v1\nwhole\tBilly Ray\n")
+    assert born(w) == ["Cid"], "from the father, who has none"
+    w = family(built, father="Billy Ray II", rules="VF1 LAST NAMES v1\nwhole\tBilly Ray\nrule\trandom\n")
+    assert born(w) == ["Cid Hopkins"], "a numeral after it is passed over; 50:50 gives the mother's"
+    w = family(built, father="Billy Ray Hunter", rules="VF1 LAST NAMES v1\nwhole\tBilly Ray\n")
+    assert born(w) == ["Cid Hunter"], "a last name after it is his"
+
+
 def test_an_own_rule_is_the_persons_by_name_head_body_and_sex(built):
     w = family(built, rules="VF1 LAST NAMES v1\nperson\tAnn Hopkins\t3\t4\tM\tmother\n")
     assert born(w) == ["Cid Hunter"], "another sex: not her line"
@@ -179,12 +191,12 @@ def test_an_own_rule_follows_a_sex_change(built):
     """Change Sex and Gender Presentation tells vf1last.dll (VvfpFamilyMemberSexChanged, game 1): the person's own
     "person" line takes the new sex, so their rule keeps applying (Codex, #145); nobody else's line changes."""
     rules = ("VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
-             "person\tAnn Hopkins\t3\t5\tF\tlist\n")
+             "person\tAnn Hopkins\t3\t5\tF\tlist\ngiven\tAnn Hopkins\t3\t4\tF\ngiven\tAnn Hopkins\t3\t5\tF\n")
     w = family(built, rules=rules)
     told = w.e.dll_export("VvfpFamilyMemberSexChanged")
     assert w.e.call(told, (2, 0, 1, 0)) == 0, "another game: refused"
     assert w.e.call(told, (1, 0, 1, 0)) == 1
-    assert w.rules_text() == rules.replace("\t3\t4\tF\t", "\t3\t4\tM\t").replace("\n", "\n")
+    assert w.rules_text() == rules.replace("\t3\t4\tF", "\t3\t4\tM")
     assert w.e.call(told, (1, 0, 0, 1)) == 1
     assert w.rules_text() == rules, "changed back"
 
@@ -194,7 +206,8 @@ def test_an_own_rule_follows_a_reset_to_original(built):
     after a head or body change: the person's own "person" line (the old head and body, their sex) takes the new
     ones, so their rule keeps applying; nobody else's line changes."""
     rules = ("VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
-             "person\tAnn Hopkins\t3\t5\tF\tlist\nperson\tAnn Hopkins\t3\t4\tM\tvillage\n")
+             "person\tAnn Hopkins\t3\t5\tF\tlist\nperson\tAnn Hopkins\t3\t4\tM\tvillage\n"
+             "given\tAnn Hopkins\t3\t4\tF\ngiven\tAnn Hopkins\t3\t4\tM\n")
     w = family(built, rules=rules)
     v = w.villager(0)
     w.e.w32(v + 0x2A60, 12)
@@ -202,7 +215,7 @@ def test_an_own_rule_follows_a_reset_to_original(built):
     w.e.write(w.record() + L.RECORD_PARENT1 + L.PEEP_HEAD, struct.pack("<ii", 12, 40))   # as SyncTreeLook does
     told = w.e.dll_export("VF1Last_LookChanged")
     assert w.e.call(told, (0, 3, 4)) == 1
-    assert w.rules_text() == rules.replace("\t3\t4\tF\t", "\t12\t40\tF\t")
+    assert w.rules_text() == rules.replace("\t3\t4\tF", "\t12\t40\tF")
     assert born(w) == ["Cid Hopkins"], "her own rule (from the mother) still applies"
     now = w.rules_text()
     assert w.e.call(told, (0, 3, 4)) == 1 and w.rules_text() == now, "told again: no line of the old look left"

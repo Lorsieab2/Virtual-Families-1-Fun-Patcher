@@ -201,6 +201,8 @@ this log is never changed by it.
     Age: 26                      (Sex, Head and Body follow)
   Old family rule: From the father   (when the family's rule changed)
   New family rule: 50:50
+  One first name: Mary Ann           (the window's "is a last name" tick was cleared; "A first and a last name: Mary
+                                      Ann" when it was ticked again)
   How: Last Names window
   Generation: 1
 

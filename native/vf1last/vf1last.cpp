@@ -265,6 +265,18 @@ static unsigned KnownCount;
 static unsigned KnownUsed;          // the first KnownUsed of them are the record's "used" lines; then the family's name
 static const char *KnownAt[1024];
 
+// The names the player said are one first name ("Mary Ann"; the Last Names window's tick), stored bytes: the record's
+// "whole" lines. Such a name has no last name.
+static char OneName[8 * 1024];
+static unsigned OneNameCount;
+static const char *OneNameAt[256];
+
+static bool IsOneName(const char *s, unsigned n) {
+    for (unsigned i = 0; i < OneNameCount; ++i)
+        if (Len(OneNameAt[i]) == n && Same(OneNameAt[i], s, n)) return true;
+    return false;
+}
+
 static bool IsKnown(const char *s, unsigned n) {
     for (unsigned i = 0; i < KnownCount; ++i)
         if (Len(KnownAt[i]) == n && Same(KnownAt[i], s, n)) return true;
@@ -273,7 +285,7 @@ static bool IsKnown(const char *s, unsigned n) {
     return false;
 }
 
-// The last name a whole name carries, into out (empty for none): after the first word, the longest run of words up to
+// The last name a whole name carries, into out (empty for none, and for a name that is one first name): after the first word, the longest run of words up to
 // the end (a trailing numeral passed over) that is a known last name, else the last such word.
 static void LastOf(const char *whole, char *out, unsigned cap) {
     out[0] = 0;
@@ -282,6 +294,7 @@ static void LastOf(const char *whole, char *out, unsigned cap) {
     while (n > 1 && Numeral(whole + starts[n - 1], ends[n - 1] - starts[n - 1])) --n;
     if (n < 2) return;
     unsigned end = ends[n - 1];
+    if (IsOneName(whole + starts[0], end - starts[0])) return;
     unsigned pick = n - 1;
     for (unsigned k = 1; k < n - 1; ++k) {
         if (IsKnown(whole + starts[k], end - starts[k])) { pick = k; break; }
@@ -493,11 +506,19 @@ static int OwnRule(const char *wholeStored, int head, int body, int sex) {
     return 0;
 }
 
-// The record's "used" names, stored bytes, into Known.
+// The record's "used" names, stored bytes, into Known, and its "whole" ones into OneName.
 static void FamilyNameOf(char *out, unsigned cap);
 static void LoadKnown() {
     KnownCount = 0;
-    unsigned at = 0;
+    OneNameCount = 0;
+    unsigned at = 0, wholeAt = 0;
+    EachLine([&](const char **f, unsigned *fl, unsigned c) {
+        if (c != 2 || !FieldIs(f[0], fl[0], "whole") || !fl[1] || OneNameCount >= 256) return;
+        int m = Utf8ToStored(f[1], fl[1], OneName + wholeAt, sizeof OneName - wholeAt);
+        if (m <= 0) return;
+        OneNameAt[OneNameCount++] = OneName + wholeAt;
+        wholeAt += (unsigned)m + 1;
+    });
     EachLine([&](const char **f, unsigned *fl, unsigned c) {
         if (c != 2 || !FieldIs(f[0], fl[0], "used") || !fl[1] || KnownCount >= 1023) return;
         int m = Utf8ToStored(f[1], fl[1], Known + at, sizeof Known - at);
@@ -1793,11 +1814,17 @@ extern "C" __declspec(dllexport) int __cdecl VF1Last_Startup() {
     return 1;
 }
 
+// A line kept for one person, by their whole name, head, body and sex: their own rule ("person", with the rule after
+// the sex) or a last name the player gave them ("given", which Fix wrong last names never changes).
+static bool PersonLine(const char **f, const unsigned *fl, unsigned c) {
+    return (c == 6 && FieldIs(f[0], fl[0], "person")) || (c == 5 && FieldIs(f[0], fl[0], "given"));
+}
+
 // Change Sex and Gender Presentation (vf1gender.dll) tells every companion when a family member's sex changes
-// (game 1 = Virtual Families 1). A person's own rule is found by their
-// whole name, head, body AND sex, so each of their "person" lines takes the new sex: their rule keeps following them
-// (their next baby's last name included). Nothing else in the file changes; a file that is not a Last Names file, or
-// one that could not be read, is never touched. 1 done (or nothing to change), 0 refused.
+// (game 1 = Virtual Families 1). A person's own rule is found by their whole name, head, body AND sex, so each of
+// their "person" and "given" lines takes the new sex: their rule keeps following them (their next baby's last name
+// included), and so does a last name the player gave them. Nothing else in the file changes; a file that is not a Last
+// Names file, or one that could not be read, is never touched. 1 done (or nothing to change), 0 refused.
 extern "C" __declspec(dllexport) int __cdecl VvfpFamilyMemberSexChanged(int game, int slot, int oldSex, int newSex) {
     if (game != 1 || oldSex == newSex || (oldSex != 0 && oldSex != 1) || (newSex != 0 && newSex != 1)) return 0;
     unsigned char *v = Villager(slot);
@@ -1815,7 +1842,7 @@ extern "C" __declspec(dllexport) int __cdecl VvfpFamilyMemberSexChanged(int game
     unsigned changed = 0;
     const char from = oldSex == 1 ? 'F' : 'M', to = newSex == 1 ? 'F' : 'M';
     EachLine([&](const char **f, unsigned *fl, unsigned c) {
-        if (c != 6 || !FieldIs(f[0], fl[0], "person") || fl[1] != un || !Same(f[1], u, un)) return;
+        if (!PersonLine(f, fl, c) || fl[1] != un || !Same(f[1], u, un)) return;
         int h, b;
         if (!ToInt(f[2], fl[2], &h) || !ToInt(f[3], fl[3], &b) || h != head || b != body) return;
         if (fl[4] != 1 || f[4][0] != from) return;
@@ -1838,7 +1865,8 @@ static unsigned PutInt(char *out, int v) {
 
 // Reset to original (vf1origlook.dll) set the head and body of the family member in `slot` back (they now hold the new
 // ones; the sex is theirs now). A person's own rule is found by their whole name, head, body and sex, so each of their
-// "person" lines with the old head and body takes the new ones: their rule keeps following them. Nothing else in the
+// "person" and "given" lines with the old head and body takes the new ones: their rule keeps following them, and so
+// does a last name the player gave them. Nothing else in the
 // file changes; a file that is not a Last Names file, or one that could not be read, is never touched. 1 done (or
 // nothing to change), 0 refused.
 extern "C" __declspec(dllexport) int __cdecl VF1Last_LookChanged(int slot, int oldHead, int oldBody) {
@@ -1857,7 +1885,7 @@ extern "C" __declspec(dllexport) int __cdecl VF1Last_LookChanged(int slot, int o
     unsigned m = 0, copied = 0, changed = 0;
     const char own = sex == 1 ? 'F' : 'M';
     EachLine([&](const char **f, unsigned *fl, unsigned c) {
-        if (c != 6 || !FieldIs(f[0], fl[0], "person") || fl[1] != un || !Same(f[1], u, un)) return;
+        if (!PersonLine(f, fl, c) || fl[1] != un || !Same(f[1], u, un)) return;
         int h, b;
         if (!ToInt(f[2], fl[2], &h) || !ToInt(f[3], fl[3], &b) || h != oldHead || b != oldBody) return;
         if (fl[4] != 1 || f[4][0] != own || m + (unsigned)(f[2] - FileBuf) - copied + 32 > sizeof out) return;
