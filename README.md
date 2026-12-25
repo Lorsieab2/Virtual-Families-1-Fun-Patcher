@@ -686,7 +686,11 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Setting one person's last name fills in their descendants' boxes by the rules (a box typed by hand is never
     changed); **Random last names...** gives random names from the list (only those with none, or everyone; each
     their own, or one per family with the children following their parents by the rules; a Seed and Reroll);
-    **By generation** sets a whole generation (1-30) or each person in it, and the later generations follow. The
+    **By generation** sets a whole generation (1-30) or each person in it, and the later generations follow. A
+    last name the rules do not give is marked with the one they do (never one you gave yourself), and **Fix wrong last
+    names** puts them right; **Suggest by the rules** also fills in the missing ones; **None for all** empties every
+    box; a row with no last name is highlighted; **Sort by** orders the list; a tick says whether the second word of a
+    name such as "Mary Ann" is a last name. The
     changed names show in red bold and nothing is written until Save; a changed last name renames the person in the
     save, its older copies, every data file, every Family History file and the family tree, only while the game is
     closed and after a `(before last names)` backup (`docs/LAST_NAMES.md`).

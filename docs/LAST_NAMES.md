@@ -33,6 +33,8 @@ UTF-8 text, one record per line, tab-separated:
     rule	<father | mother | random | village>                              the family's rule (none: father)
     person	<whole name>	<head>	<body>	<M | F>	<father | mother | random | list | village>   a person's own rule
     used	<last name>                                                        every last name the family has used
+    whole	<name>                                                            its words are one first name ("Mary Ann")
+    given	<whole name>	<head>	<body>	<M | F>                                the player gave this person's last name
 
 The Virtual Families 2 patcher's records (its `VF2 LAST NAMES v1`, `rule`, `person`, `used`; the Virtual Villagers
 patcher's `villager` lines are called `person` there), with VF1's own header. VF1 keeps the file where it keeps its other
@@ -115,6 +117,21 @@ individual in that generation". As the Virtual Villagers patcher's last-names wi
   generation" (a name typed or picked, or Random) sets everyone in it, except a box typed by hand; each person in the
   generation is listed too (name, age or "died at N", generation) with their own box and their own Random button.
   The later generations follow by autofill.
+
+* **Wrong last names** (the Virtual Villagers patcher's). A last name in a box that is not the one the rules give is
+  marked beside it, with the one they do ("the rule gives Hopkins", "the rule gives Hopkins or Ali" under 50:50, or
+  "should be Ali: a parent's own rule, From the mother, applies"), and counted under the list. **Fix wrong last names**
+  puts them right, parents before children. Never marked: a name the player gave (typed, picked, random or set for a
+  generation, now or in an earlier visit: the record's `given` lines), a child of a rule that draws names at random, a
+  founder, a spouse, an adopted child whose couple is not recorded, and a name that does not fit. Check Saves & Logs
+  lists the same people in a note, once the family has a Last Names file (`vf1_tree_last_names.wrong_last_names`,
+  `check_wrong`).
+* **Suggest by the rules** gives everyone with no last name the one the rules give and puts the wrong ones right; a box
+  set in this visit is kept. **None for all** empties every box. A row with no last name is highlighted.
+* **Sort by**: as in the family tree, alphabetical (first name, then last name; II before IX), arrived at top, or age
+  (oldest to youngest). Only the rows move; the choice is remembered until the patcher closes.
+* **"'Ann' is a last name"**: a tick beside a name whose second word is no known last name and nobody else's.
+  Unticked, the words are one first name (a `whole` line), for the window and for vf1last.dll's births.
 
 The changed rows show in red bold; nothing is written until Save. A rename that names anyone who is not living (the
 dead, those who left, a relative only the Family Tree Maker remembers) goes through Repair Saves & Logs' "Give last
