@@ -146,9 +146,7 @@ class Tree:
         return [p for p in self.people if p.generation == number]
 
     def new_name(self, p: TreePerson, last: str) -> str:
-        """Their whole name with ``last`` (one with no last name now gets it after their name, as Repair does)."""
-        if not ln.has_last_name(p.name, self.known) and last.strip():
-            return ln.appended(p.name, last, True) or f"{p.name.rstrip(' ')} {last.strip()}"
+        """Their whole name with ``last`` (one with no last name now gets it after their name, before any numeral)."""
         return ln.with_last(p.name, last, self.known + ([last] if last else []))
 
     def fits(self, p: TreePerson, last: str) -> bool:
@@ -443,7 +441,8 @@ def by_the_rules(tree: Tree, boxes: dict[int, str], mine=()) -> Assigned:
 
 def given_people(tree: Tree) -> set[int]:
     """The pids whose last name the player gave (the record's "given" lines)."""
-    return {p.pid for p in tree.people if p.key is not None and p.key in tree.record.given}
+    given = tree.record.given_of(p.key for p in tree.people if p.key is not None)
+    return {p.pid for p in tree.people if p.key in given}
 
 
 def check_wrong(folder: Path, slot: int) -> list[tuple[str, Expected]]:

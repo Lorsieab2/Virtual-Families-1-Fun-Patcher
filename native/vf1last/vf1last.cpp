@@ -1814,11 +1814,17 @@ extern "C" __declspec(dllexport) int __cdecl VF1Last_Startup() {
     return 1;
 }
 
+// A line kept for one person, by their whole name, head, body and sex: their own rule ("person", with the rule after
+// the sex) or a last name the player gave them ("given", which Fix wrong last names never changes).
+static bool PersonLine(const char **f, const unsigned *fl, unsigned c) {
+    return (c == 6 && FieldIs(f[0], fl[0], "person")) || (c == 5 && FieldIs(f[0], fl[0], "given"));
+}
+
 // Change Sex and Gender Presentation (vf1gender.dll) tells every companion when a family member's sex changes
-// (game 1 = Virtual Families 1). A person's own rule is found by their
-// whole name, head, body AND sex, so each of their "person" lines takes the new sex: their rule keeps following them
-// (their next baby's last name included). Nothing else in the file changes; a file that is not a Last Names file, or
-// one that could not be read, is never touched. 1 done (or nothing to change), 0 refused.
+// (game 1 = Virtual Families 1). A person's own rule is found by their whole name, head, body AND sex, so each of
+// their "person" and "given" lines takes the new sex: their rule keeps following them (their next baby's last name
+// included), and so does a last name the player gave them. Nothing else in the file changes; a file that is not a Last
+// Names file, or one that could not be read, is never touched. 1 done (or nothing to change), 0 refused.
 extern "C" __declspec(dllexport) int __cdecl VvfpFamilyMemberSexChanged(int game, int slot, int oldSex, int newSex) {
     if (game != 1 || oldSex == newSex || (oldSex != 0 && oldSex != 1) || (newSex != 0 && newSex != 1)) return 0;
     unsigned char *v = Villager(slot);
@@ -1836,7 +1842,7 @@ extern "C" __declspec(dllexport) int __cdecl VvfpFamilyMemberSexChanged(int game
     unsigned changed = 0;
     const char from = oldSex == 1 ? 'F' : 'M', to = newSex == 1 ? 'F' : 'M';
     EachLine([&](const char **f, unsigned *fl, unsigned c) {
-        if (c != 6 || !FieldIs(f[0], fl[0], "person") || fl[1] != un || !Same(f[1], u, un)) return;
+        if (!PersonLine(f, fl, c) || fl[1] != un || !Same(f[1], u, un)) return;
         int h, b;
         if (!ToInt(f[2], fl[2], &h) || !ToInt(f[3], fl[3], &b) || h != head || b != body) return;
         if (fl[4] != 1 || f[4][0] != from) return;
@@ -1859,7 +1865,8 @@ static unsigned PutInt(char *out, int v) {
 
 // Reset to original (vf1origlook.dll) set the head and body of the family member in `slot` back (they now hold the new
 // ones; the sex is theirs now). A person's own rule is found by their whole name, head, body and sex, so each of their
-// "person" lines with the old head and body takes the new ones: their rule keeps following them. Nothing else in the
+// "person" and "given" lines with the old head and body takes the new ones: their rule keeps following them, and so
+// does a last name the player gave them. Nothing else in the
 // file changes; a file that is not a Last Names file, or one that could not be read, is never touched. 1 done (or
 // nothing to change), 0 refused.
 extern "C" __declspec(dllexport) int __cdecl VF1Last_LookChanged(int slot, int oldHead, int oldBody) {
@@ -1878,7 +1885,7 @@ extern "C" __declspec(dllexport) int __cdecl VF1Last_LookChanged(int slot, int o
     unsigned m = 0, copied = 0, changed = 0;
     const char own = sex == 1 ? 'F' : 'M';
     EachLine([&](const char **f, unsigned *fl, unsigned c) {
-        if (c != 6 || !FieldIs(f[0], fl[0], "person") || fl[1] != un || !Same(f[1], u, un)) return;
+        if (!PersonLine(f, fl, c) || fl[1] != un || !Same(f[1], u, un)) return;
         int h, b;
         if (!ToInt(f[2], fl[2], &h) || !ToInt(f[3], fl[3], &b) || h != oldHead || b != oldBody) return;
         if (fl[4] != 1 || f[4][0] != own || m + (unsigned)(f[2] - FileBuf) - copied + 32 > sizeof out) return;

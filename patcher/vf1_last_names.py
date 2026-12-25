@@ -290,6 +290,20 @@ class Record:
                 return rules.pop()                          # these lines all agree
         return None
 
+    def given_of(self, keys) -> set[tuple]:
+        """Those of ``keys`` (whole name, head, body, sex) whose last name the player gave: a "given" line of their exact
+        look; else, as own_rule finds a person whose looks changed (the game's own outfits tell nobody), a line nobody's
+        look matches is that of the only one with its name and sex, or the only one of them with its head, or its body."""
+        keys = set(keys)
+        found = keys & self.given
+        for line in sorted(self.given - keys):
+            same = [k for k in keys - found if k[0] == line[0] and k[3] == line[3]]
+            for some in (same, [k for k in same if k[1] == line[1]], [k for k in same if k[2] == line[2]]):
+                if len(some) == 1:
+                    found.add(some[0])
+                    break
+        return found
+
     def drop_own(self, key: tuple) -> None:
         """No own rule for the person any more: every line own_rule could find them by (their name and sex) goes."""
         for k in [k for k in self.own if k[0] == key[0] and k[3] == key[3]]:

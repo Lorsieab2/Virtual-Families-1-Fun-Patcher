@@ -191,12 +191,12 @@ def test_an_own_rule_follows_a_sex_change(built):
     """Change Sex and Gender Presentation tells vf1last.dll (VvfpFamilyMemberSexChanged, game 1): the person's own
     "person" line takes the new sex, so their rule keeps applying (Codex, #145); nobody else's line changes."""
     rules = ("VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
-             "person\tAnn Hopkins\t3\t5\tF\tlist\n")
+             "person\tAnn Hopkins\t3\t5\tF\tlist\ngiven\tAnn Hopkins\t3\t4\tF\ngiven\tAnn Hopkins\t3\t5\tF\n")
     w = family(built, rules=rules)
     told = w.e.dll_export("VvfpFamilyMemberSexChanged")
     assert w.e.call(told, (2, 0, 1, 0)) == 0, "another game: refused"
     assert w.e.call(told, (1, 0, 1, 0)) == 1
-    assert w.rules_text() == rules.replace("\t3\t4\tF\t", "\t3\t4\tM\t").replace("\n", "\n")
+    assert w.rules_text() == rules.replace("\t3\t4\tF", "\t3\t4\tM")
     assert w.e.call(told, (1, 0, 0, 1)) == 1
     assert w.rules_text() == rules, "changed back"
 
@@ -206,7 +206,8 @@ def test_an_own_rule_follows_a_reset_to_original(built):
     after a head or body change: the person's own "person" line (the old head and body, their sex) takes the new
     ones, so their rule keeps applying; nobody else's line changes."""
     rules = ("VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
-             "person\tAnn Hopkins\t3\t5\tF\tlist\nperson\tAnn Hopkins\t3\t4\tM\tvillage\n")
+             "person\tAnn Hopkins\t3\t5\tF\tlist\nperson\tAnn Hopkins\t3\t4\tM\tvillage\n"
+             "given\tAnn Hopkins\t3\t4\tF\ngiven\tAnn Hopkins\t3\t4\tM\n")
     w = family(built, rules=rules)
     v = w.villager(0)
     w.e.w32(v + 0x2A60, 12)
@@ -214,7 +215,7 @@ def test_an_own_rule_follows_a_reset_to_original(built):
     w.e.write(w.record() + L.RECORD_PARENT1 + L.PEEP_HEAD, struct.pack("<ii", 12, 40))   # as SyncTreeLook does
     told = w.e.dll_export("VF1Last_LookChanged")
     assert w.e.call(told, (0, 3, 4)) == 1
-    assert w.rules_text() == rules.replace("\t3\t4\tF\t", "\t12\t40\tF\t")
+    assert w.rules_text() == rules.replace("\t3\t4\tF", "\t12\t40\tF")
     assert born(w) == ["Cid Hopkins"], "her own rule (from the mother) still applies"
     now = w.rules_text()
     assert w.e.call(told, (0, 3, 4)) == 1 and w.rules_text() == now, "told again: no line of the old look left"

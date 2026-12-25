@@ -129,6 +129,26 @@ def test_the_record_keeps_whole_and_given_lines_and_older_files_read_as_before()
     assert ln.parse(b"VF1 LAST NAMES v1\nwhole\tMary\ngiven\tCid\t3\n").other == ["whole\tMary", "given\tCid\t3"]
 
 
+def test_a_last_name_the_player_gave_stays_theirs_when_their_look_changes():
+    """Codex, on this change: a "given" line holds the look its person had; the game's own outfits tell nobody."""
+    tree = family("Cid Wan", rec=ln.Record("father", given={("Cid Wan", 3, 40, 0)}))      # another outfit
+    assert tln.given_people(tree) == {3}
+    keys = [("Cid Wan", 3, 3, 0), ("Cid Wan", 9, 9, 0), ("Cid Wan", 9, 9, 1), ("Dee", 1, 1, 1)]
+    for line, whose in ((("Cid Wan", 3, 3, 0), keys[0]), (("Cid Wan", 3, 40, 0), keys[0]),
+                        (("Cid Wan", 40, 9, 0), keys[1]), (("Cid Wan", 9, 40, 1), keys[2])):
+        assert ln.Record(given={line}).given_of(keys) == {whose}, line
+    assert ln.Record(given={("Cid Wan", 5, 5, 0), ("Eve", 1, 1, 1)}).given_of(keys) == set(), "which one is not known"
+    both = ln.Record(given={("Cid Wan", 9, 9, 0), ("Cid Wan", 5, 5, 0)})
+    assert both.given_of(keys[:2]) == set(keys[:2]), "one is his exact line, so the other's is his namesake's"
+
+
+def test_a_numeral_stays_after_a_last_name_given_to_a_two_word_first_name():
+    tree = built([P(1, "Mary Ann II", ("Mary Ann II", 1, 1, 1), "Founder"), P(2, "Bob II", ("Bob II", 2, 2, 0)),
+                  P(3, "Cid", ("Cid", 3, 3, 0))], rec=ln.Record(whole={"Mary Ann"}))
+    assert [tree.new_name(p, "Qin") for p in tree.people] == ["Mary Ann Qin II", "Bob Qin II", "Cid Qin"]
+    assert tree.new_name(tree.by_id[3], "") == "Cid"
+
+
 def test_the_orders():
     people = [P(1, "Zed Ali", ("Zed Ali", 1, 1, 0), "Founder", years=20), P(2, "ann IX", None, "Born", 1, years=70),
               P(3, "Ann II", None, "Born", 1), P(4, "Ann Bo", None, "Adopted", adopted=True, years=70)]
