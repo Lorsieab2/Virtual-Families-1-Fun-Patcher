@@ -139,6 +139,18 @@ def test_a_parents_own_rule_wins_over_the_familys(built):
     assert born(w) == ["Cid Hunter"]
 
 
+def test_a_name_the_player_said_is_one_first_name_has_no_last_name(built):
+    """The Last Names window's "'Ray' is a last name" tick, unticked: a "whole" line in the record."""
+    w = family(built, father="Billy Ray")
+    assert born(w) == ["Cid Ray"], "the second word is a last name unless the player says otherwise"
+    w = family(built, father="Billy Ray", rules="VF1 LAST NAMES v1\nwhole\tBilly Ray\n")
+    assert born(w) == ["Cid"], "from the father, who has none"
+    w = family(built, father="Billy Ray II", rules="VF1 LAST NAMES v1\nwhole\tBilly Ray\nrule\trandom\n")
+    assert born(w) == ["Cid Hopkins"], "a numeral after it is passed over; 50:50 gives the mother's"
+    w = family(built, father="Billy Ray Hunter", rules="VF1 LAST NAMES v1\nwhole\tBilly Ray\n")
+    assert born(w) == ["Cid Hunter"], "a last name after it is his"
+
+
 def test_an_own_rule_is_the_persons_by_name_head_body_and_sex(built):
     w = family(built, rules="VF1 LAST NAMES v1\nperson\tAnn Hopkins\t3\t4\tM\tmother\n")
     assert born(w) == ["Cid Hunter"], "another sex: not her line"

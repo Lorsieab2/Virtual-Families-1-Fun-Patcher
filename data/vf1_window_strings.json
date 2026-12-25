@@ -8341,6 +8341,14 @@
    ]
   },
   {
+   "name": "gui.fix_wrong_last_names",
+   "english": "Fix wrong last names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.folder_not_found",
    "english": "Folder not found: {folder}",
    "room": 80,
@@ -8581,6 +8589,14 @@
    ]
   },
   {
+   "name": "gui.is_a_last_name",
+   "english": "'{word}' is a last name",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.json_logs",
    "english": "JSON logs",
    "room": 80,
@@ -8686,7 +8702,7 @@
   },
   {
    "name": "gui.last_names_intro.2",
-   "english": "Random last names and By generation fill many boxes at once. The changed names show in red bold; nothing is written until you press Save. Changing a last name renames that person in the save, in every log and in the family tree. The game must be closed for a rename: the save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> (before last names).",
+   "english": "Random last names and By generation fill many boxes at once. Highlighted: no last name yet. A last name the rules do not give is marked with the one they do; Fix wrong last names puts them right, and a name you gave someone yourself is never marked. The changed names show in red bold; nothing is written until you press Save. Changing a last name renames that person in the save, in every log and in the family tree. The game must be closed for a rename: the save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> (before last names).",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -9477,6 +9493,14 @@
    ]
   },
   {
+   "name": "gui.none_for_all",
+   "english": "None for all",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.not_available",
    "english": "(not available)",
    "room": 80,
@@ -9561,7 +9585,8 @@
    "english": " or ",
    "room": 80,
    "where": [
-    "patcher/vf1_patcher_gui.py"
+    "patcher/vf1_patcher_gui.py",
+    "patcher/vf1_tree_last_names.py"
    ]
   },
   {
@@ -11213,6 +11238,14 @@
    ]
   },
   {
+   "name": "gui.sort_by",
+   "english": "Sort by:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.speed_already",
    "english": "This family is {speed} already.",
    "room": 93,
@@ -11303,6 +11336,14 @@
   {
    "name": "gui.stock_event_n",
    "english": "event {number}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.suggest_by_rules",
+   "english": "Suggest by the rules",
    "room": 80,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -11712,6 +11753,14 @@
    "name": "gui.wait_in_progress",
    "english": "{label} in progress.\n\n{detail}\nThis can take a minute.",
    "room": 162,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.wrong_last_names",
+   "english": "{count} last name(s) are not what the rules give.",
+   "room": 147,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -13657,6 +13706,14 @@
    "name": "log_tools.whole_name_line",
    "english": "\"{short}\" is \"{whole}\" (the Family History log)",
    "room": 141,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.wrong_last_names",
+   "english": "{count} last name(s) are not what the rules give: {people}. The Tools tab's Last Names... window, Fix wrong last names, puts them right.",
+   "room": 408,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -36236,6 +36293,14 @@
    ]
   },
   {
+   "name": "tree_last_names.none",
+   "english": "none",
+   "room": 80,
+   "where": [
+    "patcher/vf1_tree_last_names.py"
+   ]
+  },
+  {
    "name": "tree_last_names.none_fits",
    "english": "no last name from the list fits, even as a long name",
    "room": 156,
@@ -36268,6 +36333,14 @@
    ]
   },
   {
+   "name": "tree_last_names.rule_gives",
+   "english": "the rule gives {names}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_tree_last_names.py"
+   ]
+  },
+  {
    "name": "tree_last_names.short_form_only",
    "english": "only the short form of their name is known",
    "room": 126,
@@ -36276,8 +36349,48 @@
    ]
   },
   {
+   "name": "tree_last_names.should_be_own_rule",
+   "english": "should be {names}: a parent's own rule, {rule}, applies",
+   "room": 165,
+   "where": [
+    "patcher/vf1_tree_last_names.py"
+   ]
+  },
+  {
    "name": "tree_last_names.skipped",
    "english": "{name}: {why}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_tree_last_names.py"
+   ]
+  },
+  {
+   "name": "tree_last_names.sort_age",
+   "english": "Age (oldest to youngest)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_tree_last_names.py"
+   ]
+  },
+  {
+   "name": "tree_last_names.sort_arrived",
+   "english": "Arrived at top",
+   "room": 80,
+   "where": [
+    "patcher/vf1_tree_last_names.py"
+   ]
+  },
+  {
+   "name": "tree_last_names.sort_name",
+   "english": "Alphabetical (first name, then last name)",
+   "room": 123,
+   "where": [
+    "patcher/vf1_tree_last_names.py"
+   ]
+  },
+  {
+   "name": "tree_last_names.sort_tree",
+   "english": "As in the family tree",
    "room": 80,
    "where": [
     "patcher/vf1_tree_last_names.py"

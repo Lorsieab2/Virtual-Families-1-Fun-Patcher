@@ -265,6 +265,18 @@ static unsigned KnownCount;
 static unsigned KnownUsed;          // the first KnownUsed of them are the record's "used" lines; then the family's name
 static const char *KnownAt[1024];
 
+// The names the player said are one first name ("Mary Ann"; the Last Names window's tick), stored bytes: the record's
+// "whole" lines. Such a name has no last name.
+static char OneName[8 * 1024];
+static unsigned OneNameCount;
+static const char *OneNameAt[256];
+
+static bool IsOneName(const char *s, unsigned n) {
+    for (unsigned i = 0; i < OneNameCount; ++i)
+        if (Len(OneNameAt[i]) == n && Same(OneNameAt[i], s, n)) return true;
+    return false;
+}
+
 static bool IsKnown(const char *s, unsigned n) {
     for (unsigned i = 0; i < KnownCount; ++i)
         if (Len(KnownAt[i]) == n && Same(KnownAt[i], s, n)) return true;
@@ -273,7 +285,7 @@ static bool IsKnown(const char *s, unsigned n) {
     return false;
 }
 
-// The last name a whole name carries, into out (empty for none): after the first word, the longest run of words up to
+// The last name a whole name carries, into out (empty for none, and for a name that is one first name): after the first word, the longest run of words up to
 // the end (a trailing numeral passed over) that is a known last name, else the last such word.
 static void LastOf(const char *whole, char *out, unsigned cap) {
     out[0] = 0;
@@ -282,6 +294,7 @@ static void LastOf(const char *whole, char *out, unsigned cap) {
     while (n > 1 && Numeral(whole + starts[n - 1], ends[n - 1] - starts[n - 1])) --n;
     if (n < 2) return;
     unsigned end = ends[n - 1];
+    if (IsOneName(whole + starts[0], end - starts[0])) return;
     unsigned pick = n - 1;
     for (unsigned k = 1; k < n - 1; ++k) {
         if (IsKnown(whole + starts[k], end - starts[k])) { pick = k; break; }
@@ -493,11 +506,19 @@ static int OwnRule(const char *wholeStored, int head, int body, int sex) {
     return 0;
 }
 
-// The record's "used" names, stored bytes, into Known.
+// The record's "used" names, stored bytes, into Known, and its "whole" ones into OneName.
 static void FamilyNameOf(char *out, unsigned cap);
 static void LoadKnown() {
     KnownCount = 0;
-    unsigned at = 0;
+    OneNameCount = 0;
+    unsigned at = 0, wholeAt = 0;
+    EachLine([&](const char **f, unsigned *fl, unsigned c) {
+        if (c != 2 || !FieldIs(f[0], fl[0], "whole") || !fl[1] || OneNameCount >= 256) return;
+        int m = Utf8ToStored(f[1], fl[1], OneName + wholeAt, sizeof OneName - wholeAt);
+        if (m <= 0) return;
+        OneNameAt[OneNameCount++] = OneName + wholeAt;
+        wholeAt += (unsigned)m + 1;
+    });
     EachLine([&](const char **f, unsigned *fl, unsigned c) {
         if (c != 2 || !FieldIs(f[0], fl[0], "used") || !fl[1] || KnownCount >= 1023) return;
         int m = Utf8ToStored(f[1], fl[1], Known + at, sizeof Known - at);

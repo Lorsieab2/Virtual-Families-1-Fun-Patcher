@@ -114,10 +114,28 @@ def words(name: str) -> list[str]:
     return [w for w in name.split(" ") if w]
 
 
-def has_last_name(name: str) -> bool:
+# In a list of known last names: the words after it are one first name ("Mary Ann"), not a first and a last name (the
+# Last Names window's tick, as the Virtual Villagers patcher's; the record's "whole" lines).
+WHOLE = "\0whole\t"
+
+
+def base_of(name: str) -> str:
+    """The name's words without a numeral after them."""
+    w = words(name)
+    while len(w) > 1 and NUMERAL.match(w[-1]):
+        w.pop()
+    return " ".join(w)
+
+
+def one_first_name(name: str, known=()) -> bool:
+    """Whether the player said this name's words are one first name (``known`` holds WHOLE + its words)."""
+    return WHOLE + base_of(name) in known
+
+
+def has_last_name(name: str, known=()) -> bool:
     """A name with more than one word (the player typed a last name), or a short form whose whole name is not known:
-    it is kept as it is."""
-    return len(words(name)) > 1 or name.endswith(vf1_text.NAME_MARK)
+    it is kept as it is. A name the player said is one first name (``known``) has none."""
+    return (len(words(name)) > 1 and not one_first_name(name, known)) or name.endswith(vf1_text.NAME_MARK)
 
 
 def last_of(name: str, known=()) -> str:
@@ -127,7 +145,7 @@ def last_of(name: str, known=()) -> str:
     w = words(name)
     while len(w) > 1 and NUMERAL.match(w[-1]):
         w.pop()
-    if len(w) < 2:
+    if len(w) < 2 or WHOLE + " ".join(w) in known:
         return ""
     names = set(known) | set(POOL)
     for k in range(1, len(w) - 1):
@@ -243,6 +261,12 @@ class Record:
     used: list[str] = field(default_factory=list)             # every last name ever used, in file order
     other: list[str] = field(default_factory=list)            # lines this reader does not know, kept as they are
     clashed: set = field(default_factory=set)                 # keys whose lines disagreed (no own rule; not written)
+    whole: set[str] = field(default_factory=set)              # names whose words are one first name ("Mary Ann")
+    given: set[tuple] = field(default_factory=set)            # people whose last name the player gave: never "wrong"
+
+    def known_names(self, family: str = "") -> list[str]:
+        """What last_of reads a name by: the used last names, the family's own name, and WHOLE + each one first name."""
+        return list(self.used) + ([family] if family else []) + [WHOLE + n for n in sorted(self.whole)]
 
     @property
     def family_rule(self) -> str:
@@ -614,6 +638,11 @@ def parse(data: bytes) -> Record | None:
         elif parts[0] == "used" and len(parts) == 2 and usable_last_name(parts[1]):
             if parts[1] not in rec.used:
                 rec.used.append(parts[1])
+        elif parts[0] == "whole" and len(parts) == 2 and len(words(parts[1])) > 1:
+            rec.whole.add(parts[1])
+        elif (parts[0] == "given" and len(parts) == 5 and parts[1] and re.fullmatch(r"-?\d+", parts[2])
+              and re.fullmatch(r"-?\d+", parts[3]) and parts[4] in ("M", "F")):
+            rec.given.add((parts[1], int(parts[2]), int(parts[3]), 0 if parts[4] == "M" else 1))
         else:
             rec.other.append(line)
     for key in clash:                         # two lines for one person that disagree: no own rule (as the DLL)
@@ -627,6 +656,8 @@ def render(rec: Record) -> bytes:
     for (name, head, body, sex), rule in rec.own.items():
         if rule:
             lines.append(f"person\t{name}\t{head}\t{body}\t{_SEX_LETTER[sex]}\t{rule}")
+    lines += [f"whole\t{n}" for n in sorted(rec.whole)]
+    lines += [f"given\t{name}\t{head}\t{body}\t{_SEX_LETTER[sex]}" for name, head, body, sex in sorted(rec.given)]
     lines += [f"used\t{n}" for n in rec.used]
     lines += rec.other
     return ("\n".join(lines) + "\n").encode("utf-8")
@@ -662,7 +693,7 @@ def write(folder: Path, slot: int, rec: Record) -> Path:
         raise RecordError(T("last_names.not_a_file", "{file} is not a Last Names file; it was left as it is.",
                             file=path))
     used = list(now.used) + [n for n in rec.used if n not in now.used]
-    out = Record(rec.rule, dict(rec.own), used, list(rec.other))
+    out = Record(rec.rule, dict(rec.own), used, list(rec.other), whole=set(rec.whole), given=set(rec.given))
     data = render(out)
     lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
@@ -1249,8 +1280,9 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
         new = out.renamed.get(key)
         own[(new, key[1], key[2], key[3]) if new else key] = rule
     rec.own = own
+    rec.given = {(out.renamed.get(key, key[0]), *key[1:]) for key in rec.given}
     for new in out.renamed.values():
-        last = last_of(new, rec.used + ([family] if family else []))
+        last = last_of(new, rec.known_names(family))
         if last and last not in rec.used:
             rec.used.append(last)
     out.record = rec
@@ -1311,7 +1343,8 @@ def _back_up(folder: Path, when: datetime) -> save_backup.BackupResult:
 def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str | None = None,
                     own: dict[tuple, str] | None = None, processes: save_backup.ProcessController | None = None,
                     now: datetime | None = None, everyone: bool = False, how: str | None = None,
-                    backup: save_backup.BackupResult | None = None) -> Result:
+                    backup: save_backup.BackupResult | None = None, whole: set[str] | None = None,
+                    given: set[tuple] | None = None) -> Result:
     """Rename living family members (``chosen``: Member.key -> new whole name) in the save and every log, and keep the
     family's ``rule`` and the people's ``own`` rules (key -> rule, "" for none) in the Last Names file.
 
@@ -1327,7 +1360,11 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
 
     ``backup``: the backup a Repair made first ("(before repair)"), used instead of a new one: one backup per Repair, as
     the Virtual Villagers patcher's Repair makes (the VF chat's parity call, 2026-12-17). The Last Names
-    window passes none, so it still makes its own "(before last names)"."""
+    window passes none, so it still makes its own "(before last names)".
+
+    ``whole``: the names whose words are one first name (the window's "is a last name" ticks); ``given``: the people
+    (keys as they are named now) whose last name the player gave, which the wrong-last-name check leaves alone. None
+    keeps the file's."""
     folder = Path(folder)
     if slot not in SLOTS:
         raise LastNamesError(T("last_names.no_slot", "There is no save slot {slot}.", slot=slot))
@@ -1338,6 +1375,15 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
         raise LastNamesError(str(exc)) from exc
     work = (plan_everyone(folder, slot, chosen) if everyone else plan(folder, slot, chosen)) if chosen else None
     rec = work.record if work else read(folder, slot)
+    if whole is not None:
+        rec.whole = set(whole)
+        if work:                                  # the used last names, read again with the ticks as they are now
+            kept = read(folder, slot).used
+            known = Record(used=kept, whole=rec.whole).known_names(family_name(folder, slot).strip())
+            rec.used = list(dict.fromkeys(kept + [n for n in (last_of(new, known) for new in work.renamed.values())
+                                                  if n]))
+    if given is not None:
+        rec.given = {(work.renamed.get(key, key[0]) if work else key[0], *key[1:]) for key in given}
     try:
         rules_then = read(folder, slot)            # the rules as they were, for the Family History record
     except RecordError:
@@ -1635,7 +1681,8 @@ def history_record_lines(renamed: dict[tuple, str], members: dict[tuple, Member]
     and must be logged"): "Last names given" when anyone was renamed, else "Last name rules changed" when a rule
     changed, else (None, []). One "Family member" per person (their new name; "Old name", an own rule's change, and
     their sex, head and body one step in; ``more``: further lines of a person by their key before the rename, such as
-    "In the save: ..."), then the family's rule when it changed, then "How: Last Names window"."""
+    "In the save: ..."), then the family's rule when it changed, the names now read as one first name (or no longer),
+    then "How: Last Names window"."""
     import vf1_history_notes as notes
     people: dict[tuple, tuple[tuple, list[str]]] = {}         # new key -> (key before, lines one step in)
     for key, new in renamed.items():
@@ -1654,6 +1701,8 @@ def history_record_lines(renamed: dict[tuple, str], members: dict[tuple, Member]
     if before.family_rule != after.family_rule:
         lines += [f"  Old family rule: {FAMILY_RULES[before.family_rule]}",
                   f"  New family rule: {FAMILY_RULES[after.family_rule]}"]
+    lines += [f"  One first name: {name}" for name in sorted(after.whole - before.whole)]
+    lines += [f"  A first and a last name: {name}" for name in sorted(before.whole - after.whole)]
     if not lines:
         return None, []
     lines.append(f"  How: {how or 'Last Names window'}")

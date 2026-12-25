@@ -32,7 +32,8 @@ children follow their parents' NEW names by decide + child_last_name; adopted ch
 same ``seed`` always gives the same names. The Last Names window's autofill ("if i set one last name. everyone
 else's autofills") is ``assign`` with ``mode="rule"`` for a person's descendants. ``generations`` numbers the
 generations for the window's By generation (1 the founders; a child one below the later of their parents; a
-married-in spouse beside their spouse).
+married-in spouse beside their spouse). ``wrong_last_names`` finds the last names that are not what the rules give,
+``by_the_rules`` puts everyone's right, for the window and Check Saves & Logs.
 """
 from __future__ import annotations
 
@@ -114,7 +115,7 @@ class Tree:
 
     @property
     def known(self) -> list[str]:
-        return list(self.record.used) + ([self.family] if self.family else [])
+        return self.record.known_names(self.family)
 
     def last_now(self, p: TreePerson) -> str:
         return ln.last_of(p.name, self.known)
@@ -146,7 +147,7 @@ class Tree:
 
     def new_name(self, p: TreePerson, last: str) -> str:
         """Their whole name with ``last`` (one with no last name now gets it after their name, as Repair does)."""
-        if not ln.has_last_name(p.name) and last.strip():
+        if not ln.has_last_name(p.name, self.known) and last.strip():
             return ln.appended(p.name, last, True) or f"{p.name.rstrip(' ')} {last.strip()}"
         return ln.with_last(p.name, last, self.known + ([last] if last else []))
 
@@ -347,6 +348,166 @@ def assign(tree: Tree, targets, *, boxes: dict[int, str] | None = None, mode: st
     return out
 
 
+# ---------------------------------------------------------------------------------- the last names the rules give
+# The Virtual Villagers patcher's wrong last names (its expected_last_names, wrong_last_name, wrong_last_name_mark), for
+# the Last Names window's marks, its Fix wrong last names and Check Saves & Logs, which all read them here.
+
+@dataclass(frozen=True)
+class Expected:
+    """The last names the rules allow a child: ``names`` ("" none; two under 50:50, or when the parents' own rules
+    disagree), and the parent's own rule that decided it ("" the family's rule)."""
+    names: tuple[str, ...]
+    own_rule: str = ""
+
+    def words(self, tr=T) -> str:
+        none = tr("tree_last_names.none", "none")
+        return tr("gui.or", " or ").join(n or none for n in self.names)
+
+    def mark(self, tr=T) -> str:
+        """The window's mark beside a wrong last name."""
+        if self.own_rule:
+            return tr("tree_last_names.should_be_own_rule", "should be {names}: a parent's own rule, {rule}, applies",
+                      names=self.words(tr), rule=tr(ln.OWN_RULES[self.own_rule]))
+        return tr("tree_last_names.rule_gives", "the rule gives {names}", names=self.words(tr))
+
+
+def expected(tree: Tree, p: TreePerson, boxes: dict[int, str]) -> Expected | None:
+    """What the rules give ``p`` from the last names of their parents in ``boxes``. None when they decide nothing: a
+    founder, a spouse or an adopted child whose couple is not recorded, a rule that draws a name at random, or someone
+    who cannot be renamed. A name that does not fit is never given: "" (none) then."""
+    father = tree.by_id.get(p.father) if p.father is not None else None
+    mother = tree.by_id.get(p.mother) if p.mother is not None else None
+    if (father is None and mother is None) or tree.problem(p):
+        return None
+    fl = boxes.get(father.pid, tree.last_now(father)) if father is not None else None
+    ml = boxes.get(mother.pid, tree.last_now(mother)) if mother is not None else None
+    rec = tree.record
+    fr = rec.own_rule(father.key) if father is not None and father.key is not None else None
+    mr = rec.own_rule(mother.key) if mother is not None and mother.key is not None else None
+    rules = (fr, mr) if fr and mr and fr != mr else (ln.decide(fr, mr, rec.rule),)
+    found: list[str] = []
+    for rule in rules:
+        if rule not in ("father", "mother", "random"):
+            return None                                       # drawn at random: any last name can be right
+        coins = (True, False) if rule == "random" else (True,)
+        found += [ln.child_last(rule, fl, ml, coin=lambda coin=coin: coin) for coin in coins]
+    if p.adopted:
+        found = [n or tree.family for n in found]
+    names = tuple(dict.fromkeys(n if not n or tree.fits(p, n) else "" for n in found))
+    own = next((r for r in (fr, mr) if r and r != rec.family_rule), "")
+    return Expected(names, own)
+
+
+def wrong_last_names(tree: Tree, boxes: dict[int, str], mine=(), given=()) -> dict[int, tuple[str, Expected]]:
+    """pid -> (the last name the rules give, what they allow) for everyone whose last name in ``boxes`` is another,
+    oldest generation first: a child is measured against its parents' names once those are put right, so putting every
+    one of these right leaves none. ``mine`` and ``given``: people whose last name the player gave, never wrong."""
+    right = dict(boxes)
+    out: dict[int, tuple[str, Expected]] = {}
+    for p in tree.people:
+        if p.pid in mine or p.pid in given:
+            continue
+        want = expected(tree, p, right)
+        have = right.get(p.pid, tree.last_now(p))
+        if want is None or have in want.names:
+            continue
+        pick = want.names[0] if len(want.names) == 1 else _rng(tree.family, p.key, "coin").choice(want.names)
+        out[p.pid] = (pick, want)
+        right[p.pid] = pick
+    return out
+
+
+def by_the_rules(tree: Tree, boxes: dict[int, str], mine=()) -> Assigned:
+    """Suggest by the rules: everyone with no last name gets the one the rules give, and every wrong one is put right
+    (a child's from its parents' new names, so generation after generation). ``mine``: boxes the player set, kept."""
+    now = dict(boxes)
+    out = Assigned()
+    for p in tree.people:
+        if p.pid in mine:
+            continue
+        have = now.get(p.pid, tree.last_now(p))
+        want = expected(tree, p, now)
+        if want is not None and (have in want.names if have else want.names == ("",)):
+            continue
+        if want is not None:
+            last = want.names[0] if len(want.names) == 1 else _rng(tree.family, p.key, "coin").choice(want.names)
+            now[p.pid] = out.lasts[p.pid] = last
+        elif not have:
+            found = assign(tree, [p.pid], boxes=now)
+            if p.pid in found.lasts:
+                now[p.pid] = out.lasts[p.pid] = found.lasts[p.pid]
+            else:
+                out.unfit.update(found.unfit)
+    return out
+
+
+def given_people(tree: Tree) -> set[int]:
+    """The pids whose last name the player gave (the record's "given" lines)."""
+    return {p.pid for p in tree.people if p.key is not None and p.key in tree.record.given}
+
+
+def check_wrong(folder: Path, slot: int) -> list[tuple[str, Expected]]:
+    """Check Saves & Logs: (whole name, what the rules allow) of everyone whose last name is not the one the rules give.
+    Nothing without a Last Names file: that family does not use last names."""
+    if not ln.lp.long_path(ln.record_path(Path(folder), slot)).is_file():
+        return []
+    tree = load(folder, slot)
+    boxes = {p.pid: tree.last_now(p) for p in tree.people}
+    # with no rule kept yet only names that carry a last name are checked (the Virtual Villagers patcher's)
+    skip = given_people(tree) | ({pid for pid, last in boxes.items() if not last} if tree.record.rule is None else set())
+    return [(tree.by_id[pid].name.rstrip(" "), want)
+            for pid, (_right, want) in wrong_last_names(tree, boxes, skip).items()]
+
+
+def guessed_last_name(tree: Tree, p: TreePerson) -> str:
+    """The second word of a name when it may be part of the first name ("Mary Ann"), "" when it is surely a last name
+    (one of the list, the family's own, or one somebody else carries): the window then asks with a tick."""
+    if tree.problem(p):
+        return ""
+    plain = [n for n in tree.known if not n.startswith(ln.WHOLE)]
+    last = ln.last_of(p.name, plain)
+    if not last:
+        return ""
+    if ln.one_first_name(p.name, tree.known):
+        return last
+    if last in ln.POOL or last == tree.family or any(q is not p and tree.last_now(q) == last for q in tree.people):
+        return ""
+    return last
+
+
+# The Last Names window's Sort by (the Virtual Villagers patcher's): the rows move, nothing else changes.
+SORTS = {
+    "tree": W("tree_last_names.sort_tree", "As in the family tree"),
+    "name": W("tree_last_names.sort_name", "Alphabetical (first name, then last name)"),
+    "arrived": W("tree_last_names.sort_arrived", "Arrived at top"),
+    "age": W("tree_last_names.sort_age", "Age (oldest to youngest)"),
+}
+_ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+
+
+def _name_key(name: str) -> tuple:
+    """First name, then the rest, then a Roman numeral by its value ("Ann II" before "Ann IX")."""
+    words = ln.words(name)
+    number = 0
+    if len(words) > 1 and ln.NUMERAL.match(words[-1]):
+        values = [_ROMAN[c] for c in words.pop()]
+        number = sum(-v if v < max(values[n + 1:], default=0) else v for n, v in enumerate(values))
+    folded = [w.casefold() for w in words] or [""]
+    return folded[0], folded[1:], number, name
+
+
+def sorted_people(people: list[TreePerson], sort: str) -> list[TreePerson]:
+    """The people in the order ``sort`` (a key of SORTS) shows them; ties keep the family tree's order. Arrived: those
+    with no recorded parents (founders, spouses) and adopted children first. Age: the oldest first, unknown last."""
+    if sort == "name":
+        return sorted(people, key=lambda p: _name_key(p.name))
+    if sort == "arrived":
+        return sorted(people, key=lambda p: not (p.root or p.adopted))
+    if sort == "age":
+        return sorted(people, key=lambda p: (p.years is None, -(p.years or 0), _name_key(p.name)))
+    return list(people)
+
+
 def random_targets(tree: Tree, who: str, boxes: dict[int, str] | None = None) -> set[int]:
     """Random last names' "Who": everyone ("everyone") or only those whose box has no last name ("missing")."""
     boxes = boxes or {}
@@ -393,7 +554,7 @@ def _suggest(tree: Tree, who: str, seed: int | None, mode: str, families: bool, 
     if who == "everyone":
         targets = {p.pid for p in tree.people}
     else:
-        targets = {p.pid for p in tree.people if not ln.has_last_name(p.name)}
+        targets = {p.pid for p in tree.people if not ln.has_last_name(p.name, tree.known)}
     out.kept = len(tree.people) - len(targets)
     found = assign(tree, targets, mode=mode, families=families, seed=seed, tr=tr)
     proposals: dict[tuple, set] = {}
