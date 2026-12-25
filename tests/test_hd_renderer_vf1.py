@@ -164,6 +164,68 @@ def test_a_vf_sized_sheet_installs_as_tile_files_the_dll_reads_one_at_a_time(tmp
     assert int(re.search(r"^MAX tile_decode_bytes (\d+)$", run.stdout, re.M).group(1)) <= 64 << 20
 
 
+# ---- the memory budget ----------------------------------------------------------------------------------------------
+
+BUDGET_HARNESS = r"""
+#define _CRT_SECURE_NO_WARNINGS
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "hd_registry.h"
+static int released;
+static void let_go(hd_surf *s) { ++released; s->tex = NULL; }
+%s
+int main(void) {
+    static char at[12];
+    hd_registry r;
+    hd_surf *s[12];
+    int i, frame, loads = 0;
+    hd_reg_init(&r, let_go);
+    for (i = 0; i < 12; ++i) s[i] = hd_reg_add(&r, &at[i], i == 11 ? HD_KIND_SCREEN : HD_KIND_STATIC, 10, 10);
+    for (frame = 0; frame < 100; ++frame) {      /* ten pictures and the screen, 100 bytes each, on a budget of 300 */
+        for (i = 0; i < 12; ++i) {
+            if (i == 10 && frame > 0) continue;  /* drawn in the first frame only */
+            hd_reg_touch(&r, s[i]);
+            if (s[i]->tex == NULL) {
+                s[i]->tex = (void *)1;
+                hd_reg_has_tex(&r, s[i], 100);
+                ++loads;
+            }
+        }
+        hd_reg_end_frame(&r);
+        hd_evict_idle(&r, 300, HD_KEEP_FRAMES);
+    }
+    printf("loads %%d released %%d idle %%d", loads, released, s[10]->tex != NULL);
+    hd_evict_idle(&r, 0, 0);
+    printf(" critical %%d screen %%d\n", r.with_tex, s[11]->tex != NULL);
+    return 0;
+}
+"""
+
+
+@pytest.mark.skipif(not VCVARS.is_file(), reason="the 32-bit MSVC toolchain is not installed")
+def test_a_screen_over_the_budget_is_not_loaded_again_every_frame(tmp_path):
+    """The pictures on the screen stay loaded even over the budget (they were released after each frame and loaded
+    again in the next); one not drawn lately goes; all but the screen go when the address space is
+    nearly used up."""
+    text = RENDER.replace("\r\n", "\n")
+    code = text[text.index("#define HD_KEEP_FRAMES"):]
+    code = code[:code.index("\n}\n") + 3]
+    source, exe = tmp_path / "budget.c", tmp_path / "budget.exe"
+    source.write_text(BUDGET_HARNESS % code, encoding="utf-8")
+    build = subprocess.run(f'call "{VCVARS}" >nul && cl /nologo /O2 /W3 /I "{HD}" /Fo"{tmp_path}\\\\" "{source}" /Fe"{exe}"',
+                           shell=True, capture_output=True, text=True, cwd=tmp_path, timeout=600)
+    assert build.returncode == 0, build.stdout + build.stderr
+    run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
+    assert run.stdout.strip() == "loads 12 released 1 idle 0 critical 1 screen 1"
+
+
+def test_the_frames_end_uses_the_budget_that_keeps_the_screen():
+    end = RENDER.replace("\r\n", "\n").split("static void hd_frame_end(void) {", 1)[1].split("\n}\n", 1)[0]
+    assert end.index("hd_reg_end_frame(&hd_reg);") < end.index("hd_evict_idle(&hd_reg,")
+    assert "critical ? 0 : HD_KEEP_FRAMES" in end and "hd_reg_evict(" not in end
+
+
 # ---- the wiring -----------------------------------------------------------------------------------------------------
 
 def test_the_filter_hands_hd_the_frame_and_hd_presents_it():
