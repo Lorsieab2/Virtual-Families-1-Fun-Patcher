@@ -94,6 +94,9 @@ kind's default says, after the repairs:
       place the game set to -1 (ReportDeath, the only writer) is a death the save proves; with no Death record of
       that name and sex in the family's part of the log, a "[backfilled, no date] Death <n>" record is added, marked
       recorded afterwards (docs/FAMILY_HISTORY.md). Namesakes the log cannot tell apart are listed, never guessed.
+    * Birth, arrival and marriage records of family members with none written (vf1_missing_joins): ticked when found.
+      Someone who was born, adopted or married in while the log was off, when the save says which, gets a "[backfilled,
+      no date]" Birth, Arrived or Marriage record; anyone it does not say is listed, never guessed.
     * Revive records of family members who died with none made (the Virtual Villagers patcher runs its revival
       backfill inside Repair): ticked when found; Add Earlier Deaths to Revive's backfill (vf1_revive_backfill) for
       this family's three saves only, its changes written by repair() like every other kind's.
@@ -1320,6 +1323,64 @@ def _kind_missing_deaths(ctx: Context) -> Repair | None:
 
 
 # ---------------------------------------------------------------------------
+# Missing Birth, Arrived and Marriage records (vf1_missing_joins)
+# ---------------------------------------------------------------------------
+
+MISSING_JOINS_ID = "missing_joins"
+MISSING_JOINS_LABEL = W("log_tools.kind.missing_joins",
+                        "Birth, arrival and marriage records of family members with none written")
+MISSING_JOINS_ADDS = W("log_tools.adds.missing_joins", "Add birth, arrival and marriage records of family members with "
+                       "none written: {count} decided")
+
+
+def _kind_missing_joins(ctx: Context) -> Repair | None:
+    import vf1_missing_joins as joins
+    label = T("log_tools.file_join_records", "{folder} (Birth, Arrived and Marriage records)",
+              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+    if ctx.save is None:
+        ctx.notes[MISSING_JOINS_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
+        return None
+    if _log_behind_a_link(ctx, MISSING_JOINS_ID):  # before "no log": a log behind a link is not read
+        return None
+    if ctx.log is None:
+        ctx.notes[MISSING_JOINS_ID] = T("log_tools.no_log_to_add_to", "there is no Family History log to add them to.")
+        return None
+    book = vf1_names.Book(ctx.folder)
+    family = gen.build_family(ctx.save, ctx.slot, data=ctx.data, sidecar=gen._sidecar(ctx.folder, ctx.slot, ctx.data),
+                              sex_changed=history.sex_changed_names(ctx.folder, ctx.slot))
+    found, unsaid, untold = joins.plan(ctx.save, family, family_part(ctx.log.entries), lambda s: book.full(ctx.slot, s))
+    if unsaid:
+        ctx.report.add(label, "NOTE", T("log_tools.joins_unsaid", "{count} family member(s) have no record of how they "
+                                        "joined, and the save does not say whether they were born, adopted or married "
+                                        "in, so nothing is added: {names}.", count=len(unsaid), names=_names(unsaid)))
+    if untold:
+        ctx.report.add(label, "NOTE", T("log_tools.joins_untold", "which of these names has no record of how they "
+                                        "joined cannot be told (a namesake, or a name that changed), so nothing is "
+                                        "added: {names}.", names=_names(untold)))
+    if not found:
+        if not unsaid and not untold:
+            ctx.report.add(label, "OK", T("log_tools.joins_ok", "every family member has a record of how they joined."))
+        return None
+    ctx.report.add(label, "NOTE", T("log_tools.joins_missing", "{count} family member(s) have no record of how they "
+                                    "joined (the Family History Log patch was off then): {names}. Repair Saves & Logs "
+                                    "can add them, marked as recorded afterwards.", count=len(found),
+                                    names=_names(j.who.name for j in found)))
+    paths = history.files(ctx.folder, ctx.slot)
+    try:
+        data = lp.long_path(paths[-1]).read_bytes()
+        numbers = {kind: history_notes.next_number(paths, kind) for kind in joins.KINDS}
+    except OSError as exc:
+        ctx.notes[MISSING_JOINS_ID] = T("log_tools.not_added_log", "not added: the log could not be read ({error}).",
+                                        error=exc)
+        return None
+    prefix = b"" if not data or data.endswith(b"\n") else b"\r\n"
+    updated = data + prefix + joins.records(numbers, found).encode("utf-8")
+    return Repair(MISSING_JOINS_ID, T(MISSING_JOINS_LABEL), [j.describe() for j in found],
+                  [Change(paths[-1], data, updated)], count=len(found), log_title=E(MISSING_JOINS_LABEL),
+                  log_lines=[j.describe(E) for j in found])
+
+
+# ---------------------------------------------------------------------------
 # Revive records (the Virtual Villagers patcher runs its src/vv_revive_backfill.py inside Repair Saves & Logs): the
 # Add Earlier Deaths to Revive backfill (vf1_revive_backfill), for this slot's saves only
 # ---------------------------------------------------------------------------
@@ -1658,7 +1719,7 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             open_[_looks_key(e.get("Mother"), mother)] = (
                 (e.get("Father"), father["Head"].strip(), father["Body"].strip()) if known else None,
                 _lost_count(e.get("Babies Nursing")), _whole_years(mother.get("Age at conception")), e.when)
-        elif e.kind == "Birth":
+        elif e.kind == "Birth" and not e.backfilled:   # one recorded afterwards does not say when it was
             # A man who carried a woman's baby is its Birth's Father (vf1logs.dll's parents by their sex), while his
             # Conception names him as its Mother; the Birth says so, in the Virtual Villagers patcher's words. Then
             # the Birth closes his Conception only: its Mother did not carry, and a Conception of her own stays open.
@@ -1908,6 +1969,9 @@ KINDS: tuple[Kind, ...] = (
     Kind(RENAMED_ID, RENAMED_LABEL, _kind_renamed, addition=True, noun=True, adds=RENAMED_ADDS,
          none=W("log_tools.none.logged_renames", "every rename the save's older copies and backups prove has a "
                 "record.")),
+    # Beside the Death records: how each joined, when the save says it and the log does not.
+    Kind(MISSING_JOINS_ID, MISSING_JOINS_LABEL, _kind_missing_joins, addition=True, noun=True, adds=MISSING_JOINS_ADDS,
+         none=W("log_tools.none.missing_joins", "nobody whose way into the family the save says is missing a record.")),
     # The owner (2026-12-06): every death is logged. Ticked when found, as the Virtual Villagers patcher's kinds.
     Kind(MISSING_DEATHS_ID, MISSING_DEATHS_LABEL, _kind_missing_deaths, addition=True, noun=True,
          adds=MISSING_DEATHS_ADDS,

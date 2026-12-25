@@ -199,7 +199,7 @@ def test_death_records_and_revive_records_in_one_repair(folder):
     text = log.read_bytes().decode("utf-8")
     assert text.count("] Death ") == 1 and text.count("] Repaired 1") == 1
     assert rb.sidecar_path(folder, 1).exists()
-    assert not [r for r in lt.check(folder, 1).repairs if r.addition and r.id != "tree_last_names"]
+    assert not [r for r in lt.check(folder, 1).repairs if r.addition and r.id not in ("tree_last_names", lt.MISSING_JOINS_ID)]
 
 
 def test_a_failed_revive_write_puts_the_death_records_back_too(folder, monkeypatch):
@@ -799,7 +799,7 @@ def test_found_rows_are_ticked_and_repaired(app, folder):
     log = write_log(folder, BIRTH)
     checklist = open_checklist(app)
     ticked = [kind_id for kind_id, var in checklist._vf1_ticks if var.get()]
-    assert ticked == [lt.MISSING_DEATHS_ID, lt.REVIVE_ID]
+    assert ticked == [lt.MISSING_JOINS_ID, lt.MISSING_DEATHS_ID, lt.REVIVE_ID]
     shown = texts(checklist)
     assert "Add revive records of family members who died with none made: 1 decided" in shown
     checklist._vf1_start()

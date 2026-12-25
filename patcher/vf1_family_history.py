@@ -83,6 +83,7 @@ class Birth:
     generation: int
     babies: list[tuple[str, str]]       # (name, sex), born together
     size: int = 1                       # 1, 2 twins, 3 triplets ("Born as")
+    backfilled: bool = False            # recorded afterwards (Repair Saves & Logs): the father is never known
 
 
 @dataclass
@@ -257,7 +258,7 @@ def _take(h: History, e: Entry) -> None:
                 and len(last.babies) < size:
             last.babies.append(baby)
         else:
-            h.births.append(Birth(e.get("Mother", ""), father, g, [baby], size))
+            h.births.append(Birth(e.get("Mother", ""), father, g, [baby], size, e.backfilled))
     elif e.kind == "Arrived":
         parents = [v for k, v in e.sub("Parents").items() if k in ("Mother", "Father")]
         h.joined.append((e.get("Name", ""), e.get("Sex", ""), _years(e.get("Age at arrival")), e.get("How", ""),
@@ -453,7 +454,7 @@ def apply(village: gen.Village, h: History) -> None:
             for parent, label in ((mother, "mother"), (father, "father")):
                 if parent is not None and parent.id != c.id:
                     setattr(c, label, parent.id)
-            if b.father is None:
+            if b.father is None and not b.backfilled:
                 c.unknowns.append("Father: the Family History log has the birth, but the game kept no father it "
                                   "could name.")
             c.sources.append(SOURCE)
@@ -470,11 +471,12 @@ def apply(village: gen.Village, h: History) -> None:
         title = event_of(how)
         if how.startswith("Adopted"):
             p.adopted, p.arrived, p.how = True, True, "Adopted"
-            p.event = title or how[len("Adopted ("):-1]
+            p.event = title or (how[len("Adopted ("):-1] if how.startswith("Adopted (") else "Adopted")
         else:
             p.how = p.event = how
         p.event_title = title or p.event_title
-        _drop(p, "Adopted:")
+        if how != "Adopted":                    # recorded afterwards: which event it was is still not known
+            _drop(p, "Adopted:")
         p.sources.append(SOURCE)
 
     # Who left home, and how.

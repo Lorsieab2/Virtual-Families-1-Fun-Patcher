@@ -811,6 +811,12 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     a row shows at most 8 lines then "... and N more" and **Show the list...**, and **Backups...** (the Backups
     window) and **Game speed...** (the Game Speed window, at this family) are rows too. Tests:
     `tests/test_repair_backfills.py`.
+    **Add birth, arrival and marriage records of family members with none written** (ticked when found): someone born,
+    adopted or married in while the Family History log was off gets a `[backfilled, no date]` Birth, Arrived or Marriage
+    record, when the save says which it was (a child's own record: the mother's name, or no parents; the Family Tree's
+    spouse), marked "Recorded afterwards" with no date, age or father (`docs/FAMILY_HISTORY.md`). Anyone the save does not
+    say it of, and namesakes that cannot be told apart, are listed in Check Saves & Logs, never guessed
+    (`vf1_missing_joins`). Tests: `tests/test_missing_joins.py`.
     **Add renamed records for family members renamed between two saves with none written** (ticked when found; the
     Virtual Villagers patcher's retro "Name changed" records, `vv_log_retro_records.plan_renames`): a family member an
     older copy of the save (`<N+20>`, `<N+40>`) or a backup holds under another whole name, with the same sex, head,

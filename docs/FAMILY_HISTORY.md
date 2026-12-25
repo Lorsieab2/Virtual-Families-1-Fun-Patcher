@@ -233,6 +233,40 @@ this log is never changed by it.
   Generation: 1
   Note: Recorded afterwards (from the save's Family Tree: no dates, ages, causes, twins or earlier spouses)
 
+[backfilled, no date] Birth 7            (Repair Saves & Logs: a family member with no record of how they joined, when
+  Child: Dee                              the save says it (the log was off then); each kind numbered on from its
+    Sex: Female                           highest. Born: their own record names the mother; the father's name is never
+    Head: 13                              kept, nor whether they were a twin or a triplet)
+    Body: 14
+  Mother: Ann
+    Head: 3                      (as the child's own record keeps her)
+    Body: 4
+  Father: (unknown)
+  Generation: 1
+  Note: Recorded afterwards (from the save: the child's own record and the Family Tree; no date, father, twins or triplets)
+
+[backfilled, no date] Arrived 2          (their own record names no parents: adopted; by which event is not kept)
+  Name: Eli
+  Sex: Male
+  Head: 5
+  Body: 6
+  How: Adopted                   (or "Spawn Child", with its "  Parents:", when it names the couple)
+  Family role: Child
+  Generation: 1
+  Note: Recorded afterwards (from the save: the child's own record and the Family Tree; no date or age)
+
+[backfilled, no date] Marriage 2         (the spouse the Family Tree holds for a generation, beside the parent they
+  Family member: Ann                      married)
+    Sex: Female
+    Head: 3
+    Body: 4
+  Married: Bob
+    Sex: Male
+    Head: 7
+    Body: 8
+  Generation: 1
+  Note: Recorded afterwards (from the save's Family Tree: no date, ages or earlier spouses)
+
 [backfilled, no date] Death 3            (Repair Saves & Logs: a family member the save's Family Tree shows dead,
   Name: Cal                               slot -1, with no Death record in the family's part of the log; numbered
   Sex: Male                               on from the log's highest Death record)
@@ -277,6 +311,11 @@ this log is never changed by it.
         saved 2026-12-01 09:58:12, aged 26; Ann Smith in Virtual Families1.ldw, saved 2026-12-06 20:14:03, aged 27:
         the same sex, head, body, voice and parents' looks; when the name changed is not known, so the age is unknown)
 ```
+
+A Birth, Arrived or Marriage record is backfilled only for someone the family's part of the log has no such record of
+(nor a Generation or Family Tree record), under any name a Renamed record links to them. Someone the save does not say it
+of (a child of an earlier generation, one whose own record is gone, a spouse the game moved into the place of the one they
+married), and namesakes that cannot be told apart, are listed by Check Saves & Logs and nothing is written.
 
 A rename is backfilled only when the two copies prove it: the same sex, head, body, voice and parents' looks under two
 whole names, nobody else in either copy with that identity, the old name nobody's in the newer copy and the new name
