@@ -171,8 +171,14 @@ def joined(save, village: gen.Village, p: gen.Person, whole_of) -> Joined | None
         return Joined("Arrived", _who(p, whole_of), g, "Spawn Child", couple.get("Female"), couple.get("Male"))
     if v.parent1_name != gen.NATURAL_BIRTH_FATHER or not v.parent2_name:
         return False
+    # Their record keeps the mother's name at the birth. A mother renamed since is written by the name she has now, as
+    # the family tree finds her; when it does not, and someone else has that name, who she is cannot be told.
+    found = village.people.get(p.mother)
+    mother = whole_of(found.name if found is not None else v.parent2_name)
+    if found is None and any(whole_of(q.name) == mother for q in village.people.values()):
+        return False
     return Joined("Birth", _who(p, whole_of), g,
-                  mother=Who(whole_of(v.parent2_name), "", v.parent2_head, v.parent2_body))
+                  mother=Who(mother, "", v.parent2_head, v.parent2_body))
 
 
 def plan(save, village: gen.Village, part: list, whole_of, changed=()) -> tuple[list[Joined], list[str], list[str]]:

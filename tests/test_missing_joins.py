@@ -226,6 +226,19 @@ def test_a_record_is_only_ever_one_persons(tmp_path):
     assert named_lines(folder) == [] and "so nothing is added: Bob." in lt.check(folder, 1).text
 
 
+def test_a_mother_renamed_since_is_written_by_her_name_now(tmp_path):
+    """Codex, on this change: her former name, now a younger child's, made that child the mother in the family tree."""
+    folder = make(tmp_path, [("Dee", 1, 13, 14, "Joey", "Ada"), ("Ada", 1, 30, 2, "Joey", "Ann")])
+    log = write_log(folder, START.replace("Name: Ann", "Name: Ada")
+                    + "[2021-02-01 10:00:00] Renamed 1\r\n  Old name: Ada\r\n  New name: Ann\r\n  Sex: Female\r\n"
+                      "  Head: 43\r\n  Body: 3\r\n\r\n")
+    mothers = lambda: {p.name: p.mother for p in gen.load_village(folder, slot=1).people.values()}  # noqa: E731
+    before = mothers()
+    repair(folder)
+    assert mothers() == before
+    assert b"Mother: Ada" not in log.read_bytes().split(b"[backfilled", 1)[1]
+
+
 def test_a_birth_recorded_afterwards_never_closes_a_pregnancy():
     conception = ("[2021-03-01 10:00:00] Conception 1\r\n  Mother: Ann\r\n    Age at conception: 26\r\n    Sex: Female\r\n"
                   "    Head: 43\r\n    Body: 3\r\n  Father: (unknown)\r\n  Babies Nursing: 2\r\n  Generation: 1\r\n\r\n")
