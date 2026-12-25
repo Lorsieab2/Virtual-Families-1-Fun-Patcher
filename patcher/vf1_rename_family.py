@@ -120,6 +120,17 @@ def room_text(name: str) -> str:
     return text
 
 
+def long_name_note(name: str) -> str:
+    """The note under the name box when the save keeps a short form of ``name`` (the Virtual Villagers patcher's
+    LONG_NAME_NOTE), else ""."""
+    if room_used(name) <= FIELD_BYTES:
+        return ""
+    return T("rename_family.long_name_note",
+             "Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game "
+             "shows the whole name only with \"Render Unicode with In-Game Fonts\" or \"Use Unicode Font\" patched in; "
+             "otherwise it shows the short form (for example \"Alexandria Montg...\").")
+
+
 class RenameError(Exception):
     """A rename that was refused or failed, with a reason a player can read."""
 

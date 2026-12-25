@@ -26978,6 +26978,14 @@
    ]
   },
   {
+   "name": "rename_family.long_name_note",
+   "english": "Allowed. This name is longer than the game keeps in its save, so the save keeps a short form of it. The game shows the whole name only with \"Render Unicode with In-Game Fonts\" or \"Use Unicode Font\" patched in; otherwise it shows the short form (for example \"Alexandria Montg...\").",
+   "room": 840,
+   "where": [
+    "patcher/vf1_rename_family.py"
+   ]
+  },
+  {
    "name": "rename_family.menu_could_not_read",
    "english": "Could not read the slot menu file {file}: {error}",
    "room": 147,
