@@ -256,6 +256,28 @@ def test_a_child_of_an_earlier_spouse_keeps_their_own_mother(tmp_path):
     assert [x.split(" (")[0] for x in fix(folder).lines] == ["Bob"]
 
 
+def test_an_earlier_spouse_of_the_same_name_is_never_the_one_now(tmp_path):
+    """Codex, on this change: with a child of that name too, an earlier Bob's divorce ended the marriage of today's."""
+    folder = make(tmp_path, [("Bob", 0, 30, 14, "Joey", "Ann")])
+    who = "  Family member: Ann\r\n    Sex: Female\r\n  {}: Bob\r\n    Sex: Male\r\n    Head: 50\r\n  Generation: 1\r\n\r\n"
+    write_log(folder, START + "[2021-01-02 10:00:00] Marriage 1\r\n" + who.format("Married")
+              + "[2021-01-03 10:00:00] Divorce 1\r\n" + who.format("Divorced"))
+    village = gen.load_village(folder, slot=1)
+    now = next(p for p in village.people.values() if p.seat == "g1.p2")
+    assert now.alive and not now.divorced
+    assert [p.alive for p in village.people.values() if p.name == "Bob" and p.divorced] == [False]
+
+
+def test_an_adoption_recorded_afterwards_leaves_a_revival_as_it_is(tmp_path):
+    """Codex, on this change: the undated record, written after a dated Revived one, took its place."""
+    folder = make(tmp_path, [("Cid", 0, 21, 22, "", "")])
+    name = "Arrived 1\r\n  Name: Cid\r\n  Sex: Male\r\n  Head: 21\r\n  Body: 22\r\n"
+    write_log(folder, START + "[2021-01-02 10:00:00] " + name + "  How: Revived (Revive a Family Member)\r\n\r\n"
+              + "[backfilled 2021-02-02 10:00:00] " + name + "  How: Adopted\r\n\r\n")
+    cid = next(p for p in gen.load_village(folder, slot=1).people.values() if p.name == "Cid")
+    assert cid.how == cid.event == "Revived (Revive a Family Member)"
+
+
 def test_a_birth_recorded_afterwards_never_closes_a_pregnancy():
     conception = ("[2021-03-01 10:00:00] Conception 1\r\n  Mother: Ann\r\n    Age at conception: 26\r\n    Sex: Female\r\n"
                   "    Head: 43\r\n    Body: 3\r\n  Father: (unknown)\r\n  Babies Nursing: 2\r\n  Generation: 1\r\n\r\n")
