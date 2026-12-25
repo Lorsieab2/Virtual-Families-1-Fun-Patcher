@@ -326,6 +326,32 @@ def test_a_running_game_is_reported_and_nothing_changes(app, save, monkeypatch):
     dialog.destroy()
 
 
+def long_name_note_checks(dialog, button):
+    """The Virtual Villagers patcher's note: a name past the save's 19 bytes is allowed, and what the game shows."""
+    for name, noted in (("Alexandria Montgome", False), ("Alexandria Montgomer", True), ("Zo\u00eb" * 6, False),
+                        ("\u6f22" * 7, True), ("x" * 1201, False), ("", False)):
+        dialog._vf1_name_var.set(name)
+        note = dialog._vf1_note_var.get()
+        assert note.startswith("Allowed. This name is longer") is noted, name
+        assert not (note and dialog._vf1_problem_var.get())
+    dialog._vf1_name_var.set("Alexandria Montgomery")
+    assert str(button.cget("state")) == "normal"
+
+
+def test_a_name_kept_as_a_short_form_is_noted_in_both_windows(app, save):
+    import vf1_names
+    copy_form_saves(save)
+    assert vf1_names.short_form("Alexandria Montgomery", vf1_names.FAMILY_ROOM, {}) == "Alexandria Montg..."
+    dialog = app._show_rename_dialog(app._save_folders()[1])
+    long_name_note_checks(dialog, dialog._vf1_rename_button)
+    dialog.destroy()
+    dialog = app._show_copy_dialog(app._save_folders()[1])
+    long_name_note_checks(dialog, dialog._vf1_copy_button)
+    dialog._vf1_mode_var.set("move")
+    assert dialog._vf1_note_var.get() == "", "a moved family keeps its name"
+    dialog.destroy()
+
+
 # ------------------------------------------------------------------ Copy Player Slot
 
 

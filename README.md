@@ -692,7 +692,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     closed and after a `(before last names)` backup (`docs/LAST_NAMES.md`).
   - **Rename Family...:** renames a family in a closed game's saves (the game must not be running). Pick a save
     slot and type the new name (1 to 1,200 bytes, refused, never cut; a name longer than the save's 19 bytes is
-    kept there as its short form and whole in the slot's Names file, `docs/UNICODE_TEXT.md`). It writes the verified
+    kept there as its short form and whole in the slot's Names file, `docs/UNICODE_TEXT.md`; the window says so, and
+    what the game then shows). It writes the verified
     family-name field of the slot save (and of its two older autosave copies when they hold the old name) and the
     slot-menu name in `Virtual Families0.ldw` (`docs/vf1-save-format.md`), first backing up everything as
     `Backup <date> (before rename)`; every file is checked after writing and put back if anything fails. A family

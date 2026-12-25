@@ -4705,14 +4705,17 @@ class VF1PatcherGUI:
         counter.grid(row=3, column=2, sticky="w", padx=(8, 0), pady=(8, 0))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
             row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        note_var = tk.StringVar()           # a name the save keeps as a short form: allowed, and what the game shows
+        ttk.Label(frame, textvariable=note_var, wraplength=560, justify="left").grid(
+            row=5, column=0, columnspan=3, sticky="w")
         buttons = ttk.Frame(frame)
-        buttons.grid(row=5, column=0, columnspan=3, sticky="w", pady=(12, 0))
+        buttons.grid(row=6, column=0, columnspan=3, sticky="w", pady=(12, 0))
         rename_button = ttk.Button(buttons, text=T("gui.rename_button", "Rename"))
         rename_button.pack(side="left")
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
         reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
         ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
-            row=6, column=0, columnspan=3, sticky="w", pady=(8, 0))
+            row=7, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -4740,6 +4743,7 @@ class VF1PatcherGUI:
                 if problem is None and name == info.name:
                     problem = T("gui.already_name", "That is already this family's name.")
             problem_var.set(problem or "")
+            note_var.set(rename_family.long_name_note(name) if problem is None else "")
             ok = problem is None and bool(name)
             rename_button.configure(state="normal" if ok else "disabled")
 
@@ -4814,6 +4818,7 @@ class VF1PatcherGUI:
         dialog._vf1_folder_var = folder_var  # type: ignore[attr-defined]   # kept: a dropped StringVar empties its box
         dialog._vf1_slot_list = slot_list  # type: ignore[attr-defined]
         dialog._vf1_name_var = name_var  # type: ignore[attr-defined]
+        dialog._vf1_note_var = note_var  # type: ignore[attr-defined]
         dialog._vf1_counter_var = counter_var  # type: ignore[attr-defined]
         dialog._vf1_problem_var = problem_var  # type: ignore[attr-defined]
         dialog._vf1_rename_button = rename_button  # type: ignore[attr-defined]
@@ -6777,14 +6782,17 @@ class VF1PatcherGUI:
         counter.grid(row=5, column=2, sticky="w", padx=(8, 0), pady=(8, 0))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
             row=6, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        note_var = tk.StringVar()           # a name the save keeps as a short form: allowed, and what the game shows
+        ttk.Label(frame, textvariable=note_var, wraplength=560, justify="left").grid(
+            row=7, column=0, columnspan=3, sticky="w")
         buttons = ttk.Frame(frame)
-        buttons.grid(row=7, column=0, columnspan=3, sticky="w", pady=(12, 0))
+        buttons.grid(row=8, column=0, columnspan=3, sticky="w", pady=(12, 0))
         copy_button = ttk.Button(buttons, text=button_words["copy"])
         copy_button.pack(side="left")
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
         reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
         ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
-            row=8, column=0, columnspan=3, sticky="w", pady=(8, 0))
+            row=9, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -6809,6 +6817,7 @@ class VF1PatcherGUI:
             copy_button.configure(text=button_words[how])
             if how != "copy":
                 counter_var.set(T("gui.keeps_its_name", "(the family keeps its name)") if how == "move" else "")
+                note_var.set("")
                 counter.configure(foreground="")
                 problem = None
                 if folder() is None:
@@ -6850,6 +6859,7 @@ class VF1PatcherGUI:
             elif name:
                 problem = rename_family.name_problem(name)
             problem_var.set(problem or "")
+            note_var.set(rename_family.long_name_note(name) if problem is None else "")
             copy_button.configure(state="normal" if problem is None and bool(name) else "disabled")
 
         def load_slots(*_args) -> None:
@@ -7097,6 +7107,7 @@ class VF1PatcherGUI:
         dialog._vf1_source_list = source_list  # type: ignore[attr-defined]
         dialog._vf1_target_list = target_list  # type: ignore[attr-defined]
         dialog._vf1_name_var = name_var  # type: ignore[attr-defined]
+        dialog._vf1_note_var = note_var  # type: ignore[attr-defined]
         dialog._vf1_counter_var = counter_var  # type: ignore[attr-defined]
         dialog._vf1_problem_var = problem_var  # type: ignore[attr-defined]
         dialog._vf1_copy_button = copy_button  # type: ignore[attr-defined]
