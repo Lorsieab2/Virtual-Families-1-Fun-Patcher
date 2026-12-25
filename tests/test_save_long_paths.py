@@ -70,7 +70,7 @@ def exists_as_312(path) -> bool:
 def no_long_paths(monkeypatch) -> None:
     """From here on the test runs as on a machine without long paths, whatever this machine's own setting: a file call
     handed an ordinary path past 259 characters fails as Windows' own do there, with ERROR_PATH_NOT_FOUND
-    (FileNotFoundError, WinError 3), and os.path's questions answer False. The stand-in decides by the path's length
+    (FileNotFoundError, WinError 3), and os.path's questions and os.access answer False. The stand-in decides by the path's length
     alone; it never asks Windows."""
     def refusing(real, count=1):
         def call(*args, **kwargs):
@@ -91,6 +91,7 @@ def no_long_paths(monkeypatch) -> None:
         monkeypatch.setattr(os, name, refusing(getattr(os, name), 2))
     for name in ("exists", "lexists", "isfile", "isdir", "islink"):
         monkeypatch.setattr(os.path, name, answering_no(getattr(os.path, name)))
+    monkeypatch.setattr(os, "access", answering_no(os.access))      # "no", as for a read-only file
     monkeypatch.setattr(io, "open", refusing(io.open))
     monkeypatch.setattr(builtins, "open", refusing(builtins.open))
     try:
