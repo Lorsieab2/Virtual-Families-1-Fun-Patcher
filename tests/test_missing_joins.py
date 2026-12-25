@@ -11,6 +11,7 @@ import vf1_family_history as history
 import vf1_genealogy as gen
 import vf1_log_tools as lt
 import vf1_missing_joins as joins
+import vf1_names as names
 from test_repair_backfills import BIRTH, NOW, Processes, row, write_log
 from test_vf1_save import build_save, family_record, peep, villager_record
 
@@ -289,6 +290,21 @@ def test_a_second_record_of_one_person_never_hides_a_namesakes(tmp_path):
         folder = make(tmp_path / str(n), kids)
         write_log(folder, START + BIRTH + more)
         assert "so nothing is added: Dee." in lt.check(folder, 1).text, more
+
+
+def test_a_record_with_a_names_short_form_is_theirs(tmp_path):
+    """Codex, on this change: an older log gives the short form the save keeps, so with new looks a second Birth came."""
+    whole = "Alexandria Bartholomew-Montgomery"
+    short, entry = names.Book(tmp_path).store(1, whole, names.MEMBER_ROOM)
+    assert short != whole
+    folder = make(tmp_path, [(short, 1, 13, 20, "Joey", "Ann")])
+    book = names.Book(folder)
+    book.add(1, entry)
+    book.write_slot(1)
+    log = write_log(folder, START + BIRTH.replace("Child: Dee", f"Child: {short}"))
+    assert [x.split(" (")[0] for x in fix(folder).lines] == ["Bob"]
+    repair(folder)
+    assert log.read_bytes().count(b"  Child: ") == 1
 
 
 def test_a_birth_recorded_afterwards_never_closes_a_pregnancy():
