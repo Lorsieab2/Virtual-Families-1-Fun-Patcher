@@ -11982,6 +11982,14 @@
    ]
   },
   {
+   "name": "log_tools.adds.missing_joins",
+   "english": "Add birth, arrival and marriage records of family members with none written: {count} decided",
+   "room": 276,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.adds.revive_records",
    "english": "Add revive records of family members who died with none made: {count} decided",
    "room": 231,
@@ -12239,6 +12247,14 @@
    ]
   },
   {
+   "name": "log_tools.file_join_records",
+   "english": "{folder} (Birth, Arrived and Marriage records)",
+   "room": 138,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.file_lost_babies",
    "english": "{folder} (babies lost with their mother)",
    "room": 120,
@@ -12351,6 +12367,38 @@
    ]
   },
   {
+   "name": "log_tools.joins_missing",
+   "english": "{count} family member(s) have no record of how they joined (the Family History Log patch was off then): {names}. Repair Saves & Logs can add them, marked as recorded afterwards.",
+   "room": 531,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.joins_ok",
+   "english": "every family member has a record of how they joined.",
+   "room": 156,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.joins_unsaid",
+   "english": "{count} family member(s) have no record of how they joined, and the save does not say whether they were born, adopted or married in, so nothing is added: {names}.",
+   "room": 486,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.joins_untold",
+   "english": "which of these names has no record of how they joined cannot be told (a namesake, or a name or look that changed), so nothing is added: {names}.",
+   "room": 432,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.kind.cut_names",
    "english": "Restore names the Details screen cut short",
    "room": 126,
@@ -12386,6 +12434,14 @@
    "name": "log_tools.kind.missing_deaths",
    "english": "Death records of family members the Family Tree shows dead with none written",
    "room": 228,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.kind.missing_joins",
+   "english": "Birth, arrival and marriage records of family members with none written",
+   "room": 213,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -12882,6 +12938,14 @@
    "name": "log_tools.none.missing_deaths",
    "english": "everyone the Family Tree shows dead has a Death record.",
    "room": 165,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.none.missing_joins",
+   "english": "nobody whose way into the family the save says is missing a record.",
+   "room": 201,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -21932,6 +21996,38 @@
    "room": 80,
    "where": [
     "patcher/vf1_member_info.py"
+   ]
+  },
+  {
+   "name": "missing_joins.adopted",
+   "english": "{name} (head {head}, body {body}): adopted in generation {generation}",
+   "room": 207,
+   "where": [
+    "patcher/vf1_missing_joins.py"
+   ]
+  },
+  {
+   "name": "missing_joins.birth",
+   "english": "{name} (head {head}, body {body}): born to {mother} in generation {generation}",
+   "room": 234,
+   "where": [
+    "patcher/vf1_missing_joins.py"
+   ]
+  },
+  {
+   "name": "missing_joins.marriage",
+   "english": "{name} (head {head}, body {body}): married {partner} in generation {generation}",
+   "room": 237,
+   "where": [
+    "patcher/vf1_missing_joins.py"
+   ]
+  },
+  {
+   "name": "missing_joins.spawned",
+   "english": "{name} (head {head}, body {body}): came with Spawn Child in generation {generation}",
+   "room": 249,
+   "where": [
+    "patcher/vf1_missing_joins.py"
    ]
   },
   {

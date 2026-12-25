@@ -355,10 +355,10 @@ def test_a_departed_entry_with_no_look_and_a_namesake_is_left(tmp_path):
 
 def test_kinds_are_a_registry_a_new_kind_drops_in(folder, monkeypatch):
     assert [k.id for k in lt.KINDS] == ["reset_values", "end_cut_records", "restore_whole_names", "set_aside",
-                                        "lost_babies", "logged_renames", "missing_deaths", "revive_records",
+                                        "lost_babies", "logged_renames", "missing_joins", "missing_deaths", "revive_records",
                                         "cut_names", "tree_last_names", "number_names"]
     assert [k.id for k in lt.KINDS if k.renames] == ["cut_names", "number_names"]
-    assert [k.id for k in lt.KINDS if k.addition] == ["lost_babies", "logged_renames", "missing_deaths",
+    assert [k.id for k in lt.KINDS if k.addition] == ["lost_babies", "logged_renames", "missing_joins", "missing_deaths",
                                                       "revive_records", "tree_last_names"]
     extra = lt.Kind("say_hello", "Say hello", lambda ctx: (ctx.report.add("Hello", "NOTE", "hello."),
                                                             lt.Repair("say_hello", "Say hello"))[1],
@@ -391,9 +391,9 @@ def test_the_checklist_shows_the_addition_unticked_under_its_heading(folder, tmp
         dialog = app.repair_saves_and_logs()
         dialog._vf1_start()
         checklist = next(w for w in walk(root) if hasattr(w, "_vf1_ticks"))
-        # The family's dead have no Death or Revive record either: those kinds are ticked when found (left out here).
+        # The family has no Birth, Marriage, Death or Revive records either: those kinds are ticked when found.
         assert [(fix_id, var.get()) for fix_id, var in checklist._vf1_ticks] == [
-            ("missing_deaths", True), ("revive_records", True), ("tree_last_names", False)]
+            ("missing_joins", True), ("missing_deaths", True), ("revive_records", True), ("tree_last_names", False)]
         texts = [str(w.cget("text")) for w in walk(checklist) if w.winfo_class() in ("TLabel", "TCheckbutton")]
         assert "Add what older records lack:" in texts
         assert any(t.startswith("Give last names to everyone in the family tree: 7 found") for t in texts)
