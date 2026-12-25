@@ -95,20 +95,26 @@ def _records(part: list) -> list[tuple[set[str], str, str]]:
             out.append(({name}, (sub.get("Head") or "").strip(), (sub.get("Body") or "").strip()))
             now.append(name)
 
+    def add_heir(name, sub) -> None:
+        """A generation's first parent: a record of them as a child, when there is one, is the same person's."""
+        head = (sub.get("Head") or "").strip()
+        if not any(now[i] == name and out[i][1] == head for i in range(len(out))):
+            add(name, sub)
+
     for e in part:
         if e.kind == "Birth":
             add(e.get("Child"), e.sub("Child"))
         elif e.kind == "Arrived":
             add(e.get("Name"), e)
-        elif e.kind in ("Generation", "New Generation"):    # an heir's: their Birth, when it is there, is the same person
-            head = (e.get("Head") or "").strip()
-            if not any(now[i] == e.get("Name") and out[i][1] == head for i in range(len(out))):
-                add(e.get("Name"), e)
+        elif e.kind in ("Generation", "New Generation"):
+            add_heir(e.get("Name"), e)
         elif e.kind == "Marriage":
             add(e.get("Married"), e.sub("Married"))
         elif e.kind == "Family Tree":
             for label, value, sub in e.fields:
-                if label in ("Parent", "Parent (married in)", "Child"):
+                if label == "Parent":
+                    add_heir(value, sub)
+                elif label in ("Parent (married in)", "Child"):
                     add(value, sub)
         elif e.kind == "Renamed" and e.get("Old name") and e.get("New name"):
             for i, (names, _head, _body) in enumerate(out):

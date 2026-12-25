@@ -386,6 +386,8 @@ def apply(village: gen.Village, h: History) -> None:
 
     def spouse_of(name: str, sex: str | None, g: int, partner: str) -> gen.Person:
         p = one(name, sex, lambda q: not q.upcoming, generation=g)
+        if p is None:                           # a child of theirs has the same name: the one who married in
+            p = one(name, sex, lambda q: not q.upcoming and q.seat == f"g{g}.p2", generation=g)
         return p if p is not None else add_spouse(name, sex or "", g, partner)
 
     # Marriages: who married in, the earlier spouses the save no longer holds, and each head's order of marriages.
