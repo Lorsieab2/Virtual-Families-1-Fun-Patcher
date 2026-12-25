@@ -6168,10 +6168,11 @@ class VF1PatcherGUI:
             tree = state["tree"] = dataclasses.replace(tree, record=dataclasses.replace(tree.record, whole=whole))
             if box_of(person.pid) == before:              # the box still showed the name as it was read
                 fill({person.pid: tree.last_now(person)})
-            for other in tree.people:                     # a namesake's name is read the same way
-                tick = state["ticks"].get(other.pid)
-                if tick is not None and other.pid != person.pid and other.name == person.name:
-                    tick.set(var.get())
+            base = last_names.base_of(person.name)
+            for other in tree.people:                     # a namesake's name is read the same way, a numeral or not
+                if other.pid != person.pid and last_names.base_of(other.name) == base:
+                    if other.pid in state["ticks"]:
+                        state["ticks"][other.pid].set(var.get())
                     if box_of(other.pid) == before:
                         fill({other.pid: tree.last_now(other)})
             refresh_check()

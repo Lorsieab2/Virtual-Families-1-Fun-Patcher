@@ -5,6 +5,8 @@ or in tmp_path.
 """
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 import vf1_last_names as ln
@@ -265,3 +267,30 @@ def test_is_a_last_name_tick_and_save(window, monkeypatch):
     assert window._vf1_rows["ticks"][pid(window, "Kit Lyons")].get() is False
     log = "".join(p.read_text("utf-8") for p in window._save.rglob("Family History*.txt"))
     assert "One first name: Kit Lyons" in log
+
+
+def test_the_tick_reads_a_namesake_with_a_numeral_the_same_way(window, monkeypatch):
+    """Codex, on this change: "Fay Zork II" kept the box of the name as it was read before, so Save renamed her."""
+    before = window._vf1_rows["tree"]
+    kit, fay = pid(window, "Kit Lyons"), pid(window, "Fay")
+    monkeypatch.setattr(ln, "POOL", tuple(n for n in ln.POOL if n != "Lyons"))
+    people = [dataclasses.replace(p, name="Kit Lyons II") if p.pid == fay else p for p in before.people]
+    window._vf1_rows["tree"] = tree = dataclasses.replace(before, people=people)
+    var(window, "Fay").set("Lyons")
+    tick = window._vf1_rows["ticks"].setdefault(kit, tln_tick(window))
+    tick.set(False)
+    window._vf1_one_name(tree.by_id[kit], tick)
+    var_of = {p.pid: v for p, v, *_ in window._vf1_rows["rows"]}
+    assert var_of[kit].get() == "" and var_of[fay].get() == "", "both are one first name now"
+
+
+def tln_tick(window):
+    import tkinter as tk
+    return tk.BooleanVar(window, value=True)
+
+
+def test_names_the_player_gave_are_still_theirs_when_the_window_opens_again(window):
+    var(window, "Fay").set("Wan")
+    window._vf1_start()
+    window._vf1_choose(0)
+    assert pid(window, "Fay Wan") in window._vf1_rows["given"]
