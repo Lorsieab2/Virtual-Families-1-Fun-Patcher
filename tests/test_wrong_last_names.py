@@ -294,3 +294,21 @@ def test_names_the_player_gave_are_still_theirs_when_the_window_opens_again(wind
     window._vf1_start()
     window._vf1_choose(0)
     assert pid(window, "Fay Wan") in window._vf1_rows["given"]
+
+
+def test_a_given_line_kept_with_an_older_look_follows_a_rename():
+    """Codex, on this change: a rename looked the line up by its old look, so the name given was "wrong" after it."""
+    keys = {("Cid Wan", 3, 3, 0), ("Cid Wan", 9, 9, 0), ("Dee", 1, 1, 1)}
+    given = {("Cid Wan", 3, 40, 0), ("Dee", 1, 1, 1), ("Gone", 5, 5, 0)}
+    got = ln.carry_given(given, {("Cid Wan", 3, 3, 0): "Cid Wan II"}, lambda: keys)
+    assert got == {("Cid Wan II", 3, 3, 0), ("Dee", 1, 1, 1), ("Gone", 5, 5, 0)}
+    assert ln.carry_given(given, {("Cid Wan", 9, 9, 0): "Cid Wan II"}, lambda: keys) == given, "his namesake's rename"
+    assert ln.carry_given(given, {}, lambda: 1 / 0) == given, "nobody renamed: the tree is not read"
+
+
+def test_a_rename_on_disk_finds_the_line_of_an_older_look(folder):
+    who = next(m for m in ln.family_members(folder, 1) if " " not in m.name)
+    name, head, body, sex = who.key
+    ln.write(folder, 1, ln.Record("father", given={(name, head, body + 1, sex)}))
+    ln.give_last_names(folder, 1, {who.key: f"{name} Wan"}, processes=Processes(), now=NOW)
+    assert ln.read(folder, 1).given == {(f"{name} Wan", head, body, sex)}

@@ -291,24 +291,43 @@ class Record:
         return None
 
     def given_of(self, keys) -> set[tuple]:
-        """Those of ``keys`` (whole name, head, body, sex) whose last name the player gave: a "given" line of their exact
-        look; else, as own_rule finds a person whose looks changed (the game's own outfits tell nobody), a line nobody's
-        look matches is that of the only one with its name and sex, or the only one of them with its head, or its body."""
-        keys = set(keys)
-        found = keys & self.given
-        for line in sorted(self.given - keys):
-            same = [k for k in keys - found if k[0] == line[0] and k[3] == line[3]]
-            for some in (same, [k for k in same if k[1] == line[1]], [k for k in same if k[2] == line[2]]):
-                if len(some) == 1:
-                    found.add(some[0])
-                    break
-        return found
+        """Those of ``keys`` whose last name the player gave (given_who)."""
+        return set(given_who(self.given, keys).values())
 
     def drop_own(self, key: tuple) -> None:
         """No own rule for the person any more: every line own_rule could find them by (their name and sex) goes."""
         for k in [k for k in self.own if k[0] == key[0] and k[3] == key[3]]:
             del self.own[k]
         self.clashed = {k for k in self.clashed if not (k[0] == key[0] and k[3] == key[3])}
+
+
+def given_who(given, keys) -> dict[tuple, tuple]:
+    """Whose each "given" line is among ``keys`` (whole name, head, body, sex): the person of its exact look; else, as
+    own_rule finds a person whose looks changed (the game's own outfits tell nobody), a line nobody's look matches is
+    that of the only one with its name and sex, or the only one of them with its head, or its body. A line that could be
+    more than one person's is left out."""
+    keys = set(keys)
+    out = {line: line for line in given if line in keys}
+    for line in sorted(set(given) - keys):
+        same = [k for k in keys - set(out.values()) if k[0] == line[0] and k[3] == line[3]]
+        for some in (same, [k for k in same if k[1] == line[1]], [k for k in same if k[2] == line[2]]):
+            if len(some) == 1:
+                out[line] = some[0]
+                break
+    return out
+
+
+def carry_given(given, renamed: dict[tuple, str], everyone) -> set[tuple]:
+    """The "given" lines after ``renamed`` (key -> new whole name): each follows its person, with the look they have now
+    when it was kept with an older one. ``everyone()``: the keys of everyone the family tree knows, as they are named
+    before the renames; asked for only when a line's look is not a renamed person's."""
+    older = any(line not in renamed and any(k[0] == line[0] and k[3] == line[3] for k in renamed) for line in given)
+    who = given_who(given, everyone()) if older else {}
+    out = set()
+    for line in given:
+        key = who.get(line, line)
+        out.add((renamed[key], *key[1:]) if key in renamed else line)
+    return out
 
 
 def fresh_base(folder: Path, slot: int) -> Path:
@@ -1182,6 +1201,16 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
     return out
 
 
+def _tree_keys(folder: Path, slot: int) -> set[tuple]:
+    """The key of everyone the slot's family tree knows (none when it cannot be read)."""
+    import vf1_genealogy as genealogy
+    import vf1_tree_last_names as tree_names
+    try:
+        return {p.key for p in tree_names.load(folder, slot).people if p.key is not None}
+    except (genealogy.GenealogyError, OSError, ValueError):
+        return set()
+
+
 def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], book, seen: dict[str, set],
                 everyone: bool = False) -> None:
     """The file changes of giving ``renames`` (key -> new stored name; ``out.renamed``: key -> new whole name): the
@@ -1294,7 +1323,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
         new = out.renamed.get(key)
         own[(new, key[1], key[2], key[3]) if new else key] = rule
     rec.own = own
-    rec.given = {(out.renamed.get(key, key[0]), *key[1:]) for key in rec.given}
+    rec.given = carry_given(rec.given, out.renamed, lambda: _tree_keys(folder, slot))
     for new in out.renamed.values():
         last = last_of(new, rec.known_names(family))
         if last and last not in rec.used:
@@ -1397,7 +1426,7 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
             rec.used = list(dict.fromkeys(kept + [n for n in (last_of(new, known) for new in work.renamed.values())
                                                   if n]))
     if given is not None:
-        rec.given = {(work.renamed.get(key, key[0]) if work else key[0], *key[1:]) for key in given}
+        rec.given = carry_given(given, work.renamed if work else {}, lambda: _tree_keys(folder, slot))
     try:
         rules_then = read(folder, slot)            # the rules as they were, for the Family History record
     except RecordError:
