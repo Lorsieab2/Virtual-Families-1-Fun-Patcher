@@ -170,7 +170,7 @@ def parse_choice(data: bytes) -> Choice:
 
 
 def _wide_length(text: str) -> int:
-    return len(text.encode("utf-16-le")) // 2
+    return len(text) + sum(ch > "\uffff" for ch in text)         # UTF-16 units; a lone surrogate counts as one
 
 
 def escape_notice(text: str) -> str | None:

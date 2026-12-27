@@ -178,3 +178,7 @@ def test_the_shared_writer_is_the_virtual_villagers_copy_byte_for_byte():
     assert hashlib.sha256(data).hexdigest() == pins["sha256"]
     assert hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() == pins["git_blob"]
     assert f'{pins["file"]} -text' in (ROOT / ".gitattributes").read_text(encoding="utf-8")
+
+
+def test_a_notice_is_measured_in_the_units_windows_counts():
+    assert [sf._wide_length(text) for text in ("abc", "\u00e9", "\U0001F3E0", "\ud800")] == [3, 1, 2, 1]
