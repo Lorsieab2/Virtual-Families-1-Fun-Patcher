@@ -13,7 +13,7 @@ import re
 import zipfile
 from pathlib import Path
 
-GATE = 2_000_000_000            # bytes: no zip of the release may be this big (the release rule's size gate)
+GATE = 2_147_000_000            # bytes: no zip of the release may be this big (the release rule's size gate)
 _HD_ART_FOLDER = re.compile(r"^hd_art/(\d+)x/")
 
 

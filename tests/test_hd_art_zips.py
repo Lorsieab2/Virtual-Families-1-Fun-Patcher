@@ -102,8 +102,8 @@ def test_the_build_refuses_a_patcher_zip_over_the_gate_without_any_art(tmp_path,
         hz.plan({"top/big.bin": 5000}, _sizes(files), STEM, "vf1", prefix="top/")
 
 
-def test_the_gate_is_two_billion_bytes_and_at_the_gate_is_refused(tmp_path, monkeypatch):
-    assert hz.GATE == 2_000_000_000
+def test_the_gate_is_under_githubs_two_gib_and_at_the_gate_is_refused(tmp_path, monkeypatch):
+    assert hz.GATE == 2_147_000_000 < 2 ** 31                     # GitHub refuses a release file of 2 GiB
     files = _art(tmp_path, 4, {"a.png": 5000, "b.png": 4000})
     sizes = _sizes(files)
     plan = {"inside": [], "zips": [{"name": f"{STEM}-HD-Art-vf1-4x.zip", "scale": 4, "members": sorted(files)}]}
@@ -111,7 +111,7 @@ def test_the_gate_is_two_billion_bytes_and_at_the_gate_is_refused(tmp_path, monk
     written = hz.write(plan, files, out)
     size = written[0]["size"]
     monkeypatch.setattr(hz, "GATE", size)                         # exactly at the gate: refused, and not left behind
-    with pytest.raises(hz.HdArtZipError, match="2,000,000,000|gate"):
+    with pytest.raises(hz.HdArtZipError, match="gate"):
         hz.write(plan, files, out)
     assert not (out / f"{STEM}-HD-Art-vf1-4x.zip").exists()
     monkeypatch.setattr(hz, "GATE", size + 1)
