@@ -848,8 +848,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     choice file is there. Switching copies everything and checks every file; the originals stay. A folder the game
     cannot use or write to when it starts means Documents for that session, with one notice in the copy's language;
     a later switch to another folder is refused while those saves in Documents are newer (compared file by file; when
-    each folder holds something newer, the window lists the files and asks), so none is left behind unseen. A folder that cannot be read stops the switch. Code: `patcher/vf1_save_folder.py`,
-    `patcher/vf1_save_folder_window.py`. Tests: `tests/test_save_folder*.py`.
+    each folder holds something newer, the window lists the files and asks), so none is left behind unseen. A folder
+    that cannot be read stops the switch. Code: `patcher/vf1_save_folder.py`, `patcher/vf1_save_folder_window.py`. Tests: `tests/test_save_folder*.py`.
   - **Write Family Roster...** (Tools tab, beside Save Folder...; also the Family Tree Maker's Tools > Write Family
     Roster; the owner's #40, the Virtual Villagers patcher's Village Population roster): writes, only when asked, one
     text file listing the family members living at home in the chosen save:
