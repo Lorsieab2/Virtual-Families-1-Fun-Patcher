@@ -26,7 +26,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
-GATE = 2_000_000_000            # bytes: no zip may be this big (the release host's file size limit, with room)
+GATE = 2_147_000_000            # bytes: no zip may be this big (GitHub: a release file is under 2 GiB, 2,147,483,648)
 ZIP_END = 1024                  # bytes: the zip's end records (zip64 included), with room to spare
 LISTING = "listing.json"
 _SCALE = re.compile(r"^hd_art/(\d+)x/")

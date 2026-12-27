@@ -30,7 +30,7 @@ patcher's "Virtual Villagers Fun Patcher Files"), holding the rest, which the tw
   patcher_icon.ico and patcher_icon.png (Virtual Families 1's own icon, from patcher/assets/), picture_kit/ (the
   Fish and Plant Tycoon patcher's picture kit, src/picture_kit, byte for byte), and HD Graphics' install step
   package_hd_art.py (src/, the Virtual Villagers Fun Patcher's, byte for byte) with its art, hd_art/<k>x/ (from
-  assets/hd_art/vf1/<k>x/, when committed). Only when that art would take the ZIP to the size gate (2,000,000,000
+  assets/hd_art/vf1/<k>x/, when committed). Only when that art would take the ZIP to the size gate (2,147,000,000
   bytes) does a scale move out, into zips of its own beside it (tools/hd_art_zips.py), which manifest.json and the
   README name
 

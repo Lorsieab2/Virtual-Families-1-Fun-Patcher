@@ -114,7 +114,7 @@ def test_the_smoke_check_never_imports_the_planner():
     imported = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
     imported |= {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module}
     assert not {name for name in imported if name.split(".")[0] == "hd_art_zips"}
-    assert vz.GATE == 2_000_000_000
+    assert vz.GATE == hz.GATE == 2_147_000_000
 
 
 def test_a_part_the_manifest_describes_wrongly_is_refused(tmp_path, monkeypatch):
