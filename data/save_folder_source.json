@@ -1,23 +1,29 @@
 {
   "what": "The Virtual Villagers Fun Patcher's save folder companion, native/vvfp_save_folder/, copied byte for byte (the owner, 2026-12-11: \"all patchers MUST use the SAME APPROACH!\"). Never edited here: a change is made upstream and copied again with this record.",
   "source_repository": "Lorsieab2/Virtual-Villagers-Fun-Patcher",
-  "source_branch": "laptop/custom-save-folder",
-  "source_commit": "15a8b9110efd349d7daaf9a10fbb2049fee7d71f",
+  "source_branch": "main",
+  "source_commit": "b6761e8c79fa4586d314fdca1360762af3ed41c8",
   "source_folder": "native/vvfp_save_folder",
   "folder": "native/vvfp_save_folder",
   "dll": "VF1 Save Folder.dll",
   "files": {
     "save_root.h": {
-      "sha256": "a89d98f9a361086c4817cb5718647eba3aaa60477f718af8f8df7a400c868512",
-      "git_blob": "a74c7e180e0a3b26ecfdfe35a61625821b40ceb6"
+      "sha256": "12daaee58cb89ce2a11ad20260cd5bc0a37eebe05004c7e82e818d53cfdb9cb4",
+      "git_blob": "0e2c4c4400867f437b9194e78c5a42c93faf6039"
     },
     "vvfp_save_folder.c": {
-      "sha256": "782a4cace1cfab037093d1aabb11c09d50f8e85b68827ae85927bff06767ce36",
-      "git_blob": "54b7d1ab643044f9e902b21eae2b0a656950cbb8"
+      "sha256": "18e728c3b7e1f3ed5a671d3cb4ebc574406f0197037bee769e13c294a03c38ef",
+      "git_blob": "89992c5b7913ea0a53d11a061741e12d598f1a0e"
     },
     "vvfp_save_folder.def": {
       "sha256": "cbcf92bb9e98cbd616804881e9f3b8804b6d9cdfc5bf98e7215cf6ad294c64f6",
       "git_blob": "958146067605cf373140d7cc513951553ebc7ca6"
     }
+  },
+  "shared": {
+    "source": "native/shared/install_sites.h",
+    "file": "native/shared/install_sites.h",
+    "sha256": "0962917cf94b4412ddc646e029c5a0ae193ee816e6a3537b04b674069a994cc7",
+    "git_blob": "cf98d39b17719c3d54d298a8e9ce2f122a93c8d3"
   }
 }

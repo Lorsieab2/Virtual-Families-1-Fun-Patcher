@@ -120,12 +120,31 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
         return False
     new_folder = new_base / sf.LDW / sf.exe_stem(exe)
     if old_folder is None or os.path.normcase(str(new_folder)) == os.path.normcase(str(old_folder)):
-        sf.write_choice(files, new_root, old_choice.previous)
+        sf.write_choice(files, new_root, old_choice.previous, sf.notice_for(exe.parent))
         sf.switch_log(exe, [f"Save root set to {new_root or 'Documents'} (nothing to copy)."])
         if new_root is not None:
             remember(new_root)
         return True
-    plan = sf.plan_switch(old_folder, new_folder, exe=exe, other_roots=known_roots(documents))
+    try:
+        # Saves the game made in Documents while the folder in use could not be used are never left behind.
+        documents_copy = documents / sf.LDW / sf.exe_stem(exe) if documents is not None else None
+        newer = (sf.newer_fallback_saves(old_folder, documents_copy) if documents_copy is not None
+                 and os.path.normcase(str(new_folder)) != os.path.normcase(str(documents_copy)) else None)
+        if newer is not None:
+            sf.switch_log(exe, [f"Switch to {new_folder} refused: {documents_copy} holds files newer than "
+                                f"{old_folder} (newest {newer}), saved while the chosen folder could not be used."])
+            messagebox.showerror(
+                T(TITLE), T("save_folder.fallback_newer", "While {root} could not be used, the game saved this copy in Documents "
+                  "instead. Those saves ({documents}, newest {date}) are newer than the ones in {folder}, so switching "
+                  "now would leave them behind.\n\nFirst choose Use Default (Documents) and answer No to keep the newer "
+                  "files already in Documents; then choose the new folder.", root=old_folder.parent.parent,
+                  documents=documents_copy, date=newer, folder=old_folder), parent=app)
+            return False
+        plan = sf.plan_switch(old_folder, new_folder, exe=exe, other_roots=known_roots(documents))
+    except sf.SwitchError as exc:
+        sf.switch_log(exe, [f"Switch to {new_folder} stopped: {exc}"])
+        messagebox.showerror(T(TITLE), str(exc), parent=app)
+        return False
     keep = sf.KEEP_COPIED
     if plan.clashes:
         keep = ask_about_clashes(app, plan)
@@ -139,7 +158,7 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
         return False
     # Written last, only after every copy verified, with the root used before (for Copy Everything Here Now).
     previous = str(old_choice.root) if old_choice.usable and old_choice.root is not None else ""
-    sf.write_choice(files, new_root, previous)
+    sf.write_choice(files, new_root, previous, sf.notice_for(exe.parent))
     sf.switch_log(exe, [f"Save root set to {new_root or 'Documents'}; the game now saves in {new_folder}."])
     if new_root is not None:
         remember(new_root)
@@ -195,7 +214,12 @@ def copy_now(app, exe: Path) -> bool:
         messagebox.showerror(T(TITLE), T("save_folder.copy_now_close_game", "Close the game first: files can only "
                                          "be copied while it is closed."), parent=app)
         return False
-    plan = sf.plan_switch(source, destination, exe=exe, other_roots=known_roots(documents))
+    try:
+        plan = sf.plan_switch(source, destination, exe=exe, other_roots=known_roots(documents))
+    except sf.SwitchError as exc:
+        sf.switch_log(exe, [f"Copy Everything Here Now stopped: {exc}"])
+        messagebox.showerror(T(TITLE), str(exc), parent=app)
+        return False
     plan.switching = False
     if not plan.files:
         sf.switch_log(exe, [f"Copy Everything Here Now from {previous_base}: nothing new "

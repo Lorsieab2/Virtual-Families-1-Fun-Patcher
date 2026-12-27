@@ -52,6 +52,17 @@ LOG_FILE = "VF1 Save Folder Log.txt"
 # The patcher's log of every switch of folders, beside it too.
 SWITCH_LOG = "VF1 Save Folder Switch Log.txt"
 BACKUPS = "Save Folder Backups"
+# The file at its longest (save_root.h SAVE_ROOT_FILE_CAP): a longer file is not a choice.
+CHOICE_FILE_CAP = 16384
+# The companion's one notice at the game's start, shown in the copy's language when the choice file carries it
+# (notice_title= and notice_text=, save_root.h).  The English is the companion's own; "%s" is the folder the session
+# saves in, which the companion fills in.
+NOTICE_TITLE = W("save_folder.notice_title", "Save Folder")
+NOTICE_TEXT = W("save_folder.notice_text", "Your chosen save folder couldn't be used; this session saves to %s.")
+NOTICE_TITLE_CAP = 64       # wide characters (UTF-16 units), as the companion counts them
+NOTICE_TEXT_CAP = 1024
+# A drive's file times can be up to 2 seconds off (FAT and exFAT, most USB drives): not a newer save.
+TIME_SLACK = 2.0
 KEEP_COPIED = "copied"          # the files being copied from the folder in use replace the target's
 KEEP_EXISTING = "existing"      # the target's own files stay; those are not copied
 CLOUD_NOTE = W("save_folder.cloud_note",
@@ -80,6 +91,8 @@ class Choice:
     # The save root the copy used before its last switch ("" = Documents; None = not known): where Copy Everything
     # Here Now copies from.  The companion ignores this line.
     previous: str | None = None
+    notice_title: str | None = None     # the notice's words in the copy's language, when the file has usable ones
+    notice_text: str | None = None
 
 
 # long_path: ``path`` made absolute, in the \\\\?\\ form on Windows; shown: a path (or an error's text) as the
@@ -118,6 +131,7 @@ def parse_choice(data: bytes) -> Choice:
     version: int | None = None
     folder: str | None = None
     previous: str | None = None
+    notice: dict[str, str] = {}
     for raw in text.split("\n"):
         line = raw.rstrip("\r").lstrip(" \t")
         if not line or line.startswith(";"):
@@ -133,6 +147,8 @@ def parse_choice(data: bytes) -> Choice:
             folder = value
         elif key.casefold() == "previous":
             previous = value
+        elif key.casefold() in ("notice_title", "notice_text"):
+            notice[key.casefold()] = value
     if version != CHOICE_VERSION or folder is None:
         return Choice(None, usable=False)
     if previous is not None:
@@ -142,13 +158,74 @@ def parse_choice(data: bytes) -> Choice:
                 previous = str(normalize_root(previous))
             except SaveRootError:
                 previous = None             # not a folder: not known
+    words = {"notice_title": unescape_notice(notice.get("notice_title"), NOTICE_TITLE_CAP),
+             "notice_text": unescape_notice(notice.get("notice_text"), NOTICE_TEXT_CAP)}
     folder = folder.rstrip(" \t")
     if not folder:
-        return Choice(None, previous=previous)
+        return Choice(None, previous=previous, **words)
     try:
-        return Choice(normalize_root(folder), previous=previous)
+        return Choice(normalize_root(folder), previous=previous, **words)
     except SaveRootError:
         return Choice(None, usable=False)
+
+
+def _wide_length(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
+
+
+def escape_notice(text: str) -> str | None:
+    """A notice line's value: a line break as "\\n", a backslash as "\\\\", nothing else escaped.  None when the
+    text has another control character (a tab is a space), so the companion shows its English."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    if any(ord(ch) < 0x20 and ch != "\n" or ord(ch) == 0x7F for ch in text):
+        return None
+    return text.replace("\\", "\\\\").replace("\n", "\\n")
+
+
+def unescape_notice(value: str | None, cap: int) -> str | None:
+    """A notice line's text as the companion reads it (save_root.h save_root_notice), or None when it would show its
+    English: missing, empty, another escape, a control character, or longer than `cap`."""
+    if not value:
+        return None
+    out: list[str] = []
+    i = 0
+    while i < len(value):
+        ch = value[i]
+        if ch == "\\":
+            if i + 1 >= len(value) or value[i + 1] not in "n\\":
+                return None
+            out.append("\n" if value[i + 1] == "n" else "\\")
+            i += 2
+            continue
+        if ord(ch) < 0x20 or ord(ch) == 0x7F:
+            return None
+        out.append(ch)
+        i += 1
+    text = "".join(out)
+    return text if _wide_length(text) <= cap else None
+
+
+def notice_for(game_folder: str | os.PathLike[str]) -> tuple[str | None, str | None]:
+    """The notice's title and words in the copy's in-game language (its own Translation.txt), each None when it is
+    English, has no translation, or would not fit (the companion then shows its English)."""
+    import vf1_translations as translations
+    from vf1_window_text import key_of
+    import translation_format as tfmt
+    copy = long_path(Path(game_folder) / translations.DLL_FOLDERS["vf1"] / translations.COPY_NAME)
+    try:
+        if copy.stat().st_size > translations.MAX_FILE:
+            return None, None
+        words = tfmt.parse_bytes(copy.read_bytes(), "vf1").translations()
+    except (OSError, ValueError):
+        return None, None
+
+    def fitted(english: str, cap: int) -> str | None:
+        text = words.get(key_of(english.name, str(english)))
+        if not text or text == english or escape_notice(text) is None:
+            return None
+        return text if _wide_length(text) <= cap else None
+
+    return fitted(NOTICE_TITLE, NOTICE_TITLE_CAP), fitted(NOTICE_TEXT, NOTICE_TEXT_CAP)
 
 
 def normalize_root(folder: str | os.PathLike[str]) -> Path:
@@ -180,12 +257,13 @@ def read_choice(exe: str | os.PathLike[str]) -> Choice:
         return Choice(None)
     except OSError:
         return Choice(None, usable=False)
-    if len(data) >= 4096:
+    if len(data) >= CHOICE_FILE_CAP:
         return Choice(None, usable=False)
     return parse_choice(data)
 
 
-def choice_text(root: str | os.PathLike[str] | None, previous: str | os.PathLike[str] | None = None) -> str:
+def choice_text(root: str | os.PathLike[str] | None, previous: str | os.PathLike[str] | None = None,
+                notice: tuple[str | None, str | None] = (None, None)) -> str:
     """The file's text for `root` (None or "" = the default).  `previous`: the save root used before this one
     ("" = Documents), when known; the companion ignores that line (save_root.h ignores every key it does not know)."""
     value = "" if root is None or str(root).strip() == "" else str(normalize_root(str(root).strip()))
@@ -194,19 +272,44 @@ def choice_text(root: str | os.PathLike[str] | None, previous: str | os.PathLike
             f"version={CHOICE_VERSION}\nfolder={value}\n")
     if previous is not None:
         text += f"previous={'' if not str(previous).strip() else str(normalize_root(str(previous).strip()))}\n"
+    for key, words, cap in (("notice_title", notice[0], NOTICE_TITLE_CAP),
+                            ("notice_text", notice[1], NOTICE_TEXT_CAP)):
+        line = escape_notice(words) if words else None
+        if line is not None and unescape_notice(line, cap) is not None:
+            text += f"{key}={line}\n"
     return text
 
 
 def write_choice(folder: str | os.PathLike[str], root: str | os.PathLike[str] | None,
-                 previous: str | os.PathLike[str] | None = None) -> Path:
+                 previous: str | os.PathLike[str] | None = None,
+                 notice: tuple[str | None, str | None] = (None, None)) -> Path:
     """Write the choice file into the patcher's files folder `folder`, atomically (a temporary file, then a
     replace), so the game never reads half a file."""
     target = long_path(Path(folder) / CHOICE_FILE)
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(target.name + ".tmp")
-    temporary.write_bytes(choice_text(root, previous).encode("utf-8"))
+    temporary.write_bytes(choice_text(root, previous, notice).encode("utf-8"))
     os.replace(temporary, target)
     return target
+
+
+def refresh_notice(game_folder: str | os.PathLike[str]) -> None:
+    """After the copy's language changed (vf1_translations.write_choice): its choice file's notice in the new
+    language, the folder unchanged.  No file, one that is not a usable choice, or one that says it already: left as
+    it is."""
+    target = long_path(Path(game_folder) / PATCHER_FILES_FOLDER / CHOICE_FILE)
+    try:
+        data = target.read_bytes()
+    except OSError:
+        return
+    choice = parse_choice(data) if len(data) < CHOICE_FILE_CAP else Choice(None, usable=False)
+    notice = notice_for(game_folder)
+    if not choice.usable or notice == (choice.notice_title, choice.notice_text):
+        return
+    try:
+        write_choice(Path(game_folder) / PATCHER_FILES_FOLDER, choice.root, choice.previous, notice)
+    except OSError:
+        pass        # the notice stays in the language it was; the folder is the same either way
 
 
 def documents_folder() -> Path | None:
@@ -406,10 +509,44 @@ def _digest(path: Path) -> tuple[int, str]:
 
 def files_in(folder: Path, links: list[Path] | None = None) -> list[Path]:
     """Every file under `folder`, relative to it. No link (a junction or a symbolic link, to a folder or a file:
-    vf1_long_paths.is_link) is entered or listed; each one met is added to `links` when given."""
+    vf1_long_paths.is_link) is entered or listed; each one met is added to `links` when given. A folder
+    inside that cannot be read raises SwitchError: a switch that silently left its files out would report success
+    without them."""
     if not long_path(folder).is_dir():
         return []
-    return sorted(lp.files_under(folder, links))
+    return sorted(lp.files_under(folder, links, _unreadable))
+
+
+def _unreadable(folder: Path, exc: OSError) -> None:
+    raise SwitchError(T("save_folder.unreadable", "{folder} could not be read ({reason}), so nothing was "
+                            "copied or switched.", folder=folder, reason=exc.strerror or exc)) from exc
+
+
+def _newest(folder: Path) -> float | None:
+    newest = None
+    for relative in files_in(folder):
+        try:
+            stamp = long_path(folder / relative).stat().st_mtime
+        except OSError:
+            continue
+        newest = stamp if newest is None or stamp > newest else newest
+    return newest
+
+
+def newer_fallback_saves(in_use: Path, documents_folder: Path) -> str | None:
+    r"""When the chosen save root could not be used, the companion lets the game save in Documents for that session
+    (its log says so).  Those saves are then newer than everything in the folder in use: a switch from the folder in
+    use would leave them behind and copy older ones.  The date of the newest such file ("yyyy-mm-dd hh:mm"), or None
+    when Documents holds nothing newer for this copy.  `in_use` and `documents_folder` are <root>\LDW\<stem>."""
+    if os.path.normcase(str(in_use)) == os.path.normcase(str(documents_folder)):
+        return None
+    fallback = _newest(documents_folder)
+    if fallback is None:
+        return None
+    current = _newest(in_use)
+    if current is not None and fallback <= current + TIME_SLACK:
+        return None
+    return datetime.datetime.fromtimestamp(fallback).strftime("%Y-%m-%d %H:%M")
 
 
 def is_backup_folder(path: Path) -> bool:
@@ -482,8 +619,12 @@ def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
             continue
         try:
             names = sorted(entry.name for entry in backups.iterdir() if entry.is_dir() and not lp.is_link(entry))
-        except OSError:
+        except (FileNotFoundError, NotADirectoryError):
             continue
+        except OSError as exc:
+            if root is not ldw:
+                continue        # another root's older backups (a drive not connected now): not the folder in use
+            _unreadable(root / BACKUPS, exc)
         for name in names:
             if pattern.fullmatch(name):
                 for relative in files_in(root / BACKUPS / name, links):
