@@ -224,3 +224,20 @@ def test_the_shared_writer_is_the_virtual_villagers_copy_byte_for_byte():
 
 def test_a_notice_is_measured_in_the_units_windows_counts():
     assert [sf._wide_length(text) for text in ("abc", "\u00e9", "\U0001F3E0", "\ud800")] == [3, 1, 2, 1]
+
+
+@pytest.mark.parametrize("where", ["Documents", "New"])
+def test_a_file_that_cannot_be_read_stops_the_switch_and_is_named(copy, tmp_path, monkeypatch, where):
+    boxes, old, new = _switched_copy(copy, tmp_path, monkeypatch, 1_600_000_000)
+    _save(old / "LDW" / STEM, "Virtual Families1.ldw", b"same size", 1_700_000_000)
+    _save(tmp_path / where / "LDW" / STEM, "Virtual Families1.ldw", b"same_size", 1_600_000_000)
+    real = sf._digest
+
+    def digest(path):
+        if where in Path(str(path)).parts:
+            raise PermissionError(13, "The file is in use", str(path))
+        return real(path)
+    monkeypatch.setattr(sf, "_digest", digest)
+    assert window.change(None, copy, str(new), lambda _root: None) is False
+    assert len(boxes.errors) == 1 and "Virtual Families1.ldw" in boxes.errors[0] and "\\\\?\\" not in boxes.errors[0]
+    assert sf.read_choice(copy).root == old
