@@ -34,6 +34,7 @@ import sys
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
 
 import vf1_long_paths as lp
 from vf1_window_text import T, W
@@ -522,31 +523,56 @@ def _unreadable(folder: Path, exc: OSError) -> None:
                             "copied or switched.", folder=folder, reason=exc.strerror or exc)) from exc
 
 
-def _newest(folder: Path) -> float | None:
-    newest = None
+def _times(folder: Path) -> dict[str, tuple[Path, os.stat_result]]:
+    found = {}
     for relative in files_in(folder):
         try:
-            stamp = long_path(folder / relative).stat().st_mtime
+            found[os.path.normcase(str(relative))] = (relative, long_path(folder / relative).stat())
         except OSError:
             continue
-        newest = stamp if newest is None or stamp > newest else newest
-    return newest
+    return found
 
 
-def newer_fallback_saves(in_use: Path, documents_folder: Path) -> str | None:
+class NewerSaves(NamedTuple):
+    files: tuple[Path, ...]     # what Documents holds newer than the folder in use, relative, newest first
+    newest: str                 # the date of the newest of them, "yyyy-mm-dd hh:mm"
+    mixed: bool                 # the folder in use holds newer files too, so neither folder has the newest of all
+
+
+def newer_fallback_saves(in_use: Path, documents_folder: Path) -> NewerSaves | None:
     r"""When the chosen save root could not be used, the companion lets the game save in Documents for that session
-    (its log says so).  Those saves are then newer than everything in the folder in use: a switch from the folder in
-    use would leave them behind and copy older ones.  The date of the newest such file ("yyyy-mm-dd hh:mm"), or None
-    when Documents holds nothing newer for this copy.  `in_use` and `documents_folder` are <root>\LDW\<stem>."""
+    (its log says so): a switch from the folder in use would leave those saves behind and copy older ones.  Compared
+    file by file, so one family played later in the folder in use hides nothing: a file counts when it is newer than
+    (and different from) its namesake there, or has none there and was written after that folder was made (an older
+    one was removed there since).  None when nothing counts.  `in_use` and `documents_folder` are <root>\LDW\<stem>."""
     if os.path.normcase(str(in_use)) == os.path.normcase(str(documents_folder)):
         return None
-    fallback = _newest(documents_folder)
-    if fallback is None:
+    here, there = _times(in_use), _times(documents_folder)
+    made = None
+    if here:
+        info = long_path(in_use).stat()
+        made = min(getattr(info, "st_birthtime", info.st_ctime), max(s.st_mtime for _r, s in here.values()))
+    newer: list[tuple[float, Path]] = []
+    mixed = False
+    for key, (relative, info) in there.items():
+        if key not in here:
+            if made is None or info.st_mtime > made + TIME_SLACK:
+                newer.append((info.st_mtime, relative))
+            continue
+        used, current = here[key]
+        if abs(info.st_mtime - current.st_mtime) <= TIME_SLACK:
+            continue
+        if info.st_size == current.st_size and _digest(documents_folder / relative) == _digest(in_use / used):
+            continue
+        if info.st_mtime > current.st_mtime:
+            newer.append((info.st_mtime, relative))
+        else:
+            mixed = True
+    if not newer:
         return None
-    current = _newest(in_use)
-    if current is not None and fallback <= current + TIME_SLACK:
-        return None
-    return datetime.datetime.fromtimestamp(fallback).strftime("%Y-%m-%d %H:%M")
+    newer.sort(key=lambda item: (-item[0], str(item[1])))
+    return NewerSaves(tuple(relative for _when, relative in newer),
+                      datetime.datetime.fromtimestamp(newer[0][0]).strftime("%Y-%m-%d %H:%M"), mixed)
 
 
 def is_backup_folder(path: Path) -> bool:

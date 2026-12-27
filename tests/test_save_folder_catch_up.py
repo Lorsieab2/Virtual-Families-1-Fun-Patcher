@@ -142,6 +142,48 @@ def test_older_or_equal_saves_in_documents_do_not(copy, tmp_path, monkeypatch, s
     assert boxes.errors == [] and (new / "LDW" / STEM / "Virtual Families1.ldw").read_bytes() == b"older"
 
 
+def _both_folders(copy, tmp_path, monkeypatch):
+    """The chosen folder was away while family 1 was played in Documents; back again, family 2 was played in it."""
+    boxes, old, new = _switched_copy(copy, tmp_path, monkeypatch, 1_700_005_000)
+    documents = sf.documents_folder() / "LDW" / STEM
+    _save(documents, "Virtual Families2.ldw", b"older 2", 1_700_000_000)
+    _save(old / "LDW" / STEM, "Virtual Families2.ldw", b"newer 2", 1_700_009_000)
+    return boxes, old, new, documents
+
+
+def test_a_family_played_later_in_the_folder_in_use_hides_no_newer_one(copy, tmp_path, monkeypatch):
+    boxes, old, new, documents = _both_folders(copy, tmp_path, monkeypatch)
+    found = sf.newer_fallback_saves(old / "LDW" / STEM, documents)
+    assert found.files == (Path("Virtual Families1.ldw"),) and found.mixed
+    asked = []
+    monkeypatch.setattr(window.messagebox, "askyesno", lambda _t, text, **_k: asked.append(text) or False)
+    assert window.change(None, copy, str(new), lambda _root: None) is False
+    assert sf.read_choice(copy).root == old and not (new / "LDW").exists() and boxes.errors == []
+    assert "Virtual Families1.ldw" in asked[0] and "Virtual Families2.ldw" not in asked[0]
+    monkeypatch.setattr(window.messagebox, "askyesno", lambda _t, text, **_k: asked.append(text) or True)
+    assert window.change(None, copy, str(new), lambda _root: None)
+    assert (new / "LDW" / STEM / "Virtual Families2.ldw").read_bytes() == b"newer 2"
+    assert (documents / "Virtual Families1.ldw").read_bytes() == b"documents"
+    assert "Virtual Families1.ldw" in (sf.patcher_files_folder(copy) / sf.SWITCH_LOG).read_text(encoding="utf-8")
+
+
+def test_a_file_only_in_documents_counts_when_written_after_the_folder_in_use_was_made(tmp_path):
+    old, documents = tmp_path / "old", tmp_path / "documents"
+    _save(old, "a.ldw", b"1", 1_700_000_000)
+    _save(documents, "a.ldw", b"1", 1_700_000_000)
+    _save(documents, "removed since.ldw", b"2", 1_600_000_000)
+    assert sf.newer_fallback_saves(old, documents) is None
+    _save(documents, "b.ldw", b"3", 1_700_004_000)
+    found = sf.newer_fallback_saves(old, documents)
+    assert found.files == (Path("b.ldw"),) and not found.mixed
+
+
+def test_the_same_file_with_another_time_is_not_newer(tmp_path):
+    _save(tmp_path / "old", "a.ldw", b"1", 1_700_000_000)
+    _save(tmp_path / "documents", "a.ldw", b"1", 1_700_009_000)
+    assert sf.newer_fallback_saves(tmp_path / "old", tmp_path / "documents") is None
+
+
 # ----------------------------------------------------------------------------------- a folder that cannot be read
 def _refuse(monkeypatch, name: str) -> None:
     real = os.scandir

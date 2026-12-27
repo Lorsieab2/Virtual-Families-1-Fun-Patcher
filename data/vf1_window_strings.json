@@ -28091,6 +28091,22 @@
    ]
   },
   {
+   "name": "save_folder.both_newer",
+   "english": "While {root} could not be used, the game saved this copy in Documents instead. {count} {count: one=file | other=files} in {documents} {count: one=is | other=are} newer than in {folder}, but other files are newer in {folder}, so neither folder has the newest of everything:",
+   "room": 816,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.both_newer_ask",
+   "english": "Switch anyway? Only the files in {folder} are copied. The newer ones above stay in Documents, untouched. To keep one of them, answer No and copy it into {folder} yourself first.",
+   "room": 531,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
    "name": "save_folder.browse",
    "english": "Browse...",
    "room": 80,

@@ -931,8 +931,8 @@ its windows has scroll bars, shown while it needs them.
                     backup of them. If the folder cannot be used when the
                     game starts (a drive not plugged in, or one that is
                     read-only), that session saves in Documents and tells
-                    you once. The patcher does not let you leave those
-                    newer saves behind when you switch folders later.
+                    you once. If you switch folders later, the patcher
+                    warns you about those newer saves first.
   Write Family Roster
                     Pick a save folder and a family, then Write Family
                     Roster (the Family Tree Maker's Tools menu writes the
