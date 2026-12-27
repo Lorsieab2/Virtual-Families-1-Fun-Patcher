@@ -132,15 +132,16 @@ def _note(links: "list[Path] | None", path: "str | os.PathLike[str]") -> None:
         links.append(plain_path(path))
 
 
-def walk(root: "str | os.PathLike[str]", links: "list[Path] | None" = None
-         ) -> Iterator[tuple[Path, list[str], list[str]]]:
+def walk(root: "str | os.PathLike[str]", links: "list[Path] | None" = None,
+         onerror: "Callable[[Path, OSError], None] | None" = None) -> Iterator[tuple[Path, list[str], list[str]]]:
     """os.walk(root) (top-down) at any length that never enters a link: (folder, its folders' names, its files'
     names), each folder an ordinary path under ``root`` as given. A link inside (a junction, a symbolic link to a
     folder or a file) is in neither list: it is skipped, its path added to ``links`` (when given) for the caller's
     log, so nothing it names is ever listed, read, copied or deleted, and a link to its own parent cannot loop.
     ``root`` itself is listed as the caller names it (a save folder the player keeps on another drive through a
     junction is still theirs); a caller that must not enter a linked root checks is_link first. As os.walk, the
-    caller may remove names from the folders' list to skip them, and a folder that cannot be listed is skipped."""
+    caller may remove names from the folders' list to skip them, and a folder that cannot be listed is skipped
+    (`onerror`, when given, is told of it first: it may raise)."""
     base = Path(root)
     pending = [base]
     while pending:
@@ -148,7 +149,9 @@ def walk(root: "str | os.PathLike[str]", links: "list[Path] | None" = None
         try:
             with os.scandir(long_path(folder)) as scan:
                 entries = list(scan)
-        except OSError:
+        except OSError as exc:
+            if onerror is not None:
+                onerror(folder, exc)
             continue
         folders: list[str] = []
         files: list[str] = []
@@ -165,10 +168,12 @@ def walk(root: "str | os.PathLike[str]", links: "list[Path] | None" = None
         pending.extend(folder / name for name in reversed(folders))
 
 
-def files_under(root: "str | os.PathLike[str]", links: "list[Path] | None" = None) -> list[Path]:
+def files_under(root: "str | os.PathLike[str]", links: "list[Path] | None" = None,
+                onerror: "Callable[[Path, OSError], None] | None" = None) -> list[Path]:
     """Every file under ``root`` (walk: no link is entered or listed), relative to it, in walk's order."""
     base = Path(root)
-    return [folder.relative_to(base) / name for folder, _folders, files in walk(base, links) for name in files]
+    return [folder.relative_to(base) / name for folder, _folders, files in walk(base, links, onerror)
+            for name in files]
 
 
 def skip_links(links: "list[Path] | None" = None) -> Callable[[str, list[str]], set[str]]:

@@ -28091,6 +28091,22 @@
    ]
   },
   {
+   "name": "save_folder.both_newer",
+   "english": "While {root} could not be used, the game saved this copy in Documents instead. {count} {count: one=file | other=files} in {documents} {count: one=is | other=are} newer than in {folder}, but other files are newer in {folder}, so neither folder has the newest of everything:",
+   "room": 816,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.both_newer_ask",
+   "english": "Switch anyway? Only the files in {folder} are copied. The newer ones above stay in Documents, untouched. To keep one of them, answer No and copy it into {folder} yourself first.",
+   "room": 531,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
    "name": "save_folder.browse",
    "english": "Browse...",
    "room": 80,
@@ -28331,6 +28347,14 @@
    ]
   },
   {
+   "name": "save_folder.fallback_newer",
+   "english": "While {root} could not be used, the game saved this copy in Documents instead. Those saves ({documents}, newest {date}) are newer than the ones in {folder}, so switching now would leave them behind.\n\nFirst choose Use Default (Documents) and answer No to keep the newer files already in Documents; then choose the new folder.",
+   "room": 972,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
    "name": "save_folder.games",
    "english": "Games",
    "room": 80,
@@ -28424,6 +28448,22 @@
    "room": 213,
    "where": [
     "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.notice_text",
+   "english": "Your chosen save folder couldn't be used; this session saves to %s.",
+   "room": 201,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.notice_title",
+   "english": "Save Folder",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder.py"
    ]
   },
   {
@@ -28560,6 +28600,14 @@
    "room": 80,
    "where": [
     "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.unreadable",
+   "english": "{folder} could not be read ({reason}), so nothing was copied or switched.",
+   "room": 219,
+   "where": [
+    "patcher/vf1_save_folder.py"
    ]
   },
   {
