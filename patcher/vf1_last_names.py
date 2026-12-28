@@ -88,6 +88,13 @@ VV_NAMES = (
 )
 POOL = tuple(dict.fromkeys(OWNER_NAMES + VV_NAMES))
 
+def pool() -> tuple[str, ...]:
+    """POOL and the player's own last names (Custom Stuff), as vf1last.dll draws from them."""
+    import vf1_custom_stuff
+    own = vf1_custom_stuff.last_names()
+    return tuple(dict.fromkeys(POOL + own)) if own else POOL
+
+
 # The rules' words, as the Last Names window lists them (T) and the Family History log writes them (as they are: the
 # logs stay in English).
 FAMILY_RULES = {
@@ -147,7 +154,7 @@ def last_of(name: str, known=()) -> str:
         w.pop()
     if len(w) < 2 or WHOLE + " ".join(w) in known:
         return ""
-    names = set(known) | set(POOL)
+    names = set(known) | set(pool())
     for k in range(1, len(w) - 1):
         if " ".join(w[k:]) in names:
             return " ".join(w[k:])
@@ -228,10 +235,10 @@ def child_last(rule: str, father_last: str | None, mother_last: str | None, *, c
             return first[1]
         return second[1]
     if rule == "list":
-        return pick(list(POOL))
+        return pick(list(pool()))
     if rule == "village":
         names = list(dict.fromkeys(n for n in used if n))
-        return pick(names) if names else pick(list(POOL))
+        return pick(names) if names else pick(list(pool()))
     return ""
 
 

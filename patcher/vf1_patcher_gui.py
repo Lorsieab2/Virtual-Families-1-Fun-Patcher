@@ -4128,7 +4128,9 @@ class VF1PatcherGUI:
         # the rows above are full.
         links_row(5, ((T("gui.link.save_folder", "Save Folder..."), self.save_folder, "save_folder"),
                       (T("gui.link.family_roster", "Write Family Roster..."), self.write_family_roster,
-                       "family_roster")))
+                       "family_roster"),
+                      # The Virtual Villagers patcher's Custom Stuff...: the player's own names.
+                      (T("gui.link.custom_stuff", "Custom Stuff..."), self.custom_stuff, "custom_stuff")))
         # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
         # The check box's words wrap in a narrow window, so its "?" always has its room.
         check_logs_row = ttk.Frame(box)
@@ -4181,6 +4183,21 @@ class VF1PatcherGUI:
         folders = [self.game_dir_var.get(), self.output_dir_var.get(), self.output_parent_dir_var.get()]
         return vf1_translations_window.open_window(self.root, [f for f in folders if f and f.strip()],
                                                    log=self._append_log)
+
+    # ------------------------------------------------------------------ Custom Stuff
+
+    def custom_stuff(self) -> tk.Toplevel:
+        """The Custom Stuff window (vf1_custom_stuff_window): the player's own names. One at a time."""
+        import vf1_custom_stuff_window
+        existing = getattr(self, "_custom_stuff", None)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        self._custom_stuff = vf1_custom_stuff_window.open_custom_stuff(self.root, lambda: [
+            self.output_dir_var.get(), self.output_parent_dir_var.get(), self.game_dir_var.get()])
+        return self._custom_stuff
 
     # ------------------------------------------------------------------ Family Tree Maker
 
@@ -6312,7 +6329,7 @@ class VF1PatcherGUI:
                 label = ttk.Label(people, text=person.label(), wraplength=260, justify="left")
                 label.grid(row=row, column=0, sticky="w", padx=(0, 10), pady=1)
                 last_var = tk.StringVar(value=tree.last_now(person))
-                box = ttk.Combobox(people, textvariable=last_var, values=list(last_names.POOL), width=22)
+                box = ttk.Combobox(people, textvariable=last_var, values=list(last_names.pool()), width=22)
                 if tree.problem(person):
                     box.configure(state="disabled")
                 box.grid(row=row, column=1, sticky="w", padx=(0, 10), pady=1)
@@ -6359,7 +6376,7 @@ class VF1PatcherGUI:
 
         def fitting_names(person) -> list[str]:
             tree = state["tree"]
-            return [n for n in last_names.POOL if tree.fits(person, n)]
+            return [n for n in last_names.pool() if tree.fits(person, n)]
 
         def set_people(pairs: list) -> list:
             """Set each (person, last name) box (not a box the player typed); returns the people set."""
@@ -6408,8 +6425,8 @@ class VF1PatcherGUI:
             if number is None:
                 return
             group = state["tree"].in_generation(number)
-            names = [n for n in last_names.POOL if all(state["tree"].fits(p, n) for p in group
-                                                         if not state["tree"].problem(p))] or list(last_names.POOL)
+            names = [n for n in last_names.pool() if all(state["tree"].fits(p, n) for p in group
+                                                         if not state["tree"].problem(p))] or list(last_names.pool())
             whole_var.set(_random.SystemRandom().choice(names))
             set_generation()
 
@@ -6436,7 +6453,7 @@ class VF1PatcherGUI:
             for row, person in enumerate(tree.in_generation(number)):
                 ttk.Label(holder, text=person.label(), wraplength=300, justify="left").grid(
                     row=row, column=0, sticky="w", padx=(0, 10), pady=1)
-                box = ttk.Combobox(holder, textvariable=state["vars"][person.pid], values=list(last_names.POOL),
+                box = ttk.Combobox(holder, textvariable=state["vars"][person.pid], values=list(last_names.pool()),
                                    width=22)
                 if tree.problem(person):
                     box.configure(state="disabled")
@@ -6462,7 +6479,7 @@ class VF1PatcherGUI:
                 row=0, column=2, columnspan=3, sticky="w")
             ttk.Label(by_generation, text=T("gui.set_whole_generation", "Set for the whole generation:")).grid(
                 row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
-            ttk.Combobox(by_generation, textvariable=whole_var, values=list(last_names.POOL), width=22).grid(
+            ttk.Combobox(by_generation, textvariable=whole_var, values=list(last_names.pool()), width=22).grid(
                 row=1, column=2, sticky="w", padx=(0, 6), pady=(6, 0))
             ttk.Button(by_generation, text=T("gui.set_button", "Set"), command=set_generation).grid(
                 row=1, column=3, sticky="w", pady=(6, 0))

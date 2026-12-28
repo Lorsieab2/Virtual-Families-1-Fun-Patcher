@@ -32,7 +32,7 @@ CONTROLS = {
     "skin_tones_window", "sharp_picture_fit",
     "check_logs", "repair_logs", "check_logs_automatically", "save_folder", "family_roster",
     "more_events_replace_percent",
-    "custom_event_library",
+    "custom_event_library", "custom_stuff",
 }
 
 # Words a player never sees in the patcher or the game.

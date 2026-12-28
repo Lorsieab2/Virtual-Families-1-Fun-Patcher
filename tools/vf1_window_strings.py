@@ -164,6 +164,8 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_delete_slot.py": ("PICTURES",),
     "vf1_rename_family.py": ("LOGS_ROOT", "HISTORY_FOLDER"),
     "vf1_last_names.py": ("FOLDER", "HEADER", "OWNER_NAMES", "VV_NAMES", "LOGS_ONLY_SKIP", "PARENT_FIELDS"),
+    # folder names, and the game's own first names (names are never translated)
+    "vf1_custom_stuff.py": ("LIBRARY_DIR", "PATCHER_FILES", "GAME_SUBFOLDER", "GAME_NAME", "STOCK_MALE", "STOCK_FEMALE"),
     "vf1_retro_renames.py": ("RENAMED_LABEL", "RENAMED", "BACKFILLED", "SAME"),
     # the report's file and folder names, the game's name and the record kinds it reads (the report stays English, as
     # the logs do), and the Virtual Villagers patcher's answer that keeps a question asked

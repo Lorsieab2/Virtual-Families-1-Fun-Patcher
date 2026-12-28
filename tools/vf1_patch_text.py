@@ -57,6 +57,7 @@ DLLS = {
     "vf1slots": False,   # Scrollable Item Slots: moves the game's own tray items, a sidecar file only
     "vf1pets": False,    # All Three Pets at Once: moves the game's own pets, no text (vf1fun shows the pet cheats)
     "vf1last": False,    # Family Members Have Last Names: names people as the game makes them, a sidecar file only
+    "vf1custom": False,  # Custom Stuff: Your Own Names: the player's own names (no text of its own)
     "vf1numbers": False, # Number Duplicate Names Automatically: a baby's number and a small file only (no text shown)
     "vf1skin": False,    # Skin Tones: draws the game's own people, a sidecar file and its own log only (vf1fun shows
                          # Change Appearance's row; the log record's words are vf1logs.dll's)
