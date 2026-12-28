@@ -2216,6 +2216,10 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallStoreRefreshKey();
     if (SettingOn(L"UpTo28Children", false))
         LoadKidsCompanion();
+    // Custom Stuff: Your Own Names: vf1custom.dll reads the player's lists beside it. vf1last.dll asks it for the last
+    // names; empty or missing lists change nothing.
+    if (SettingOn(L"CustomNames", true))
+        LoadFixCompanion(L"vf1custom.dll", "VF1Custom_Startup");
     if (SettingOn(L"LastNames", false))       // after vf1kids.dll, before vf1logs.dll: the log sees the last names
         LoadLastNamesCompanion();
     if (SettingOn(L"FamilyHistory", false))   // after vf1kids.dll: it chains that DLL's hooks

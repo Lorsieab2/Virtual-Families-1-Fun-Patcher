@@ -455,6 +455,17 @@ Six settings change the base game on their own (plus the optional ones below):
   window, which also gives living family members a last name in the save and every log (with a backup). Its own
   DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
 
+- **Custom Stuff: Your Own Names** (`CustomNames`, on by default) and **Custom Stuff...** (Tools tab), as the Virtual
+  Villagers Fun Patcher's: the player's own first names and last names join the game's. The window (`patcher/vf1_custom_stuff_window.py`)
+  keeps three lists, `First Names - Male.txt`, `First Names - Female.txt` and `Last Names.txt` (UTF-8, one name a line,
+  the Virtual Villagers patcher's format), in the patcher's `Custom Stuff` folder; Check says why a name is refused,
+  AI Help writes a prompt and a template, and Save (and every patch) copies the checked names to
+  `Virtual Families 1 Patcher Files\Custom Stuff` in the patched copy, read as the game starts. `vf1custom.dll` hooks the one place where the
+  game copies a name from its list (`CVillagerBio::SetRandomName`): with the game's list of S names and C of the
+  player's for that sex, one of the player's comes with chance C / (S + C). The half of names the game builds from
+  syllables is untouched, no name of the game's is replaced, and nothing is written into the executable file or a
+  save's layout. Last names join Family Members Have Last Names's list wherever it draws from it. With empty lists nothing is changed.
+
 - **Number Duplicate Names Automatically** (a Main Patch, off by default; Owner's Defaults and Select All Patches tick it,
   the owner's decision of 2026-12-17; needs Family Members Have Last Names), the
   Virtual Villagers Fun Patcher's "Number villagers who share a name automatically": a baby named like a living
@@ -1208,6 +1219,7 @@ copies as arguments.
   `native\build_logs.bat` builds `build\vf1logs.dll` (the Family History Log) and
   `native\build_revive.bat` builds `build\vf1revive.dll` (Revive a Family Member) and
   `native\build_last.bat` builds `build\vf1last.dll` (Family Members Have Last Names) and
+  `native\build_custom.bat` builds `build\vf1custom.dll` (Custom Stuff: Your Own Names) and
   `native\build_numbers.bat` builds `build\vf1numbers.dll` (Number Duplicate Names Automatically) and
   `native\build_gender.bat` builds `build\vf1gender.dll` (Change Sex and Gender Presentation) and
   `native\build_origlook.bat` builds `build\vf1origlook.dll` (Original Looks) and

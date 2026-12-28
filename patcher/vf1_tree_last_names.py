@@ -260,7 +260,7 @@ def assign(tree: Tree, targets, *, boxes: dict[int, str] | None = None, mode: st
     taken = {boxes[p.pid] for p in tree.people if p.pid not in targets} - {""}
 
     def drawn(p: TreePerson, what: str = "draw") -> str:
-        options = [n for n in ln.POOL if tree.fits(p, n)]
+        options = [n for n in ln.pool() if tree.fits(p, n)]
         if not options:
             return ""
         rng = _rng(base, p.key, what)
@@ -469,7 +469,7 @@ def guessed_last_name(tree: Tree, p: TreePerson) -> str:
         return ""
     if ln.one_first_name(p.name, tree.known):
         return last
-    if last in ln.POOL or last == tree.family or any(q is not p and tree.last_now(q) == last for q in tree.people):
+    if last in ln.pool() or last == tree.family or any(q is not p and tree.last_now(q) == last for q in tree.people):
         return ""
     return last
 

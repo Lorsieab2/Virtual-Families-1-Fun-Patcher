@@ -2165,6 +2165,13 @@ def apply_manifest(args: argparse.Namespace) -> int:
                     vf1_translations.write_choice_into(Path(shown_path(output_dir)), "vf1")
                 except Exception:  # noqa: BLE001 -- the game then starts in English; the patch itself is done
                     pass
+            if "CustomNames" in effective:
+                # The player's own names (the Custom Stuff window, Tools tab) go into the new copy too.
+                try:
+                    import vf1_custom_stuff
+                    vf1_custom_stuff.apply_library(Path(shown_path(output_dir)))
+                except Exception as exc:  # noqa: BLE001 -- the game then has only its own names; the patch is done
+                    print(f"Your own names (Custom Stuff) could not be copied into the game: {exc}")
             print(f"Patched files successfully. Modded folder: {shown_path(output_dir)}")
             print(f"Play: {shown_path(Path(str(output_dir)) / exe_name)}")
             print(f"Backup: {shown_path(str(backup_dir))}")

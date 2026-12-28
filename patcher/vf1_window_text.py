@@ -53,6 +53,7 @@ WINDOW_MODULES = (
     "vf1_number_names.py", "vf1_reconcile.py", "vf1_reconcile_view.py", "vf1_answered_questions.py",
     "vf1_game_speed.py", "vf1_skin_tones.py", "vf1_sliders.py", "vf1_custom_events.py",
     "vf1_custom_event_library.py", "vf1_save_folder_window.py", "vf1_save_folder.py",
+    "vf1_custom_stuff_window.py", "vf1_custom_stuff.py",
 )
 # A patch's description in the manifest is shown whole but translated a sentence group at a time: each part at most
 # MAX_ENGLISH (manifest_parts), so no line of a translation is longer than vf1tr.dll takes.
