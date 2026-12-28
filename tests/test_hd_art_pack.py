@@ -123,6 +123,20 @@ def test_a_pack_installs_what_the_pngs_install(art, decoder):
     assert _pixels(new) == _pixels(old)
 
 
+def test_the_same_bytes_in_another_shape_are_another_picture(art, decoder):
+    listing = json.loads((art["art"] / "listing.json").read_text(encoding="utf-8"))
+    for entry, size in zip(listing["pictures"], ((32, 48), (48, 32))):
+        file = art["art"] / entry["file"]
+        Image.new("RGBA", size).save(file)
+        entry.update(texture_w=size[0], texture_h=size[1], logical_w=size[0] // 2, logical_h=size[1] // 2,
+                     png_sha256=_sha(file.read_bytes()))
+    (art["art"] / "listing.json").write_text(json.dumps(listing), encoding="utf-8")
+    hd_art_pack.build(art["art"], art["pack"], workers=1)
+    hd_art_pack.install(art["pack"], art["game"], art["tmp"] / "new")
+    pixels = _pixels(art["tmp"] / "new")
+    assert pixels["Images__face.png.png"][0] == (32, 48) and pixels["Images__again.png.png"][0] == (48, 32)
+
+
 def test_only_and_extra_sources(art, decoder):
     hd_art_pack.build(art["art"], art["pack"], workers=1)
     elsewhere = art["tmp"] / "elsewhere.png"

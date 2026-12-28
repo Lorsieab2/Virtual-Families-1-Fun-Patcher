@@ -354,7 +354,8 @@ def _pieces(art: Path, entry: dict, k: int) -> list[tuple]:
 
 
 def _packed(job: tuple) -> tuple[list, dict]:
-    """One picture for build(): (its index.json row with SHA-256s for places, {SHA-256: (w, h, [WebP, ...])})."""
+    """One picture for build(): (its index.json row with keys for places, {key: [WebP, ...]}).
+    A key is (w, h, the RGBA's SHA-256): the same bytes in another shape are another picture."""
     import io
     art, entry, k = job
     rows, made = [], {}
@@ -362,16 +363,16 @@ def _packed(job: tuple) -> tuple[list, dict]:
     for tile, name, im in pieces:
         if im.size[0] > MAX_SIDE or im.size[1] > MAX_BANDS * MAX_SIDE:
             raise HdArtPackError(f"{name}: {im.size[0]}x{im.size[1]} is too big for a pack")
-        sha256 = hashlib.sha256(im.tobytes()).hexdigest()
-        if sha256 not in made:
+        key = (*im.size, hashlib.sha256(im.tobytes()).hexdigest())
+        if key not in made:
             data = []
             for _name, top, height in bands(0, im.size[1]):
                 out = io.BytesIO()
                 im.crop((0, top, im.size[0], top + height)).save(out, "WEBP", lossless=True, exact=True, quality=75,
                                                                  method=4)
                 data.append(out.getvalue())
-            made[sha256] = (*im.size, data)
-        rows.append([*tile, name, sha256])
+            made[key] = data
+        rows.append([*tile, name, key])
     return (rows if pieces[0][0] else rows[0]), made
 
 
@@ -390,12 +391,12 @@ def build(art: Path, pack: Path, workers: int = 6) -> dict:
         return info
     with zipfile.ZipFile(unfinished, "w", allowZip64=True) as z, ProcessPoolExecutor(workers) as pool:
         for rows, made in pool.map(_packed, jobs, chunksize=4):
-            for sha256, (w, h, data) in made.items():
-                if sha256 not in place:
-                    place[sha256] = len(pixels)
-                    for (name, _top, _rows), part in zip(bands(len(pixels), h), data):
+            for key, data in made.items():
+                if key not in place:
+                    place[key] = len(pixels)
+                    for (name, _top, _rows), part in zip(bands(len(pixels), key[1]), data):
                         z.writestr(member(name), part)
-                    pixels.append([w, h, sha256])
+                    pixels.append(key)
             for row in files_of(rows):
                 row[-1] = place[row[-1]]
             pictures.append(rows)
