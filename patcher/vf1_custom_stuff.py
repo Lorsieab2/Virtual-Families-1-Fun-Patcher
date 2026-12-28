@@ -26,6 +26,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+import vf1_text
 from vf1_window_text import T
 HERE = Path(__file__).resolve().parent
 LIBRARY_DIR = HERE / "Custom Stuff"
@@ -108,37 +109,13 @@ class Checked:
         return not self.problem
 
 
-def _one_byte(ch: str) -> bytes:
-    try:
-        return ch.encode("cp1252")
-    except UnicodeEncodeError:
-        return b""
-
-
-def _reads_back(data: bytes) -> str:
-    """Stored bytes as the game's companions read them: a well-formed UTF-8 letter, else a Windows-1252 one."""
-    out, at = [], 0
-    while at < len(data):
-        for size in (1, 2, 3, 4):
-            try:
-                out.append(data[at:at + size].decode("utf-8"))
-                at += size
-                break
-            except UnicodeDecodeError:
-                continue
-        else:
-            out.append(data[at:at + 1].decode("cp1252", "replace"))
-            at += 1
-    return "".join(out)
-
-
 def stored(text: str) -> tuple[bytes, bool]:
-    """(the bytes the game keeps, whether only a Unicode font setting shows them), as custom_names.h's cn_name_of: a
-    Windows-1252 letter is one byte and any other UTF-8; all UTF-8 when the mix would read back as other letters."""
-    mixed = b"".join(_one_byte(ch) or ch.encode("utf-8") for ch in text)
-    if _reads_back(mixed) != text:
-        return text.encode("utf-8"), True
-    return mixed, any(ord(ch) > 0xFF for ch in text)
+    """(the bytes the game keeps, whether only a Unicode font setting shows them), by the patcher's one rule for the
+    game's text (vf1_text.encode), as custom_names.h's cn_name_of: a Windows-1252 letter is one byte and any other
+    UTF-8; all UTF-8 when the mix would read back as other letters."""
+    data = vf1_text.encode(text)
+    all_utf8 = not text.isascii() and data == text.encode("utf-8")
+    return data, all_utf8 or any(ord(ch) > 0xFF for ch in text)
 
 
 def _letter_problem(text: str) -> str:
@@ -226,7 +203,7 @@ def read_text(path: Path) -> str:
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return data.decode("cp1252", "replace")
+        return vf1_text.decode_bytes(data)
 
 
 def read_library(kind: str, root: Path | None = None) -> str:
