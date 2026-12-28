@@ -3,7 +3,7 @@
 * The rules: which words are kept, their effects, the game's copy, a newly unzipped patcher.
 * The window's Likes and Dislikes tab, on Tk (skipped without a screen).
 * The DLL (with Visual Studio): built with /W4 /WX, and custom_likes_harness.exe, a stand-in game over the same source:
-  the odds, no word or stand-in twice, renames, Next Generation, Revive, unborn babies, other saves, restarts.
+  the odds, no word or stand-in twice, renames, Next Generation, Revive, unborn babies, twins, other saves, restarts.
 * The game itself (with the vanilla executable): the places the DLL hooks, and the words that do something -- the
   likes and dislikes asked for by a fixed number and by the action table InitAI fills (run in an emulator).
 * The file beside the save: carried by a rename, read by the Game Mechanics window's Family members.
@@ -34,8 +34,8 @@ STARTUP = "VF1Likes_Startup"
 SOURCE = ROOT / "native" / "vf1likes" / "vf1likes.cpp"
 # Change both patchers' copies together, and this in both.
 SHARED_SHA256 = {
-    "custom_likes.h": "900ab3d2fc2b79aba269b1c8de835c8c1c971d0e29aa4a34311b68688fa97f17",
-    "custom_likes_harness.cpp": "ea709d1501f98d1fe21b01cefc235ce15e7feb7bc1307eb6e364d6911a44681f",
+    "custom_likes.h": "86df756942e7a695e00aa30b8f45086a55dde6ae1dd23d0f07342293d9d7b167",
+    "custom_likes_harness.cpp": "e741d553c5bd4871e3b5260b59e6e77a83be9af0dff4c320879d272b3cd48e4d",
 }
 
 
@@ -178,11 +178,12 @@ def test_the_places_the_dll_hooks_are_the_vanilla_games(vanilla):
     def at(va: int, size: int) -> bytes:
         return vanilla[va - 0x400000:va - 0x400000 + size]
     source = SOURCE.read_text("utf-8")
-    for va in (0x481E20, 0x481420, 0x485093, 0x4814F0, 0x481F40, 0x481520):
+    for va in (0x481E20, 0x481420, 0x485093, 0x4814F0, 0x481F40, 0x481520, 0x48B373, 0x485310):
         assert f"0x{va:X};" in source
     assert at(0x481E20, 10) == bytes.fromhex("5153555657685B040000")       # the likes' text: its string 45Bh
     assert at(0x481420, 10) == bytes.fromhex("5153555657685C040000")       # the dislikes': 45Ch
-    for call, routine in ((0x485087, 0x481F10), (0x485093, 0x4814F0)):     # CVillager::Init: the likes, the dislikes
+    # CVillager::Init: the likes, the dislikes; the villager manager: a twin from the first one
+    for call, routine in ((0x485087, 0x481F10), (0x485093, 0x4814F0), (0x48B373, 0x485310)):
         assert at(call, 1) == b"\xE8" and struct.unpack("<i", at(call + 1, 4))[0] == routine - call - 5
     assert at(0x481F40, 2) == at(0x481520, 2) == bytes([0x6A, len(fam.LIKE_WORDS)])
 

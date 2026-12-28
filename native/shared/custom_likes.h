@@ -251,11 +251,26 @@ static void ClRemove(unsigned i) {
     gStore.dirty = true;
 }
 
+static bool ClSameWords(const Word *a, const Word *b) {
+    for (unsigned k = 0; k < LOOKS_WORDS; ++k)
+        if (a[k].list != b[k].list || (a[k].list && (a[k].word != b[k].word || !SameName(a[k].text, b[k].text))))
+            return false;
+    return true;
+}
+
 // The person has left the slot: kept for a Revive when they lived here, else (a candidate, an unborn baby) forgotten.
+// Someone Next Generation copied leaves two slots: they are kept once.
 static void ClLeave(unsigned i) {
     if (!gStore.e[i].v[0]) { ClRemove(i); return; }
     gStore.e[i].slot = -1;
     gStore.dirty = true;
+    for (unsigned k = 0; k < gStore.count; ++k) {
+        const Entry &a = gStore.e[i], &b = gStore.e[k];
+        if (k == i || b.slot != -1 || !SameName(a.name, b.name) || !a.hasLook || !b.hasLook) continue;
+        if (a.look[0] != b.look[0] || a.look[1] != b.look[1] || a.look[2] != b.look[2] || !ClSameWords(a.w, b.w)) continue;
+        ClRemove(k);
+        break;                                   // the others were made one the same way
+    }
 }
 
 static void ClKeep(int slot, const Name &name, const unsigned char *v, const Word *w) {
@@ -342,17 +357,19 @@ static void LooksTick() {
 }
 
 // ================================================================ showing them
+// The words of the person in record `v` (LOOKS_WORDS of them); 0 for none known.
+static const Word *ClWordsOf(const unsigned char *v) {
+    int slot = SlotOf(v);
+    if (slot < 0) return 0;
+    if (gNew[slot].on && ClListsAre(v, gNew[slot].lists)) return gNew[slot].w;
+    if (!gStore.bound || gStore.slot != CurrentSlot()) return 0;
+    int i = ClEntryAt(slot);
+    return i >= 0 && (NameIs(v + LOOKS_VILLAGER_NAME, gStore.e[i].name) || ClLookIs(gStore.e[i], v)) ? gStore.e[i].w : 0;
+}
+
 // The player's word that `word` in that list of the person in record `v` is shown as; 0 for the game's own.
 static const Name *ClShown(const unsigned char *v, int list, int word) {
-    int slot = SlotOf(v);
-    if (slot < 0 || word < 0) return 0;
-    const Word *w = 0;
-    if (gNew[slot].on && ClListsAre(v, gNew[slot].lists)) {
-        w = gNew[slot].w;
-    } else if (gStore.bound && gStore.slot == CurrentSlot()) {
-        int i = ClEntryAt(slot);
-        if (i >= 0 && (NameIs(v + LOOKS_VILLAGER_NAME, gStore.e[i].name) || ClLookIs(gStore.e[i], v))) w = gStore.e[i].w;
-    }
+    const Word *w = word < 0 ? 0 : ClWordsOf(v);
     for (unsigned k = 0; w && k < LOOKS_WORDS; ++k)
         if (w[k].list == list && w[k].word == word && w[k].text.n && w[k].text.n <= LOOKS_VILLAGER_NAME_LEN)
             return &w[k].text;
@@ -411,18 +428,40 @@ static void __fastcall ClPick(int *dislikes, void *edx, int *likes) {
     if ((unsigned char *)likes == v + CL_LIKES) ClPicked(v);
 }
 
-// ================================================================ the three places
+// A twin or triplet: the game copies the first one's lists, so theirs are the same words.
+typedef int (__fastcall *ClTwinFn)(unsigned char *v, void *edx, const unsigned char *sibling);
+static ClTwinFn gTwin;
+static int __fastcall ClTwin(unsigned char *v, void *edx, const unsigned char *sibling) {
+    int result = gTwin(v, edx, sibling), slot = SlotOf(v);
+    const Word *w = sibling ? ClWordsOf(sibling) : 0;
+    if (slot < 0) return result;
+    ClNew &made = gNew[slot];
+    made.on = true;
+    made.save = CurrentSlot();
+    for (unsigned k = 0; k < LOOKS_WORDS; ++k) {
+        if (w) made.w[k] = w[k];
+        else made.w[k].list = 0;
+    }
+    for (unsigned k = 0; k < CL_PLACES; ++k) {
+        made.lists[k] = ClList(v, CL_LIKE)[k];
+        made.lists[CL_PLACES + k] = ClList(v, CL_DISLIKE)[k];
+    }
+    return result;
+}
+
+// ================================================================ the four places
 struct ClSites {
     unsigned likesText, dislikesText;            // the entries of the two text routines
     unsigned entry;                              // whole stock instructions there, 5 to 8 bytes
     unsigned char stock[8];
     unsigned pickCall, pickRoutine;              // E8 rel32, and the routine it calls
+    unsigned twinCall, twinRoutine;              // the same: a twin made from the first one (this; the first)
     unsigned bounds[2];                          // the pushes of the two rolls' bound (6A n)
 };
 
 static void ClRel(unsigned char *at, unsigned target) { *(unsigned *)at = target - ((unsigned)at + 4); }
 
-// All three, or none. The caller found them; the bytes are checked again as they are changed (install_sites.h).
+// All four, or none. The caller found them; the bytes are checked again as they are changed (install_sites.h).
 static bool ClInstall(const ClSites &s) {
     const unsigned char *b0 = (const unsigned char *)s.bounds[0], *b1 = (const unsigned char *)s.bounds[1];
     if (gStock) return true;
@@ -442,14 +481,16 @@ static bool ClInstall(const ClSites &s) {
     gLikesText = (ClTextFn)(void *)page;
     gDislikesText = (ClTextFn)(void *)(page + 16);
     gPick = (ClPickFn)s.pickRoutine;
-    unsigned char call[5] = { 0xE8 };
-    ClRel(call + 1, 0);
+    gTwin = (ClTwinFn)s.twinRoutine;
+    unsigned char call[5] = { 0xE8 }, twin[5] = { 0xE8 };
     *(unsigned *)(call + 1) = s.pickRoutine - (s.pickCall + 5);
-    static vvfp_site_write w[3];
+    *(unsigned *)(twin + 1) = s.twinRoutine - (s.twinCall + 5);
+    static vvfp_site_write w[4];
     vvfp_site_branch(&w[0], s.likesText, (int)s.entry, s.stock, 0xE9, (const void *)ClLikesText);
     vvfp_site_branch(&w[1], s.dislikesText, (int)s.entry, s.stock, 0xE9, (const void *)ClDislikesText);
     vvfp_site_branch(&w[2], s.pickCall, 5, call, 0xE8, (const void *)ClPick);
-    if (!vvfp_install_sites(w, 3)) {
+    vvfp_site_branch(&w[3], s.twinCall, 5, twin, 0xE8, (const void *)ClTwin);
+    if (!vvfp_install_sites(w, 4)) {
         VirtualFree(page, 0, MEM_RELEASE);
         return false;
     }

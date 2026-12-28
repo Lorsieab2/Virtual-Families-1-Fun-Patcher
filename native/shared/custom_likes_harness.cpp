@@ -4,7 +4,7 @@
 //
 //   custom_likes_harness.exe <empty folder>\        "custom likes: ok" when every check held
 //
-// The stand-in's three routines start as the game's do (the same first bytes at the places that are hooked) and are
+// The stand-in's routines start as the game's do (the same first bytes at the places that are hooked) and are
 // hooked by the companion's own install.
 #pragma warning(disable : 4505 4996)
 #include <stdio.h>
@@ -48,6 +48,14 @@ static void __fastcall GamePick(int *dislikes, void *, int *likes) {
     for (int k = 0; k < 3; ++k) { likes[k] = gRoll[0][k]; dislikes[k] = gRoll[1][k]; }
 }
 
+// A twin: a copy of the first one's lists and look, named apart (Twin below).
+static int __fastcall GameTwin(unsigned char *v, void *, const unsigned char *sibling) {
+    memcpy(v, sibling, LOOKS_VILLAGER_STRIDE);
+    memset(v + LOOKS_VILLAGER_NAME, 0, 25);
+    memcpy(v + LOOKS_VILLAGER_NAME, "Twin", 4);
+    return 7;
+}
+
 #ifdef CL_VF2
 static const unsigned char kEntryBytes[6] = { 0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10 };
 static const unsigned char kUndo[4] = { 0x8B, 0xE5, 0x5D, 0x90 };                      // mov esp, ebp; pop ebp
@@ -77,6 +85,14 @@ static void MakeCode(ClSites &s) {
     init[9] = 0xE8;
     ClRel(init + 10, (unsigned)GamePick);
     init[14] = 0xC3;
+    unsigned char *twin = gCode + 160;                    // Twin(record, first): mov ecx, [esp+4]; push [esp+8]; call; ret
+    static const unsigned char twinHead[] = { 0x8B, 0x4C, 0x24, 0x04, 0xFF, 0x74, 0x24, 0x08 };
+    memcpy(twin, twinHead, sizeof twinHead);
+    twin[8] = 0xE8;
+    ClRel(twin + 9, (unsigned)GameTwin);
+    twin[13] = 0xC3;
+    s.twinCall = (unsigned)twin + 8;
+    s.twinRoutine = (unsigned)GameTwin;
     gCode[192] = gCode[194] = 0x6A;
     gCode[193] = gCode[195] = (unsigned char)GAME_ROLL;
     s.likesText = (unsigned)gCode;
@@ -116,6 +132,9 @@ static void Init(int slot, const char *name, int sex, int head, int body) {
     *(int *)(V(slot) + LOOKS_VILLAGER_GENDER) = sex;
     *(int *)(V(slot) + LOOKS_VILLAGER_HEAD) = head;
     *(int *)(V(slot) + LOOKS_VILLAGER_BODY) = body;
+}
+static int Twin(int slot, int first) {
+    return ((int(__cdecl *)(unsigned char *, unsigned char *))(void *)(gCode + 160))(V(slot), V(first));
 }
 static const char *Likes(int slot) {
     return ((char *(__fastcall *)(const int *))(void *)gCode)(L(slot));
@@ -291,7 +310,7 @@ static int ThePeople() {
     CHECK(IS(Likes(5), " word29, word8"));
     Empty(5);
     Observe();
-    ClRemove(0);                                          // (one of the two who left: a Revive must be sure who it is)
+    CHECK(gStore.count == 1);                             // both slots of the one Next Generation copied: kept once
     memcpy(V(6), kept, sizeof kept);
     Observe();
     CHECK(Bits(Likes(6), "kites") && Bits(Likes(6), "old maps"));
@@ -319,6 +338,30 @@ static int ThePeople() {
     Empty(2);
     Observe();
     CHECK(gStore.count == 0);
+    // twins and triplets: the first one's words, whether they are just picked or in the file already
+    Lucky(2, "First", 1, 1, 1);
+    CHECK(Twin(3, 2) == 7 && Bits(Likes(3), "kites") && Bits(Likes(3), "old maps"));
+    Observe();
+    CHECK(gStore.count == 2 && Twin(4, 3) == 7);
+    Observe();
+    Reopen();
+    Observe();
+    CHECK(gStore.count == 3 && Bits(Likes(2), "kites") && Bits(Likes(3), "kites") && Bits(Likes(4), "old maps"));
+    Empty(2);
+    Empty(3);
+    Empty(4);
+    Observe();
+    CHECK(gStore.count == 0);
+    int words = (int)gWordCount;                          // of one with none of the player's: none
+    gWordCount = 0;
+    Roll(29, 8, -1, -1);
+    Init(2, "Plain", 1, 1, 1);
+    Twin(3, 2);
+    Observe();
+    CHECK(gStore.count == 0 && IS(Likes(3), " word29, word8"));
+    gWordCount = (unsigned)words;
+    Empty(2);
+    Empty(3);
     // named only later: the words wait
     Lucky(2, "", 1, 1, 1);
     Observe();

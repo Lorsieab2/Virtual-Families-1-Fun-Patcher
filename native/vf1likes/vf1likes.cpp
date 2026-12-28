@@ -27,6 +27,8 @@ static bool FindSites(ClSites &s) {
     memcpy(s.stock, kEntry, sizeof kEntry);
     s.pickCall = 0x485093;                       // in CVillager::Init, after the likes' own (0x485087)
     s.pickRoutine = 0x4814F0;
+    s.twinCall = 0x48B373;                       // in the villager manager's twin routine, 0x48B350
+    s.twinRoutine = 0x485310;                    // CVillager::InitTwin
     s.bounds[0] = 0x481F40;
     s.bounds[1] = 0x481520;
     static const unsigned char kLikes[5] = { 0x68, 0x5B, 0x04, 0, 0 }, kDislikes[5] = { 0x68, 0x5C, 0x04, 0, 0 };
