@@ -261,6 +261,6 @@ def test_without_numpy_the_plain_python_preview(app, monkeypatch):
     monkeypatch.setattr(filter_preview, "np", None)
     app.game_dir_var.set(str(vanilla()))
     pane = _drawn(app)
-    assert filter_preview.SLOW_NOTE in pane.note.cget("text")
+    assert gui.with_pip_command(filter_preview.SLOW_NOTE) in pane.note.cget("text")
     assert pane.photo.width() <= 2 * filter_preview.SLOW_VIEW[0]
     assert pane.photo.height() <= 2 * filter_preview.SLOW_VIEW[1]
