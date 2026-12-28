@@ -24,8 +24,14 @@ echo %* | "{findstr}" /c:"-m pip" >nul && exit /b {pip}
 echo %* | "{findstr}" /c:"find_spec" >nul && exit /b {numpy}
 exit /b {works}
 """
-# the same, but its other commands run in a real Python (this one), as writing down what was installed does
-REAL = PYTHON.replace("exit /b {works}", '"{python}" %*')
+# the same, but its other commands (those that read and write numpy.txt) run in this test's Python, which is told that
+# its folder is a pretend one: the real one is never written down, so nothing can be uninstalled from it
+REAL = PYTHON.replace("exit /b {works}", '"{python}" "{shim}" %*')
+SHIM = """import sys
+sys.prefix = {prefix!r}
+if "-c" in sys.argv:
+    exec(sys.argv[sys.argv.index("-c") + 1])
+"""
 
 
 class Pc:
@@ -35,6 +41,8 @@ class Pc:
         for folder in (self.bin, self.local, self.programs, self.files):
             folder.mkdir()
         self.log.write_text("")
+        self.prefix, self.shim = tmp / "Pyth\u00f6n f\u00fcr mich", tmp / "shim.py"
+        self.shim.write_text(SHIM.format(prefix=str(self.prefix)), encoding="utf-8")
         shutil.copyfile(SOURCE, self.files / "find_python.bat")
         self.launcher = tmp / "launch.bat"
         self.launcher.write_text(f'@echo off\r\nsetlocal\r\ncall "{self.files}\\find_python.bat" %1\r\n'
@@ -42,7 +50,7 @@ class Pc:
 
     def python(self, name: str, works: int = 0, numpy: int = 0, pip: int = 0, real: bool = False) -> None:
         (self.bin / f"{name}.cmd").write_text((REAL if real else PYTHON).format(
-            python=sys.executable, log=self.log, name=name, findstr=SYSTEM / "findstr.exe", works=works, numpy=numpy, pip=pip))
+            python=sys.executable, shim=self.shim, log=self.log, name=name, findstr=SYSTEM / "findstr.exe", works=works, numpy=numpy, pip=pip))
 
     def winget(self, installs: str = "", there: bool = False, code: int = 0) -> None:
         """A stand-in winget that "installs" by putting `installs`.cmd on the PATH; there: Windows already lists it."""
@@ -190,7 +198,7 @@ def test_uninstall_removes_numpy_from_the_python_that_got_it(pc):
     pc.python("python", numpy=1, real=True)
     (pc.bin / "py.cmd").rename(pc.bin / "py.txt")
     pc.run("gui", "Y")
-    assert (pc.record / "numpy.txt").read_text(encoding="utf-8") == sys.prefix
+    assert (pc.record / "numpy.txt").read_text(encoding="utf-8") == str(pc.prefix)
     pc.python("py", works=1)
     out = pc.run("remove", "Y")
     assert "python -m pip uninstall --yes numpy" in pc.commands and "py -m pip" not in pc.commands
@@ -235,7 +243,7 @@ def _two_pythons(pc):
 
 def test_each_python_that_got_numpy_keeps_its_own_line(pc):
     _two_pythons(pc)
-    assert set((pc.record / "numpy.txt").read_text(encoding="utf-8").splitlines()) == {"C:\\Older Python", sys.prefix}
+    assert set((pc.record / "numpy.txt").read_text(encoding="utf-8").splitlines()) == {"C:\\Older Python", str(pc.prefix)}
     out = pc.run("remove", "YN")
     assert "numpy was uninstalled" in out and (pc.record / "python.txt").is_file()
     assert (pc.record / "numpy.txt").read_text(encoding="utf-8") == "C:\\Older Python"
@@ -245,8 +253,20 @@ def test_uninstalling_python_forgets_no_numpy_in_another_python(pc):
     _two_pythons(pc)
     out = pc.run("remove", "NY")
     assert "Python 3.13 was uninstalled" in out and "pip uninstall" not in pc.commands
-    assert sys.prefix in (pc.record / "numpy.txt").read_text(encoding="utf-8").splitlines()
+    assert str(pc.prefix) in (pc.record / "numpy.txt").read_text(encoding="utf-8").splitlines()
     assert sorted(p.name for p in pc.record.iterdir()) == ["numpy.txt"]
+
+
+@pytest.mark.parametrize("inside", ["", "Scripts"])
+def test_numpy_is_found_in_a_python_that_left_the_path(pc, inside):
+    """Such as a virtual environment that is no longer active: numpy.txt says where it is."""
+    pc.python("python", numpy=1, real=True)
+    pc.run("gui", "Y")
+    (pc.prefix / inside).mkdir(parents=True)
+    (pc.bin / "python.cmd").replace(pc.prefix / inside / "python.exe.cmd")      # cmd.exe runs it as ...\\python.exe
+    out = pc.run("remove", "Y")
+    assert "python -m pip uninstall --yes numpy" in pc.commands
+    assert "numpy was uninstalled" in out and not pc.record.exists()
 
 
 def test_a_no_is_not_asked_again_for_the_same_python(pc):

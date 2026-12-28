@@ -98,6 +98,12 @@ goto removed
 :removenumpy
 set "VF_SEEN="
 if exist "%VF_RECORD%\kept.txt" del "%VF_RECORD%\kept.txt"
+rem First where numpy.txt says (a virtual environment has its python.exe in Scripts), then the usual places
+chcp 65001 <nul >nul
+for /f "usebackq delims=" %%P in ("%VF_RECORD%\numpy.txt") do (
+  call :numpyfrom "%%~P\python.exe"
+  call :numpyfrom "%%~P\Scripts\python.exe"
+)
 call :each :numpyfrom
 if exist "%VF_RECORD%\kept.txt" del "%VF_RECORD%\kept.txt"
 if defined VF_SEEN goto afternumpy
