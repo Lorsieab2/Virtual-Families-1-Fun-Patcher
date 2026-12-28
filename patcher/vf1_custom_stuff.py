@@ -8,7 +8,9 @@ replaces one of the game's own names, and nothing is written into an executable 
     Female.txt" and "Last Names.txt" (UTF-8, one name a line; a line starting with '#' is a note).  The Custom Stuff
     window (vf1_custom_stuff_window.py) edits it.  The files are the Virtual Villagers patcher's too.
   * THE GAME'S COPY: after every patch, and whenever the window saves, the names that pass check_entries are written
-    to "<patched game>\\Virtual Families 1 Patcher Files\\Custom Stuff\\" under the same names (apply_library).
+    to "<patched game>\\Virtual Families 1 Patcher Files\\Custom Stuff\\" under the same names (planned_files;
+    the patch run's own backup keeps the old ones).  A list this patcher has no file for yet, as in a newly unzipped
+    one, starts with the names the game already has (adopt_names), and never empties them.
     vf1custom.dll reads them as the game opens.
 
 A name is checked the same way here and in the companion (custom_names.h, cn_name_of): one word, no '%', comma, tab or
@@ -257,21 +259,61 @@ def write_library(kind: str, text: str, root: Path | None = None) -> Path:
     return path
 
 
+def planned_files(game_folder: Path, root: Path | None = None) -> dict[str, bytes]:
+    """What patching ``game_folder`` leaves in its name lists: path in the folder -> content. The player's list, checked
+    (an emptied one empties the game's copy, so a name taken out is gone from the game too). A list this patcher has
+    no file for, as in a newly unzipped one, or one it cannot read: the game's own copy stays as it is."""
+    files: dict[str, bytes] = {}
+    for kind in KINDS:
+        rel = game_file(kind)
+        path = Path(game_folder) / rel
+        there = path.is_file()
+        try:
+            text = read_library(kind, root) if library_path(kind, root).is_file() else None
+        except OSError:
+            text = None
+        if text is None:
+            if there:
+                files[rel] = path.read_bytes()
+            continue
+        entries = kept_entries(kind, text)
+        if entries or there:
+            files[rel] = ("# Written by the patcher's Custom Stuff window (Tools tab): change your names there.\n"
+                          + "".join(name + "\n" for name in entries)).encode("utf-8")
+    return files
+
+
+def game_file(kind: str) -> str:
+    return f"{PATCHER_FILES}/{GAME_SUBFOLDER}/{FILE_NAMES[kind]}"
+
+
+def adopt_names(folders, root: Path | None = None) -> None:
+    """A list this patcher has no file for yet starts with the names a patched game among ``folders`` already has, so
+    a newly unzipped patcher goes on with them. A list it has, an empty one too, is never touched."""
+    for kind in KINDS:
+        if library_path(kind, root).exists():
+            continue
+        for folder in folders:
+            try:
+                names = kept_entries(kind, read_text(Path(folder) / game_file(kind)))
+                if names:
+                    write_library(kind, "\n".join(names), root)
+                    break
+            except (OSError, ValueError):
+                continue
+
+
 def apply_library(game_folder: Path, root: Path | None = None) -> Path | None:
-    """Copy the checked names of every list into the patched game in ``game_folder``; used from the game's next start.
-    A folder without the companion (not a patched game, or the row is off) is left alone (None). An empty list
-    empties the game's copy, so a name taken out of the library is gone from the game too."""
+    """Copy the checked names of every list into the patched game in ``game_folder`` (planned_files); used from the
+    game's next start. A folder without the companion (not a patched game, or the row is off) is left alone (None)."""
     patcher_files = Path(game_folder) / PATCHER_FILES
     if not (patcher_files / DLL_NAME).is_file():
         return None
-    target = patcher_files / GAME_SUBFOLDER
-    for kind in KINDS:
-        entries = kept_entries(kind, read_library(kind, root))
-        path = target / FILE_NAMES[kind]
-        if entries or path.exists():
-            _atomic_write(path, "# Written by the patcher's Custom Stuff window (Tools tab): change your names there.\n"
-                          + "".join(name + "\n" for name in entries))
-    return target
+    for rel, data in planned_files(game_folder, root).items():
+        path = Path(game_folder) / rel
+        if not path.is_file() or path.read_bytes() != data:
+            _atomic_write(path, data.decode("utf-8"))
+    return patcher_files / GAME_SUBFOLDER
 
 
 def patched_copies(folders) -> list[Path]:

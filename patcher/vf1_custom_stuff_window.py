@@ -141,6 +141,8 @@ class CustomStuffWindow:
 
     def load(self) -> None:
         problems = []
+        folders = self.folders() if callable(self.folders) else self.folders
+        cs.adopt_names(cs.patched_copies(folders), self.root)     # a newly unzipped patcher: the names the game has
         for kind, widget in self.editors.items():
             try:
                 text = cs.read_library(kind, self.root)

@@ -65,6 +65,10 @@ In the modded game folder (default "Virtual Families - Modded"):
 - Virtual Families 1 Patcher Files\Custom Events.dat: only while Custom Events is on, the events of the patcher's Custom Events folder
   that passed every check, compiled (UTF-8 text). Unticking Custom Events removes it. The player's own files
   in the Custom Events folder are only read.
+- Virtual Families 1 Patcher Files\Custom Stuff\First Names - Male.txt, First Names - Female.txt and Last Names.txt: only
+  while Custom Stuff: Your Own Names is on, the player's own names that pass the window's check (UTF-8, one a
+  line). A list the patcher has no file for is left as the game has it, and the patcher's own Custom Stuff
+  folder then starts with those names.
 - Virtual Families 1 Patcher Files\Sharp Picture.ini: only while Sharp Full Screen Picture (AI 4K Filter) is on,
   the Upscaling tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)
   or 0 (black bars), Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default) and, while HD

@@ -52,6 +52,7 @@ from typing import Any, Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vf1_sliders  # noqa: E402
 import vf1_custom_events  # noqa: E402
+import vf1_custom_stuff  # noqa: E402
 import vf1_more_events  # noqa: E402
 import vf1_picture_kit as picture_kit  # noqa: E402
 from vf1_picture_kit import styles as picture_styles  # noqa: E402
@@ -1970,6 +1971,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
                     emit_progress(args, f"Custom Events: {line}")
             else:
                 removes.append(CUSTOM_EVENTS_REL)
+            if "CustomNames" in effective:
+                writes.update(vf1_custom_stuff.planned_files(output_dir))
             for rel, data in list(writes.items()):
                 target = resolve_under(output_dir, rel)
                 if target.is_file() and target.read_bytes() == data:
@@ -2028,6 +2031,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
                     emit_progress(args, f"Custom Events: {line}")
             else:
                 removes.append(CUSTOM_EVENTS_REL)
+            if "CustomNames" in effective:
+                writes.update(vf1_custom_stuff.planned_files(output_dir))
             writes[exe_name] = patched
             for setting in settings.values():
                 for f in setting.files:
@@ -2059,6 +2064,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
                     targets.setdefault(rel, True)
             emit_progress(args, f"Creating backup: {backup_dir}")
             backup_manifest = create_backup(output_dir, backup_dir, targets, game_dir, manifest_path)
+            vf1_custom_stuff.adopt_names([output_dir])      # before a rebuild clears the folder
             if not reconfigure_output:
                 assert game_dir is not None
                 copied_count = prepare_output_dir(game_dir, output_dir, args)
@@ -2165,13 +2171,6 @@ def apply_manifest(args: argparse.Namespace) -> int:
                     vf1_translations.write_choice_into(Path(shown_path(output_dir)), "vf1")
                 except Exception:  # noqa: BLE001 -- the game then starts in English; the patch itself is done
                     pass
-            if "CustomNames" in effective:
-                # The player's own names (the Custom Stuff window, Tools tab) go into the new copy too.
-                try:
-                    import vf1_custom_stuff
-                    vf1_custom_stuff.apply_library(Path(shown_path(output_dir)))
-                except Exception as exc:  # noqa: BLE001 -- the game then has only its own names; the patch is done
-                    print(f"Your own names (Custom Stuff) could not be copied into the game: {exc}")
             print(f"Patched files successfully. Modded folder: {shown_path(output_dir)}")
             print(f"Play: {shown_path(Path(str(output_dir)) / exe_name)}")
             print(f"Backup: {shown_path(str(backup_dir))}")
@@ -2440,6 +2439,10 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "Custom Events folder",
         "  that passed every check, compiled (UTF-8 text). Unticking Custom Events removes it. The player's own files",
         "  in the Custom Events folder are only read.",
+        f"- {PATCHER_FOLDER}\\Custom Stuff\\First Names - Male.txt, First Names - Female.txt and Last Names.txt: only",
+        "  while Custom Stuff: Your Own Names is on, the player's own names that pass the window's check (UTF-8, one a",
+        "  line). A list the patcher has no file for is left as the game has it, and the patcher's own Custom Stuff",
+        "  folder then starts with those names.",
         f"- {SHARP_PICTURE_INI_REL.replace('/', chr(92))}: only while Sharp Full Screen Picture (AI 4K Filter) is on,",
         "  the Upscaling tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)",
         "  or 0 (black bars), Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default) and, while HD",

@@ -102,6 +102,34 @@ def test_the_library_is_copied_into_a_patched_game_only(tmp_path):
     assert cs.patched_copies(["", str(tmp_path), f'"{game}"', game]) == [game.resolve()]
 
 
+def test_a_newly_unzipped_patcher_keeps_the_names_the_game_has(tmp_path):
+    game, root = patched(tmp_path), tmp_path / "library"
+    male, last = (game / cs.game_file(kind) for kind in ("male", "last"))
+    male.parent.mkdir()
+    male.write_text("# note\nZorin\n", "utf-8")
+    last.write_text("Fairweather\n", "utf-8")
+    cs.write_library("last", "", root)                              # emptied by the player: not "no list"
+    planned = cs.planned_files(game, root)
+    assert planned[cs.game_file("male")] == male.read_bytes() and cs.game_file("female") not in planned
+    assert b"Fairweather" not in planned[cs.game_file("last")]
+    cs.adopt_names([tmp_path / "nowhere", game], root)
+    assert cs.kept_entries("male", cs.read_library("male", root)) == ["Zorin"]
+    assert cs.read_library("last", root) == "" and not cs.library_path("female", root).exists()
+    cs.write_library("male", "Starla\n", root)
+    cs.adopt_names([game], root)                                    # a list of its own is never touched
+    assert cs.read_library("male", root) == "Starla\n"
+
+
+def test_the_window_opens_with_the_names_the_game_has(tmp_path, root):
+    import vf1_custom_stuff_window as win
+    game = patched(tmp_path)
+    (game / cs.game_file("male")).parent.mkdir()
+    (game / cs.game_file("male")).write_text("Zorin\n", "utf-8")
+    top = win.open_custom_stuff(root, [str(game)], tmp_path / "library")
+    assert cs.kept_entries("male", top.custom_stuff.text_of("male")) == ["Zorin"] and not top.custom_stuff.dirty()
+    top.destroy()
+
+
 def test_the_players_last_names_join_the_patchers_own_draws(tmp_path, monkeypatch):
     monkeypatch.setattr(cs, "LIBRARY_DIR", tmp_path)
     assert ln.pool() == ln.POOL
