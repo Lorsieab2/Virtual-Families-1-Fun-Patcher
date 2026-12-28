@@ -5,10 +5,13 @@ Both files key each person by their villager slot and their stored name, and the
 generation 1's first parent (the founder):
 
     <save folder>\\Virtual Families 1 Patcher\\Save <S>\\Data\\<Kind>\\<Kind> - Save <S>.dat
-    VFP ORIGINAL LOOKS 1 | VFP GENDER PRESENTATION 1 | VFP HEAD LOOK 1
+    VFP ORIGINAL LOOKS 1 | VFP GENDER PRESENTATION 1 | VFP HEAD LOOK 1 | VFP CUSTOM LIKES 1
     Game: VF1
     Founder: <hex of the stored name bytes>
     P <slot -1..29> <hex of the stored name bytes> <value> ... [L <sex> <head> <body>]
+
+Custom Likes (vf1likes; native custom_likes.h) also has " W <1 like | 2 dislike> <word number> <hex of the word>" for
+each of the person's own words, before the look.
 
 A rename that changes a save's stored names without changing these files would detach every renamed person's
 entries (a presentation turned off, an original look taken again from their current look) and, for the founder, set
@@ -27,7 +30,7 @@ import vf1_save as save_format
 import vf1_text as save_format_text
 
 KINDS = (("Original Looks", "VFP ORIGINAL LOOKS 1"), ("Gender Presentation", "VFP GENDER PRESENTATION 1"),
-         ("Head Look", "VFP HEAD LOOK 1"))
+         ("Head Look", "VFP HEAD LOOK 1"), ("Custom Likes", "VFP CUSTOM LIKES 1"))
 SLOT_ROOT = "Virtual Families 1 Patcher"
 _VILLAGER_NAME, _NAME_FIELD = 0x18, 0x1C        # in a villager record (vf1_last_names)
 _PEEP_FIELD = 0x1A
@@ -128,6 +131,30 @@ def rename_file(text: bytes, magic: str, people: dict[tuple[int, bytes], bytes],
                 line = b" ".join(parts)
         out.append(line)
     return b"\r\n".join(out)
+
+
+def custom_likes(folder: Path, slot: int, save: bytes) -> dict[int, dict[tuple[int, int], str]]:
+    """The player's own likes and dislikes (Custom Stuff) of save ``slot``, its file ``save``: villager slot ->
+    {(1 a like or 2 a dislike, the word number in the save): the word shown}. Nobody's when there is no file, or it is
+    another family's."""
+    kind, magic = KINDS[-1]
+    out: dict[int, dict[tuple[int, int], str]] = {}
+    try:
+        lines = lp.long_path(path(folder, slot, kind)).read_bytes().split(b"\r\n")
+        names, founder = _names(save)
+        if lines[0] != magic.encode() or founder is None or bytes.fromhex(lines[2].decode().split()[-1]) != founder:
+            return {}
+        for parts in (line.split(b" ") for line in lines if line.startswith(b"P ")):
+            who = int(parts[1])
+            if names.get(who) != bytes.fromhex(parts[2].decode()):
+                continue
+            for at in range(3, len(parts) - 3):
+                if parts[at] == b"W":
+                    key = int(parts[at + 1]), int(parts[at + 2])
+                    out.setdefault(who, {})[key] = save_format_text.decode(bytes.fromhex(parts[at + 3].decode()))
+    except (OSError, IndexError, ValueError):
+        return {}
+    return out
 
 
 def carry_renames(folder: Path, slot: int, before: bytes | None, after: bytes | None,

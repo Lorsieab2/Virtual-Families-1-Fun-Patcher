@@ -1,9 +1,10 @@
-"""The Custom Stuff window (Tools tab, "Custom Stuff..."): the player's own first names and last names for Virtual Families,
-with an AI prompt and templates for making lists with any AI (vf1_custom_stuff.py).
+"""The Custom Stuff window (Tools tab, "Custom Stuff..."): the player's own first names, last names, and likes and
+dislikes for Virtual Families, with an AI prompt and templates for making lists with any AI
+(vf1_custom_stuff.py).
 
 The Virtual Villagers Fun Patcher's window (its src/vv_custom_stuff_window.py), for one game.  Players type or paste
-names (one a line) or Import a .txt file; Check shows why a name is refused; Save keeps the lists and copies the
-checked names to every patched copy of the game the patcher knows, used from the game's next start.
+them (one a line) or Import a .txt file; Check shows why a name is refused; Save keeps the lists and copies the
+checked ones to every patched copy of the game the patcher knows, used from the game's next start.
 """
 from __future__ import annotations
 
@@ -17,17 +18,26 @@ import vf1_custom_stuff as cs
 from vf1_window_text import T, W
 
 TITLE = W("custom_stuff.title", "Custom Stuff")
-INTRO = W("custom_stuff.intro", "Add your own names to the game. They are additions: the game's own names always stay, "
-          "and each of yours is as likely as each name on the game's list. One name a line; lines starting with # are "
-          "notes.")
-PATCH_ROW_NOTE = W("custom_stuff.patch_row", "The game must be patched with \"Custom Stuff: Your Own Names\" (on by "
-                   "default); your last names also need \"Family Members Have Last Names\". Saved names are used from the game's next "
-                   "start, with no patching again. The game keeps 18 letters of a whole name: a last name that does not "
-                   "fit after someone's first name is not given to them, unless a Unicode font setting is on.")
-AI_HELP = W("custom_stuff.ai_help", "Make a list with any AI chat: pick what you want, copy the prompt, paste it into the "
-            "AI, then paste its answer into the right tab here, press Check, and Save. The prompt carries the game's own "
-            "list as the style to match and the same rules Check uses. Save Template... writes a ready-to-fill .txt "
-            "file for Import...")
+INTRO = W("custom_stuff.intro", "Add your own names, likes and dislikes to the game. They are additions: the game's "
+          "own always stay, and each of yours is as likely as each one on the game's list. One "
+          "a line; lines starting with # are notes.")
+PATCH_ROW_NOTE = W("custom_stuff.patch_row", "Names: the game must be patched with \"Custom Stuff: Your Own Names\" "
+                   "(on by default); your last names also need \"Family Members Have Last "
+                   "Names\". Saved lists are used from the game's next start, with no "
+                   "patching again. The game keeps 18 letters of a whole name: a last name "
+                   "that does not fit after someone's first name is not given to them, "
+                   "unless a Unicode font setting is on.")
+LIKES_NOTE = W("custom_stuff.likes_note", "The game must be patched with \"Custom Stuff: Your Own Likes and "
+               "Dislikes\" (on by default). Everyone new in the family (babies, spouses, "
+               "adopted children) can get these as a like or as a dislike; those already "
+               "there keep theirs. An effect makes one count in the game as that word of "
+               "the game's own: with a like of \"racing = running\" they run. Without one "
+               "it is only shown.")
+AI_HELP = W("custom_stuff.ai_help", "Make a list with any AI chat: pick what you want, copy the prompt, paste it "
+            "into the AI, then paste its answer into the right tab here, press Check, and "
+            "Save. The prompt carries the game's own list as the style to match and the same "
+            "rules Check uses. Save Template... writes a ready-to-fill .txt file for "
+            "Import...")
 MOST_SHOWN = 12         # refused names listed under a box
 
 
@@ -68,6 +78,10 @@ class CustomStuffWindow:
         last = ttk.Frame(self.notebook, padding=8)
         self.notebook.add(last, text=T("custom_stuff.tab.last", "Last Names"))
         self._list_editor(last, "last", T("custom_stuff.box.last", "Last names"), 0)
+        likes = ttk.Frame(self.notebook, padding=8)
+        self.notebook.add(likes, text=T("custom_stuff.tab.likes", "Likes and Dislikes"))
+        self._list_editor(likes, "likes", T("custom_stuff.box.likes", "Likes and dislikes (each can be either)"), 0)
+        self._effect_row(likes)
         self._ai_tab()
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(2, weight=1)
@@ -104,6 +118,46 @@ class CustomStuffWindow:
         self.problems[kind] = var
         tab.columnconfigure(column, weight=1)
         tab.rowconfigure(0, weight=1)
+
+    def _effect_row(self, tab: ttk.Frame) -> None:
+        """Picks an effect for the lines the cursor or the selection is on, written as the list keeps it."""
+        self.no_effect = T("custom_stuff.effect_none", "Nothing (only shown)")
+        row = ttk.Frame(tab)
+        row.grid(row=1, column=0, sticky="w", pady=(8, 0))
+        ttk.Label(row, text=T("custom_stuff.effect", "Effect of the selected line:")).pack(side="left")
+        self.effect_box = ttk.Combobox(row, state="readonly", width=28, values=[self.no_effect, *cs.effect_words()])
+        self.effect_box.current(0)
+        self.effect_box.pack(side="left", padx=(6, 0))
+        self.effect_box.bind("<<ComboboxSelected>>", lambda _event: self.set_effect())
+        text = self.editors["likes"]
+        for event in ("<KeyRelease>", "<ButtonRelease-1>"):
+            text.bind(event, lambda _event: self.show_effect(), add="+")
+        ttk.Label(tab, text=T(LIKES_NOTE), wraplength=620, justify="left", foreground="#555555").grid(
+            row=2, column=0, sticky="w", pady=(6, 0))
+
+    def _effect_lines(self) -> range:
+        text = self.editors["likes"]
+        first, last = text.tag_ranges("sel") or (text.index("insert"), text.index("insert"))
+        first, last = (str(at).split(".") for at in (first, last))
+        end = int(last[0]) - (last[1] == "0" and int(last[0]) > int(first[0]))       # a selection up to a line's start
+        return range(int(first[0]), end + 1)
+
+    def show_effect(self) -> None:
+        line = self._effect_lines()[0]
+        effect = cs.split_like(self.editors["likes"].get(f"{line}.0", f"{line}.end"))[1]
+        self.effect_box.set(effect if effect in cs.effect_words() else self.no_effect)
+
+    def set_effect(self) -> None:
+        text, chosen = self.editors["likes"], self.effect_box.get()
+        if "likes" in self.unreadable:
+            return
+        for line in self._effect_lines():
+            entry = text.get(f"{line}.0", f"{line}.end")
+            word = cs.split_like(entry)[0]
+            if word and not word.startswith("#"):
+                new = cs.join_like(word, "" if chosen == self.no_effect else chosen)
+                if new != entry:
+                    text.replace(f"{line}.0", f"{line}.end", new)
 
     def _ai_tab(self) -> None:
         tab = ttk.Frame(self.notebook, padding=8)
@@ -142,7 +196,7 @@ class CustomStuffWindow:
     def load(self) -> None:
         problems = []
         folders = self.folders() if callable(self.folders) else self.folders
-        cs.adopt_names(cs.patched_copies(folders), self.root)     # a newly unzipped patcher: the names the game has
+        cs.adopt_names(cs.patched_copies(folders), self.root)     # a newly unzipped patcher: the lists the game has
         for kind, widget in self.editors.items():
             try:
                 text = cs.read_library(kind, self.root)
@@ -247,7 +301,7 @@ class CustomStuffWindow:
             lines.append(T("custom_stuff.copied", "Copied to {folders}: used from the game's next start.",
                            folders="; ".join(copied)))
         elif not failed:
-            lines.append(T("custom_stuff.no_copy", "No patched copy with \"Custom Stuff: Your Own Names\" was found "
+            lines.append(T("custom_stuff.no_copy", "No patched copy with a \"Custom Stuff\" patch was found "
                            "yet: patching the game copies them."))
         self.status_var.set("\n".join(lines + failed))
         return True

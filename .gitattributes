@@ -35,3 +35,6 @@ translations/**/*.tsv -text
 # Custom Stuff: Your Own Names: one source for both Virtual Families patchers, byte for byte
 native/shared/custom_names.h -text
 native/shared/custom_names_harness.c -text
+# Custom Stuff: Your Own Likes and Dislikes: the same
+native/shared/custom_likes.h -text
+native/shared/custom_likes_harness.cpp -text

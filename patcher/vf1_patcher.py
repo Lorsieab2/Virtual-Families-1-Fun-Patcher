@@ -1971,8 +1971,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
                     emit_progress(args, f"Custom Events: {line}")
             else:
                 removes.append(CUSTOM_EVENTS_REL)
-            if "CustomNames" in effective:
-                writes.update(vf1_custom_stuff.planned_files(output_dir))
+            custom_kinds = vf1_custom_stuff.setting_kinds(effective)
+            if custom_kinds:
+                writes.update(vf1_custom_stuff.planned_files(output_dir, kinds=custom_kinds))
             for rel, data in list(writes.items()):
                 target = resolve_under(output_dir, rel)
                 if target.is_file() and target.read_bytes() == data:
@@ -2031,8 +2032,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
                     emit_progress(args, f"Custom Events: {line}")
             else:
                 removes.append(CUSTOM_EVENTS_REL)
-            if "CustomNames" in effective:
-                writes.update(vf1_custom_stuff.planned_files(output_dir))
+            custom_kinds = vf1_custom_stuff.setting_kinds(effective)
+            if custom_kinds:
+                writes.update(vf1_custom_stuff.planned_files(output_dir, kinds=custom_kinds))
             writes[exe_name] = patched
             for setting in settings.values():
                 for f in setting.files:
@@ -2443,6 +2445,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  while Custom Stuff: Your Own Names is on, the player's own names that pass the window's check (UTF-8, one a",
         "  line). A list the patcher has no file for is left as the game has it, and the patcher's own Custom Stuff",
         "  folder then starts with those names.",
+        f"- {PATCHER_FOLDER}\\Custom Stuff\\Likes and Dislikes.txt: the same for the player's own likes and dislikes, only",
+        "  while Custom Stuff: Your Own Likes and Dislikes is on (one a line; after =, the number of the game's own like",
+        "  whose effect it has).",
         f"- {SHARP_PICTURE_INI_REL.replace('/', chr(92))}: only while Sharp Full Screen Picture (AI 4K Filter) is on,",
         "  the Upscaling tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)",
         "  or 0 (black bars), Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default) and, while HD",
