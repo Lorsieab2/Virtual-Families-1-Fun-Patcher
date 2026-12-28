@@ -47,28 +47,29 @@ VV_FILES = {
     "vv4k_filters.c": "453FA2A4CF9CB35A2B2548CEBCC7433F5700841DF96EE2D516F6EA48FF7A9403",
     "vv4k_filters.h": "967B3515C2BF3E565D96EEB2CA7109D9D1DAD8CBBC7238D3C26CF0BF0BEC9735",
 }
-# The Fish and Plant Tycoon Fix Patcher's picture kit 7.1 (its commit 2eaea3e; v5's Strength, v6's live preview, v7's
+# The Fish and Plant Tycoon Fix Patcher's picture kit 7.4 (its commit 630fd48; v5's Strength, v6's live preview, v7's
 # preview worker that never holds the pane, 7.1's translatable preview strings): the native side in native/common (the
 # AI 4K Filter's shaders plus the Pixel-Sharp entry, the Direct3D side every game's companion shares, and the Upscaled
 # Art drawing, not wired into Virtual Families 1 yet), byte for byte with CRLF read as LF (the owner, 2026-12-09: "all
 # chats need to coordinate so they have the same upscaling implementation, code etc!!!").
-FP_COMMIT = "2eaea3e"
-KIT_VERSION = "7.1"
+FP_COMMIT = "630fd48"
+KIT_VERSION = "7.4"
 COMMON = ROOT / "native" / "common"
 FP_FILES = {
-    "sharp_picture.h": "171e5ba4122d9490b9b1df12cb4f373840b5b1c201353533adbab6ca8967c24a",
+    "sharp_picture.h": "d92156d32b3921d9496029cef3d70378220d8bffeb3daf32e66ac5053dbb37a8",
     "sharp_picture.hlsl": "abf7192265dade7783143013c1cd8442367466a1e46df762cffb5031f3371618",
     "upscaled_art.h": "e8c536b29154f7c709032a39ca7aa11a6f7ac480628818fe12da5495bbfaa418",
     "upscaled_art.hlsl": "d91ca0e48a1102e579565f5c10b94f1758879ce6c707409403b52e4e661256f6",
 }
 KIT_FILES = {
-    "__init__.py": "f35f35c25e3ff206f8455b5432d718f8b88e73a74db57eb03b1cfd92f96a95b7",
+    "__init__.py": "317ddcbb00d99416d23c6f90393aa8838f50c2d72a76ce254b1d11ce283cd349",
     "__main__.py": "b00308a55ab666499d3aca2e8072ad2068882cecc032bf48b5218fa890676004",
-    "filter_preview.py": "81b79512dd9381d27b3591079516c2d8b8086b3048a4de770ad88c6ce7d317f7",
+    "filter_preview.py": "321bf1630fef7fa693e45f07543667e0d75aa4674096b8b4ce4832025f8d0afd",
     "studio.py": "600dd61476c522674c2733442c535e2f4b7e2e97856f0400757cf7f9231a2bbf",
-    "styles.py": "8a6629e84b9d4f15cb6c6d77410d02a623863ab1750a7749b37db91d626864a3",
+    "styles.py": "57c7ce49b53a803738e348f62a3689a6e61d9552232e80918019c4f7731680ff",
     "upscaled_art.py": "9d3dfe6313676494f79c13491401e5f14f91ef95593ec1be4a51da88e56108ba",
     "waifu2x.py": "2d0d2fac85916b3104972b8bb2873db004d46c725bb180c9b11c87dcc7ea468f",
+    "hd_art.py": "a55dafb2542a1e4ed24bb2aa2e12c72c613d5ca3eda92d11bb72fc0dbd9ca682",
 }
 
 

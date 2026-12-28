@@ -11622,6 +11622,14 @@
    ]
   },
   {
+   "name": "gui.upscaling.preview.zoom_label",
+   "english": "Preview size:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.upscaling.strength_label",
    "english": "Strength: lower keeps the original pixel art; higher is smoother (more AI look)",
    "room": 237,

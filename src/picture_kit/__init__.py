@@ -6,9 +6,10 @@ unchanged and keep only game-specific code outside it.
   waifu2x.py       waifu2x 2x / 4x with transparency kept (Picture Studio's waifu2x sizes, the art builder)
   upscaled_art.py  the Upscaled Art art: making it, bundling it (lossless smaller PNGs) and installing it (SHA-256)
   studio.py        Picture Studio's "Upscaled Art 4x": pictures drawn from the 4x art at 4x the game's layout
-  styles.py        the Picture tab's three styles, the AI 4K Filter's Strength (kit v5) and the "Sharp Picture.ini"
+  styles.py        the Upscaling tab's (was "Picture"; the owner, 2026-12-11) three styles, the AI 4K Filter's Strength (kit v5) and the "Sharp Picture.ini"
   filter_preview.py  (kit v6) the Picture tab's live preview: a CPU copy of sharp_picture.hlsl and its tkinter pane;
                    each game gives a preview_scene hook (its contract is in that file's docstring)
+  hd_art.py        (kit 7.3) a game picture from the shipped HD art (listing.json v1) for the patcher's windows
   native/common/   (kit v2, beside the patcher's src) the DLL side, copied to each patcher's native/common:
                    sharp_picture.h/.hlsl (AI 4K Filter and its Strength, Pixel-Sharp, sp_read_style (Style= and
                    Strength=), sp_start_upscaled_art) and
@@ -24,7 +25,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-KIT_VERSION = "7.1"
+KIT_VERSION = "7.4"   # 7.4: sharp_picture.h SP_FLIP_MODEL (opt-in flip-model present; FP Fish only). 7.3: hd_art.py (HD art in the patcher's windows), the preview's "Preview size:" label
 HERE = Path(__file__).resolve().parent
 SUMS = "SHA256SUMS"
 NATIVE = ("sharp_picture.h", "sharp_picture.hlsl", "upscaled_art.h", "upscaled_art.hlsl")    # in native/common
