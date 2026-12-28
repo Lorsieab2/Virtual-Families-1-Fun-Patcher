@@ -583,6 +583,16 @@
       ]
     },
     {
+      "ids": ["CustomLikes"],
+      "guide": [
+        "Your own likes and dislikes join the game's own. On by default; with none of yours it changes nothing.",
+        "Write them in Tools, Custom Stuff..., Likes and Dislikes tab, and press Save. They are used from the game's next start, with no patching again.",
+        "Everyone new in the family can get them, as a like or as a dislike, each as likely as each one on the game's own list. Those already there keep theirs.",
+        "Give one an effect to make it count as one of the game's own: with \"racing = running\", someone who likes racing runs. Without one it is only shown.",
+        "Your saves only hold the game's own likes and dislikes; yours are kept in a small file beside the save. Turn this off and each shows as one of the game's own."
+      ]
+    },
+    {
       "ids": [
         "FullNamesOnDetailsScreen"
       ],
@@ -833,9 +843,10 @@
       "section": "Tools",
       "title": "Custom Stuff",
       "guide": [
-        "Your own first names and last names, added to the game's. The game's own names always stay.",
-        "Type or paste one name a line, or Import... a .txt file. Lines starting with # are notes.",
+        "Your own first names, last names, likes and dislikes, added to the game's. The game's own always stay.",
+        "Type or paste one a line, or Import... a .txt file. Lines starting with # are notes.",
         "Check shows which names are refused and why: a name is one word, up to 10 letters (a last name 12), with no %, comma or \"...\", not only Roman numerals, and not one the game already has.",
+        "A like or dislike is a word or short phrase of up to 16 letters. Pick its effect with the box under the list; without one it is only shown.",
         "Save keeps your lists and copies them to every patched copy the patcher knows. They are used from the game's next start.",
         "AI Help writes a prompt you can paste into any AI chat to get a list in the game's style, and a template file to fill in.",
         "The game keeps 18 letters of a whole name: a last name that does not fit after the first name is not given, unless a Unicode font setting is on.",

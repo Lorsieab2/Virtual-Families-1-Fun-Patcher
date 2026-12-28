@@ -3114,6 +3114,14 @@
    ]
   },
   {
+   "name": "custom_stuff.box.likes",
+   "english": "Likes and dislikes (each can be either)",
+   "room": 117,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
    "name": "custom_stuff.box.male",
    "english": "Male first names",
    "room": 80,
@@ -3156,6 +3164,22 @@
   {
    "name": "custom_stuff.copy_prompt",
    "english": "Copy Prompt",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.effect",
+   "english": "Effect of the selected line:",
+   "room": 84,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.effect_none",
+   "english": "Nothing (only shown)",
    "room": 80,
    "where": [
     "patcher/vf1_custom_stuff_window.py"
@@ -3219,8 +3243,8 @@
   },
   {
    "name": "custom_stuff.intro",
-   "english": "Add your own names to the game. They are additions: the game's own names always stay, and each of yours is as likely as each name on the game's list. One name a line; lines starting with # are notes.",
-   "room": 597,
+   "english": "Add your own names, likes and dislikes to the game. They are additions: the game's own always stay, and each of yours is as likely as each one on the game's list. One a line; lines starting with # are notes.",
+   "room": 621,
    "where": [
     "patcher/vf1_custom_stuff_window.py"
    ]
@@ -3250,11 +3274,27 @@
    ]
   },
   {
+   "name": "custom_stuff.kind.likes",
+   "english": "likes and dislikes",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
    "name": "custom_stuff.kind.male",
    "english": "male first names",
    "room": 80,
    "where": [
     "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.likes_note",
+   "english": "The game must be patched with \"Custom Stuff: Your Own Likes and Dislikes\" (on by default). Everyone new in the family (babies, spouses, adopted children) can get these as a like or as a dislike; those already there keep theirs. An effect makes one count in the game as that word of the game's own: with a like of \"racing = running\" they run. Without one it is only shown.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
    ]
   },
   {
@@ -3275,8 +3315,8 @@
   },
   {
    "name": "custom_stuff.no_copy",
-   "english": "No patched copy with \"Custom Stuff: Your Own Names\" was found yet: patching the game copies them.",
-   "room": 291,
+   "english": "No patched copy with a \"Custom Stuff\" patch was found yet: patching the game copies them.",
+   "room": 267,
    "where": [
     "patcher/vf1_custom_stuff_window.py"
    ]
@@ -3291,7 +3331,7 @@
   },
   {
    "name": "custom_stuff.patch_row",
-   "english": "The game must be patched with \"Custom Stuff: Your Own Names\" (on by default); your last names also need \"Family Members Have Last Names\". Saved names are used from the game's next start, with no patching again. The game keeps 18 letters of a whole name: a last name that does not fit after someone's first name is not given to them, unless a Unicode font setting is on.",
+   "english": "Names: the game must be patched with \"Custom Stuff: Your Own Names\" (on by default); your last names also need \"Family Members Have Last Names\". Saved lists are used from the game's next start, with no patching again. The game keeps 18 letters of a whole name: a last name that does not fit after someone's first name is not given to them, unless a Unicode font setting is on.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_stuff_window.py"
@@ -3330,6 +3370,14 @@
    ]
   },
   {
+   "name": "custom_stuff.problem.effect",
+   "english": "has the effect \"{effect}\", which is not one of the game's likes and dislikes that do something",
+   "room": 282,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
    "name": "custom_stuff.problem.empty",
    "english": "is empty",
    "room": 80,
@@ -3338,9 +3386,25 @@
    ]
   },
   {
+   "name": "custom_stuff.problem.equals",
+   "english": "has more than one = (one goes before the effect)",
+   "room": 144,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
    "name": "custom_stuff.problem.last_letters",
    "english": "uses letters the game's own fonts do not have (last names keep to those)",
    "room": 216,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.like_letters",
+   "english": "uses letters the game's own fonts do not have",
+   "room": 135,
    "where": [
     "patcher/vf1_custom_stuff.py"
    ]
@@ -3516,6 +3580,14 @@
   {
    "name": "custom_stuff.tab.last",
    "english": "Last Names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.tab.likes",
+   "english": "Likes and Dislikes",
    "room": 80,
    "where": [
     "patcher/vf1_custom_stuff_window.py"
@@ -29566,6 +29638,30 @@
    "name": "setting.CustomEvents.label",
    "english": "Custom Events",
    "room": 80,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.CustomLikes.description.1",
+   "english": "Your own likes and dislikes join the game's. Write them in the Custom Stuff window (Tools tab, \"Custom Stuff...\"): whenever the game picks a like or a dislike for someone new (a baby, a spouse, an adopted child, a new family's first person), each of yours is as likely as each one on the game's own list, and none of the game's is taken away. Each can have an effect, what one of the game's own likes and dislikes does (\"racing\" with the effect of \"running\"), or none, and then it is only shown. They show wherever the game shows likes and dislikes.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.CustomLikes.description.2",
+   "english": "How many a person gets is unchanged, and everyone already in the family keeps theirs. The save itself only ever holds the game's own likes and dislikes; who has which of yours is kept in a small file beside it that follows the save, so if you turn this off, each of yours shows as one of the game's own. With no likes or dislikes of your own, the game is exactly as before.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.CustomLikes.label",
+   "english": "Custom Stuff: Your Own Likes and Dislikes",
+   "room": 123,
    "where": [
     "patcher/manifest.json"
    ]

@@ -287,6 +287,15 @@ static bool RenameAside(const char *path) {
 // ================================================================ the store
 static const unsigned kMaxEntries = 400;
 
+// Custom Likes (shared/custom_likes.h) defines LOOKS_WORDS: an entry then also holds that many of the player's own
+// words, one " W <list> <word> <hex of the text>" each, before the look. Every other companion's files are unchanged.
+#ifdef LOOKS_WORDS
+struct Word { int list, word; Name text; };                 // list 0: nothing
+static const unsigned kEntryText = 96 + LOOKS_WORDS * 72;
+#else
+static const unsigned kEntryText = 96;
+#endif
+
 struct Entry {
     int slot;              // -1..29
     Name name;
@@ -296,6 +305,9 @@ struct Entry {
     // not saved: what this session last saw of them (Original Looks), whether it saw them yet
     int last[3];
     bool seen;
+#ifdef LOOKS_WORDS
+    Word w[LOOKS_WORDS];
+#endif
 };
 
 struct Store {
@@ -391,6 +403,18 @@ static bool ParseStore(Store &st, const char *text, const Name &founder, const i
             s = ParseInt(s, &e.v[k]);
             if (!s) return false;
         }
+#ifdef LOOKS_WORDS
+        for (unsigned k = 0; k < LOOKS_WORDS; ++k) e.w[k].list = 0;
+        for (unsigned k = 0; s[0] == ' ' && s[1] == 'W'; ++k) {
+            if (k >= LOOKS_WORDS || s[2] != ' ') return false;
+            s = ParseInt(s + 3, &e.w[k].list);
+            if (!s || *s++ != ' ') return false;
+            s = ParseInt(s, &e.w[k].word);
+            if (!s || *s++ != ' ' || e.w[k].list < 1 || e.w[k].list > 2 || e.w[k].word < 0) return false;
+            s = ParseHex(s, e.w[k].text);
+            if (!s || e.w[k].text.n == 0) return false;
+        }
+#endif
         e.hasLook = false;
         if (s[0] == ' ' && s[1] == 'L' && s[2] == ' ') {             // their last-seen look (older files: none)
             s += 2;
@@ -409,7 +433,7 @@ static bool ParseStore(Store &st, const char *text, const Name &founder, const i
     return true;
 }
 
-static char gFileText[kMaxEntries * 96 + 512];
+static char gFileText[kMaxEntries * kEntryText + 512];
 
 static unsigned RenderStore(const Store &st) {
     Text t;
@@ -420,6 +444,10 @@ static unsigned RenderStore(const Store &st) {
         const Entry &e = st.e[i];
         t.S("P ").I(e.slot).C(' ').Hex(e.name.b, e.name.n);
         for (unsigned k = 0; k < st.values; ++k) t.C(' ').I(e.v[k]);
+#ifdef LOOKS_WORDS
+        for (unsigned k = 0; k < LOOKS_WORDS; ++k)
+            if (e.w[k].list) t.S(" W ").I(e.w[k].list).C(' ').I(e.w[k].word).C(' ').Hex(e.w[k].text.b, e.w[k].text.n);
+#endif
         if (e.hasLook) t.S(" L ").I(e.look[0]).C(' ').I(e.look[1]).C(' ').I(e.look[2]);
         t.S("\r\n");
     }
@@ -459,7 +487,7 @@ static void FounderLook(int *look) {
 
 static bool SameLook(const int *a, const int *b) { return a[0] == b[0] && a[1] == b[1] && a[2] == b[2]; }
 
-static char gReadText[kMaxEntries * 96 + 4096];
+static char gReadText[kMaxEntries * kEntryText + 4096];
 
 // Bound to the save slot and family now playing; true when bound. A change of slot or family writes what the old one
 // had first; another family's file (or one that does not read) is renamed aside and a new one is started.

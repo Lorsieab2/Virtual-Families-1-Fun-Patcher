@@ -97,7 +97,7 @@ One folder shared by every save; each kind has its own subfolder and each file i
 | `Logs\Family History\Family History <k>.txt` | vf1logs `vf1logs.cpp` kSaves 501, SlotRoot 503-509, HistoryFile 511-517 | `vf1stats/family_stats.h` FsLogPath 299; `vf1_family_history` 119; `vf1_reconcile` 262; `vf1_rename_family` 436; `vf1_backup_details` 111-113 |
 | `Daily Changes\Daily Changes.dat` (and `.tmp`) | `vf1logs.cpp` DailyPath 1168-1175 | the same |
 | `Statistics\Family Statistics.txt`, `.dat` | `vf1logs.cpp` StatisticsAfterSave 2709 (SlotRoot 2712) hands the root to `vf1stats/family_stats.h` FsPath 717-720, FsAfterSave 722 (726-729) | `vf1_log_tools._check_statistics` 825-826 |
-| `Data\Original Looks\Original Looks - Save <S>.dat`, `Data\Gender Presentation\...`, `Data\Head Look\...` (and `.tmp`, `.other-<k>.dat`) | `vf1looks/looks_common.h` DataPath 193-202 (temp 239, `.other-` 273); kinds in `vf1origlook.cpp` 22, `vf1gender.cpp` 27, `vf1headlook.cpp` 23 | `vf1_looks_files.path` 37-38 |
+| `Data\Original Looks\Original Looks - Save <S>.dat`, `Data\Gender Presentation\...`, `Data\Head Look\...`, `Data\Custom Likes\...` (and `.tmp`, `.other-<k>.dat`) | `vf1looks/looks_common.h` DataPath 193-202 (temp 239, `.other-` 273); kinds in `vf1origlook.cpp` 22, `vf1gender.cpp` 27, `vf1headlook.cpp` 23, `native/shared/custom_likes.h` | `vf1_looks_files.path` 37-38 |
 | `Data\Sex Changes\Sex Changes - Save <S>.txt` | `vf1gender.cpp` 222 | `vf1_sex_changes.path` 42-44 |
 | `Data\Family Tree\...` (the `.tree` file, the edits, exported and pasted pictures) | `vf1_family_tree.data_folder` 1543-1545; `vf1_tree_memory` 44 | the Family Tree Maker |
 | `Family Tree\...` (the page, pictures and report) | `vf1_family_tree.reports_folder` 1548-1550 | the Family Tree Maker |

@@ -195,9 +195,10 @@ def stage(units: int) -> str:
              "(see Old age and death, Health)")
 
 
-def like_text(places) -> str:
-    """The likes or dislikes in `places`, in the game's own words (LIKE_WORDS)."""
-    words = [LIKE_WORDS[i] if 0 <= i < len(LIKE_WORDS) else
+def like_text(places, own: dict[int, str] | None = None) -> str:
+    """The likes or dislikes in `places`, in the game's own words (LIKE_WORDS) or, for a number in `own`, the player's
+    (Custom Stuff)."""
+    words = [own[i] if own and i in own else LIKE_WORDS[i] if 0 <= i < len(LIKE_WORDS) else
              T("mechanics_family.like_not_in_list", "(item {number}, not in the game's list)", number=i)
              for i in places if i != -1]
     return ", ".join(words) if words else T("mechanics_family.none", "none")
@@ -516,8 +517,11 @@ def oldest_at_death(log) -> str | None:
                            for e in who), age=_years(top))
 
 
-def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None) -> list[gm.Fact]:
+def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None, own=None) -> list[gm.Fact]:
     out: list[gm.Fact] = []
+
+    def mine(kind: int) -> dict[int, str]:
+        return {word: text for (k, word), text in (own or {}).get(v.slot, {}).items() if k == kind}
 
     def add(text: str, label: str = C, sub: bool = True, due: tuple[float, ...] = ()) -> None:
         out.append(gm.Fact(GROUP, text, label, sub, due))
@@ -601,8 +605,8 @@ def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None) -> l
         add(T("mechanics_family.name_number_odd", "Name number {number}, odd: with no food at all and health 20 or "
               "less, a 31.03% chance of +1 health each age unit (see Health).", number=n))
     add(_career_line(v))
-    add(T("mechanics_family.likes", "Likes: {likes}. Dislikes: {dislikes}.", likes=like_text(v.likes),
-          dislikes=like_text(v.dislikes)))
+    add(T("mechanics_family.likes", "Likes: {likes}. Dislikes: {dislikes}.", likes=like_text(v.likes, mine(1)),
+          dislikes=like_text(v.dislikes, mine(2))))
     values = dict(value=v.wants_children, words=wants_kids(v.wants_children), fertility=v.fertility,
                   over=v.fertility - 85)
     add(T("mechanics_family.wants_kids_over", "Wants kids?: {value} (\"{words}\", as the game words it); fertility "
@@ -703,9 +707,10 @@ def food_estimates(save: vf1_save.VF1Save, home: list[vf1_save.Villager], unborn
     return out
 
 
-def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save, log=None) -> list[gm.Fact]:
+def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save, log=None, own=None) -> list[gm.Fact]:
     """The group for one save (`short` is the same save read without the Names file, for the short forms; `log` the
-    slot's Family History log as vf1_family_history.read gives it, or None)."""
+    slot's Family History log as vf1_family_history.read gives it, or None; `own` the player's own likes and dislikes as
+    vf1_looks_files.custom_likes gives them)."""
     out: list[gm.Fact] = []
     people = [(short.villagers[v.slot], v) for v in save.household()]
     home = [p for p in people if not p[1].dead and not p[1].left_home]
@@ -740,7 +745,7 @@ def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save, log=None) -> list
         if not group:
             continue
         for short_v, v in sorted(group, key=lambda p: (-p[1].age_units, p[1].slot)):
-            out += _person(save, short_v, v, log)
+            out += _person(save, short_v, v, log, own)
     if unborn:
         out.append(gm.Fact(GROUP, T("mechanics_family.unborn", "Babies on the way: {count}, kept hidden in the house "
                                     "until they are born (see Pregnancy and babies).", count=len(unborn)), C))
@@ -755,17 +760,30 @@ def facts(path) -> list[gm.Fact]:
         save = vf1_save.read_save(path)
     except (OSError, ValueError, struct.error) as exc:
         return [gm.Fact(GROUP, T("mechanics_family.not_read", "This save could not be read: {error}.", error=exc), C)]
-    return facts_for(save, short, family_log(path))
+    return facts_for(save, short, family_log(path), own_likes(path, data))
+
+
+def _slot_of(path) -> int | None:
+    """N (1..5) of a save file Virtual Families<N>.ldw."""
+    import re
+    m = re.fullmatch(rf"{re.escape(vf1_save.SAVE_PREFIX)}([1-5])\.ldw", Path(path).name, re.IGNORECASE)
+    return int(m.group(1)) if m else None
+
+
+def own_likes(path, data: bytes) -> dict:
+    """The player's own likes and dislikes (Custom Stuff) kept beside the save `path`."""
+    import vf1_looks_files
+    slot = _slot_of(path)
+    return vf1_looks_files.custom_likes(Path(path).parent, slot, data) if slot else {}
 
 
 def family_log(path):
     """The Family History log of the slot whose save is `path` (Virtual Families<N>.ldw, N 1..5), or None."""
-    import re
     import vf1_family_history
-    m = re.fullmatch(rf"{re.escape(vf1_save.SAVE_PREFIX)}([1-5])\.ldw", Path(path).name, re.IGNORECASE)
-    if m is None:
+    slot = _slot_of(path)
+    if slot is None:
         return None
     try:
-        return vf1_family_history.read(Path(path).parent, int(m.group(1)))
+        return vf1_family_history.read(Path(path).parent, slot)
     except (OSError, ValueError):
         return None
