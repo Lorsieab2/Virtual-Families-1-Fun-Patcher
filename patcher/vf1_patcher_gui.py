@@ -612,6 +612,7 @@ UPSCALING_STRENGTH_LABEL = W("gui.upscaling.strength_label", "Strength: lower ke
                              "smoother (more AI look)")
 UPSCALING_PREVIEW_WORDS = {
     "label": W("gui.upscaling.preview.label", "Preview: what the game will look like with these settings"),
+    "zoom_label": W("gui.upscaling.preview.zoom_label", "Preview size:"),
     "note_fallback": W("gui.upscaling.preview.note_fallback", "The game's pictures could not be read (choose its "
                        "vanilla folder), so a test picture is shown."),
     "note_upscaled": W("gui.upscaling.preview.note_upscaled", "Upscaled Art is shown here as Pixel-Sharp: the preview "

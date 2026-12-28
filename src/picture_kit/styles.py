@@ -46,6 +46,6 @@ def strength_or_default(value) -> int:
 def ini_text(style, stretch: bool, strength=STRENGTH_DEFAULT) -> bytes:
     """The "Sharp Picture.ini" (CRLF, UTF-8): [Sharp Picture] Style=<style> Stretch=0|1 Strength=0..100."""
     newline = "\r\n"
-    return (f"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).{newline}"
+    return (f"; Written by the patcher for Sharp Full Screen Picture (the Upscaling tab).{newline}"
             f"[Sharp Picture]{newline}Style={style_or_default(style)}{newline}Stretch={1 if stretch else 0}{newline}"
             f"Strength={strength_or_default(strength)}{newline}").encode("utf-8")
