@@ -277,11 +277,30 @@ static bool IsOneName(const char *s, unsigned n) {
     return false;
 }
 
+// The list a random last name is drawn from: the patcher's own, then the player's (Custom Stuff: vf1custom.dll, asked
+// when a name is needed, so it does not matter which DLL started first; not there: the patcher's own only).
+typedef int (__cdecl *CustomCountFn)();
+typedef const char *(__cdecl *CustomNameFn)(int i);
+static unsigned PoolCount() {
+    HMODULE m = GetModuleHandleW(L"vf1custom.dll");
+    CustomCountFn count = m ? (CustomCountFn)GetProcAddress(m, "CustomNames_LastCount") : 0;
+    int n = count ? count() : 0;
+    return VF1_LAST_POOL_COUNT + (n > 0 ? (unsigned)n : 0);
+}
+static const char *PoolAt(unsigned i) {
+    static CustomNameFn name = 0;
+    if (i < VF1_LAST_POOL_COUNT) return VF1LastPool[i];
+    if (!name) name = (CustomNameFn)GetProcAddress(GetModuleHandleW(L"vf1custom.dll"), "CustomNames_LastName");
+    const char *s = name ? name((int)(i - VF1_LAST_POOL_COUNT)) : 0;
+    return s ? s : VF1LastPool[0];
+}
+
 static bool IsKnown(const char *s, unsigned n) {
     for (unsigned i = 0; i < KnownCount; ++i)
         if (Len(KnownAt[i]) == n && Same(KnownAt[i], s, n)) return true;
-    for (unsigned i = 0; i < VF1_LAST_POOL_COUNT; ++i)
-        if (Len(VF1LastPool[i]) == n && Same(VF1LastPool[i], s, n)) return true;
+    const unsigned count = PoolCount();
+    for (unsigned i = 0; i < count; ++i)
+        if (Len(PoolAt(i)) == n && Same(PoolAt(i), s, n)) return true;
     return false;
 }
 
@@ -630,11 +649,12 @@ static bool Fits(const char *whole, const char *last) {
 // A random last name from the list (the owner's and the Virtual Villagers games'): every one that fits equally likely.
 static const char *FromPool(const char *whole) {
     unsigned fitting = 0;
-    for (unsigned i = 0; i < VF1_LAST_POOL_COUNT; ++i) if (Fits(whole, VF1LastPool[i])) ++fitting;
+    const unsigned count = PoolCount();
+    for (unsigned i = 0; i < count; ++i) if (Fits(whole, PoolAt(i))) ++fitting;
     if (!fitting) return 0;
     unsigned pick = Below(fitting);
-    for (unsigned i = 0; i < VF1_LAST_POOL_COUNT; ++i)
-        if (Fits(whole, VF1LastPool[i]) && pick-- == 0) return VF1LastPool[i];
+    for (unsigned i = 0; i < count; ++i)
+        if (Fits(whole, PoolAt(i)) && pick-- == 0) return PoolAt(i);
     return 0;
 }
 
@@ -754,12 +774,13 @@ static const char *FromPoolFresh(const char *whole) {
     static char family[VF1_NAME_BOX_BYTES + 8];
     FamilyNameOf(family, sizeof family);
     unsigned fitting = 0;
-    for (unsigned i = 0; i < VF1_LAST_POOL_COUNT; ++i)
-        if (Fits(whole, VF1LastPool[i]) && !HeldAtHome(VF1LastPool[i], family)) ++fitting;
+    const unsigned count = PoolCount();
+    for (unsigned i = 0; i < count; ++i)
+        if (Fits(whole, PoolAt(i)) && !HeldAtHome(PoolAt(i), family)) ++fitting;
     if (!fitting) return FromPool(whole);
     unsigned pick = Below(fitting);
-    for (unsigned i = 0; i < VF1_LAST_POOL_COUNT; ++i)
-        if (Fits(whole, VF1LastPool[i]) && !HeldAtHome(VF1LastPool[i], family) && pick-- == 0) return VF1LastPool[i];
+    for (unsigned i = 0; i < count; ++i)
+        if (Fits(whole, PoolAt(i)) && !HeldAtHome(PoolAt(i), family) && pick-- == 0) return PoolAt(i);
     return FromPool(whole);
 }
 

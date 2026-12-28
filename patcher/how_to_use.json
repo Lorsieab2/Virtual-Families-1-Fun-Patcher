@@ -573,6 +573,16 @@
       ]
     },
     {
+      "ids": ["CustomNames"],
+      "guide": [
+        "Your own first names and last names join the game's own. On by default; with no names of yours it changes nothing.",
+        "Write your names in Tools, Custom Stuff... and press Save. They are used from the game's next start, with no patching again.",
+        "Each of your first names is as likely as each name on the game's own list. The names the game puts together from syllables (about half) stay as they are.",
+        "Your last names join the list Family Members Have Last Names draws from, with every name on it equally likely.",
+        "None of the game's names is ever replaced, and your saves are not changed: turn this off and everyone keeps the name they have."
+      ]
+    },
+    {
       "ids": [
         "FullNamesOnDetailsScreen"
       ],
@@ -817,6 +827,19 @@
         "The patcher refuses a folder the game could not write, or one whose name the game cannot spell (letters outside your Windows language, on a drive with no short names).",
         "If the folder cannot be used when the game starts (a drive not plugged in), that session saves in Documents and tells you once; this window shows the last problem.",
         "A OneDrive folder works, but cloud syncing can lock a save file for a moment while it uploads."
+      ]
+    },
+    "custom_stuff": {
+      "section": "Tools",
+      "title": "Custom Stuff",
+      "guide": [
+        "Your own first names and last names, added to the game's. The game's own names always stay.",
+        "Type or paste one name a line, or Import... a .txt file. Lines starting with # are notes.",
+        "Check shows which names are refused and why: a name is one word, up to 10 letters (a last name 12), with no %, comma or \"...\", not only Roman numerals, and not one the game already has.",
+        "Save keeps your lists and copies them to every patched copy the patcher knows. They are used from the game's next start.",
+        "AI Help writes a prompt you can paste into any AI chat to get a list in the game's style, and a template file to fill in.",
+        "The game keeps 18 letters of a whole name: a last name that does not fit after the first name is not given, unless a Unicode font setting is on.",
+        "Letters outside the game's own fonts are fine in first names, with \"Render Unicode with In-Game Fonts\" or \"Use Unicode Font\" on."
       ]
     },
     "family_roster": {

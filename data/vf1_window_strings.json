@@ -3058,6 +3058,510 @@
    ]
   },
   {
+   "name": "custom_stuff.ai_count",
+   "english": "How many:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.ai_help",
+   "english": "Make a list with any AI chat: pick what you want, copy the prompt, paste it into the AI, then paste its answer into the right tab here, press Check, and Save. The prompt carries the game's own list as the style to match and the same rules Check uses. Save Template... writes a ready-to-fill .txt file for Import...",
+   "room": 942,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.ai_make",
+   "english": "Make:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.all_files",
+   "english": "All files",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.ask_save",
+   "english": "Save your changes before closing?",
+   "room": 99,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.box.female",
+   "english": "Female first names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.box.last",
+   "english": "Last names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.box.male",
+   "english": "Male first names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.check",
+   "english": "Check",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.close",
+   "english": "Close",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.copied",
+   "english": "Copied to {folders}: used from the game's next start.",
+   "room": 159,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.copy_failed",
+   "english": "Could not copy them to {folder}: {error}",
+   "room": 120,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.copy_prompt",
+   "english": "Copy Prompt",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.export",
+   "english": "Export...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.export_title",
+   "english": "Export {what}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.exported",
+   "english": "Exported to {path}.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.import",
+   "english": "Import...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.import_failed",
+   "english": "Could not read {path}:\n{error}",
+   "room": 90,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.import_title",
+   "english": "Import {what}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.imported",
+   "english": "Imported {file}: press Save to keep it.",
+   "room": 117,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.intro",
+   "english": "Add your own names to the game. They are additions: the game's own names always stay, and each of yours is as likely as each name on the game's list. One name a line; lines starting with # are notes.",
+   "room": 597,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.kept",
+   "english": "{count} kept.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.kind.female",
+   "english": "female first names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.kind.last",
+   "english": "last names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.kind.male",
+   "english": "male first names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.line",
+   "english": "Line {line}: \"{name}\" {why}.",
+   "room": 84,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.more",
+   "english": "... and {count} more.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.no_copy",
+   "english": "No patched copy with \"Custom Stuff: Your Own Names\" was found yet: patching the game copies them.",
+   "room": 291,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.note.unicode",
+   "english": "is given only with \"Render Unicode with In-Game Fonts\" or \"Use Unicode Font\" on: the game's own fonts do not have its letters",
+   "room": 375,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.patch_row",
+   "english": "The game must be patched with \"Custom Stuff: Your Own Names\" (on by default); your last names also need \"Family Members Have Last Names\". Saved names are used from the game's next start, with no patching again. The game keeps 18 letters of a whole name: a last name that does not fit after someone's first name is not given to them, unless a Unicode font setting is on.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.broken",
+   "english": "has a broken letter",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.comma",
+   "english": "has a comma (the game separates its names with commas)",
+   "room": 162,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.control",
+   "english": "has a control letter or a non-breaking space",
+   "room": 132,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.dots",
+   "english": "has \"...\", which marks a name the game had to cut short",
+   "room": 165,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.empty",
+   "english": "is empty",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.last_letters",
+   "english": "uses letters the game's own fonts do not have (last names keep to those)",
+   "room": 216,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.long",
+   "english": "is longer than {limit} letters",
+   "room": 90,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.long_bytes",
+   "english": "is too long ({size} bytes; {limit} fit, and a letter outside the game's own fonts takes 2 to 4)",
+   "room": 285,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.many",
+   "english": "is past the {limit} a list may hold",
+   "room": 105,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.numeral",
+   "english": "is only Roman-numeral letters (they number people who share a name)",
+   "room": 201,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.percent",
+   "english": "has %, which the game reads as an instruction",
+   "room": 135,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.stock",
+   "english": "is already one of the game's own",
+   "room": 96,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.tab",
+   "english": "has a tab",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.twice",
+   "english": "is in the list twice",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.problem.words",
+   "english": "is more than one word (a name is one word)",
+   "room": 126,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.prompt_copied",
+   "english": "The prompt is copied: paste it into your AI chat.",
+   "room": 147,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.prompt_saved",
+   "english": "Saved the prompt to {path}.",
+   "room": 81,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.refused",
+   "english": "{count} refused:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.save",
+   "english": "Save",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.save_failed",
+   "english": "Could not save your {what}:\n{error}",
+   "room": 105,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.save_prompt",
+   "english": "Save Prompt...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.save_prompt_title",
+   "english": "Save the prompt",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.save_template",
+   "english": "Save Template...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.save_template_title",
+   "english": "Save the template",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.saved",
+   "english": "Saved.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.tab.ai",
+   "english": "AI Help",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.tab.first",
+   "english": "First Names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.tab.last",
+   "english": "Last Names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.template_saved",
+   "english": "Saved the template to {path}.",
+   "room": 87,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.text_files",
+   "english": "Text files",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.title",
+   "english": "Custom Stuff",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.unreadable",
+   "english": "Your {what} could not be read, so they are left as they are: {error}",
+   "room": 204,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
+   "name": "custom_stuff.write_failed",
+   "english": "Could not write {path}:\n{error}",
+   "room": 93,
+   "where": [
+    "patcher/vf1_custom_stuff_window.py"
+   ]
+  },
+  {
    "name": "cut_names.female",
    "english": "Female",
    "room": 80,
@@ -8807,6 +9311,14 @@
   {
    "name": "gui.link.copy_player_slot",
    "english": "Copy Player Slot...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.link.custom_stuff",
+   "english": "Custom Stuff...",
    "room": 80,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -29072,6 +29584,22 @@
    "room": 80,
    "where": [
     "patcher/vf1_people_pictures.py",
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.CustomNames.description",
+   "english": "Your own first names and last names join the game's. Write them in the Custom Stuff window (Tools tab, \"Custom Stuff...\"): each of your first names is as likely as each name on the game's own list whenever the game names someone from it, and none of the game's names is taken away. The names the game puts together from syllables (about half of them) are left as they are. Your last names join the list \"Family Members Have Last Names\" draws from. Nothing is written into the game's program or your saves' layout. With no names of your own, the game is exactly as before.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.CustomNames.label",
+   "english": "Custom Stuff: Your Own Names",
+   "room": 84,
+   "where": [
     "patcher/manifest.json"
    ]
   },

@@ -32,3 +32,6 @@ patcher/scroll_both.py -text
 # Shared translations are listed in translations/manifest.json by exact-byte SHA-256, and Download from
 # GitHub... refuses a file whose hash differs; never let autocrlf rewrite their line endings.
 translations/**/*.tsv -text
+# Custom Stuff: Your Own Names: one source for both Virtual Families patchers, byte for byte
+native/shared/custom_names.h -text
+native/shared/custom_names_harness.c -text
