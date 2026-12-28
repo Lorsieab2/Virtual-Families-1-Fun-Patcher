@@ -61,12 +61,12 @@ def bundle(tmp_path):
 
 
 FILES = "Virtual Families 1 Fun Patcher Files"
-PLAYER_FILES = ["Launch_GUI.bat", f"Apply_{VERSION}_Patcher.bat", "How to Use.txt", f"README-{VERSION}-PATCHER.txt",
+PLAYER_FILES = ["Launch_GUI.bat", "Uninstall_Python.bat", f"Apply_{VERSION}_Patcher.bat", "How to Use.txt", f"README-{VERSION}-PATCHER.txt",
                 "Transparency Log.txt", "Custom Events/Example Custom Event (example, off).txt"]
 
 
 def test_the_top_folder_holds_only_what_the_player_opens(bundle):
-    """At the top: the two .bat files, the three texts, the Custom Events folder (its example file) and the patcher's
+    """At the top: the three .bat files, the three texts, the Custom Events folder (its example file) and the patcher's
     own folder, nothing else."""
     folder, names = bundle
     assert vp.BUNDLE_FOLDER == FILES
@@ -92,8 +92,8 @@ def test_the_bat_files_run_the_patcher_from_its_folder(bundle):
     top = folder.parent
     launch = (top / "Launch_GUI.bat").read_bytes()
     apply = (top / f"Apply_{VERSION}_Patcher.bat").read_bytes()
-    assert b'%VF1_PY% "%VF1_FILES%vf1_patcher_gui.py" "%VF1_FILES%manifest.json"' in launch
-    assert b'%VF1_PY% "%VF1_FILES%vf1_patcher.py" apply --exe "%VF1_EXE%" --manifest "%VF1_FILES%manifest.json"' in apply
+    assert b'%VF_PY% "%VF1_FILES%vf1_patcher_gui.py" "%VF1_FILES%manifest.json"' in launch
+    assert b'%VF_PY% "%VF1_FILES%vf1_patcher.py" apply --exe "%VF1_EXE%" --manifest "%VF1_FILES%manifest.json"' in apply
     for bat in (launch, apply):
         named = _bat_runs(bat)
         assert named and all((folder / name).is_file() for name in named), named
@@ -129,7 +129,7 @@ def test_bundle_layout_matches_the_vf2_release(bundle):
     assert sorted(n.removeprefix(TOP + "/") for n in names) == sorted(set(PLAYER_FILES + [f"{FILES}/{n}" for n in [
         "manifest.json", "how_to_use.json", "stub.json", *modules, "patcher_icon.ico", "patcher_icon.png",
         "vf1_translation_limits.json", "vf1_patch_strings.json", "vf1_window_strings.json", "package_hd_art.py",
-        "hd_art_pack.py",
+        "hd_art_pack.py", "find_python.bat",
         *package_release.hd_art_files(folder.parents[2] / STAND_IN_ART),
         *(f"picture_kit/{p.name}" for p in (ROOT / "src" / "picture_kit").iterdir() if p.is_file()),
         "payload/vf1fun.dll", f"payload/{vp.SAVE_FOLDER_DLL}", "payload/SkinMasks/masks.json"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")

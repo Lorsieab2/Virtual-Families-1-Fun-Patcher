@@ -569,7 +569,7 @@ Six settings change the base game on their own (plus the optional ones below):
   the chosen style, Strength and fit. `patcher/vf1_picture_preview.py` draws that screen at run time from the
   chosen game folder's own pictures (VD_BG_2.jpg, the bars, the Picture Studio's portrait at (123, 194), the name
   and age in the game's fonts; no game picture ships); without a readable game folder the kit's test picture is
-  shown. numpy is optional: without it the preview is smaller and drawn in plain Python. Upscaled Art and every other upscaling are on hold (the
+  shown. numpy is optional (`Launch_GUI.bat` offers it once): without it the preview is smaller and drawn in plain Python. Upscaled Art and every other upscaling are on hold (the
   owner, 2026-12-09: "hold on the upscale work until I say so"): not offered, and an older `Style=upscaled-art` is
   read as the AI 4K Filter. The shaders and the Direct3D side are the Fish and Plant Tycoon Fix Patcher's
   **picture kit** (KIT_VERSION 7.4, its commit 630fd48: `native/common/sharp_picture.hlsl` / `sharp_picture.h`, and

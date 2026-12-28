@@ -35,10 +35,19 @@ def test_every_preview_word_is_the_kits():
         assert str(words) == filter_preview.TEXTS[key], key
 
 
+def test_the_numpy_note_names_the_python_the_patcher_runs_on():
+    """Not a bare "pip", which may be missing or another Python's (this PC's `py -m pip` was)."""
+    note = filter_preview.SLOW_NOTE
+    assert "pip install numpy" in note
+    assert gui.with_pip_command(note, r"C:\Py\pythonw.exe") == note.replace("pip", r"C:\Py\python.exe -m pip", 1)
+    assert r'& "C:\My Py\python.exe" -m pip install numpy' in gui.with_pip_command(note, r"C:\My Py\python.exe")
+    assert gui.with_pip_command("Preview") == "Preview"
+
+
 def test_the_preview_text_hook():
     wt.use({})
     for key, english in filter_preview.TEXTS.items():
-        assert gui.upscaling_preview_text(key, english) == english
+        assert gui.upscaling_preview_text(key, english) == gui.with_pip_command(english), key
     label, error = gui.UPSCALING_PREVIEW_WORDS["label"], gui.UPSCALING_PREVIEW_WORDS["error"]
     wt.use({wt.key_of(label.name, label): "Vorschau", wt.key_of(error.name, error): "Fehler: {error}"}, "de")
     try:

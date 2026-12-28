@@ -2747,6 +2747,12 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
     ]
     lines += [f"  {path.name}" for path in sorted(TREE_PICTURES.glob("*.png"))]
     lines += [
+        f"- {BUNDLE_FOLDER}\\find_python.bat: finds Python for the two .bat files at the top. Only after you answer Y, it",
+        "  runs \"winget install\" for Python 3.13 (from Windows' own package source) or \"pip install\" for numpy (from",
+        "  pypi.org, into the Python it found). An N for numpy writes \"numpy not wanted.txt\" beside it, so that you are not",
+        "  asked again; deleting that file is safe. What it installs, it writes down in",
+        "  %LOCALAPPDATA%\\Virtual Families Patchers (python.txt, numpy.txt). Uninstall_Python.bat uninstalls only that, with",
+        "  winget and pip, asking about each, and then deletes those files.",
         f"- {BUNDLE_FOLDER}\\patcher_icon.ico and patcher_icon.png: Virtual Families 1's own icon (the icon in",
         "  the game's exe, unchanged; the PNG is its 64x64 picture), on the patcher's windows and beside its title.",
         f"- {BUNDLE_FOLDER}\\picture_kit\\: the Fish and Plant Tycoon Fix Patcher's picture kit, unchanged (its",
