@@ -111,6 +111,27 @@ def test_open_page_window_opens_resizable_and_never_past_the_screen(tk_root):
         window.destroy()
 
 
+def test_a_window_page_fits_whatever_unit_tk_gives_an_unset_size_in(tk_root, monkeypatch):
+    """Tk 9 (Python 3.15) says a canvas nobody sized is "10c" wide, where Tk 8.6 gives pixels: every window's page
+    failed on it."""
+    real, errors = tk.Canvas.cget, []
+    monkeypatch.setattr(tk.Canvas, "cget", lambda self, key: {"width": "10c", "height": "7c"}.get(key)
+                        if key in ("width", "height") and not getattr(self, "sized", False) else real(self, key))
+    configure = tk.Canvas.configure
+    monkeypatch.setattr(tk.Canvas, "configure", lambda self, *a, **k: (
+        setattr(self, "sized", True) if "width" in k and "height" in k else None, configure(self, *a, **k))[1])
+    monkeypatch.setattr(tk_root, "report_callback_exception", lambda *args: errors.append(args))
+    window = tk.Toplevel(tk_root)
+    try:
+        page = bars.window_page(window)
+        tk.Frame(page, width=640, height=333).pack()
+        window.update()
+        assert not errors
+        assert int(real(page.master, "width")) == page.winfo_reqwidth() >= 640
+    finally:
+        window.destroy()
+
+
 def test_the_sideways_bar_goes_straight_under_a_gridded_list_and_refuses_a_taken_row(tk_root):
     window = tk.Toplevel(tk_root)
     try:

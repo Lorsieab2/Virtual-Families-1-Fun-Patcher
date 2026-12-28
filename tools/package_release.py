@@ -8,7 +8,7 @@ Needs build/vf1fun.dll (native/build.bat), patcher/stub.json
 (tools/build_stub.py) and payload/ (the files settings install, in the repository). The layout follows the Virtual Families 2 patcher's
 release bundle: one folder, "Virtual-Families-1-Fun-Patcher-<version>", holding only what the player opens
 
-  Launch_GUI.bat, Apply_<version>_Patcher.bat, How to Use.txt,
+  Launch_GUI.bat, Uninstall_Python.bat, Apply_<version>_Patcher.bat, How to Use.txt,
   README-<version>-PATCHER.txt, Transparency Log.txt, Custom Events/ (the example file, off)
 
 and one folder, "Virtual Families 1 Fun Patcher Files" (vf1_patcher.BUNDLE_FOLDER, as the Virtual Villagers
@@ -202,6 +202,7 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     crlf = lambda s: s.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8")
     entries: dict[str, bytes] = {   # what the player opens, at the top
         "Launch_GUI.bat": crlf(text("Launch_GUI.bat")),
+        "Uninstall_Python.bat": crlf(text("Uninstall_Python.bat")),
         f"Apply_{version}_Patcher.bat": crlf(text("Apply_Patcher.bat")),
         "How to Use.txt": crlf(text("How to Use.txt")),
         f"README-{version}-PATCHER.txt": crlf(text("README-PATCHER.txt")),
@@ -227,6 +228,8 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     # left modules out (v1.7's first build shipped without vf1_game_art and the Picture Maker could not open).
     for path in sorted((ROOT / "patcher").glob("*.py")):
         files[path.name] = path.read_bytes()
+    # Finds Python for the two launchers, and offers to install it and numpy (the Virtual Families 2 patcher's too)
+    files["find_python.bat"] = (ROOT / "patcher" / "find_python.bat").read_bytes()
     # The Fish and Plant Tycoon patcher's picture kit (src/picture_kit, byte for byte, with its SHA256SUMS): beside
     # the modules, where vf1_picture_kit imports it from (the Upscaling tab's styles and the picture error). The kit's
     # upscaling parts are on hold (the owner, 2026-12-09) and nothing offers them; waifu2x is never shipped.

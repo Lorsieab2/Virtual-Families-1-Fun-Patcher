@@ -214,6 +214,9 @@ class ScrollingTab(ttk.Frame):
             if state.get("mine"):
                 canvas.tk.call("bind", "all", "<MouseWheel>", state["mine"])
             else:
+                # cleared first: since Python 3.15 bind_all deletes the command of the binding it replaces, and
+                # give_back would put back one that no longer runs
+                canvas.tk.call("bind", "all", "<MouseWheel>", "")
                 canvas.bind_all("<MouseWheel>", wheel)
                 state["mine"] = everywhere()
 

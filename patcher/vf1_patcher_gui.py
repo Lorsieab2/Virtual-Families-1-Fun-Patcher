@@ -679,11 +679,20 @@ def upscaling_companion_needed(filter_on: bool, fit: str, hd_scale: int = 0) -> 
     return bool(filter_on) or fit == "stretch" or hd_scale > 0
 
 
+def with_pip_command(text: str, python: str | None = None) -> str:
+    """The preview's numpy note with a command that works here: this very Python's pip, never whichever "pip" the PATH
+    has, if any. As PowerShell (Windows' Terminal) takes it: a path with a space is quoted after "&"."""
+    python = python or sys.executable or "python"
+    if python.lower().endswith("pythonw.exe"):
+        python = python[:-len("w.exe")] + ".exe"
+    return text.replace("pip install numpy", (f'& "{python}"' if " " in python else python) + " -m pip install numpy")
+
+
 def upscaling_preview_text(key: str, default: str) -> str:
     """The preview pane's string `key` (filter_preview.TEXTS) in the chosen translation; one it does not name (its
     "1x" and "2x") stays as the kit has it. "error" keeps its {error}, which the pane fills."""
     words = UPSCALING_PREVIEW_WORDS.get(key)
-    return T(words) if words is not None else default
+    return with_pip_command(T(words) if words is not None else default)
 
 
 def upscaling_style(filter_on: bool, chosen: str) -> str:

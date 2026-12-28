@@ -252,7 +252,8 @@ def window_page(window: tk.Misc, padding=0, give=None) -> ttk.Frame:
         try:
             # The window asks for the page's whole size, as a frame gridded in it would.
             want = (page.winfo_reqwidth(), page.winfo_reqheight())
-            if (int(canvas.cget("width")), int(canvas.cget("height"))) != want:
+            # winfo_fpixels: until it is set, Tk 9 (Python 3.15) gives the size as "10c", not in pixels
+            if tuple(round(canvas.winfo_fpixels(canvas.cget(side))) for side in ("width", "height")) != want:
                 canvas.configure(width=want[0], height=want[1])
             height = canvas.winfo_height()
             need = want[1] - max(0, int(give()) if give else 0)

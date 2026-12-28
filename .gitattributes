@@ -45,3 +45,6 @@ native/hdart/** -text
 native/build_hdart.bat -text
 native/third_party/libwebp/** -text
 tests/test_hd_art_pack.py -text
+# The launchers' Python finder (CRLF) and its test: one source for both Virtual Families patchers, byte for byte
+patcher/find_python.bat -text
+tests/test_find_python.py -text

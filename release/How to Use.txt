@@ -504,8 +504,13 @@ How to patch
 
 2. Unzip this patcher package anywhere you like.
 
-3. You need Python 3.9 or newer (python.org). Keep the "tcl/tk and IDLE"
-   component ticked when installing.
+3. Python 3.9 or newer is needed. If this PC has none, Launch_GUI.bat says
+   so and offers to install it (it asks first). It also offers the optional
+   add-on numpy, for a bigger picture preview on the Upscaling tab; the
+   patcher works without it. To install Python yourself, get it from
+   python.org and keep "tcl/tk and IDLE" ticked. To take out later what it
+   installed, run Uninstall_Python.bat: it asks about Python and numpy
+   separately, and leaves alone any that you had before.
 
 4. Run:
    Launch_GUI.bat
