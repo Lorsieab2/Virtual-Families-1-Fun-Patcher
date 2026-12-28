@@ -21,7 +21,9 @@ exit /b 0
 :one
 setlocal
 call "%HDART_VCVARS%\%1" >nul || exit /b 1
+rem /wd4244 /wd4310: the two notes /W4 gives on libwebp as Google publishes it (an int kept in a byte, a constant cut to
+rem its type); hdart.c turns them on again for its own lines.
 set OBJ=%OUT%\hdart_%2_obj
 if not exist "%OBJ%" mkdir "%OBJ%"
-cl /nologo /MP6 /O2 /MT /GS /Gy /W3 /WX /D_CRT_SECURE_NO_WARNINGS /I"%HERE%third_party\libwebp" /LD "%HERE%hdart\hdart.c" "%HERE%third_party\libwebp\src\dec\*.c" "%HERE%third_party\libwebp\src\dsp\*.c" "%HERE%third_party\libwebp\src\utils\*.c" /Fo"%OBJ%\\" /Fe"%OUT%\hdart_%2.dll" /link /OPT:REF /DYNAMICBASE /NXCOMPAT %~3 /BREPRO || exit /b 1
+cl /nologo /MP6 /O2 /MT /GS /Gy /W4 /WX /wd4244 /wd4310 /D_CRT_SECURE_NO_WARNINGS /I"%HERE%third_party\libwebp" /LD "%HERE%hdart\hdart.c" "%HERE%third_party\libwebp\src\dec\*.c" "%HERE%third_party\libwebp\src\dsp\*.c" "%HERE%third_party\libwebp\src\utils\*.c" /Fo"%OBJ%\\" /Fe"%OUT%\hdart_%2.dll" /link /OPT:REF /DYNAMICBASE /NXCOMPAT %~3 /BREPRO || exit /b 1
 exit /b 0

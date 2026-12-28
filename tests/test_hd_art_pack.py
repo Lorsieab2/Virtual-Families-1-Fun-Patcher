@@ -157,13 +157,12 @@ def test_a_damaged_picture_is_left_out_and_named(art, decoder):
     assert not (art["tmp"] / "new" / "Images__face.png.png").exists()
 
 
-def test_install_needs_no_pillow(art, decoder):
+def test_install_needs_no_pillow(art, decoder, monkeypatch):
     hd_art_pack.build(art["art"], art["pack"], workers=1)
-    code = ("import sys; sys.modules['PIL'] = None; sys.path.insert(0, sys.argv[1]); import hd_art_pack as p; "
-            "p._LIBRARY = p.decoder(sys.argv[2]); print(p.install(*sys.argv[3:])['pictures'])")
-    run = subprocess.run([sys.executable, "-c", code, str(ROOT / "src"), str(decoder), str(art["pack"]),
-                          str(art["game"]), str(art["tmp"] / "new")], capture_output=True, text=True)
-    assert run.stdout.strip() == "4", run.stderr
+    monkeypatch.setitem(sys.modules, "PIL", None)                         # "from PIL import Image" fails
+    with pytest.raises(ImportError):
+        pha.install(art["art"], art["game"], art["tmp"] / "old")
+    assert hd_art_pack.install(art["pack"], art["game"], art["tmp"] / "new")["pictures"] == 4
 
 
 def test_a_pack_that_is_not_one_is_refused(tmp_path):

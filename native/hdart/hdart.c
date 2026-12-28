@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "src/webp/decode.h"
+#pragma warning(4: 4244 4310)     /* off for libwebp (build_hdart.bat), on here */
 
 #define API __declspec(dllexport)
 

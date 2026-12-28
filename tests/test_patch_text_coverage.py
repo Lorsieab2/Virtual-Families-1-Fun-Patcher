@@ -42,7 +42,9 @@ def test_every_dll_is_listed():
     # native/shared is that companion's header for writing its hooks (install_sites.h), not a DLL
     # native/vvfp_save_folder is the Virtual Villagers patcher's save folder companion, byte for byte (Custom Save
     # Folder, data/save_folder_source.json): never edited here, so its one start-up notice stays as every patcher has it
-    folders = {p.name for p in (ROOT / "native").iterdir() if p.is_dir() and p.name not in ("common", "shared", "vvfp_save_folder")}
+    # native/third_party is other projects' source as they publish it (libwebp, built into hdart's DLLs), not a DLL
+    folders = {p.name for p in (ROOT / "native").iterdir() if p.is_dir() and p.name not in ("common", "shared", "vvfp_save_folder",
+                                                                                          "third_party")}
     assert folders == set(pt.DLLS), "a new DLL: list it in tools/vf1_patch_text.DLLS (does it show text?)"
 
 
