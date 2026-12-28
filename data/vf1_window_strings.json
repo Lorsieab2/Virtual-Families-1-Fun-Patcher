@@ -3322,6 +3322,14 @@
    ]
   },
   {
+   "name": "custom_stuff.problem.dots",
+   "english": "has \"...\", which marks a name the game had to cut short",
+   "room": 165,
+   "where": [
+    "patcher/vf1_custom_stuff.py"
+   ]
+  },
+  {
    "name": "custom_stuff.problem.empty",
    "english": "is empty",
    "room": 80,

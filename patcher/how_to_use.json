@@ -835,7 +835,7 @@
       "guide": [
         "Your own first names and last names, added to the game's. The game's own names always stay.",
         "Type or paste one name a line, or Import... a .txt file. Lines starting with # are notes.",
-        "Check shows which names are refused and why: a name is one word, up to 10 letters (a last name 12), with no % or comma, not only Roman numerals, and not one the game already has.",
+        "Check shows which names are refused and why: a name is one word, up to 10 letters (a last name 12), with no %, comma or \"...\", not only Roman numerals, and not one the game already has.",
         "Save keeps your lists and copies them to every patched copy the patcher knows. They are used from the game's next start.",
         "AI Help writes a prompt you can paste into any AI chat to get a list in the game's style, and a template file to fill in.",
         "The game keeps 18 letters of a whole name: a last name that does not fit after the first name is not given, unless a Unicode font setting is on.",

@@ -144,6 +144,8 @@ static int cn_name_of(const char *line, int n, int max, struct cn_name *out) {
         i += len;
     }
     if (numeral) return 0;              /* Number Duplicate Names' numerals */
+    for (k = 0; k < letters; ++k)       /* the mark of a name cut short: Last Names passes such a name over */
+        if (cps[k] == 0x2026 || (k + 2 < letters && cps[k] == '.' && cps[k + 1] == '.' && cps[k + 2] == '.')) return 0;
     /* Would the stored bytes read back as the same letters?  Read as the game's companions read them: a well-formed
        UTF-8 sequence is its letter, any other byte its Windows-1252 letter. */
     for (k = 0; k < letters && same; ++k) {

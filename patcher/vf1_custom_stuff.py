@@ -154,6 +154,8 @@ def _letter_problem(text: str) -> str:
             return T("custom_stuff.problem.percent", "has %, which the game reads as an instruction")
         if ch == ",":
             return T("custom_stuff.problem.comma", "has a comma (the game separates its names with commas)")
+    if "..." in text or "\u2026" in text:
+        return T("custom_stuff.problem.dots", "has \"...\", which marks a name the game had to cut short")
     return ""
 
 

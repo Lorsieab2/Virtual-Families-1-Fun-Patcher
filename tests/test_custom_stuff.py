@@ -31,7 +31,7 @@ STARTUP = "VF1Custom_Startup"
 POOL = 151                       # names the game rolls among
 # Change both patchers' copies together, and this in both.
 SHARED_SHA256 = {
-    "custom_names.h": "ba62f04c810ddedd6f1f94f19b73b312e8b4dc1ba14ade05d56d99137ea75351",
+    "custom_names.h": "f5a64a19bdb9e432295cfea8afa039429f94d95086ae0463787da1b9b96b9537",
     "custom_names_harness.c": "1d6f12f4f677057b1b6ebca9cff28ba9c611acef12cc918bb88861bf1e8bbd2b",
 }
 
@@ -55,6 +55,7 @@ def test_a_name_is_stored_as_the_game_stores_it(name, stored, needs):
 @pytest.mark.parametrize("kind, name", [
     ("male", "two words"), ("male", "a,b"), ("male", "a%s"), ("male", "a\tb"), ("male", "a\u00a0b"), ("male", "a\x07"),
     ("male", "XVI"), ("male", "Abcdefghijk"), ("male", "Аннапол"), ("last", "Abcdefghijklm"), ("last", "Аня"),
+    ("male", "Zorin..."), ("last", "Smith..."), ("last", "Smi\u2026"),       # the mark of a name cut short
 ])
 def test_a_refused_name_says_why(kind, name):
     problem, _note = cs.entry_problem(kind, name)
@@ -209,9 +210,9 @@ def built(tmp_path_factory):
     folder = out / cs.GAME_SUBFOLDER
     folder.mkdir()
     (folder / cs.FILE_NAMES["male"]).write_bytes(
-        "\ufeff# mine\r\nZorin\r\nRené\r\n\r\ntwo words\r\nXVI\r\na%b\r\nZorin\r\nAbcdefghijk\r\nАня\r\nÃ©x\r\n".encode())
+        "\ufeff# mine\r\nZorin\r\nRené\r\n\r\ntwo words\r\nXVI\r\na%b\r\nZorin\r\nStar...\r\nSta\u2026\r\nAbcdefghijk\r\nАня\r\nÃ©x\r\n".encode())
     (folder / cs.FILE_NAMES["female"]).write_bytes(b"Starla")
-    (folder / cs.FILE_NAMES["last"]).write_bytes("Fairweather\nO'Brien\nАня\nAbcdefghijklm\n".encode())
+    (folder / cs.FILE_NAMES["last"]).write_bytes("Fairweather\nO'Brien\nSmith...\nSmi\u2026\nАня\nAbcdefghijklm\n".encode())
     return out
 
 
