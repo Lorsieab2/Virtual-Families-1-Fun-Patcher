@@ -11,7 +11,8 @@ already cut. install() here needs only the standard library and hdart_x64.dll or
     python hd_art_pack.py build <art> <pack>              (Pillow) one scale's pack
     python hd_art_pack.py verify <art> <pack>             (Pillow) every picture of it, pixel for pixel
 
-A pack is a ZIP: listing.json (the art's own, unchanged), index.json, and "p/<n>.webp". index.json:
+A pack is a ZIP: listing.json (the art's own, unchanged), index.json, and "p/<n>.webp" (a picture taller than WebP
+allows is in bands of MAX_SIDE rows, "p/<n>.webp" then "p/<n>.1.webp" and so on). index.json:
   {"format": "ldw-hd-art-pack", "version": 1, "listing_sha256": ...,
    "pixels": [[width, height, SHA-256 of the RGBA, row by row], ...],       n: its place here
    "pictures": [[file name, n] or [[i, j, x0, y0, x1, y1, file name, n], ...], ...]}   whole or in tiles; as the listing
@@ -76,6 +77,7 @@ THREADS = 4                     # pictures unpacked at once
 BIG = 32 * 2**20                # RGBA bytes: pictures over this are unpacked one at a time, to keep the memory small
 PNG_LEVEL = 3
 MAX_SIDE = 16383                # WebP's own limit
+MAX_BANDS = 4                   # the tallest picture a pack holds, in bands of MAX_SIDE rows
 
 
 class HdArtPackError(ValueError):
@@ -144,9 +146,10 @@ def read_pack(z: zipfile.ZipFile) -> tuple[dict, dict]:
                 name, n = file[-2:]
                 pha.plain_name(name)
                 w, h, _sha = index["pixels"][n]
-                if n < 0 or not 0 < w <= MAX_SIDE or not 0 < h <= MAX_SIDE:
+                if n < 0 or not 0 < w <= MAX_SIDE or not 0 < h <= MAX_BANDS * MAX_SIDE:
                     raise ValueError(f"{name}: no such picture")
-        if {f"p/{n}.webp" for n in range(len(index["pixels"]))} | {"listing.json", "index.json"} != set(z.namelist()):
+        parts = {name for n, row in enumerate(index["pixels"]) for name, _top, _h in bands(n, row[1])}
+        if parts | {"listing.json", "index.json"} != set(z.namelist()):
             raise ValueError("pictures are missing from it")
     except (KeyError, IndexError, TypeError, ValueError, zipfile.BadZipFile, zlib.error) as error:
         raise HdArtPackError(f"{Path(z.filename or 'pack').name}: {error}. Unzip the whole download again") from None
@@ -158,11 +161,19 @@ def files_of(files: list) -> list:
     return files if files and isinstance(files[0], list) else [files]
 
 
-def rgba(dll, data: bytes, w: int, h: int, sha256: str):
-    """A picture's checked RGBA. ValueError when it is damaged."""
+def bands(n: int, h: int) -> list[tuple[str, int, int]]:
+    """Picture n's members, for its height: [(name, first row, rows), ...]; one, unless it is over MAX_SIDE."""
+    return [(f"p/{n}.{top // MAX_SIDE}.webp" if top else f"p/{n}.webp", top, min(MAX_SIDE, h - top))
+            for top in range(0, h, MAX_SIDE)]
+
+
+def rgba(dll, data: list[bytes], w: int, h: int, sha256: str):
+    """A picture's checked RGBA, from its members. ValueError when it is damaged."""
     pixels = ctypes.create_string_buffer(w * h * 4)
-    if not dll.hdart_decode(data, len(data), w, h, pixels, len(pixels)) \
-            or hashlib.sha256(pixels).hexdigest() != sha256:
+    for part, (_name, top, rows) in zip(data, bands(0, h)):
+        if not dll.hdart_decode(part, len(part), w, rows, ctypes.byref(pixels, top * w * 4), rows * w * 4):
+            raise ValueError("damaged")
+    if hashlib.sha256(pixels).hexdigest() != sha256:
         raise ValueError("damaged")
     return pixels
 
@@ -220,7 +231,7 @@ def install(pack: Path, game: Path, dest: Path, extra_sources: dict | None = Non
             w, h, sha256 = index["pixels"][n]
             with big if w * h * 4 > BIG else threading.Lock():
                 with reading:
-                    data = z.read(f"p/{n}.webp")
+                    data = [z.read(name) for name, _top, _rows in bands(n, h)]
                 first, *others = wanted[n]
                 with open(first, "wb") as out:
                     out.writelines(png(dll, rgba(dll, data, w, h, sha256), w, h))
@@ -343,19 +354,23 @@ def _pieces(art: Path, entry: dict, k: int) -> list[tuple]:
 
 
 def _packed(job: tuple) -> tuple[list, dict]:
-    """One picture for build(): (its index.json row with SHA-256s for places, {SHA-256: (w, h, WebP)})."""
+    """One picture for build(): (its index.json row with SHA-256s for places, {SHA-256: (w, h, [WebP, ...])})."""
     import io
     art, entry, k = job
     rows, made = [], {}
     pieces = _pieces(Path(art), entry, k)
     for tile, name, im in pieces:
-        if max(im.size) > MAX_SIDE:
-            raise HdArtPackError(f"{name}: {im.size[0]}x{im.size[1]} is too long for a pack")
+        if im.size[0] > MAX_SIDE or im.size[1] > MAX_BANDS * MAX_SIDE:
+            raise HdArtPackError(f"{name}: {im.size[0]}x{im.size[1]} is too big for a pack")
         sha256 = hashlib.sha256(im.tobytes()).hexdigest()
         if sha256 not in made:
-            out = io.BytesIO()
-            im.save(out, "WEBP", lossless=True, exact=True, quality=75, method=4)
-            made[sha256] = (*im.size, out.getvalue())
+            data = []
+            for _name, top, height in bands(0, im.size[1]):
+                out = io.BytesIO()
+                im.crop((0, top, im.size[0], top + height)).save(out, "WEBP", lossless=True, exact=True, quality=75,
+                                                                 method=4)
+                data.append(out.getvalue())
+            made[sha256] = (*im.size, data)
         rows.append([*tile, name, sha256])
     return (rows if pieces[0][0] else rows[0]), made
 
@@ -378,7 +393,8 @@ def build(art: Path, pack: Path, workers: int = 6) -> dict:
             for sha256, (w, h, data) in made.items():
                 if sha256 not in place:
                     place[sha256] = len(pixels)
-                    z.writestr(member(f"p/{len(pixels)}.webp"), data)
+                    for (name, _top, _rows), part in zip(bands(len(pixels), h), data):
+                        z.writestr(member(name), part)
                     pixels.append([w, h, sha256])
             for row in files_of(rows):
                 row[-1] = place[row[-1]]
@@ -401,7 +417,8 @@ def _verified(job: tuple) -> int:
     with zipfile.ZipFile(pack) as z:
         for (_tile, name, im), (*_, n) in zip(pieces, rows):
             w, h, sha256 = pixels[n]
-            if (w, h) != im.size or rgba(dll, z.read(f"p/{n}.webp"), w, h, sha256).raw != im.tobytes():
+            data = [z.read(part) for part, _top, _rows in bands(n, h)]
+            if (w, h) != im.size or rgba(dll, data, w, h, sha256).raw != im.tobytes():
                 raise HdArtPackError(f"{name}: not the art's pixels")
             count += 1
     return count

@@ -84,6 +84,7 @@ def art(tmp_path) -> dict:
     add("again.png", 16, 24, 1)
     add("gone.png", 16, 16, 2)
     add("modded.png", 16, 16, 3)
+    add("tall.png", 2, 8300, 5)                                           # over WebP's 16,383 rows: in two bands
     add("sheet.png", 64, 4300, 4, kind="grid", cell_h=100, rows=43)
     listing = {"format": pha.FORMAT, "version": 1, "game": "test", "scale": 2, "pictures": pictures}
     (folder / "listing.json").write_text(json.dumps(listing), encoding="utf-8")
@@ -102,9 +103,10 @@ def _pixels(folder: Path) -> dict[str, tuple]:
 
 def test_a_pack_installs_what_the_pngs_install(art, decoder):
     made = hd_art_pack.build(art["art"], art["pack"], workers=1)
-    assert made["pictures"] == 5
+    assert made["pictures"] == 6
     with zipfile.ZipFile(art["pack"]) as z:
         _listing, index = hd_art_pack.read_pack(z)
+        assert [n for n in z.namelist() if n.count(".") == 2] == [f"p/{index['pictures'][4][1]}.1.webp"]
     assert index["pictures"][0][1] == index["pictures"][1][1]            # the same picture is kept once
     old, new = art["tmp"] / "old", art["tmp"] / "new"
     new.mkdir()
@@ -136,7 +138,7 @@ def test_a_damaged_picture_is_left_out_and_named(art, decoder):
     data[zipfile.ZipFile(art["pack"]).getinfo("p/0.webp").header_offset + 60] ^= 0xFF
     art["pack"].write_bytes(data)
     result = hd_art_pack.install(art["pack"], art["game"], art["tmp"] / "new")
-    assert result["pictures"] == 1 and len(result["damaged"]) == 2
+    assert result["pictures"] == 2 and len(result["damaged"]) == 2
     assert "Unzip the whole download again" in result["damaged"][0]
     assert not (art["tmp"] / "new" / "Images__face.png.png").exists()
 
@@ -147,7 +149,7 @@ def test_install_needs_no_pillow(art, decoder):
             "p._LIBRARY = p.decoder(sys.argv[2]); print(p.install(*sys.argv[3:])['pictures'])")
     run = subprocess.run([sys.executable, "-c", code, str(ROOT / "src"), str(decoder), str(art["pack"]),
                           str(art["game"]), str(art["tmp"] / "new")], capture_output=True, text=True)
-    assert run.stdout.strip() == "3", run.stderr
+    assert run.stdout.strip() == "4", run.stderr
 
 
 def test_a_pack_that_is_not_one_is_refused(tmp_path):
@@ -184,7 +186,7 @@ def test_a_release_ships_a_pack_for_every_scale_and_the_decoders(art):
             for name in names:
                 z.write(files.get(name, files["hd_art/2x.hdart"]), "top/" + name)
     write(files)
-    assert hd_art_pack.check_release(out, "top/") == {2: {"inside": 5, "zips": []}}
+    assert hd_art_pack.check_release(out, "top/") == {2: {"inside": 6, "zips": []}}
     write(["hd_art/2x.hdart"])
     with pytest.raises(hd_art_pack.HdArtPackError, match="to unpack the HD art with"):
         hd_art_pack.check_release(out, "top/")
