@@ -34,6 +34,10 @@ if "-c" in sys.argv:
 """
 
 
+NOT_LISTED = -1978335212          # what the real winget ends "list" with when the program is not installed
+CRASHED = -1073741819
+
+
 class Pc:
     def __init__(self, tmp: Path) -> None:
         self.bin, self.local, self.programs = tmp / "bin", tmp / "Local App Data", tmp / "Program Files"
@@ -58,7 +62,7 @@ class Pc:
         (self.bin / "new.cmd").replace(self.bin / "new.txt")
         copy = f'copy "{self.bin}\\new.txt" "{self.bin}\\{installs}.cmd" >nul\n' if installs else ""
         (self.bin / "winget.cmd").write_text(
-            f'@echo off\n>>"{self.log}" echo winget %*\nif "%1"=="list" exit /b {0 if there else 1}\n'
+            f'@echo off\n>>"{self.log}" echo winget %*\nif "%1"=="list" exit /b {0 if there else NOT_LISTED}\n'
             f'if "%1"=="uninstall" exit /b {code}\n{copy}exit /b {code}\n')
 
     def run(self, mode: str, answers: str = "") -> str:
@@ -115,6 +119,12 @@ def test_every_usual_folder_is_searched_by_the_finder_and_the_uninstaller(folder
     assert SOURCE.read_text(encoding="ascii").count(f'in ("{folder}") do call %1 ') == 1
 
 
+def test_a_python_that_crashes_is_passed_over(pc):
+    pc.python("py", works=CRASHED)
+    pc.python("python")
+    assert "RESULT=[python]" in pc.run("gui")
+
+
 def test_no_python_and_no_winget_gives_the_address(pc):
     out = pc.run("gui")
     assert "https://www.python.org/downloads/" in out and "Type Y or N" not in out and "RESULT=[]" in out
@@ -165,6 +175,11 @@ def test_numpy_without_an_answer_or_a_failed_install_changes_nothing(pc):
     assert "numpy was not installed" in out and "RESULT=[python]" in out
 
 
+def test_a_pip_that_crashes_is_a_failed_install(pc):
+    pc.python("python", numpy=1, pip=CRASHED)
+    assert "numpy was not installed" in pc.run("gui", "Y") and not pc.record.exists()
+
+
 def test_the_apply_launcher_asks_for_no_tkinter_and_no_numpy(pc):
     pc.python("python", numpy=1)
     out = pc.run("apply")
@@ -177,7 +192,7 @@ def test_only_an_install_that_the_patcher_made_is_written_down(pc):
     pc.run("gui", "Y")
     assert not pc.record.exists()
     (pc.bin / "python.cmd").unlink()
-    pc.winget("python", code=5)
+    pc.winget("python", code=NOT_LISTED)
     pc.run("gui", "Y")
     assert not pc.record.exists()
     (pc.bin / "python.cmd").unlink()
@@ -219,7 +234,7 @@ def test_uninstall_asks_about_python_and_keeps_it_on_a_no(pc):
 def test_a_failed_uninstall_is_said_and_can_be_tried_again(pc):
     pc.winget("python")
     pc.run("gui", "Y")
-    pc.winget(code=5)
+    pc.winget(code=NOT_LISTED)
     assert "Python was not uninstalled" in pc.run("remove", "Y") and (pc.record / "python.txt").is_file()
 
 
@@ -292,5 +307,8 @@ def test_the_file_is_plain_crlf_text(pc):
     data = SOURCE.read_bytes()
     data.decode("ascii")
     assert data.count(b"\n") == data.count(b"\r\n"), "cmd.exe can miss a label in a file without CRLF"
-    assert b"%ERRORLEVEL%" not in data.upper()
+    code = b"\n".join(x for x in data.split(b"\r\n") if not x.startswith(b"rem "))
+    assert b"if errorlevel" not in code and b"if not errorlevel" not in code, "they miss winget's negative exit codes"
+    indented = [x for x in data.split(b"\r\n") if x.startswith(b" ")]
+    assert not any(b"%errorlevel%" in x.lower() for x in indented), "in a ( ) block it is the code from before the block"
     assert data.count(b"sys.version_info >= (3, 9)") == 2

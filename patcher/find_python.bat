@@ -15,6 +15,8 @@ rem numpy that was there before is never written down, and never uninstalled.
 rem
 rem Every Python is tried by running it: py.exe can have no Python 3 behind it, and the python.exe that Windows
 rem itself puts on the PATH only opens the Microsoft Store. "call", because some Pythons (pyenv) are .bat files.
+rem
+rem Exit codes are compared with zero: "if errorlevel 1" misses the negative ones, which winget fails with.
 set "VF_PY="
 set "VF_ASKED="
 set "VF_NEED=import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)"
@@ -36,17 +38,17 @@ if /i "%~1"=="gui" echo The patcher needs Python 3.9 or newer, with tkinter. It 
 if /i not "%~1"=="gui" echo The patcher needs Python 3.9 or newer. It was not found on this PC.
 echo Python is free, from the Python Software Foundation.
 where winget >nul 2>nul
-if errorlevel 1 goto byhand
+if not "%errorlevel%"=="0" goto byhand
 echo.
 call :ask "Install Python 3.13 now, with Windows' own installer (winget)?"
 if not "%VF_ANSWER%"=="Y" goto byhand
 set "VF_ASKED=1"
 set "VF_NEW="
 call winget list --id Python.Python.3.13 --exact --source winget >nul 2>nul
-if errorlevel 1 set "VF_NEW=1"
+if not "%errorlevel%"=="0" set "VF_NEW=1"
 echo.
 call winget install --id Python.Python.3.13 --exact --source winget --scope user
-if errorlevel 1 goto find
+if not "%errorlevel%"=="0" goto find
 if not defined VF_NEW goto find
 if not exist "%VF_RECORD%\" mkdir "%VF_RECORD%"
 >"%VF_RECORD%\python.txt" echo Python 3.13 was installed by a Virtual Families patcher. Uninstall_Python.bat can remove it.
@@ -68,7 +70,7 @@ if /i not "%~1"=="gui" exit /b 0
 rem numpy: only the Upscaling tab's picture preview uses it. A No is remembered in this folder.
 if exist "%~dp0numpy not wanted.txt" exit /b 0
 call %VF_PY% -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('numpy') else 1)" >nul 2>nul
-if not errorlevel 1 exit /b 0
+if "%errorlevel%"=="0" exit /b 0
 echo.
 echo Optional: the add-on numpy makes the picture preview on the Upscaling tab bigger and faster.
 echo Everything else works without it, and it changes nothing in the game.
@@ -78,7 +80,7 @@ if "%VF_ANSWER%"=="N" >"%~dp0numpy not wanted.txt" echo You answered No to insta
 if not "%VF_ANSWER%"=="Y" exit /b 0
 echo.
 call %VF_PY% -m pip install --only-binary :all: numpy
-if errorlevel 1 (
+if not "%errorlevel%"=="0" (
   echo numpy was not installed. The patcher opens without it.
   exit /b 0
 )
@@ -124,11 +126,11 @@ rem numpy.txt without this Python's own line, for when it is gone; the lines of 
 set "VF_OWN="
 if not exist "%VF_RECORD%\numpy.txt" goto uninstall
 call "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" -I -c "%VF_LINES% open(os.path.join(d, 'numpy.new'), 'w', encoding='utf-8').write('\n'.join(sorted(r - me)))" >nul 2>nul
-if not errorlevel 1 set "VF_OWN=1"
+if "%errorlevel%"=="0" set "VF_OWN=1"
 
 :uninstall
 call winget uninstall --id Python.Python.3.13 --exact --source winget
-if errorlevel 1 (
+if not "%errorlevel%"=="0" (
   echo Python was not uninstalled. You can also uninstall it in Windows' Settings, under Apps.
   if defined VF_OWN del "%VF_RECORD%\numpy.new"
   goto removed
@@ -148,7 +150,7 @@ exit /b 0
 rem Offers to uninstall numpy from this Python, when the patcher put it there.
 :numpyfrom
 call %* -I -c "%VF_LINES% sys.exit(0 if me <= r - k else 1)" >nul 2>nul
-if errorlevel 1 exit /b 0
+if not "%errorlevel%"=="0" exit /b 0
 set "VF_SEEN=1"
 echo.
 echo The patcher installed the add-on numpy into this Python, which other programs may use too:
@@ -156,7 +158,7 @@ call %* -I -c "import sys; sys.stdout.reconfigure(errors='replace'); print('  ' 
 call :ask "Uninstall numpy from it?"
 if not "%VF_ANSWER%"=="Y" goto keepnumpy
 call %* -m pip uninstall --yes numpy
-if errorlevel 1 (
+if not "%errorlevel%"=="0" (
   echo numpy was not uninstalled.
   goto keepnumpy
 )
@@ -180,7 +182,7 @@ rem Sets VF_PY to this command when it runs a Python that will do, and none was 
 :try
 if defined VF_PY exit /b 0
 call %* -I -c "%VF_NEED%" >nul 2>nul
-if not errorlevel 1 set VF_PY=%*
+if "%errorlevel%"=="0" set VF_PY=%*
 exit /b 0
 
 rem Sets VF_ANSWER to Y, N or nothing (no answer, or another). Not choice.exe: it beeps at every other key.
