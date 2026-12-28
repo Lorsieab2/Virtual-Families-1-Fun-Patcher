@@ -52,6 +52,7 @@ import vf1_patcher  # noqa: E402
 sys.path.insert(0, str(ROOT / "src"))     # package_hd_art, the listing format, for verify_hd_art_zips
 import hd_art_zips  # noqa: E402
 import verify_hd_art_zips  # noqa: E402
+import hd_art_pack  # noqa: E402
 
 TRANSPARENCY_LOG = ROOT / "release" / "Transparency Log.txt"
 
@@ -172,7 +173,7 @@ def shipped_translations(folder: Path = TRANSLATIONS) -> list[Path]:
 
 
 def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = None,
-          translations: Path | None = None, art_root: Path | None = None) -> Path:
+          translations: Path | None = None, art_root: Path | None = None, packs: Path | None = None) -> Path:
     top = f"Virtual-Families-1-Fun-Patcher-{version}"
     manifest = load_manifest()
     vf1_patcher.manifest_settings(manifest)  # refuse an inconsistent manifest
@@ -253,8 +254,18 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     # (src/package_hd_art.py, the Virtual Villagers Fun Patcher's, byte for byte) beside the modules, and each
     # committed art folder (assets/hd_art/vf1/<k>x: listing.json and its PNGs) as hd_art/<k>x, where
     # vf1_patcher.hd_art_source finds it; the patcher installs the chosen scale into the game's patcher folder.
+    # A release ships the art as packs (`packs`: src/hd_art_pack.py, hd_art/<k>x.hdart, with the decoders beside the
+    # modules): both scales fit inside, and nothing but Python is needed to install them.
     files["package_hd_art.py"] = (ROOT / "src" / "package_hd_art.py").read_bytes()
-    art_files = hd_art_files(HD_ART if art_root is None else art_root)
+    files["hd_art_pack.py"] = (ROOT / "src" / "hd_art_pack.py").read_bytes()
+    art_files, pack_files = {}, {}
+    if packs is None:
+        art_files = hd_art_files(HD_ART if art_root is None else art_root)
+    else:
+        try:
+            pack_files = hd_art_pack.release_files(HD_ART if art_root is None else art_root, packs)
+        except (ValueError, OSError) as exc:
+            raise SystemExit(f"HD art: {exc}") from exc
     entries.update({f"{vf1_patcher.BUNDLE_FOLDER}/{name}": data for name, data in files.items()})
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"{top}.zip"
@@ -265,7 +276,8 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     prefix = f"{top}/{vf1_patcher.BUNDLE_FOLDER}/"
     hd_art_zips.clear(out_dir, top)
     try:
-        plan = hd_art_zips.plan({f"{top}/{name}": len(data) for name, data in entries.items()},
+        plan = hd_art_zips.plan({f"{top}/{name}": len(data) for name, data in entries.items()}
+                                | {prefix + name: path.stat().st_size for name, path in pack_files.items()},
                                 {name: path.stat().st_size for name, path in art_files.items()}, top, "vf1", prefix)
         records = hd_art_zips.write(plan, art_files, out_dir, _art_compression) if plan["zips"] else []
     except hd_art_zips.HdArtZipError as exc:
@@ -280,11 +292,15 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
             z.writestr(f"{top}/{name}", data)
         for name in plan["inside"]:   # PNGs are compressed already: stored, read from disk one at a time
             z.write(art_files[name], prefix + name, compress_type=_art_compression(name))
+        for name, path in pack_files.items():
+            z.write(path, prefix + name, compress_type=_art_compression(name))
     # The smoke check (tools/verify_hd_art_zips.py, which reads the zips themselves, never the plan): every zip under
     # the gate, each HD art zip the one manifest.json lists, and the zips together the listings' files exactly. A
     # release that fails it is removed, never left looking finished.
     try:
         verify_hd_art_zips.verify_hd_art_zips(out, prefix, records, out_dir)
+        if pack_files and len(hd_art_pack.check_release(out, prefix)) != len(pack_files) - len(hd_art_pack.LIBRARIES):
+            raise ValueError("a scale's pack is missing")
     except (ValueError, KeyError, zipfile.BadZipFile) as exc:
         out.unlink()
         hd_art_zips.clear(out_dir, top)
@@ -297,8 +313,8 @@ HD_ART_DOWNLOADS = "hd_art_downloads"     # manifest.json's list of the HD art z
 
 
 def _art_compression(name: str) -> int:
-    """PNGs (and .dds) are compressed already: stored."""
-    return zipfile.ZIP_STORED if name.lower().endswith((".png", ".dds")) else zipfile.ZIP_DEFLATED
+    """PNGs (and .dds) and the packs are compressed already: stored."""
+    return zipfile.ZIP_STORED if name.lower().endswith((".png", ".dds", ".hdart")) else zipfile.ZIP_DEFLATED
 
 
 def hd_art_files(art_root: Path = HD_ART) -> dict[str, Path]:
@@ -325,6 +341,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dll", type=Path, default=ROOT / "build" / vf1_patcher.DLL_NAME)
     ap.add_argument("--out-dir", type=Path, default=ROOT / "outputs")
     ap.add_argument("--payload", type=Path, default=ROOT / "patcher" / "payload", help="folder holding the files settings install")
+    ap.add_argument("--hd-art-packs", type=Path, default=ROOT / "build" / "hd_art",
+                    help="folder holding HD Graphics' art packs, <k>x.hdart (src/hd_art_pack.py build), and their "
+                         "decoders (native/build_hdart.bat)")
     ap.add_argument("--transparency-log", action="store_true", help="rewrite release/Transparency Log.txt")
     args = ap.parse_args(argv)
     if args.transparency_log:
@@ -336,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
     if TRANSPARENCY_LOG.read_text(encoding="utf-8").replace("\r\n", "\n") != expected:
         print("release/Transparency Log.txt is out of date: run tools/package_release.py --transparency-log")
         return 1
-    out = build(args.version, args.dll, args.out_dir, args.payload)
+    out = build(args.version, args.dll, args.out_dir, args.payload, packs=args.hd_art_packs)
     data = out.read_bytes()
     print(f"{out}  {len(data):,} bytes  SHA-256 {hashlib.sha256(data).hexdigest()}")
     return 0
