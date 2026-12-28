@@ -388,7 +388,8 @@ static void RefreshCheats(HWND dlg) {
 // thing the player does, after it is done, in English. Every one does nothing when the log is not installed.
 // LOG_EN marks the log's own words: never shown, never translated (the Family Tree Maker reads the log in English).
 #define LOG_EN(s) s
-struct LogSnap { int v[5]; int likes[3], dislikes[3]; };   // age (units), health, happiness, energy, fed; the lists
+// Age (units), health, happiness, energy, fed; the lists, and the player's own words in them (Custom Stuff; "" none).
+struct LogSnap { int v[5]; int likes[3], dislikes[3]; wchar_t own[2][3][20]; };
 static LogSnap LogSnapOf(int i);
 static void LogValues(int who, const wchar_t *how, const LogSnap &before, const wchar_t *more = 0);
 static void LogCheat(int who, const wchar_t *what, const wchar_t *detail);
@@ -1793,6 +1794,18 @@ static const char *LikeNames();      // villager_upgrades.inc: the likes and dis
 static const char *DislikeNames();
 static bool NameAt(const char *list, int index, char *out, int cap);
 
+// Custom Stuff: the player's own word (vf1likes.dll) this person's like or dislike `index` is shown as; "" for the
+// game's own.
+static void OwnLikeText(int i, int dislike, int index, wchar_t *out, int cap) {
+    typedef int (__cdecl *TextFn)(const void *villager, int dislike, int word, char *out, unsigned room);
+    HMODULE m = GetModuleHandleW(L"vf1likes.dll");
+    TextFn text = m ? (TextFn)GetProcAddress(m, "CustomLikes_Text") : 0;
+    char word[20];
+    out[0] = 0;
+    if (index < 0 || !text || !text(Villager(i), dislike, index, word, sizeof word)) return;
+    if (!MultiByteToWideChar(1252, 0, word, -1, out, cap)) out[0] = 0;
+}
+
 static LogSnap LogSnapOf(int i) {
     LogSnap s;
     s.v[0] = *(int *)(Villager(i) + 0x2A34);
@@ -1803,12 +1816,14 @@ static LogSnap LogSnapOf(int i) {
     for (int k = 0; k < 3; ++k) {
         s.likes[k] = ((int *)(Villager(i) + 0x13620))[k];
         s.dislikes[k] = ((int *)(Villager(i) + 0x1362C))[k];
+        OwnLikeText(i, 0, s.likes[k], s.own[0][k], 20);     // now: a removed one's word is gone afterwards
+        OwnLikeText(i, 1, s.dislikes[k], s.own[1][k], 20);
     }
     return s;
 }
 
-// "running, dancing" (the game's English names), or "(none)".
-static void LogListText(wchar_t *out, int cap, const int *list, const char *names) {
+// "running, dancing" (the game's English names, or the player's own words), or "(none)".
+static void LogListText(wchar_t *out, int cap, const int *list, const wchar_t (*own)[20], const char *names) {
     out[0] = 0;
     for (int k = 0; k < 3; ++k) {
         char name[48];
@@ -1817,18 +1832,21 @@ static void LogListText(wchar_t *out, int cap, const int *list, const char *name
         int n = 0;
         for (; name[n] && n < 47; ++n) w[n] = (wchar_t)(unsigned char)name[n];
         w[n] = 0;
+        if (own[k][0]) wcscpy_s(w, own[k]);
         if (out[0]) wcscat_s(out, cap, LOG_EN(L", "));
         wcscat_s(out, cap, w);
     }
     if (!out[0]) wcscpy_s(out, cap, LOG_EN(L"(none)"));
 }
 
-static void LogListChange(wchar_t *out, int cap, const wchar_t *label, const int *before, const int *now,
-                          const char *names) {
-    if (before[0] == now[0] && before[1] == now[1] && before[2] == now[2]) return;
+static void LogListChange(wchar_t *out, int cap, const wchar_t *label, const LogSnap &before, const LogSnap &after,
+                          int dislikes) {
+    const int *was = dislikes ? before.dislikes : before.likes, *now = dislikes ? after.dislikes : after.likes;
+    const char *names = dislikes ? DislikeNames() : LikeNames();
+    if (was[0] == now[0] && was[1] == now[1] && was[2] == now[2]) return;
     wchar_t a[200], b[200], line[460];
-    LogListText(a, 200, before, names);
-    LogListText(b, 200, now, names);
+    LogListText(a, 200, was, before.own[dislikes], names);
+    LogListText(b, 200, now, after.own[dislikes], names);
     swprintf(line, 460, LOG_EN(L"%ls: %ls -> %ls\n"), label, a, b);
     wcscat_s(out, cap, line);
 }
@@ -1840,8 +1858,8 @@ static void LogValues(int who, const wchar_t *how, const LogSnap &before, const 
     LogSnap now = LogSnapOf(who);
     wchar_t extra[1200];
     extra[0] = 0;
-    LogListChange(extra, 1200, LOG_EN(L"Likes"), before.likes, now.likes, LikeNames());
-    LogListChange(extra, 1200, LOG_EN(L"Dislikes"), before.dislikes, now.dislikes, DislikeNames());
+    LogListChange(extra, 1200, LOG_EN(L"Likes"), before, now, 0);
+    LogListChange(extra, 1200, LOG_EN(L"Dislikes"), before, now, 1);
     if (more) wcscat_s(extra, 1200, more);
     LogsValues(who, how, before.v, now.v, extra);
 }

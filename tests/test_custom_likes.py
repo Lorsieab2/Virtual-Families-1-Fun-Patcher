@@ -254,4 +254,5 @@ def test_the_row_and_the_loader():
     assert row["label"] == "Custom Stuff: Your Own Likes and Dislikes" and row["default"] is True
     assert row["files"] == [{"source": DLL, "target": f"{cs.PATCHER_FILES}/{DLL}"}]
     fun = (ROOT / "native" / "vf1fun" / "vf1fun.cpp").read_text("utf-8")
+    assert '(L"vf1likes.dll")' in fun and '"CustomLikes_Text"' in fun        # the logs write the player's words
     assert fun.index(f'LoadFixCompanion(L"{DLL}", "{STARTUP}")') > fun.index('SettingOn(L"CustomLikes", true)')

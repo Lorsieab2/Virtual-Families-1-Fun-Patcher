@@ -474,8 +474,8 @@ Six settings change the base game on their own (plus the optional ones below):
   The save only ever holds the game's own numbers: a stand-in with that effect, or one no code of the game asks about.
   Who has which word is kept in `<save folder>\Virtual Families 1 Patcher\Save N\Data\Custom Likes\Custom Likes - Save N.dat`,
   which follows renames, Next Generation and Revive as the looks files do. The text routines the Details and Adoption
-  screens and the Family Tree use (0x481E20, 0x481420) show the player's word. Logs and other tools that read the save's
-  numbers alone show the stand-in. See `native/shared/custom_likes.h`, the same file as the Virtual Families 2 patcher's.
+  screens and the Family Tree use (0x481E20, 0x481420) show the player's word, and so does the Family History
+  log when a like or dislike changes. Other tools that read the save's numbers alone show the stand-in. See `native/shared/custom_likes.h`, the same file as the Virtual Families 2 patcher's.
 
 - **Number Duplicate Names Automatically** (a Main Patch, off by default; Owner's Defaults and Select All Patches tick it,
   the owner's decision of 2026-12-17; needs Family Members Have Last Names), the
