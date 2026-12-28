@@ -10,7 +10,8 @@ rem It sets VF_PY to the command that runs that Python (quoted when it is a path
 rem saying what to do. Nothing is installed without a Yes. The same file in both Virtual Families patchers.
 rem
 rem What it installs, it writes down in VF_RECORD, a folder of your own Windows account, so that a newer copy of the
-rem patcher can uninstall it too. A Python or numpy that was there before is never written down, and never uninstalled.
+rem patcher can uninstall it too: python.txt, and numpy.txt with a line for each Python that got numpy. A Python or
+rem numpy that was there before is never written down, and never uninstalled.
 rem
 rem Every Python is tried by running it: py.exe can have no Python 3 behind it, and the python.exe that Windows
 rem itself puts on the PATH only opens the Microsoft Store. "call", because some Pythons (pyenv) are .bat files.
@@ -21,14 +22,12 @@ if /i "%~1"=="gui" set "VF_NEED=import sys, tkinter; sys.exit(0 if sys.version_i
 rem Python's own install manager answers "py" by installing a Python without asking; not here.
 set "PYTHON_MANAGER_AUTOMATIC_INSTALL=false"
 set "VF_RECORD=%LOCALAPPDATA%\Virtual Families Patchers"
+rem Run by the Python in question: r is numpy.txt's lines, k those answered No in this run
+set "VF_LINES=import os, sys; d = os.environ['VF_RECORD']; p, q = os.path.join(d, 'numpy.txt'), os.path.join(d, 'kept.txt'); r, k = [set(open(f, encoding='utf-8').read().splitlines()) if os.path.exists(f) else set() for f in (p, q)]; me = {sys.prefix};"
 if /i "%~1"=="remove" goto remove
 
 :find
-call :try py -3
-call :try python
-for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*") do call :try "%%~D\python.exe"
-for /d %%D in ("%LOCALAPPDATA%\Python\pythoncore-3*") do call :try "%%~D\python.exe"
-for /d %%D in ("%ProgramFiles%\Python3*") do call :try "%%~D\python.exe"
+call :each :try
 if defined VF_PY goto found
 if defined VF_ASKED goto notfound
 
@@ -39,9 +38,8 @@ echo Python is free, from the Python Software Foundation.
 where winget >nul 2>nul
 if errorlevel 1 goto byhand
 echo.
-choice /c YN /n /m "Install Python 3.13 now, with Windows' own installer (winget)? [Y/N] "
-if errorlevel 2 goto byhand
-if not errorlevel 1 goto byhand
+call :ask "Install Python 3.13 now, with Windows' own installer (winget)?"
+if not "%VF_ANSWER%"=="Y" goto byhand
 set "VF_ASKED=1"
 set "VF_NEW="
 call winget list --id Python.Python.3.13 --exact --source winget >nul 2>nul
@@ -75,23 +73,17 @@ echo.
 echo Optional: the add-on numpy makes the picture preview on the Upscaling tab bigger and faster.
 echo Everything else works without it, and it changes nothing in the game.
 echo.
-choice /c YN /n /m "Install numpy now? [Y/N] "
-if errorlevel 255 exit /b 0
-if errorlevel 2 goto nonumpy
-if not errorlevel 1 exit /b 0
+call :ask "Install numpy now?"
+if "%VF_ANSWER%"=="N" >"%~dp0numpy not wanted.txt" echo You answered No to installing numpy. Delete this file to be asked again.
+if not "%VF_ANSWER%"=="Y" exit /b 0
 echo.
 call %VF_PY% -m pip install --only-binary :all: numpy
 if errorlevel 1 (
   echo numpy was not installed. The patcher opens without it.
   exit /b 0
 )
-rem Which Python got it, in that Python's own words
 if not exist "%VF_RECORD%\" mkdir "%VF_RECORD%"
-call %VF_PY% -I -c "import os, sys; open(os.path.join(os.environ['VF_RECORD'], 'numpy.txt'), 'w', encoding='utf-8').write(sys.prefix)"
-exit /b 0
-
-:nonumpy
->"%~dp0numpy not wanted.txt" echo You answered No to installing numpy. Delete this file to be asked again.
+call %VF_PY% -I -c "%VF_LINES% open(p, 'w', encoding='utf-8').write('\n'.join(sorted(r | me)))"
 exit /b 0
 
 rem ---- Uninstall_Python.bat
@@ -104,29 +96,13 @@ echo A Python that you installed yourself is in Windows' Settings, under Apps.
 goto removed
 
 :removenumpy
-rem Only the Python that the patcher put numpy into
-set "VF_NEED=import os, sys; sys.exit(0 if open(os.path.join(os.environ['VF_RECORD'], 'numpy.txt'), encoding='utf-8').read() == sys.prefix else 1)"
-call :try py -3
-call :try python
-for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*") do call :try "%%~D\python.exe"
-for /d %%D in ("%LOCALAPPDATA%\Python\pythoncore-3*") do call :try "%%~D\python.exe"
-for /d %%D in ("%ProgramFiles%\Python3*") do call :try "%%~D\python.exe"
+set "VF_SEEN="
+if exist "%VF_RECORD%\kept.txt" del "%VF_RECORD%\kept.txt"
+call :each :numpyfrom
+if exist "%VF_RECORD%\kept.txt" del "%VF_RECORD%\kept.txt"
+if defined VF_SEEN goto afternumpy
 echo.
-if not defined VF_PY (
-  echo The Python that the patcher installed numpy into was not found, so numpy was left alone.
-  goto afternumpy
-)
-echo The patcher installed the add-on numpy. Other programs that use this Python may use it too.
-choice /c YN /n /m "Uninstall numpy? [Y/N] "
-if errorlevel 2 goto afternumpy
-if not errorlevel 1 goto afternumpy
-call %VF_PY% -m pip uninstall --yes numpy
-if errorlevel 1 (
-  echo numpy was not uninstalled.
-  goto afternumpy
-)
-del "%VF_RECORD%\numpy.txt"
-echo numpy was uninstalled.
+echo The Python that the patcher installed numpy into was not found, so numpy was left alone.
 
 :afternumpy
 if not exist "%VF_RECORD%\python.txt" goto removed
@@ -135,24 +111,63 @@ if not exist "%VF_RECORD%\python.txt" goto removed
 echo.
 echo The patcher installed Python 3.13. Without a Python, no patcher that needs one can open, and other
 echo programs may use it too. Your games, saves and patched games stay as they are.
-choice /c YN /n /m "Uninstall Python 3.13? [Y/N] "
-if errorlevel 2 goto removed
-if not errorlevel 1 goto removed
+call :ask "Uninstall Python 3.13?"
+if not "%VF_ANSWER%"=="Y" goto removed
 echo.
+rem numpy.txt without this Python's own line, for when it is gone; the lines of other Pythons stay
+set "VF_OWN="
+if not exist "%VF_RECORD%\numpy.txt" goto uninstall
+call "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" -I -c "%VF_LINES% open(os.path.join(d, 'numpy.new'), 'w', encoding='utf-8').write('\n'.join(sorted(r - me)))" >nul 2>nul
+if not errorlevel 1 set "VF_OWN=1"
+
+:uninstall
 call winget uninstall --id Python.Python.3.13 --exact --source winget
 if errorlevel 1 (
   echo Python was not uninstalled. You can also uninstall it in Windows' Settings, under Apps.
+  if defined VF_OWN del "%VF_RECORD%\numpy.new"
   goto removed
 )
 del "%VF_RECORD%\python.txt"
-if exist "%VF_RECORD%\numpy.txt" del "%VF_RECORD%\numpy.txt"
+if defined VF_OWN move /y "%VF_RECORD%\numpy.new" "%VF_RECORD%\numpy.txt" >nul
 echo Python 3.13 was uninstalled.
 
 :removed
+for %%F in ("%VF_RECORD%\numpy.txt") do if "%%~zF"=="0" del "%%~F"
 rem Goes only when it is empty
 rmdir "%VF_RECORD%" >nul 2>nul
 echo.
 pause
+exit /b 0
+
+rem Offers to uninstall numpy from this Python, when the patcher put it there.
+:numpyfrom
+call %* -I -c "%VF_LINES% sys.exit(0 if me <= r - k else 1)" >nul 2>nul
+if errorlevel 1 exit /b 0
+set "VF_SEEN=1"
+echo.
+echo The patcher installed the add-on numpy into this Python, which other programs may use too:
+call %* -I -c "import sys; sys.stdout.reconfigure(errors='replace'); print('  ' + sys.prefix)"
+call :ask "Uninstall numpy from it?"
+if not "%VF_ANSWER%"=="Y" goto keepnumpy
+call %* -m pip uninstall --yes numpy
+if errorlevel 1 (
+  echo numpy was not uninstalled.
+  goto keepnumpy
+)
+call %* -I -c "%VF_LINES% open(p, 'w', encoding='utf-8').write('\n'.join(sorted(r - me)))"
+echo numpy was uninstalled.
+exit /b 0
+:keepnumpy
+call %* -I -c "%VF_LINES% open(q, 'w', encoding='utf-8').write('\n'.join(sorted(k | me)))"
+exit /b 0
+
+rem Runs "call %1 COMMAND" for every Python there may be; one just installed need not be on this window's PATH.
+:each
+call %1 py -3
+call %1 python
+for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*") do call %1 "%%~D\python.exe"
+for /d %%D in ("%LOCALAPPDATA%\Python\pythoncore-3*") do call %1 "%%~D\python.exe"
+for /d %%D in ("%ProgramFiles%\Python3*") do call %1 "%%~D\python.exe"
 exit /b 0
 
 rem Sets VF_PY to this command when it runs a Python that will do, and none was found yet.
@@ -160,4 +175,17 @@ rem Sets VF_PY to this command when it runs a Python that will do, and none was 
 if defined VF_PY exit /b 0
 call %* -I -c "%VF_NEED%" >nul 2>nul
 if not errorlevel 1 set VF_PY=%*
+exit /b 0
+
+rem Sets VF_ANSWER to Y, N or nothing (no answer, or another). Not choice.exe: it beeps at every other key.
+:ask
+set "VF_ANSWER="
+set /p "VF_ANSWER=%~1 Type Y or N, then press Enter: "
+if not defined VF_ANSWER echo.
+if not defined VF_ANSWER exit /b 0
+set "VF_ANSWER=%VF_ANSWER:"=%"
+if /i "%VF_ANSWER%"=="Y" set "VF_ANSWER=Y"
+if /i "%VF_ANSWER%"=="Yes" set "VF_ANSWER=Y"
+if /i "%VF_ANSWER%"=="N" set "VF_ANSWER=N"
+if /i "%VF_ANSWER%"=="No" set "VF_ANSWER=N"
 exit /b 0

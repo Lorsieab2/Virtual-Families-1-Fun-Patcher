@@ -54,10 +54,14 @@ class Pc:
             f'if "%1"=="uninstall" exit /b {code}\n{copy}exit /b {code}\n')
 
     def run(self, mode: str, answers: str = "") -> str:
+        """answers: a letter for each question."""
         env = dict(os.environ, PATH=f"{self.bin};{SYSTEM}", LOCALAPPDATA=str(self.local),
                    ProgramFiles=str(self.programs))
-        done = subprocess.run(["cmd.exe", "/c", str(self.launcher), mode], input=answers, capture_output=True,
-                              text=True, timeout=60, env=env)
+        typed = self.files.parent / "typed.txt"       # a file: from a pipe the first "set /p" takes every line at once
+        typed.write_text("".join(a + "\n" for a in answers))
+        with typed.open("rb") as stdin:
+            done = subprocess.run(["cmd.exe", "/c", str(self.launcher), mode], stdin=stdin, capture_output=True,
+                                  text=True, timeout=60, env=env)
         return done.stdout
 
     @property
@@ -78,7 +82,7 @@ def test_py_is_used_first_and_nothing_is_asked(pc):
     pc.python("py")
     pc.python("python")
     out = pc.run("gui")
-    assert "RESULT=[py -3]" in out and "Y/N" not in out
+    assert "RESULT=[py -3]" in out and "Type Y or N" not in out
     assert "manager=false" in out, "Python's install manager must not install by itself"
 
 
@@ -100,12 +104,12 @@ def test_python_on_the_path_is_enough_without_py(pc):
                                     r"%LOCALAPPDATA%\Python\pythoncore-3*", r"%ProgramFiles%\Python3*"])
 def test_every_usual_folder_is_searched_by_the_finder_and_the_uninstaller(folder):
     """An installed Python need not be on this window's PATH, as right after its install."""
-    assert SOURCE.read_text(encoding="ascii").count(f'in ("{folder}") do call :try') == 2
+    assert SOURCE.read_text(encoding="ascii").count(f'in ("{folder}") do call %1 ') == 1
 
 
 def test_no_python_and_no_winget_gives_the_address(pc):
     out = pc.run("gui")
-    assert "https://www.python.org/downloads/" in out and "Y/N" not in out and "RESULT=[]" in out
+    assert "https://www.python.org/downloads/" in out and "Type Y or N" not in out and "RESULT=[]" in out
 
 
 @pytest.mark.parametrize("answer", ["N", ""])
@@ -178,7 +182,7 @@ def test_uninstall_with_nothing_installed_by_the_patcher_does_nothing(pc):
     pc.winget("python")
     pc.python("python")
     out = pc.run("remove", "YY")
-    assert "nothing to uninstall" in out and "Y/N" not in out and pc.commands == ""
+    assert "nothing to uninstall" in out and "Type Y or N" not in out and pc.commands == ""
 
 
 def test_uninstall_removes_numpy_from_the_python_that_got_it(pc):
@@ -217,6 +221,51 @@ def test_numpy_whose_python_is_gone_is_left_alone(pc):
     (pc.bin / "python.cmd").unlink()
     out = pc.run("remove", "Y")
     assert "was not found, so numpy was left alone" in out and "uninstall" not in pc.commands
+    assert (pc.record / "numpy.txt").is_file()
+
+
+def _two_pythons(pc):
+    """numpy written down for another Python (this one, on the PATH) and for the patcher's own Python 3.13."""
+    pc.winget("python")
+    pc.run("gui", "Y")
+    pc.python("python", numpy=1, real=True)
+    pc.record.joinpath("numpy.txt").write_text("C:\\Older Python", encoding="utf-8")
+    pc.run("gui", "Y")
+
+
+def test_each_python_that_got_numpy_keeps_its_own_line(pc):
+    _two_pythons(pc)
+    assert set((pc.record / "numpy.txt").read_text(encoding="utf-8").splitlines()) == {"C:\\Older Python", sys.prefix}
+    out = pc.run("remove", "YN")
+    assert "numpy was uninstalled" in out and (pc.record / "python.txt").is_file()
+    assert (pc.record / "numpy.txt").read_text(encoding="utf-8") == "C:\\Older Python"
+
+
+def test_uninstalling_python_forgets_no_numpy_in_another_python(pc):
+    _two_pythons(pc)
+    out = pc.run("remove", "NY")
+    assert "Python 3.13 was uninstalled" in out and "pip uninstall" not in pc.commands
+    assert sys.prefix in (pc.record / "numpy.txt").read_text(encoding="utf-8").splitlines()
+    assert sorted(p.name for p in pc.record.iterdir()) == ["numpy.txt"]
+
+
+def test_a_no_is_not_asked_again_for_the_same_python(pc):
+    pc.python("python", numpy=1, real=True)
+    pc.run("gui", "Y")
+    pc.python("py", numpy=1, real=True)                   # the same Python under its other name
+    assert pc.run("remove", "NY").count("Uninstall numpy from it?") == 1 and "pip uninstall" not in pc.commands
+
+
+@pytest.mark.parametrize("answer", ["x", '"', "&", "Y & echo RAN"])
+def test_another_answer_is_no_yes(pc, answer):
+    pc.python("python", numpy=1)
+    out = pc.run("gui", [answer])
+    assert "-m pip" not in pc.commands and "RESULT=[python]" in out and "\nRAN" not in out
+
+
+def test_nothing_that_can_beep_is_used():
+    code = [x for x in SOURCE.read_text(encoding="ascii").splitlines() if not x.startswith("rem ")]
+    assert not any("choice" in x.lower() or "\a" in x for x in code)
 
 
 def test_the_file_is_plain_crlf_text(pc):
