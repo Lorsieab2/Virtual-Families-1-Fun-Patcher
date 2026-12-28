@@ -13,5 +13,5 @@ call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\v
 cl /nologo /O2 /MT /EHsc /W4 /WX /LD /GS "%ROOT%\native\vf1likes\vf1likes.cpp" /Fo"%BUILD%\vf1likes.obj" /Fe"%BUILD%\vf1likes.dll" /link kernel32.lib user32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
 if not exist "%BUILD%\vf1likes.dll" exit /b 1
 if /i not "%~1"=="harness" exit /b 0
-cl /nologo /O2 /MT /EHsc /W4 /WX /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\shared\custom_likes_harness.cpp" /Fo"%BUILD%\custom_likes_harness.obj" /Fe"%BUILD%\custom_likes_harness.exe" /link kernel32.lib user32.lib || exit /b 1
+cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W4 /WX /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\shared\custom_likes_harness.cpp" /Fo"%BUILD%\custom_likes_harness.obj" /Fe"%BUILD%\custom_likes_harness.exe" /link kernel32.lib user32.lib || exit /b 1
 if not exist "%BUILD%\custom_likes_harness.exe" exit /b 1
