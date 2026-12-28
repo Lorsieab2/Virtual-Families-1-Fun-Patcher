@@ -37,6 +37,7 @@ import argparse
 import ctypes
 import datetime as _dt
 import hashlib
+import importlib
 import json
 import os
 import re
@@ -1301,6 +1302,20 @@ def hd_art_source(scale: int) -> Path | None:
     return None
 
 
+# HD art packs (src/hd_art_pack.py; the owner, 2026-12-28: "please include the hd art in the patcher itself"): the
+# download holds each scale as one file, "hd_art\<k>x.hdart", every pixel the same, unpacked straight into the modded
+# folder. Nothing else to download or install: no Pillow, which package_hd_art.install needs for the biggest sheets.
+def hd_art_pack_file(scale: int) -> Path | None:
+    """The download's art pack for `scale`, or None (the repository has the art's own folders instead)."""
+    path = HD_ART_FOLDERS[0] / f"{scale}x.hdart"
+    return path if path.is_file() else None
+
+
+def hd_art_problem(scale: int) -> str:
+    """Why this PC cannot unpack the download's art for `scale`, or "" (also when there is no pack)."""
+    return _hd_art_module("hd_art_pack").problem() if scale and hd_art_pack_file(scale) else ""
+
+
 # HD art over the size gate (tools/hd_art_zips.py; the owner's release rule): when the art would take the release zip
 # to the gate, a scale ships in zips of its own beside it ("<release>-HD-Art-vf1-<k>x[-part-<n>-of-<m>].zip"), each
 # extracted into this folder, and the release's manifest.json lists them (hd_art_downloads: each zip's name, scale,
@@ -1408,14 +1423,13 @@ def hd_art_not_downloaded(scale: int, names: list[str]) -> str:
             + f". HD Graphics stays off until {until} extracted into the patcher folder.")
 
 
-def _package_hd_art():
-    """src/package_hd_art.py (the Virtual Villagers Fun Patcher's, byte for byte): beside this script in the download,
-    in src/ in the repository."""
+def _hd_art_module(name: str):
+    """src/package_hd_art.py (the Virtual Villagers Fun Patcher's, byte for byte) or src/hd_art_pack.py (the Virtual
+    Families 2 patcher's too): beside this script in the download, in src/ in the repository."""
     for folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parents[1] / "src"):
         if (folder / "package_hd_art.py").is_file() and str(folder) not in sys.path:
             sys.path.insert(0, str(folder))
-    import package_hd_art
-    return package_hd_art
+    return importlib.import_module(name)
 
 
 def install_hd_art(output_dir: Path, hd: int) -> dict:
@@ -1424,7 +1438,8 @@ def install_hd_art(output_dir: Path, hd: int) -> dict:
     art for it). Returns what was done: {"scale", "pictures", "left_out", "damaged", "no_art"} (scale 0 when nothing
     is installed; no_art: HD is on but this patcher has no art for it, so the game's own art is drawn)."""
     folder = resolve_under(output_dir, HD_ART_REL)
-    source = hd_art_source(hd) if hd else None
+    pack = hd_art_pack_file(hd) if hd else None
+    source = pack or (hd_art_source(hd) if hd else None)
     for k in (2, 4):
         if (source is None or k != hd) and (folder / f"{k}x").is_dir():
             lp.remove_tree(folder / f"{k}x")                 # a link goes as the link, never what it names
@@ -1433,19 +1448,20 @@ def install_hd_art(output_dir: Path, hd: int) -> dict:
             folder.rmdir()
         return {"scale": 0, "pictures": 0, "left_out": [], "damaged": [], "no_art": bool(hd)}
     images = resolve_under(output_dir, "Images")
-    listing = json.loads((source / "listing.json").read_text(encoding="utf-8"))
+    module = _hd_art_module("hd_art_pack" if pack else "package_hd_art")
+    listing = module.listing_of(pack) if pack else json.loads((source / "listing.json").read_text(encoding="utf-8"))
     extra = {e["source"]: images / e["source"].rsplit("/", 1)[-1] for e in listing.get("pictures", [])
              if e.get("source", "").startswith(HD_ART_PATCHER_SETS)}
-    result = _package_hd_art().install(source, output_dir, folder / f"{hd}x", extra)
-    text = _install_text_art(source, listing, output_dir, folder / f"{hd}x")
+    result = module.install(source, output_dir, folder / f"{hd}x", extra)
+    text = _install_text_art(source, pack is not None, listing, output_dir, folder / f"{hd}x")
     left_out = [key for key in result["left_out"] if not key.startswith(HD_ART_TEXT_SET)] + text["left_out"]
     return {"scale": result["scale"], "pictures": result["pictures"] + text["pictures"], "left_out": left_out,
             "damaged": result["damaged"] + text["damaged"], "no_art": False}
 
 
-def _install_text_art(source: Path, listing: dict, output_dir: Path, dest: Path) -> dict:
-    """Render Unicode with In-Game Fonts' letter sheets' art (HD_ART_TEXT_SET), installed by package_hd_art.install on
-    their own (a listing of only them, in a folder of its own) for the sheets the modded folder holds, then added to
+def _install_text_art(source: Path, packed: bool, listing: dict, output_dir: Path, dest: Path) -> dict:
+    """Render Unicode with In-Game Fonts' letter sheets' art (HD_ART_TEXT_SET), installed on their own (package_hd_art.install
+    with a listing of only them in a folder of its own, or, `packed`, hd_art_pack.install with only them) for the sheets the modded folder holds, then added to
     `dest`'s index as "vf1text/<file name>" with their files beside the others'. None when Render Unicode with
     In-Game Fonts is off (no sheets there)."""
     entries = [e for e in listing.get("pictures", []) if e.get("source", "").startswith(HD_ART_TEXT_SET)]
@@ -1456,13 +1472,17 @@ def _install_text_art(source: Path, listing: dict, output_dir: Path, dest: Path)
         return {"pictures": 0, "left_out": [], "damaged": []}
     with tempfile.TemporaryDirectory(prefix="vf1-hd-text-") as temp:
         art, made = Path(temp) / "art", Path(temp) / "made"
-        art.mkdir()
-        for e in entries:
-            for name in [e["file"]] + [part["file"] for part in e.get("parts", [])]:
-                if (source / name).is_file():
-                    shutil.copyfile(source / name, art / name)
-        (art / "listing.json").write_text(json.dumps(dict(listing, pictures=entries)), encoding="utf-8")
-        result = _package_hd_art().install(art, output_dir, made, extra)
+        if packed:
+            result = _hd_art_module("hd_art_pack").install(source, output_dir, made, extra,
+                                                           only={e["source"] for e in entries})
+        else:
+            art.mkdir()
+            for e in entries:
+                for name in [e["file"]] + [part["file"] for part in e.get("parts", [])]:
+                    if (source / name).is_file():
+                        shutil.copyfile(source / name, art / name)
+            (art / "listing.json").write_text(json.dumps(dict(listing, pictures=entries)), encoding="utf-8")
+            result = _hd_art_module("package_hd_art").install(art, output_dir, made, extra)
         lines = []
         for line in (made / "index.txt").read_text(encoding="ascii").splitlines():
             cells = line.split("\t")
@@ -1514,6 +1534,10 @@ def sharp_picture_hd_choice(args: argparse.Namespace, old_data: bytes | None) ->
     missing = hd_art_missing(hd) if hd else []
     if missing:
         emit_progress(args, hd_art_not_downloaded(hd, missing))
+        return 0
+    problem = hd_art_problem(hd)
+    if problem:
+        emit_progress(args, f"HD Graphics stays off: {problem}.")
         return 0
     return hd
 
@@ -2090,8 +2114,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
             # HD Graphics' art, for the scale "Sharp Picture.ini" now holds (none when it is Disabled or the filter's
             # DLL is not installed): checked against the files this modded folder now has.
             sharp_ini_path = resolve_under(output_dir, SHARP_PICTURE_INI_REL)
-            hd_art = install_hd_art(output_dir, sharp_picture_hd(sharp_ini_path.read_bytes())
-                                    if sharp_ini_path.is_file() else 0)
+            hd_scale = sharp_picture_hd(sharp_ini_path.read_bytes()) if sharp_ini_path.is_file() else 0
+            if hd_scale and hd_art_pack_file(hd_scale):
+                emit_progress(args, f"HD Graphics: unpacking the {hd_scale}x art. This can take a few minutes...")
+            hd_art = install_hd_art(output_dir, hd_scale)
             log_process_event(process_log, phase="apply", kind="hd_art", status="success", file_path=HD_ART_REL,
                               **hd_art)
             if hd_art["scale"]:
@@ -2460,8 +2486,11 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  file in the modded folder is the one the art was made from (its SHA-256): its PNG, copied once its",
         "  SHA-256 is checked; for a big picture, its .dds (a BC3 copy made when the patcher was built, not at",
         "  install) when the patcher has one; a picture shipped in parts, stitched and saved whole as one PNG; and a",
-        "  sheet too big to load whole, cut at install into tile files, <name>.tile<row>_<column>.png. A picture the",
-        "  modded folder does not have, or has changed, keeps the game's own art. With Render Unicode with In-Game",
+        "  sheet too big to load whole, cut at install into tile files, <name>.tile<row>_<column>.png. A release holds",
+        "  the art as packs, \"hd_art\\<k>x.hdart\": the same pictures as lossless WebP, every pixel the same (a picture's",
+        "  SHA-256 is checked as it is unpacked), the sheets too big to load whole already cut, each written as a PNG",
+        "  with hdart_x64.dll or hdart_x86.dll, which only the patcher's own Python loads and the game never gets.",
+        "  A picture the modded folder does not have, or has changed, keeps the game's own art. With Render Unicode with In-Game",
         f"  Fonts on, its letter sheets' art (the sheets are in {HD_ART_TEXT_REL.replace('/', chr(92))}) is added",
         "  the same way. Whatever the folder held before is removed first.",
         "- HD Graphics Disabled, Sharp Full Screen Picture unticked, or no art for that scale: the run removes",

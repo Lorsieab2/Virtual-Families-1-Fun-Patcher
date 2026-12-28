@@ -129,6 +129,7 @@ def test_bundle_layout_matches_the_vf2_release(bundle):
     assert sorted(n.removeprefix(TOP + "/") for n in names) == sorted(set(PLAYER_FILES + [f"{FILES}/{n}" for n in [
         "manifest.json", "how_to_use.json", "stub.json", *modules, "patcher_icon.ico", "patcher_icon.png",
         "vf1_translation_limits.json", "vf1_patch_strings.json", "vf1_window_strings.json", "package_hd_art.py",
+        "hd_art_pack.py",
         *package_release.hd_art_files(folder.parents[2] / STAND_IN_ART),
         *(f"picture_kit/{p.name}" for p in (ROOT / "src" / "picture_kit").iterdir() if p.is_file()),
         "payload/vf1fun.dll", f"payload/{vp.SAVE_FOLDER_DLL}", "payload/SkinMasks/masks.json"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
@@ -354,6 +355,32 @@ def test_a_release_packages_the_committed_hd_art(tmp_path, monkeypatch):
     with zipfile.ZipFile(package_release.build(VERSION, dll, tmp_path / "zip", payload)) as z:
         shipped = {n.removeprefix(f"{TOP}/{FILES}/"): z.read(n) for n in z.namelist() if "/hd_art/" in n}
     assert shipped == {name: path.read_bytes() for name, path in package_release.hd_art_files(art).items()}
+
+
+def test_a_release_ships_the_art_as_packs(tmp_path, monkeypatch):
+    """--hd-art-packs (a release): each scale as one hd_art/<k>x.hdart with the decoders beside the modules, no loose
+    art and no zip beside it; and none without every pack."""
+    import hd_art_pack
+    art, packs = stand_in_art(tmp_path / STAND_IN_ART), tmp_path / "packs"
+    scales = sorted(p.parent.name for p in art.glob("*x/listing.json"))
+    dll, payload = _inputs(tmp_path)
+    packs.mkdir()
+    for name in hd_art_pack.LIBRARIES:
+        (packs / name).write_bytes(name.encode())
+    with pytest.raises(SystemExit, match="missing"):
+        package_release.build(VERSION, dll, tmp_path / "zip", payload, art_root=art, packs=packs)
+    for scale in scales:
+        raw = (art / scale / "listing.json").read_bytes()
+        with zipfile.ZipFile(packs / f"{scale}.hdart", "w") as z:
+            z.writestr("listing.json", raw)
+            z.writestr("index.json", "{}")
+    monkeypatch.setattr(hd_art_pack, "read_pack", lambda z: (json.loads(z.read("listing.json")), {"pictures": []}))
+    out = package_release.build(VERSION, dll, tmp_path / "zip", payload, art_root=art, packs=packs)
+    with zipfile.ZipFile(out) as z:
+        names = {n.removeprefix(f"{TOP}/{FILES}/") for n in z.namelist()}
+    assert {n for n in names if n.startswith("hd_art/")} == {f"hd_art/{scale}.hdart" for scale in scales}
+    assert set(hd_art_pack.LIBRARIES) <= names
+    assert [p.name for p in (tmp_path / "zip").iterdir()] == [out.name]
 
 
 def test_the_committed_hd_art_is_what_a_release_ships():

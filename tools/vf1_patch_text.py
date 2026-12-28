@@ -72,6 +72,7 @@ DLLS = {
                              # (vf1fun shows Villager Cheats' Looks area; the log record's words are vf1logs.dll's)
     "vf1origlook": False,    # Original Looks: a small file only (vf1fun shows Reset to original)
     "vf1headlook": False,    # Head Look: draws the game's own people, a small file only (vf1fun shows Change Appearance)
+    "hdart": False,          # HD art packs: unpacks pictures for the patcher's own Python, never in the game
     "vf1looks": False,       # no DLL: the header vf1gender and vf1origlook share (the game's addresses, files, people)
 }
 # Calls that would put text on the screen: a DLL marked False above must call none of them.
