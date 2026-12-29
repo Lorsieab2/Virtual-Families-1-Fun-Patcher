@@ -274,19 +274,69 @@ static int EvMailDecode(const unsigned char *in, unsigned n, unsigned long long 
     return mine ? 1 : 0;
 }
 
-// The records a load brings: the Family History log is shut during a load (vf1logs.dll writes nothing then), so they
-// are written at the next frame of the main scene (EventMailTick), into the family just loaded.
-static struct { bool refund; int count, total; bool keptAside; } gMailLater;
-static bool gMailLaterWaiting;
-static EvMail gMailUnknownLater[EV_MAIL_MAX];   // EvMailGiveBackUnknown's entries: one Purchase refunded record each
-static int gMailUnknownLaterCount;
+// What a load found to give back. The game also loads every slot at startup, only to read its family's name, so nothing
+// is paid or moved at the load itself: the money comes at the next frame of the main scene (EventMailTick), in the
+// family being played, and the file is replaced or set aside only after a save that holds the money (EventMailAfterSave).
+// Until then the file stays as it is, so a game closed before that save finds it, and pays it, again at the next load.
+enum { MAIL_OWED_NONE, MAIL_OWED_UNMATCHED, MAIL_OWED_UNKNOWN };
+static struct { int why; bool paid; int slot, count; EvMail mail[EV_MAIL_MAX]; char path[kOutfitPathCap]; } gMailOwed;
+static bool gMailOther[6];                  // a slot's file belongs to another save: set aside before it is written
 
-// Every main-scene frame (features.inc, FeaturesTick): the records a load brought.
-static void EventMailTick() {
-    if (gMailUnknownLaterCount > 0) {
-        for (int i = 0; i < gMailUnknownLaterCount; ++i) {
-            const EvMail &m = gMailUnknownLater[i];
-            wchar_t s[100];
+// The record of a damaged file. The Family History log is shut during a load (vf1logs.dll writes nothing then), so it is
+// written at the next frame of the main scene (EventMailTick), into the family just loaded.
+static struct { bool keptAside; } gMailLater;
+static bool gMailLaterWaiting;
+
+static void EvMailOwe(int why, const EvMail *mail, int count, const char *path, int slot) {
+    if (count <= 0 || strlen(path) >= sizeof gMailOwed.path) return;
+    gMailOwed.why = why;
+    gMailOwed.paid = false;
+    gMailOwed.slot = slot;
+    gMailOwed.count = count < EV_MAIL_MAX ? count : EV_MAIL_MAX;
+    for (int i = 0; i < gMailOwed.count; ++i) gMailOwed.mail[i] = mail[i];
+    strcpy(gMailOwed.path, path);
+}
+
+// True when the file can be replaced or renamed: one that cannot would be paid again at every load.
+static bool EvMailCanMove(const char *path) {
+    HANDLE h = vf2_long_CreateFile(path, DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0, OPEN_EXISTING,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        FunFileLog(path, "could not be moved", GetLastError(), "; it is kept, and nothing is given back now.");
+        return false;
+    }
+    CloseHandle(h);
+    return true;
+}
+
+// The family is being played: the owed prices are given back and logged, and the player is told, once.
+static void EvMailPayOwed() {
+    if (gMailOwed.why == MAIL_OWED_NONE || gMailOwed.paid) return;
+    if (!EvMailCanMove(gMailOwed.path)) {
+        gMailShut[gMailOwed.slot] = true;       // kept as it is: never written over, never given back twice
+        gMailOwed.why = MAIL_OWED_NONE;
+        return;
+    }
+    gMailOwed.paid = true;
+    const int count = gMailOwed.count;
+    long long total = 0;
+    for (int i = 0; i < count; ++i) total += gMailOwed.mail[i].cost;
+    if (total > 0) MoneyAdjust(Money, (float)total, false);
+    wchar_t s[300];
+    if (gMailOwed.why == MAIL_OWED_UNMATCHED) {
+        swprintf(s, 300, LOG_EN(L"E-mails waiting: %d"), count);
+        LogPickLines(PURCHASE_REFUNDED, s, (int)total,
+                     LOG_EN(L"The loaded save is not the one they were bought in."), false);
+        if (total > 0)
+            swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer belonged to a different version of "
+                                L"this save, so they were taken off the computer and your $%lld was given back."),
+                     count, total);
+        else                                              // free picks: nothing was charged, so nothing is "given back"
+            swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer belonged to a different version of "
+                                L"this save, so they were taken off the computer. Nothing was charged for them."), count);
+    } else {
+        for (int i = 0; i < count; ++i) {
+            const EvMail &m = gMailOwed.mail[i];
             // a More Events Id this build does not have as its letter and number (X99), as the lists write it
             const int base = m.kind & ~EV_MAIL_OVERRIDE, letter = (m.index >> 8) & 0xFF;
             if ((m.index & ~0xFFFF) == EV_MAIL_ID && letter >= 'A' && letter <= 'Z')
@@ -297,16 +347,25 @@ static void EventMailTick() {
             LogPickLines(PURCHASE_REFUNDED, s, m.cost, LOG_EN(L"Its event is not in this patcher's event list."),
                          (m.kind & EV_MAIL_OVERRIDE) != 0);
         }
-        gMailUnknownLaterCount = 0;
+        if (total > 0)
+            swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer are for an event this version of the "
+                                L"patcher does not have, so they were taken off the computer and your $%lld was given "
+                                L"back. Your other waiting e-mails are still there."), count, total);
+        else                                              // free picks: nothing was charged, so nothing is "given back"
+            swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer are for an event this version of the "
+                                L"patcher does not have, so they were taken off the computer. Nothing was charged for "
+                                L"them. Your other waiting e-mails are still there."), count);
     }
+    LeaveFullscreen windowed;
+    Message(GameWindow(), s);
+}
+
+// Every main-scene frame (features.inc, FeaturesTick): what a load brought.
+static void EventMailTick() {
+    EvMailPayOwed();
     if (!gMailLaterWaiting) return;
     gMailLaterWaiting = false;
-    if (gMailLater.refund) {
-        wchar_t s[100];
-        swprintf(s, 100, LOG_EN(L"E-mails waiting: %d"), gMailLater.count);
-        LogPickLines(PURCHASE_REFUNDED, s, gMailLater.total,
-                     LOG_EN(L"The loaded save is not the one they were bought in."), false);
-    } else if (LogOn() && LogsRecord) {
+    if (LogOn() && LogsRecord) {
         LogsRecord(LOG_EN(L"Pick an Event"), -1,
                    gMailLater.keptAside
                        ? LOG_EN(L"Item: Pick an Event\nReason: The file of picked e-mails waiting on the computer for "
@@ -320,75 +379,33 @@ static void EventMailTick() {
 }
 
 // A file for a save that is not the loaded one (edited by something other than the patcher's tools, or an older save
-// put back): its e-mails were paid for, so they are never just dropped. Their prices are given back in the loaded
-// game, the player is told, and the file is kept aside (never deleted; it is not given back twice).
+// put back): its e-mails were paid for, so they are never just dropped. Their prices are given back in the family being
+// played, the player is told, and the file is kept aside at the next save (never deleted; it is not given back twice).
 static void EvMailGiveBackUnmatched(const EvMail *mail, int count, const char *path, int slot) {
-    long long total = 0;
-    for (int i = 0; i < count; ++i) total += mail[i].cost;
-    if (!OutfitMoveAside(path)) gMailShut[slot] = true;   // kept as it is: never written over, never given back twice
-    if (gMailShut[slot] || count <= 0) return;
-    if (total > 0) MoneyAdjust(Money, (float)total, false);
-    gMailLater.refund = true;                             // its record at the next frame
-    gMailLater.count = count;
-    gMailLater.total = (int)total;
-    gMailLaterWaiting = true;
-    wchar_t s[300];
-    if (total > 0)
-        swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer belonged to a different version of "
-                            L"this save, so they were taken off the computer and your $%lld was given back."),
-                 count, total);
-    else                                                  // free picks: nothing was charged, so nothing is "given back"
-        swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer belonged to a different version of "
-                            L"this save, so they were taken off the computer. Nothing was charged for them."), count);
-    LeaveFullscreen windowed;
-    Message(GameWindow(), s);
+    gMailOther[slot] = true;
+    EvMailOwe(MAIL_OWED_UNMATCHED, mail, count, path, slot);
 }
 
 static bool EvMailWrite(const char *folder, const char *path, unsigned long long saveSum, unsigned saveSize);
 
 // Entries of this save's file that this build does not know (EvMailDecode's `bad`): the e-mails it does know stay on
-// the computer; these were paid for, so each one's price is given back, logged, and the player is told. The file is
-// written again first without them (still bound to the same save), so they are never given back twice; if it cannot
-// be written it is kept aside (never deleted), and if it cannot be moved either nothing is given back now: the file
-// stays as it is and is read again at the next load.
-static void EvMailGiveBackUnknown(const EvMail *bad, int count, const char *folder, const char *path, int slot,
-                                  unsigned long long saveSum, unsigned saveSize) {
-    if (count <= 0) return;
-    if (!EvMailWrite(folder, path, saveSum, saveSize) && !OutfitMoveAside(path)) {
-        gMailShut[slot] = true;
-        return;
-    }
-    long long total = 0;
-    gMailUnknownLaterCount = 0;
-    for (int i = 0; i < count && i < EV_MAIL_MAX; ++i) {
-        total += bad[i].cost;
-        gMailUnknownLater[gMailUnknownLaterCount++] = bad[i];   // their records at the next frame (EventMailTick)
-    }
-    if (total > 0) MoneyAdjust(Money, (float)total, false);
-    wchar_t s[300];
-    if (total > 0)
-        swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer are for an event this version of the "
-                            L"patcher does not have, so they were taken off the computer and your $%lld was given "
-                            L"back. Your other waiting e-mails are still there."), count, total);
-    else                                                  // free picks: nothing was charged, so nothing is "given back"
-        swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer are for an event this version of the "
-                            L"patcher does not have, so they were taken off the computer. Nothing was charged for "
-                            L"them. Your other waiting e-mails are still there."), count);
-    LeaveFullscreen windowed;
-    Message(GameWindow(), s);
+// the computer; these were paid for, so each one's price is given back, logged, and the player is told. The next save
+// writes the file without them, so they are never given back twice.
+static void EvMailGiveBackUnknown(const EvMail *bad, int count, const char *path, int slot) {
+    EvMailOwe(MAIL_OWED_UNKNOWN, bad, count, path, slot);
 }
 
 static void EvMailTake(const unsigned char *file, unsigned got, unsigned long long saveSum, unsigned saveSize,
-                       const char *folder, const char *path, int slot);
+                       const char *path, int slot);
 
 // After theGameState::Load(slot) succeeded: the save's waiting picked e-mails come back onto the computer.
 static void EventMailAfterLoad(void *state, int slot) {
     gMailLaterWaiting = false;                  // a record of an earlier load not yet written belongs to no family now
-    gMailUnknownLaterCount = 0;
+    gMailOwed.why = MAIL_OWED_NONE;
     gMailCount = 0;
     gMailNatural = false;
     if (!gMailOn || slot < 1 || slot > 5) return;
-    gMailShut[slot] = false;
+    gMailShut[slot] = gMailOther[slot] = false;
     char save[MAX_PATH], folder[kOutfitPathCap], path[kOutfitPathCap];
     if (!EvMailPaths(state, slot, save, folder, path)) return;
     DWORD error = 0;
@@ -413,21 +430,20 @@ static void EventMailAfterLoad(void *state, int slot) {
     unsigned long long saveSum = 0;
     unsigned saveSize = 0;
     if (!EvMailSaveSum(save, &saveSum, &saveSize)) { gMailShut[slot] = true; return; }
-    EvMailTake(file, got, saveSum, saveSize, folder, path, slot);
+    EvMailTake(file, got, saveSum, saveSize, path, slot);
 }
 
 // The Event Mail file `file` (`got` bytes) read for the loaded save with this hash and size: its e-mails come back
 // onto the computer (EventMailAfterLoad).
 static void EvMailTake(const unsigned char *file, unsigned got, unsigned long long saveSum, unsigned saveSize,
-                       const char *folder, const char *path, int slot) {
+                       const char *path, int slot) {
     EvMail mail[EV_MAIL_MAX], bad[EV_MAIL_MAX];
     int count = 0, badCount = 0;
     bool natural = false;
     int r = EvMailDecode(file, got, saveSum, saveSize, mail, &count, &natural, bad, &badCount);
     if (r < 0) {
         if (!OutfitMoveAside(path)) gMailShut[slot] = true;   // a damaged file is kept aside, never deleted
-        gMailLater.refund = false;                            // its record at the next frame
-        gMailLater.keptAside = !gMailShut[slot];
+        gMailLater.keptAside = !gMailShut[slot];              // its record at the next frame
         gMailLaterWaiting = true;
         return;
     }
@@ -439,7 +455,7 @@ static void EvMailTake(const unsigned char *file, unsigned got, unsigned long lo
     for (int i = 0; i < count; ++i) gMail[i] = mail[i];
     gMailCount = count;
     gMailNatural = natural;
-    EvMailGiveBackUnknown(bad, badCount, folder, path, slot, saveSum, saveSize);
+    EvMailGiveBackUnknown(bad, badCount, path, slot);
     if (gMailCount > 0) {
         void *gs = GameStateGet();
         if (gs) {
@@ -454,11 +470,23 @@ static void EventMailAfterSave(void *state, int slot) {
     if (!gMailOn || slot < 1 || slot > 5 || gMailShut[slot]) return;
     char save[MAX_PATH], folder[kOutfitPathCap], path[kOutfitPathCap];
     if (!EvMailPaths(state, slot, save, folder, path)) return;
+    const bool owed = gMailOwed.why != MAIL_OWED_NONE && gMailOwed.slot == slot;
+    if (owed && !gMailOwed.paid) return;        // this save does not hold the money yet: the file is read again
+    if (gMailOther[slot]) {                     // never written over: kept aside
+        if (!OutfitMoveAside(path)) { gMailShut[slot] = true; return; }
+        gMailOther[slot] = false;
+        gMailOwed.why = MAIL_OWED_NONE;
+    }
     if (gMailCount == 0 && vf2_long_GetFileAttributes(path) == INVALID_FILE_ATTRIBUTES) return;   // nothing to keep
     unsigned long long saveSum = 0;
     unsigned saveSize = 0;
     if (!EvMailSaveSum(save, &saveSum, &saveSize)) return;
-    EvMailWrite(folder, path, saveSum, saveSize);
+    bool written = EvMailWrite(folder, path, saveSum, saveSize);
+    if (gMailOwed.why == MAIL_OWED_NONE || !owed) return;
+    gMailOwed.why = MAIL_OWED_NONE;
+    // the given back entries are still in a file that could not be written: kept aside, never given back twice
+    if (!written && vf2_long_GetFileAttributes(path) != INVALID_FILE_ATTRIBUTES && !OutfitMoveAside(path))
+        gMailShut[slot] = true;
 }
 
 // The file at `path` holds the picked e-mails waiting now, bound to the save with this hash and size: written to a
@@ -502,6 +530,7 @@ static bool EvMailWrite(const char *folder, const char *path, unsigned long long
 
 // theGameState::Init (a new family): nothing waits.
 static void EventMailReset() {
+    gMailOwed.why = MAIL_OWED_NONE;
     gMailCount = 0;
     gMailNatural = false;
 }

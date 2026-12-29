@@ -329,12 +329,12 @@ def test_rename_family_and_game_speed_carry_the_mail_file_along(tmp_path):
 
 def test_a_mail_file_for_another_save_is_given_back_never_dropped():
     load = MAIL.split("static void EventMailAfterLoad(void *state, int slot) {", 1)[1].split("\n}\n", 1)[0]
-    assert "EvMailTake(file, got, saveSum, saveSize, folder, path, slot);" in load
+    assert "EvMailTake(file, got, saveSum, saveSize, path, slot);" in load
     take = MAIL.split("static void EvMailTake(const unsigned char *file", 2)[2].split("\n}\n", 1)[0]
     assert "if (r == 0) {" in take and "EvMailGiveBackUnmatched(mail, count + badCount, path, slot);" in take
-    assert "EvMailGiveBackUnknown(bad, badCount, folder, path, slot, saveSum, saveSize);" in take
-    back = MAIL.split("static void EvMailGiveBackUnmatched(", 1)[1].split("\n}\n", 1)[0]
-    assert back.index("OutfitMoveAside(path)") < back.index("MoneyAdjust(Money, (float)total, false);")
+    assert "EvMailGiveBackUnknown(bad, badCount, path, slot);" in take
+    back = MAIL.split("static void EvMailPayOwed() {", 1)[1].split("\n}\n", 1)[0]     # tests/test_time_skip.py runs it
+    assert back.index("EvMailCanMove(gMailOwed.path)") < back.index("MoneyAdjust(Money, (float)total, false);")
     assert "Message(GameWindow(), s);" in back                     # the player is told
     damaged = take.split("if (r < 0) {", 1)[1].split("return;", 1)[0]          # in EvMailTake since #220
     assert "OutfitMoveAside(path)" in damaged and "gMailLaterWaiting = true;" in damaged   # kept aside, and logged

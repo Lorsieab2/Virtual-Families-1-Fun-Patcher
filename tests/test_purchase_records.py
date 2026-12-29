@@ -92,13 +92,13 @@ extern "C" __declspec(dllexport) void __cdecl T_Unmatched(int a, int b) {
 extern "C" __declspec(dllexport) void __cdecl T_MailTick() { EventMailTick(); }
 extern "C" __declspec(dllexport) void __cdecl T_AfterLoadReset() { EventMailAfterLoad(0, 0); }
 extern "C" __declspec(dllexport) void __cdecl T_MailDamaged(int keptAside) {
-    gMailLater.refund = false; gMailLater.keptAside = keptAside != 0; gMailLaterWaiting = true; }
+    gMailLater.keptAside = keptAside != 0; gMailLaterWaiting = true; }
 extern "C" __declspec(dllexport) int __cdecl T_Take(const unsigned char *file, unsigned n, unsigned sumLo,
                                                     unsigned sumHi, unsigned size) {
     gMailOn = true;
     gMailCount = 0;
     gMailNatural = false;
-    EvMailTake(file, n, ((unsigned long long)sumHi << 32) | sumLo, size, "C:\\Saves\\Data\\Event Mail",
+    EvMailTake(file, n, ((unsigned long long)sumHi << 32) | sumLo, size,
                "C:\\Saves\\Data\\Event Mail\\Save 1.dat", 1);
     return gMailCount;
 }
@@ -390,11 +390,12 @@ def test_a_picked_email_that_cannot_happen_when_opened_is_given_back_and_logged(
 
 
 def test_waiting_emails_given_back_for_another_save_are_logged(emu):
+    _mail_seams(emu)
     emu.call(emu.dll_export("T_Unmatched"), (2000, 500))
-    assert money(emu) == 12500
-    assert purchases(emu) == []                                       # the log is shut during a load ...
-    emu.call(emu.dll_export("T_MailTick"))                            # ... so it is written at the next frame
+    assert money(emu) == 10000 and purchases(emu) == []               # nothing during a load: at the next frame
+    emu.call(emu.dll_export("T_MailTick"))
     emu.call(emu.dll_export("T_MailTick"))                            # once
+    assert money(emu) == 12500
     assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "E-mails waiting: 2",
                                   "Price: $2500", "Charged: $2500, given back",
                                   "Reason: The loaded save is not the one they were bought in.")]
@@ -667,8 +668,8 @@ def _mail_seams(emu):
 def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
     """An Event Mail file with one entry this build does not know (an event number past the list, as after a change
     to the event list) used to be refused whole and moved aside, so every waiting paid e-mail in that save was lost
-    with no money back. Now only that entry is given back and logged; the good ones stay on the computer, and the file
-    is written again without the bad one (so it is never given back twice)."""
+    with no money back. Now only that entry is given back and logged; the good ones stay on the computer, and the
+    next save writes the file without the bad one (so it is never given back twice)."""
     written, moves, pushes = _mail_seams(emu)
     save_sum, save_size = 0x1122334455667788, 4321
     good = [(1, ALLERGY, 2000), (1, 38, 1500)]
@@ -679,17 +680,15 @@ def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
     assert kept == 2                                                   # the good ones stay, in their order
     got = [tuple(emu.call(emu.dll_export("T_Mail"), (i, f)) for f in range(3)) for i in range(2)]
     assert got == good
-    assert money(emu) == 10700                                         # only the bad one's $700 is given back
-    assert purchases(emu) == []                                        # the log is shut during a load ...
-    emu.call(emu.dll_export("T_MailTick"))                             # ... so it is written at the next frame
+    assert money(emu) == 10000 and purchases(emu) == [] and moves == []   # nothing at the load itself (the game loads
+    emu.call(emu.dll_export("T_MailTick"))                             # every slot at startup): at the next frame,
     emu.call(emu.dll_export("T_MailTick"))                             # once
+    assert money(emu) == 10700                                         # only the bad one's $700 is given back
     assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 1, event 999",
                                   "Price: $700", "Charged: $700, given back",
                                   "Reason: Its event is not in this patcher's event list.")]
     assert len(emu.boxes) == 1 and "$700 was given back" in emu.boxes[0]   # the player is told
-    # the file is written again with only the good ones, for the same save
-    assert moves and moves[-1][1].endswith("Save 1.dat")
-    assert list(written.values())[-1] == _mail_file(save_sum, good, save_size)
+    assert moves == [] and written == {}                               # the file: at the next save (test_time_skip.py)
     assert pushes                                                      # the good ones wait on the computer again
 
 
@@ -704,12 +703,12 @@ def test_several_unknown_free_emails_are_each_logged_and_nothing_is_said_given_b
     buf = emu.alloc(len(data))
     emu.write(buf, data)
     assert emu.call(emu.dll_export("T_Take"), (buf, len(data), save_sum & 0xFFFFFFFF, save_sum >> 32, save_size)) == 1
+    assert purchases(emu) == [] and emu.boxes == []
+    emu.call(emu.dll_export("T_MailTick"))
+    emu.call(emu.dll_export("T_MailTick"))
     assert money(emu) == 10000                                         # nothing was charged, nothing given
     assert len(emu.boxes) == 1 and "Nothing was charged for them." in emu.boxes[0]
     assert "$0" not in emu.boxes[0] and "given back" not in emu.boxes[0]
-    assert purchases(emu) == []
-    emu.call(emu.dll_export("T_MailTick"))
-    emu.call(emu.dll_export("T_MailTick"))
     reason = "Reason: Its event is not in this patcher's event list."
     assert purchases(emu) == [
         rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 1, event 999",
@@ -730,14 +729,16 @@ def test_a_later_load_drops_unknown_records_not_yet_written(emu):
     emu.call(emu.dll_export("T_Take"), (buf, len(data), save_sum & 0xFFFFFFFF, save_sum >> 32, save_size))
     emu.call(emu.dll_export("T_AfterLoadReset"))
     emu.call(emu.dll_export("T_MailTick"))
-    assert purchases(emu) == []
+    assert purchases(emu) == [] and money(emu) == 10000 and emu.boxes == []
 
 
 def test_a_mail_file_for_another_save_gives_back_unknown_entries_too(emu):
     """A file bound to another save gives back every entry, the unknown ones too (nothing paid is ever dropped)."""
-    emu.imports.update({"MoveFileExA": lambda e: (1, 12)})
+    _mail_seams(emu)
     data = _mail_file(1, [(1, ALLERGY, 2000), (2, 100000, 300)], 10)
     buf = emu.alloc(len(data))
     emu.write(buf, data)
     assert emu.call(emu.dll_export("T_Take"), (buf, len(data), 2, 0, 10)) == 0
+    assert money(emu) == 10000
+    emu.call(emu.dll_export("T_MailTick"))
     assert money(emu) == 12300
