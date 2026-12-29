@@ -282,6 +282,58 @@ def test_the_preview_lists_every_file(save):
     assert len(lines) == len(plan.moves) + 1
 
 
+# ------------------------------------------------------------------ the tree's pictures
+
+
+def pictured(save) -> tuple[Path, dict]:
+    """The slot's edits with a pasted picture (kept in the slot), one from elsewhere and one that is not there."""
+    import vf1_family_tree as ft
+    trees = save / ROOT1 / "Data" / "Family Tree"
+    pasted = trees / "Pictures" / "Pasted 1.png"
+    pasted.parent.mkdir()
+    pasted.write_bytes(b"picture")
+    outside = save.parent / "mine.png"
+    outside.write_bytes(b"mine")
+    edits = ft.Edits()
+    edits.background_image = str(pasted)
+    edits.title = str(pasted)
+    names = [str(pasted), str(pasted).replace("\\", "/"), str(outside), str(pasted.with_name("gone.png")), "game:back.jpg"]
+    edits.stickers = [ft.clean_sticker({"picture": n, "cx": 1, "cy": 1, "w": 50, "h": 50}) for n in names]
+    edits.save(ft.Edits.path(save, 1, 1))
+    tree = trees / "Virtual Families 1 Family Tree - Save 1.tree"
+    data = json.loads(tree.read_bytes())
+    data["edits"] = edits.to_data()
+    tree.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    return pasted, {"outside": str(outside), "gone": names[3]}
+
+
+def check_pictures(save, pasted, names):
+    import vf1_family_tree as ft
+    trees = save / ROOT4 / "Data" / "Family Tree"
+    new = str(trees / "Pictures" / "Pasted 1.png")
+    edits = ft.Edits.load(ft.Edits.path(save, 1, 4))
+    assert [s["picture"] for s in edits.stickers] == [new, new, names["outside"], names["gone"], "game:back.jpg"]
+    assert edits.background_image == new and ft.picture_path(new, None).read_bytes() == b"picture"
+    assert edits.title == str(pasted), "the player's own words are never changed"
+    tree = json.loads((trees / "Virtual Families 1 Family Tree - Save 4.tree").read_bytes())
+    assert tree["slot"] == 4 and tree["edits"]["background_image"] == new
+
+
+def test_a_picture_pasted_on_the_tree_is_found_after_the_move(save):
+    pasted, names = pictured(save)
+    ms.move_slot(save, 1, 4, processes=Processes(), now=NOW)
+    assert not pasted.exists()
+    check_pictures(save, pasted, names)
+
+
+def test_a_copy_names_its_own_copy_of_a_pasted_picture(save):
+    pasted, names = pictured(save)
+    source = everything(save / ROOT1)
+    cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    check_pictures(save, pasted, names)
+    assert everything(save / ROOT1) == source
+
+
 # ------------------------------------------------------------------ the Family Moved record
 
 
