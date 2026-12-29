@@ -68,7 +68,7 @@ owner's decisions of 2026-11-26 (one per line below). Not yet tested in a runnin
 
 ## The snapshot file
 
-`<save folder>\Virtual Families 1 Patcher Data\Revive\Virtual Families<n>.ldw.dat`, one per save FILE (N, N+20,
+`<save folder>\Patcher\Save <N>\Revive[ <n>].dat`, one per save FILE (N, N+20,
 N+40), never a new save field. The Up to 28 Children file's header (vf1kids.cpp) with its own tag: `VF1REVV\0`,
 version 1, `VF1V101\0`, file size, the FNV-1a 64 hash and size of the save it was written with, generations, parent
 1's slot and sex, the entry count (at most 64), the entries (2,256 bytes each), the FNV-1a 64 of everything before

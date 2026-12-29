@@ -101,7 +101,7 @@ def test_other_modded_folders_and_named_extras_are_listed_the_patchers_own_first
 def test_backup_copies_every_file_into_a_dated_folder_and_verifies_it(save):
     before = tree(save)
     result = sb.back_up_save_folder(save, FakeProcesses(), NOW)
-    assert result.backup_folder == save / "Backups" / "Backup 2026-10-24 12-00-00"
+    assert result.backup_folder == save / "Backups" / "2026-10-24 12-00-00"
     assert result.file_count == len(before) == 9
     assert held(result.backup_folder) == before                       # every file, nested ones too
     assert tree(save) == before                                       # the saves themselves are untouched
@@ -117,7 +117,7 @@ def test_a_second_backup_never_replaces_or_contains_the_first(save):
     marker = first.backup_folder / "Virtual Families - Modded1.ldw"
     stamp = marker.stat().st_mtime_ns
     second = sb.back_up_save_folder(save, FakeProcesses(), NOW)         # the very same second
-    assert second.backup_folder.name == "Backup 2026-10-24 12-00-00 (2)"
+    assert second.backup_folder.name == "2026-10-24 12-00-00 2"
     assert second.file_count == first.file_count                      # Backups itself is not copied
     assert marker.stat().st_mtime_ns == stamp
     assert not (second.backup_folder / "Backups").exists()
@@ -160,7 +160,7 @@ def test_a_copy_that_fails_is_kept_as_incomplete_and_never_offered(save, monkeyp
     with pytest.raises(sb.BackupError, match="NOT a usable backup"):
         sb.back_up_save_folder(save, FakeProcesses(), NOW)
     kept = [p.name for p in (save / "Backups").iterdir()]
-    assert kept == ["Backup 2026-10-24 12-00-00 INCOMPLETE"]
+    assert kept == ["2026-10-24 12-00-00 Part"]
     assert sb.list_backups(save) == []
 
 
@@ -176,8 +176,8 @@ def test_an_empty_or_missing_save_folder_is_refused(tmp_path):
 def test_list_backups_newest_first_with_slots_and_without_unfinished_copies(save):
     sb.back_up_save_folder(save, FakeProcesses(), NOW)
     sb.back_up_save_folder(save, FakeProcesses(), NOW + timedelta(minutes=5))
-    (save / "Backups" / "Backup 2026-10-24 13-00-00 INCOMPLETE").mkdir()
-    (save / "Backups" / "Backup 2026-10-24 13-00-00 (in progress)").mkdir()
+    (save / "Backups" / "2026-10-24 13-00-00 Part").mkdir()
+    (save / "Backups" / "2026-10-24 13-00-00 tmp").mkdir()
     (save / "Backups" / "notes").mkdir()
     listed = sb.list_backups(save)
     assert [i.label for i in listed] == ["2026-10-24 12:05:00", "2026-10-24 12:00:00"]
@@ -202,9 +202,9 @@ def test_other_files_beside_the_saves_are_backed_up_and_restored(save):
     assert {k: v for k, v in restored.items() if k != key} == {k: v for k, v in original.items() if k != key}
     assert restored[key] == original[key] + (
         b"[2026-10-24 12:05:00] Backup restored 1\r\n"
-        b"  Restored from: Backup 2026-10-24 12-00-00\r\n"
+        b"  Restored from: 2026-10-24 12-00-00\r\n"
         b"  Restored: the whole save folder\r\n"
-        b"  The saves before the restore: Backup 2026-10-24 12-05-00 (before restore)\r\n"
+        b"  The saves before the restore: 2026-10-24 12-05-00 Before Restore\r\n"
         b"  How: Restore Saves\r\n\r\n"), "the log as restored, then the restore's own record"
 
 
@@ -228,7 +228,7 @@ def test_a_restore_notes_only_the_slots_it_changed_and_never_starts_a_log(save):
     (save / "Virtual Families - Modded2.ldw").write_bytes(b"played on")
     sb.restore_backup(save, backup, 2, FakeProcesses(), NOW + timedelta(minutes=9))
     text = logs[2].read_bytes()
-    assert b"[2026-10-24 12:09:00] Backup restored 1\r\n  Restored from: Backup 2026-10-24 12-00-00\r\n" \
+    assert b"[2026-10-24 12:09:00] Backup restored 1\r\n  Restored from: 2026-10-24 12-00-00\r\n" \
            b"  Restored: Save 2\r\n" in text
     assert logs[1].read_bytes().count(b"] Backup restored ") == 1, "slot 1 was not restored again"
 
@@ -262,7 +262,7 @@ def test_whole_folder_restore_confirms_by_plan_backs_up_first_and_matches_the_ba
     assert plan.changes == 4 and tree(save) == damaged                 # planning changes nothing
     result = sb.restore_backup(save, backup, None, FakeProcesses(), NOW + timedelta(hours=1))
     assert tree(save) == original
-    assert result.before_restore.backup_folder.name == "Backup 2026-10-24 13-00-00 (before restore)"
+    assert result.before_restore.backup_folder.name == "2026-10-24 13-00-00 Before Restore"
     assert held(result.before_restore.backup_folder) == damaged         # what it replaced is kept
     assert not list(save.rglob("*.tmp"))
     assert [i.before_restore for i in sb.list_backups(save)] == [True, False]
@@ -333,7 +333,7 @@ def test_a_restore_that_fails_part_way_puts_every_file_back(save, monkeypatch):
 
 def test_only_this_tools_own_backups_can_be_restored_or_deleted(save, tmp_path):
     sb.back_up_save_folder(save, FakeProcesses(), NOW)
-    stranger = tmp_path / "Backup 2026-10-24 12-00-00"
+    stranger = tmp_path / "2026-10-24 12-00-00"
     stranger.mkdir()
     (stranger / "Virtual Families - Modded1.ldw").write_bytes(b"x")
     for bad in (stranger, save / "Backups", save):

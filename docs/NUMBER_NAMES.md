@@ -30,7 +30,7 @@ Patches, and Owner's Defaults and Select All Patches tick it. With the row off, 
 
 ## The file
 
-`<save folder>\Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1 Number Names - Save <N>.dat`,
+`<save folder>\Patcher\Save <N>\Number Names.dat`,
 UTF-8: `VF1 NUMBER NAMES v1`, then `auto<TAB>on` or `auto<TAB>off`, then `used<TAB><name without its number><TAB><n>`
 lines. It lives in the save's own folder, so Copy, Move and Delete Player Slot and Back Up Saves carry it with the
 slot's other files (Copy renames its "- Save <N>"). A file whose first line is not the header is never replaced. A new

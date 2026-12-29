@@ -893,6 +893,7 @@ static bool GiveBornLast(unsigned char *child, const char *fatherWhole, int fh, 
 // vf1numbers.dll (loaded by VF1Last_Startup while settings.ini says [Patches] NumberNamesAutomatically=1). Names cross
 // in UTF-8; the save's file is
 //   <save folder>\Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1 Number Names - Save <N>.dat
+// or its short place (save_route.h vf1_route_file), "...\Patcher\Save <N>\Number Names.dat".
 typedef int (__cdecl *NumbersNextFn)(const char *file, const char *name, const char *const *living, int count);
 typedef int (__cdecl *NumbersNumeralFn)(int number, char *out, int cap);
 typedef int (__cdecl *NumbersGivenFn)(const char *file, const char *name, int number);
@@ -900,7 +901,7 @@ static NumbersNextFn NumbersNext;
 static NumbersNumeralFn NumbersNumeral;
 static NumbersGivenFn NumbersGiven;
 
-static bool NumbersPath(int slot, char *out, unsigned cap) {
+static bool NumbersPath(int slot, char *out, unsigned cap, char *base = nullptr, unsigned baseCap = 0) {
     unsigned char *gs = GameState();
     if (!gs || slot < 1 || slot > 5) return false;
     void **vtable = *(void ***)gs;
@@ -919,6 +920,10 @@ static bool NumbersPath(int slot, char *out, unsigned cap) {
     Copy(out + m, b, bl); m += bl;
     out[m++] = (char)('0' + slot);
     Copy(out + m, ".dat", 5);
+    static Vf1Route route;
+    if (!vf1_route_file(&route, out) || Len(route.path) >= cap || (base && Len(route.older) >= baseCap)) return false;
+    Copy(out, route.path, Len(route.path) + 1);
+    if (base) Copy(base, route.older, Len(route.older) + 1);
     return true;
 }
 
@@ -1213,9 +1218,9 @@ static const char *ErrorText(DWORD error, char *out, unsigned cap) {
 
 // The slot's file of `kind` where it is read (`path`: the router's answer for the Last Names file, which sets Route)
 // and the file whose names its ".earlier-<k>.dat" and fresh files take (`base`: the older layout's for the Last Names
-// file, which never moves; the Number Names file itself).
+// file, which never moves; the Number Names file itself; the short name of either while short names are in use).
 static bool KindPaths(int kind, int slot, char *path, unsigned cap, char *base, unsigned baseCap) {
-    if (kind == KIND_NUMBERS) return NumbersPath(slot, path, cap) && Put(base, baseCap, path);
+    if (kind == KIND_NUMBERS) return NumbersPath(slot, path, cap, base, baseCap);
     char data[VF1_ROUTE_CAP], folder[VF1_ROUTE_CAP];
     return LastNamesPath(slot, path, cap, data, folder) && Put(base, baseCap, Route.older);
 }
@@ -1410,19 +1415,18 @@ static DWORD Mark(const char *base, const char *fresh) {
     return 0;
 }
 
-// Every earlier family's file of `kind` set aside: both layouts' Last Names files (section 5 rule 5: the next read
+// Every earlier family's file of `kind` set aside, in every layout (section 5 rule 5: the next read
 // would route to the one left and carry the earlier family's rules and used names into the new one), routed again
 // after each, as a read is. True when none is left. False at the first that cannot be moved: it is left exactly as it
 // was (said when `say`), and `stuck` names it. With `tell`, each one that moves is said ("... at last": a try again).
 static bool SetAsideAll(int kind, int slot, bool say, bool tell, char *stuck, unsigned stuckCap) {
     char path[VF1_ROUTE_CAP + 32], base[VF1_ROUTE_CAP + 32], moved[VF1_ROUTE_CAP + 32];
     stuck[0] = 0;
-    for (int k = 0; k < 2 && KindPaths(kind, slot, path, sizeof path, base, sizeof base) && Exists(path); ++k) {
+    for (int k = 0; k < 3 && KindPaths(kind, slot, path, sizeof path, base, sizeof base) && Exists(path); ++k) {
         Put(stuck, stuckCap, path);
         moved[0] = 0;
         if (!MoveAside(path, kind == KIND_LAST ? &Route : nullptr, nullptr, moved, sizeof moved, say)) return false;
         if (tell) Say("The earlier family's file ", path, " was set aside as ", moved, " at last.");
-        if (kind == KIND_NUMBERS) break;                 // one place only: the save's own folder
     }
     return true;
 }
@@ -1455,6 +1459,7 @@ static void StartFresh(int kind, const char *base, const char *fresh, const char
     Copy(out, header, n);
     out[n++] = '\n';
     if (kind == KIND_LAST) vf1_route_make_older_folders(&Route);
+    else vf1_route_make_parents(base);
     DWORD error = PutWhole(fresh, "", out, n, false);
     DWORD noted = Mark(base, fresh);
     // The note could not be written, but is kept exactly as it was (Mark): when it already gives this fresh file,
@@ -1542,6 +1547,7 @@ static bool InUse(int kind, int slot, char *out, unsigned cap, bool *fresh) {
     }
     if (queued) {
         if (kind == KIND_LAST && Route.own) { EnsureFolder(Route.parent); EnsureFolder(Route.folder); }
+        if (kind == KIND_NUMBERS) vf1_route_make_parents(path);
         if (!vf2_long_MoveFileEx(held, path, MOVEFILE_WRITE_THROUGH)) {      // never over a file that is there
             char why[300];
             DWORD error = GetLastError();

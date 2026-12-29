@@ -46,7 +46,7 @@ the DLL's `VF1Kids_Children` and `VF1Kids_Limit`), and its Spawn Child / Adopt O
 
 ## The sidecar
 
-`<save folder>\Virtual Families 1 Patcher Data\Children\<save file>.dat`, beside the save file the game
+`<save folder>\Patcher\Save <N>\Children[ <n>].dat`, beside the save file the game
 writes (`ldwGameState::MakeGameStatePath`, theGameState vtable +0x0C). Same format as the VF2 port with
 the tags `VF1KIDS` / `VF1V101`: the FNV-1a 64 of the save file it belongs to, generation count, parent 1,
 and one 64-byte entry per extra child (slot, gender, state, head, body, age, name). Written atomically

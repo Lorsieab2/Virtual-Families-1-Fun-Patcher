@@ -13,7 +13,7 @@ and Repair Saves & Logs (vf1_log_tools), so the two can never disagree:
     * When the game has closed (quit, the window's X, or a crash), every family whose save was written while it ran is
       checked (vf1_log_tools.check, which only reads). Only when Repair Saves & Logs could put something right, one
       window asks Repair or Not now. Repair does it as Repair Saves & Logs does (the save folder backed up first, as
-      "Backup <date> (before repair)"; refused if the game was started again meanwhile). Not now changes nothing, and
+      "<date> Before Repair"; refused if the game was started again meanwhile). Not now changes nothing, and
       the question comes back the next time that family is played and the game closed.
     * The window always says how to stop these checks: untick "Check logs automatically" on the patcher's Tools tab
       and patch the game again (the setting lives in the game, as in the Virtual Villagers patcher).
@@ -128,8 +128,8 @@ def prompt_text(result: log_tools.CheckResult) -> str:
     for fix in fixes(result):
         lines.append(T("close_check.repair", "- {repair}:", repair=fix.title))
         lines += [f"    {line}" for line in fix.lines]
-    lines += ["", T("close_check.repair_now", "Repair them now? Your saves are backed up first, as \"Backup <date> "
-                    "(before repair)\", so Restore Saves can undo it."),
+    lines += ["", T("close_check.repair_now", "Repair them now? Your saves are backed up first, as \"<date> "
+                    "Before Repair\", so Restore Saves can undo it."),
               "", T("close_check.not_now_note", "\"Not now\" changes nothing; you will be asked again the next time you "
                     "close the game after playing this family. Check Saves & Logs on the patcher's Tools tab shows "
                     "every line."),

@@ -162,7 +162,7 @@ def write(path: Path, entries: list[Entry]) -> None:
         old = []
     data = render(merged(old, list(entries)))
     lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:12]}.tmp")
     try:
         with open(lp.long_path(tmp), "xb") as handle:
             handle.write(data)

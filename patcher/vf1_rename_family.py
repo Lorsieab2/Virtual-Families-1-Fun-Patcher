@@ -93,7 +93,7 @@ OPTIONS_NAME_STRIDE = 0x15               # bytes per slot-menu name
 GENERATIONS = (20, 40)                   # slot N's older copies: file numbers N+20 and N+40
 LOGS_ROOT = "Virtual Families 1 Patcher"
 HISTORY_FOLDER = "Family History"
-_HISTORY_FILE = re.compile(r"^Family History (\d+)\.txt$", re.IGNORECASE)
+_HISTORY_FILE = family_history.HISTORY_FILE
 PRINTABLE = frozenset(chr(code) for code in range(0x20, 0x7F))
 
 
@@ -447,7 +447,7 @@ def children_match(path: Path, save: bytes) -> bool:
 
 
 def history_folder(folder: Path, slot: int) -> Path:
-    return folder / LOGS_ROOT / f"Save {slot}" / "Logs" / HISTORY_FOLDER
+    return family_history.history_folder(folder, slot)
 
 
 def newest_history(folder: Path, slot: int) -> Path | None:

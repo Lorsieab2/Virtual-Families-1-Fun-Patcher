@@ -280,7 +280,7 @@ def test_repair_backs_up_first_and_does_only_what_was_ticked(folder, monkeypatch
     copy = sb.backup_contents(backups[0].path)[log.relative_to(folder)]     # a long one in its Long Paths folder
     assert sb.lp.long_path(copy).read_bytes() == cut
     assert [r.id for r in result.done] == ["end_cut_records"]
-    assert "(before repair)" in lt.describe(result)
+    assert "Before Repair" in lt.describe(result)
     assert [r.id for r in lt.check(folder, 1).repairs] == ["reset_values"]
 
 
@@ -333,7 +333,7 @@ def test_a_repair_adds_one_repaired_record_listing_each_value_reset(folder):
         f"    Changed: {who0}: health 150, which the game keeps within its range; reset to 100\r\n"
         f"    Changed: {who4}: happiness trend -900, which the game keeps within its range; reset to -500\r\n"
         "  How: Repair Saves & Logs\r\n"
-        "  Backup: Backup 2026-12-03 12-00-00 (before repair)\r\n"
+        "  Backup: 2026-12-03 12-00-00 Before Repair\r\n"
         "  Generation: 6\r\n\r\n")
     assert lt.check(folder, 1).wrong == 0, "the record itself is whole"
     with pytest.raises(lt.LogToolError, match="nothing to repair"):
@@ -517,7 +517,7 @@ def test_repair_ticks_repairs_and_reports(app, folder):
     assert [fix_id for fix_id, var in checklist._vf1_ticks if var.get()] == ["end_cut_records"]
     checklist._vf1_start()
     assert log.read_bytes().startswith(cut + b"\r\n\r\n[") and b"] Repaired 1\r\n" in log.read_bytes()
-    assert app.shown[-1][0] == "showinfo" and "(before repair)" in app.shown[-1][1][1]
+    assert app.shown[-1][0] == "showinfo" and "Before Repair" in app.shown[-1][1][1]
     assert app.status_var.get() == "Repair Saves & Logs: Lorsieab2: 1 repair(s) done."
     dialog.destroy()
 

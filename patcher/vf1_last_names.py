@@ -338,15 +338,16 @@ def carry_given(given, renamed: dict[tuple, str], everyone) -> set[tuple]:
 
 
 def fresh_base(folder: Path, slot: int) -> Path:
-    """The Last Names file whose fresh files and ".earlier-<k>.dat" names vf1last.dll gives: the older layout's, whatever
-    the router says (it never moves)."""
-    return layout.older_place(folder, FOLDER, f"Virtual Families{slot}.ldw.dat")
+    """The Last Names file whose fresh files and ".earlier-<k>.dat" names vf1last.dll gives, whatever the router says of
+    the file itself (vf1_save_layout.aside_place): the short place once the save folder uses it, else the older
+    layout's."""
+    return layout.aside_place(folder, layout.older_place("", FOLDER, f"Virtual Families{slot}.ldw.dat"))
 
 
 def record_path(folder: Path, slot: int) -> Path:
     """The slot's Last Names file, where the router says it is (vf1_save_layout.place): read and written there. While
-    the new family's fresh file is there (vf1last.dll could not set the earlier family's file aside), that one: in the
-    older layout's folder whatever the router says, as the DLL keeps it."""
+    the new family's fresh file is there (vf1last.dll could not set the earlier family's file aside), that one: beside
+    fresh_base whatever the router says, as the DLL keeps it."""
     fresh = family_fresh(fresh_base(folder, slot))
     if fresh is not None:
         return fresh
@@ -492,6 +493,43 @@ def retarget_note(folder: Path, target: int, source: int | None = None,
                 out.append(line)
         new = b"".join(b + b"\r\n" for b in out + carried)
         if new == raw:
+            continue
+        try:
+            _write_note(note, new)
+        except OSError:
+            restore_notes(changed)
+            raise
+        changed.append((note, raw))
+    return changed
+
+
+def shorten_note(folder: Path) -> list[tuple[Path, bytes]]:
+    """vf1last.dll's note when ``folder``'s files have just been given their short names (vf1_short_names.move): each
+    line that names a fresh file by its longer place names it by the short one. Every other line is kept byte for byte.
+    Returns as retarget_note does."""
+    import vf1_number_names
+    pairs = [(Path(folder) / long, layout.aside_place(folder, long)) for slot in range(1, 6)
+             for long in (layout.older_place("", FOLDER, f"Virtual Families{slot}.ldw.dat"),
+                          vf1_number_names.long_place(slot))]
+    changed: list[tuple[Path, bytes]] = []
+    for dll in _dll_folders:
+        note = Path(dll) / NOTE
+        try:
+            raw = _read_note(note)
+        except NoteUnreadable:
+            restore_notes(changed)
+            raise
+        out: list[bytes] = []
+        for line in (raw or b"").splitlines():
+            text = _note_decode(line).strip()
+            for long, now in pairs if text else ():
+                k = _fresh_number(text, long)
+                if k and now != long:
+                    line = _note_encode(str(_fresh_name(now, k)))
+                    break
+            out.append(line)
+        new = b"".join(line + b"\r\n" for line in out)
+        if raw is None or out == raw.splitlines():
             continue
         try:
             _write_note(note, new)
@@ -736,7 +774,7 @@ def write(folder: Path, slot: int, rec: Record) -> Path:
     out = Record(rec.rule, dict(rec.own), used, list(rec.other), whole=set(rec.whole), given=set(rec.given))
     data = render(out)
     lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:12]}.tmp")
     try:
         with open(lp.long_path(tmp), "xb") as handle:
             handle.write(data)

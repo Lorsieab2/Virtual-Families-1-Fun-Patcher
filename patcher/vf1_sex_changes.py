@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 import vf1_text
 
 KIND = "Sex Changes"
@@ -41,7 +42,7 @@ class SexChange:
 
 def path(folder: Path, slot: int) -> Path:
     """The slot's Sex Changes file (vf1gender.cpp DataPath)."""
-    return Path(folder) / SLOT_ROOT / f"Save {int(slot)}" / "Data" / KIND / f"{KIND} - Save {int(slot)}.txt"
+    return layout.slot_place(folder, int(slot), "Data", KIND, f"{KIND} - Save {int(slot)}.txt")
 
 
 def letter(sex) -> str | None:

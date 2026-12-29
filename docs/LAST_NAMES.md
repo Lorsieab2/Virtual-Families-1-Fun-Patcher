@@ -25,7 +25,7 @@ checks are at the end.
 
 ## The Last Names file
 
-    <save folder>\Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat     (N = 1..5)
+    <save folder>\Patcher\Save <N>\Last Names.dat     (N = 1..5)
 
 UTF-8 text, one record per line, tab-separated:
 
@@ -37,12 +37,12 @@ UTF-8 text, one record per line, tab-separated:
     given	<whole name>	<head>	<body>	<M | F>                                the player gave this person's last name
 
 The Virtual Families 2 patcher's records (its `VF2 LAST NAMES v1`, `rule`, `person`, `used`; the Virtual Villagers
-patcher's `villager` lines are called `person` there), with VF1's own header. VF1 keeps the file where it keeps its other
-per-save files (`Virtual Families 1 Patcher Data\<kind>\Virtual Families<N>.ldw.dat`, as Children, Revive, Skin Tones,
-Outfits): the slot's `Virtual Families 1 Patcher\Save <N>` folder, where Virtual Families 2 keeps it, is emptied by the
-Family History log at a new family and at Start Over. A new family in the slot (the Family Tree is empty when its founder
+patcher's `villager` lines are called `person` there), with VF1's own header. VF1 keeps the file beside its other
+per-save files (`Patcher\Save <N>\<Kind>.dat`, as Children, Revive, Skin Tones, Outfits; an older save folder has it in
+one of the longer places of docs/per-save-folders.md), which the Family History log leaves alone when it empties the
+slot's folder at a new family and at Start Over. A new family in the slot (the Family Tree is empty when its founder
 is adopted: a new game, Start Over, after Evict Family; not Adopt New Person) moves the earlier family's file aside, to
-`Virtual Families<N>.ldw.earlier-<k>.dat`, never deleted (Virtual Families 2: `... (earlier family).dat`), before
+`Last Names.earlier-<k>.dat`, never deleted (Virtual Families 2: `... (earlier family).dat`), before
 anything is written for the new family; Copy, Move and Delete Player Slot take those files with the slot. When the
 earlier family's file cannot be moved aside (another program holds it open, access is denied), the new family never
 keeps using it (the owner, 2026-12-17, "Start a fresh file"): it starts a fresh file,
@@ -147,8 +147,7 @@ gone extra children, the Family Tree Maker's tree and edits files and the Origin
 One Family History record "Last names given" lists everyone renamed; its How is "Random last names (Last Names
 window)" when Random last names was used, else "Last Names window".
 
-A changed last name renames that person, only while the game is closed, after a backup ("Backup <date> (before last
-names)", listed by Restore Saves):
+A changed last name renames that person, only while the game is closed, after a backup ("<date> Before Names", listed by Restore Saves):
 
 * the save, `Virtual Families<N>.ldw` and its older copies `<N+20>` / `<N+40>`: the person's own name, their Family
   Tree entries (name, head, body and sex), their name as a parent in their children's records and as the father of
@@ -203,7 +202,7 @@ get different names cannot be told apart, and are refused.
    mother's). Adopt Outside Child and Adoption Services (the Upgrades menu): the same. Spawn Child: the parents' rule. A
    married-in spouse still arrives with a random one.
 5. The Last Names window: give a living child a last name; the Family Tree screen, the Details screen and the Family
-   History log show it; Restore Saves lists the "(before last names)" backup.
+   History log show it; Restore Saves lists the "Before Names" backup.
 6. With Render Unicode with In-Game Fonts on: a long first name plus a last name shows whole; with both Unicode
    settings off it shows its short form.
 7. Skin Tones on: a baby, a spouse and a renamed child keep their skin tone.

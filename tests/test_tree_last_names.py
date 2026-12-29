@@ -400,7 +400,7 @@ def test_the_checklist_shows_the_addition_unticked_under_its_heading(folder, tmp
         for fix_id, var in checklist._vf1_ticks:
             var.set(fix_id == "tree_last_names")
         checklist._vf1_start()
-        assert shown[-1][0] == "showinfo" and "(before repair)" in shown[-1][1][1]
+        assert shown[-1][0] == "showinfo" and "Before Repair" in shown[-1][1][1]
         assert vs.read_save(folder / "Virtual Families1.ldw").family_records[0].parent1.name == "Ann Hopkins"
     finally:
         for pending in root.tk.splitlist(root.tk.call("after", "info")):

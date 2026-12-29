@@ -18,7 +18,7 @@ older copies, every data file (the Up to 28 Children, Revive, Skin Tones and Tim
 the Family History log, the Family Tree Maker's files, the Names file (a numbered name longer than the 18 bytes a member's name
 keeps is stored as its short form, the whole name in the Names file) and the Last Names file
 (vf1_last_names.plan_everyone), with Repair Saves & Logs' own safety: the game closed, the save folder backed up first
-("Backup <date> (before repair)"), every file written through a temporary file and read back, every file put back if
+("<date> Before Repair"), every file written through a temporary file and read back, every file put back if
 anything fails, and one "Repaired" record in the Family History log listing each rename and what was left as it was.
 
 A family member is told apart by their name, head, body and sex. What cannot be told apart is left as it is and
@@ -47,6 +47,7 @@ from pathlib import Path
 import vf1_genealogy as gen
 import vf1_long_paths as lp
 import vf1_names
+import vf1_save_layout as layout
 from vf1_window_text import E, T, W
 
 KIND_ID = "number_names"
@@ -158,6 +159,7 @@ def pending(folder: Path, slot: int, order: str = "appearance") -> Numbering:
 # THE SAVE'S NUMBER NAMES FILE (vf1numbers.dll, native/vf1numbers/number_names.h; the Virtual Villagers patcher's
 # "Virtual Villagers <game> Number Names - Save <slot>.dat"), in the save's own folder, so Copy, Move and Delete
 # Player Slot and Back Up Saves carry it with the slot's other files:
+#     <save folder>\Patcher\Save <N>\Number Names.dat, or its longer place (vf1_save_layout)
 #     <save folder>\Virtual Families 1 Patcher\Save <N>\Data\Number Names\
 #         Virtual Families 1 Number Names - Save <N>.dat
 # UTF-8: SETTING_HEADER, then "auto<TAB>on" or "auto<TAB>off" (no file, or no such line, is on), then
@@ -171,15 +173,19 @@ NEW_FAMILY = ".new-family.dat"
 
 
 def base_path(folder: Path, slot: int) -> Path:
-    """The slot's Number Names file itself (its fresh files are named after it)."""
-    return (Path(folder) / gen.PATCHER_FOLDER / f"Save {slot}" / "Data" / "Number Names"
-            / f"Virtual Families 1 Number Names - Save {slot}.dat")
+    """The place the slot's Number Names file's fresh files are named after (vf1_save_layout.aside_place: "Patcher\\
+    Save <N>\\Number Names.dat" once the save folder uses the short names)."""
+    return layout.aside_place(folder, long_place(slot))
+
+
+def long_place(slot: int) -> Path:
+    return Path(gen.PATCHER_FOLDER, f"Save {slot}", "Data", "Number Names",
+                f"Virtual Families 1 Number Names - Save {slot}.dat")
 
 
 def setting_path(folder: Path, slot: int) -> Path:
-    path = base_path(folder, slot)
     import vf1_last_names                   # the same lookup as the Last Names file's (vf1last.cpp InUse)
-    return vf1_last_names.family_fresh(path) or path
+    return vf1_last_names.family_fresh(base_path(folder, slot)) or layout.route(Path(folder) / long_place(slot))
 
 
 def waiting_line(folder: Path, slot: int) -> str | None:

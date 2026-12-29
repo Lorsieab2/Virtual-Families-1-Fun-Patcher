@@ -88,11 +88,24 @@ static bool PatcherDataFolder(wchar_t *out, int cap, bool make) {
     return true;
 }
 
+// `path`, a file's one long place, becomes the place it is kept at now (its short name once short names are in use:
+// ../common/save_route.h), its folders made when `make`.
+static void PlaceFile(wchar_t *path, int cap, bool make) {
+    vf1_route_place_w(path, (unsigned)cap);
+    if (!make) return;
+    char ansi[VF1_ROUTE_CAP];
+    BOOL lost = FALSE;
+    int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path, -1, ansi, sizeof ansi, 0, &lost);
+    if (n > 0 && !lost) vf1_route_make_parents(ansi);
+}
+
+// "Slot <S>.ini" there, or its short place, "Patcher\Save <S>\Settings.ini".
 static bool SidecarPath(int slot, wchar_t *out, int cap) {
-    if (!PatcherDataFolder(out, cap, true))
+    if (!PatcherDataFolder(out, cap, false))
         return false;
     size_t len = wcslen(out);
     swprintf(out + len, cap - len, L"\\Slot %d.ini", slot);
+    PlaceFile(out, cap, true);
     return true;
 }
 

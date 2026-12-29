@@ -570,7 +570,7 @@ in 0x442B30 and 57 in 0x493210 are the largest groups, not decoded (UNCONFIRMED)
 
 The symptom, infection and food-group fields lie inside the saved 0x98-byte CVillagerState copy; their meaning is
 from the code above. The mess counts' saved position inside the CCollectableItem section (gs+0x754): UNCONFIRMED.
-The patcher's Special Upgrades live in `Virtual Families 1 Patcher Data\Slot N.ini`.
+The patcher's Special Upgrades live in `Patcher\Save N\Settings.ini`.
 
 ## 20. Open questions for the owner (nothing changed)
 
@@ -731,7 +731,7 @@ Scripts (kept outside the repo with the others): `t_beh.py`, `t_recs.py`, `t_rep
   the tray keeps only (item, uses) per place (0x8958E8, 8 x 8 bytes), so the DLL keeps each place's picture, set at
   the buy's TrayAddItem (0x449B58), moved with the tray's swap (0x4976D6 / 0x4977D4 -> 0x497520), lent to +0x110 /
   +0x114 for the tray's two draws (0x496FCD / 0x49703C -> 0x496A10) and given at 0x446EEF; per save in
-  `Virtual Families 1 Patcher Data\Outfits\<save file>.dat`, used only while the loaded tray and outfit fields
+  `Patcher\Save <N>\Outfits[ <n>].dat`, used only while the loaded tray and outfit fields
   are the ones it was written with. Emulated before and after: `tests/test_outfit_pictures.py`.
 
 ## 25. The Difficulty Sliders (2026-11-29)

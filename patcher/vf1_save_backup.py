@@ -14,7 +14,9 @@ What is copied
     saves, the patcher's "Virtual Families 1 Patcher Data" folder (each save's
     own data, such as the Children sidecar) and any other file kept beside
     the saves -- except the "Backups" folder itself. The copy goes into a new
-    "Backups\\Backup YYYY-MM-DD HH-MM-SS" folder inside that same save folder.
+    "Backups\\YYYY-MM-DD HH-MM-SS" folder inside that same save folder (the
+    ones named "Backup YYYY-MM-DD HH-MM-SS" by older patchers are listed and
+    restored the same way).
     An existing backup is never written into or replaced, and every copied
     file is read back and checked against the original's size and SHA-256.
 
@@ -22,8 +24,8 @@ Long Paths
     A file whose place in the backup would run past 259 characters (Explorer
     copies nothing that long, and Windows refuses it without long paths
     turned on: a deep save folder's slot save or logs) is kept under a short
-    name, "<n> <its name, at most 40 letters>", in the backup's "Long Paths
-    (Fun Patcher)" folder, and that folder's "Long Paths Index.txt" names its
+    name, "<n> <its name, at most 30 letters>", in the backup's "Patcher Long"
+    folder, and that folder's "Index.txt" names its
     place in the save folder (backup_contents, long_places). Listing,
     restoring, a failed restore's roll-back, the backup's game speed and
     details, Delete Player Slot and Repair's renames read it there and put
@@ -56,7 +58,7 @@ Game speed Paused in the backup
 Restore
     A backup is restored -- the whole save folder, or one save slot -- only
     while the game is closed, and only after the current saves have been
-    backed up as "Backup <date> (before restore)". Nothing is ever replaced
+    backed up as "<date> Before Restore". Nothing is ever replaced
     without that safety copy, and a restore that fails part-way puts every
     file back. Each slot the restore changed gets one "Backup restored"
     record at the end of its Family History log (the log as restored), so
@@ -74,7 +76,6 @@ import re
 import stat
 import sys
 import time
-import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -87,7 +88,6 @@ from vf1_window_text import T
 
 # The folder the backups go into, inside each save folder.
 BACKUPS_FOLDER = "Backups"
-BACKUP_PREFIX = "Backup "
 
 # The stock save folder / executable name of Virtual Families.
 GAME_NAME = "Virtual Families"
@@ -283,19 +283,22 @@ class BackupResult:
 
 
 def backup_folder_name(now: datetime) -> str:
-    return f"{BACKUP_PREFIX}{now.strftime('%Y-%m-%d %H-%M-%S')}"
+    """A backup's folder name: the date and time, then the reason in one or two words, and nothing that says it is a
+    backup (it is in the Backups folder). Short, because every file of the save folder is one folder deeper in it."""
+    return now.strftime('%Y-%m-%d %H-%M-%S')
 
 
-IN_PROGRESS = " (in progress)"
-INCOMPLETE = " INCOMPLETE"
-BEFORE_RESTORE = "(before restore)"
-BEFORE_RENAME = "(before rename)"
-BEFORE_SPEED_CHANGE = "(before speed change)"   # Game Speed makes this backup before it writes the new speed
-BEFORE_COPY = "(before copy)"   # Copy Player Slot makes this backup before it writes the copy
-BEFORE_MOVE = "(before move)"   # Move Player Slot (Copy Player Slot's Move) makes this backup before it moves a slot
-BEFORE_LAST_NAMES = "(before last names)"   # the Last Names window makes this backup before it renames family members
-BEFORE_SKIN_TONES = "(before skin tones)"   # the Skin Tones window makes this backup before it writes the new tones
-BEFORE_REPAIR = "(before repair)"   # Repair Saves & Logs makes this backup before it repairs anything
+IN_PROGRESS = " tmp"
+INCOMPLETE = " Part"
+BEFORE_RESTORE = "Before Restore"
+BEFORE_RENAME = "Before Rename"
+BEFORE_SPEED_CHANGE = "Before Speed"   # Game Speed makes this backup before it writes the new speed
+BEFORE_COPY = "Before Copy"   # Copy Player Slot makes this backup before it writes the copy
+BEFORE_MOVE = "Before Move"   # Move Player Slot (Copy Player Slot's Move) makes this backup before it moves a slot
+BEFORE_LAST_NAMES = "Before Names"   # the Last Names window makes this backup before it renames family members
+BEFORE_SKIN_TONES = "Before Tones"   # the Skin Tones window makes this backup before it writes the new tones
+BEFORE_REPAIR = "Before Repair"   # Repair Saves & Logs makes this backup before it repairs anything
+BEFORE_SHORT_NAMES = "Before Tidy"   # the move to the short file names (vf1_short_names) makes this one first
 DELETE_ATTEMPTS = 5
 DELETE_RETRY_SECONDS = 0.5
 
@@ -303,12 +306,12 @@ DELETE_RETRY_SECONDS = 0.5
 def _backup_names(now: datetime, suffix: str) -> Iterator[str]:
     base = backup_folder_name(now)
     for attempt in range(1, 1000):
-        name = base if attempt == 1 else f"{base} ({attempt})"
+        name = base if attempt == 1 else f"{base} {attempt}"
         yield f"{name} {suffix}" if suffix else name
 
 
 def _new_backup_folder(save_folder: Path, now: datetime, suffix: str = "") -> Path:
-    """Create and return a new, empty "... (in progress)" folder.
+    """Create and return a new, empty "... tmp" folder.
 
     The backup is made under this name, which list_backups never offers, and
     is renamed to its final name only once every file has been verified -- so
@@ -353,10 +356,10 @@ def _finish_backup(staging: Path, now: datetime, suffix: str) -> Path:
 
 
 def _set_aside(staging: Path, label: str) -> Path:
-    """Rename a failed backup "... INCOMPLETE", "... INCOMPLETE (2)" ..."""
+    """Rename a failed backup "... Part", "... Part 2" ..."""
     base = staging.name.removesuffix(IN_PROGRESS) + label
     for attempt in range(1, 100):
-        target = staging.with_name(base if attempt == 1 else f"{base} ({attempt})")
+        target = staging.with_name(base if attempt == 1 else f"{base} {attempt}")
         if lp.long_path(target).exists():
             continue
         try:
@@ -424,15 +427,23 @@ def _copy_one(source: Path, destination: Path) -> CopiedFile:
 
 
 # A backup's long files: ported from the Virtual Villagers Fun Patcher (src/vv_save_backup.py LONG_PATHS,
-# LONG_PATHS_INDEX, _long_path_name, backup_contents and long_places), the same folder and index names.
-LONG_PATHS = "Long Paths (Fun Patcher)"
-LONG_PATHS_INDEX = "Long Paths Index.txt"
+# LONG_PATHS_INDEX, _long_path_name, backup_contents and long_places). A backup made before the short names has the
+# second folder and index names; both are read.
+LONG_PATHS = "Patcher Long"
+LONG_PATHS_INDEX = "Index.txt"
+OLD_LONG_PATHS, OLD_LONG_PATHS_INDEX = "Long Paths (Fun Patcher)", "Long Paths Index.txt"
+_LONG_FOLDERS = ((OLD_LONG_PATHS, OLD_LONG_PATHS_INDEX), (LONG_PATHS, LONG_PATHS_INDEX))
+
+
+def in_long_paths(path: Path) -> bool:
+    """Whether ``path`` is a file in a backup's Long Paths folder."""
+    return path.parent.name in (LONG_PATHS, OLD_LONG_PATHS)
 
 
 def _long_path_name(number: int, name: str) -> str:
-    """A long file's short name in a backup's Long Paths folder: "<n> <its name, at most 40 letters>"."""
+    """A long file's short name in a backup's Long Paths folder: "<n> <its name, at most 30 letters>"."""
     short = re.sub(r"^Virtual Families(?: 1| -) ", "", name)
-    return f"{number} {short[:40].rstrip(' .')}"
+    return f"{number} {short[:30].rstrip(' .')}"
 
 
 def backup_contents(backup: Path, links: list[Path] | None = None) -> dict[Path, Path]:
@@ -441,7 +452,8 @@ def backup_contents(backup: Path, links: list[Path] | None = None) -> dict[Path,
     a symbolic link) is listed; each link met is added to ``links`` when given."""
     root = Path(backup)
     out = {p: root / p for p in files_to_back_up(root, links)
-           if not (p.parts and p.parts[0] == LONG_PATHS) and p != Path(NOTED_FRESH)}
+           if not (p.parts and p.parts[0] in (LONG_PATHS, OLD_LONG_PATHS))
+           and p not in (Path(NOTED_FRESH), Path(OLD_NOTED_FRESH))}
     out.update(long_places(root, links))
     return out
 
@@ -450,7 +462,8 @@ def backup_contents(backup: Path, links: list[Path] | None = None) -> dict[Path,
 # kept in a backup for its slots (Codex on #331, "Preserve noted-only fresh-file state in backups"): one line a fresh
 # file, "<slot>\t<0 Last Names, 1 Number Names>\t<its number>", so a restore puts back a fresh file noted but never
 # made. Only numbers are kept: a restore never writes a path the file names. Not one of the backup's files.
-NOTED_FRESH = "Noted Fresh Files (Fun Patcher).txt"
+NOTED_FRESH = "Patcher Fresh.txt"
+OLD_NOTED_FRESH = "Noted Fresh Files (Fun Patcher).txt"      # its name in a backup made before the short names
 
 
 def _keep_noted_fresh(staging: Path, save_folder: Path) -> None:
@@ -466,10 +479,11 @@ def noted_fresh_in(backup: Path) -> dict[tuple[int, int], int]:
     range is passed by, as is a file that is not there or cannot be read."""
     import vf1_last_names
     found: dict[tuple[int, int], int] = {}
-    if lp.is_link(Path(backup) / NOTED_FRESH):
+    name = NOTED_FRESH if os.path.lexists(lp.long_path(Path(backup) / NOTED_FRESH)) else OLD_NOTED_FRESH
+    if lp.is_link(Path(backup) / name):
         return found
     try:
-        text = lp.long_path(Path(backup) / NOTED_FRESH).read_bytes().decode("utf-8", "replace")
+        text = lp.long_path(Path(backup) / name).read_bytes().decode("utf-8", "replace")
     except OSError:
         return found
     for line in text.splitlines():
@@ -493,14 +507,20 @@ def long_places(backup: Path, links: list[Path] | None = None) -> dict[Path, Pat
 
     A Long Paths folder, or a file in it, that is a link (a junction or a symbolic link) is never read: nothing
     of the place it names is restored or deleted (each link met is added to ``links`` when given)."""
-    root = Path(backup)
     out: dict[Path, Path] = {}
-    if lp.is_link(root / LONG_PATHS):
-        if links is not None and root / LONG_PATHS not in links:
-            links.append(root / LONG_PATHS)
+    for folder, index in _LONG_FOLDERS:
+        out.update(_long_places_in(Path(backup) / folder, index, links))
+    return out
+
+
+def _long_places_in(folder: Path, index: str, links: list[Path] | None) -> dict[Path, Path]:
+    out: dict[Path, Path] = {}
+    if lp.is_link(folder):
+        if links is not None and folder not in links:
+            links.append(folder)
         return out
     try:
-        text = lp.long_path(root / LONG_PATHS / LONG_PATHS_INDEX).read_bytes().decode("utf-8", "replace")
+        text = lp.long_path(folder / index).read_bytes().decode("utf-8", "replace")
     except FileNotFoundError:
         return out
     for line in text.splitlines():
@@ -508,7 +528,7 @@ def long_places(backup: Path, links: list[Path] | None = None) -> dict[Path, Pat
         place = _own_place(relative)
         if not tab or place is None or not _stored_name(stored):
             continue
-        at = root / LONG_PATHS / stored
+        at = folder / stored
         if lp.long_path(at).is_file():
             if lp.is_link(at):
                 if links is not None and at not in links:
@@ -520,7 +540,7 @@ def long_places(backup: Path, links: list[Path] | None = None) -> dict[Path, Pat
 
 # The patcher's own folders at the top of a save folder.  No long file's place is ever in one: files_to_back_up
 # never lists the Backups folder, and only a backup has a Long Paths folder.
-_OWN_FOLDERS = frozenset(name.casefold() for name in (BACKUPS_FOLDER, LONG_PATHS))
+_OWN_FOLDERS = frozenset(name.casefold() for name in (BACKUPS_FOLDER, LONG_PATHS, OLD_LONG_PATHS))
 
 
 def _own_place(place: str) -> Path | None:
@@ -563,9 +583,9 @@ def _inside(save_folder: Path, target: Path) -> bool:
 
 
 def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str = "") -> BackupResult:
-    """Copy the save folder into a new Backups\\Backup <date> folder inside it.
+    """Copy the save folder into a new Backups\\<date> folder inside it.
 
-    On any failure the partial backup is renamed "... INCOMPLETE" (never
+    On any failure the partial backup is renamed "... Part" (never
     deleted, and never left looking like a good backup) and BackupError is
     raised.
     """
@@ -711,7 +731,7 @@ def pause_save_bytes(data: bytes) -> bytes | None:
 
 def _swap_in(path: Path, data: bytes) -> None:
     """``data`` swapped in through a temporary file of its own, a new name created exclusively."""
-    temporary = path.with_name(f"{path.name}.{uuid.uuid4().hex}.vf1-pause-tmp")
+    temporary = lp.temporary_beside(path)
     try:
         with lp.long_path(temporary).open("xb") as handle:
             handle.write(data)
@@ -956,7 +976,15 @@ def describe_size(size: int) -> str:
 # Listing backups
 # ---------------------------------------------------------------------------
 
-_BACKUP_NAME = re.compile(
+REASONS = (BEFORE_RESTORE, BEFORE_RENAME, BEFORE_SPEED_CHANGE, BEFORE_COPY, BEFORE_MOVE, BEFORE_LAST_NAMES,
+           BEFORE_SKIN_TONES, BEFORE_REPAIR, BEFORE_SHORT_NAMES)
+_BACKUP_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})(?: (\d+))?(?: (" + "|".join(REASONS) + r"))?$")
+# The names of the backups made before the short names, and the reason each says; they stay as they are.
+_OLD_REASONS = {"(before restore)": BEFORE_RESTORE, "(before rename)": BEFORE_RENAME,
+                "(before speed change)": BEFORE_SPEED_CHANGE, "(before copy)": BEFORE_COPY, "(before move)": BEFORE_MOVE,
+                "(before last names)": BEFORE_LAST_NAMES, "(before skin tones)": BEFORE_SKIN_TONES,
+                "(before repair)": BEFORE_REPAIR}
+_OLD_BACKUP_NAME = re.compile(
     r"^Backup (\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})(?: \((\d+)\))?(?: (\(before restore\)|\(before rename\)|\(before speed change\)|\(before copy\)|\(before move\)|\(before last names\)|\(before skin tones\)|\(before repair\)))?$"
 )
 # "Virtual Families3.ldw" (the slot save), its sidecar "...3.ldw.dat" and "...3.ldw.unreadable-K.dat".
@@ -986,6 +1014,7 @@ class BackupInfo:
     before_last_names: bool = False
     before_skin_tones: bool = False
     before_repair: bool = False
+    before_short_names: bool = False
 
     @property
     def label(self) -> str:
@@ -1008,26 +1037,30 @@ class BackupInfo:
             return T("save_backup.label_before_skin_tones", "{when} (before skin tones)", when=when)
         if self.before_repair:
             return T("save_backup.label_before_repair", "{when} (before repair)", when=when)
+        if self.before_short_names:
+            return T("save_backup.label_before_short_names", "{when} (before moving files)", when=when)
         return when
 
 
 def _parse_backup_name(name: str) -> tuple[datetime, int, str] | None:
     """(when, sequence, label) -- the label "", BEFORE_RESTORE, BEFORE_RENAME, BEFORE_SPEED_CHANGE, BEFORE_COPY or
     BEFORE_MOVE."""
-    match = _BACKUP_NAME.match(name)
+    match = _BACKUP_NAME.match(name) or _OLD_BACKUP_NAME.match(name)
     if not match:
         return None
     try:
         when = datetime.strptime(match.group(1), "%Y-%m-%d %H-%M-%S")
     except ValueError:
         return None
-    return when, int(match.group(2) or 1), match.group(3) or ""
+    label = match.group(3) or ""
+    return when, int(match.group(2) or 1), _OLD_REASONS.get(label, label)
 
 
 def file_slot(relative: Path) -> int | str:
     """The save slot a file belongs to, "engine log", or "unknown" (a file that names no slot). A data file is its
     save's by its name in either place (vf1_save_layout): the Names file's ".ldw.txt" and an earlier family's
     ".earlier-<k>.dat" too, so a one-slot restore takes them with the slot."""
+    relative = layout.key(relative)                 # by its long name, whatever layout it is in
     name = relative.name
     if name.casefold() == ENGINE_LOG.casefold():
         return "engine log"
@@ -1082,9 +1115,9 @@ def slots_in(folder: Path, contents: dict[Path, Path] | None = None) -> list[int
 def list_backups(save_folder: Path) -> list[BackupInfo]:
     """The usable backups in ``save_folder``\\Backups, newest first.
 
-    Only folders this tool names ("Backup <date>", "Backup <date> (2)",
-    "Backup <date> (before restore)") are listed; an "... INCOMPLETE" copy is
-    not a usable backup and is never offered.
+    Only folders this tool names ("<date>", "<date> 2", "<date> Before Restore",
+    and the older "Backup <date> (before restore)") are listed; a copy that
+    stopped part-way ("... Part") is not a usable backup and is never offered.
     """
     backups = save_folder / BACKUPS_FOLDER
     found: list[tuple[datetime, int, BackupInfo]] = []
@@ -1101,7 +1134,8 @@ def list_backups(save_folder: Path) -> list[BackupInfo]:
         found.append((when, sequence, BackupInfo(
             entry, when, label == BEFORE_RESTORE, len(files), size, slots_in(entry, contents),
             label == BEFORE_RENAME, label == BEFORE_SPEED_CHANGE, label == BEFORE_COPY, label == BEFORE_MOVE,
-            label == BEFORE_LAST_NAMES, label == BEFORE_SKIN_TONES, label == BEFORE_REPAIR)))
+            label == BEFORE_LAST_NAMES, label == BEFORE_SKIN_TONES, label == BEFORE_REPAIR,
+            label == BEFORE_SHORT_NAMES)))
     found.sort(key=lambda item: (item[0], item[1]), reverse=True)
     return [info for _when, _sequence, info in found]
 
@@ -1169,7 +1203,8 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     """
     _require_backup_of(save_folder, backup)
     plan = RestorePlan(save_folder, backup, slot)
-    contents = backup_contents(backup, plan.links)    # a long file kept under a short name: at its own place
+    # a long file kept under a short name: at its own place; every file where this save folder keeps it now
+    contents = in_layout_of(save_folder, backup_contents(backup, plan.links))
     in_backup = set(contents)
     in_folder = set(files_to_back_up(save_folder, plan.links))
     plan.sources = contents
@@ -1237,6 +1272,25 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     return plan
 
 
+def in_layout_of(save_folder: Path, contents: dict[Path, Path]) -> dict[Path, Path]:
+    """A backup's ``contents`` with every file of the patcher's at the place ``save_folder`` uses now
+    (vf1_save_layout.layout_place): a backup made before the short names is restored into them, and one made with them
+    into the longer places while an older DLL still shares the save folder. Once the short names are used, a file the
+    backup holds in several places goes back from the one the game read then (the one written last; a tie: the later
+    layout's; never one the length rule left unread); the others stay in the backup. Before that, both longer places are
+    kept as the backup has them."""
+    used = layout.in_use(save_folder)
+    same: dict[str, list[tuple[Path, Path, Path]]] = {}
+    for relative, stored in contents.items():
+        place = layout.layout_place(save_folder, relative) if used or layout.is_short(relative) else relative
+        same.setdefault(str(place).casefold(), []).append((place, relative, stored))
+    out: dict[Path, Path] = {}
+    for copies in same.values():
+        place, _relative, stored = max(copies, key=lambda c: layout.copy_rank(save_folder, c[1], c[2])) if len(copies) > 1 else copies[0]
+        out[place] = stored
+    return out
+
+
 def _replace_for_the_router(plan: RestorePlan) -> None:
     """A file of a kind that moves (vf1_save_layout) that the backup holds in both of its places: the router reads the
     one written last (route; a tie: the save's own). The restore gives each copy it writes the backup's time (_place),
@@ -1257,7 +1311,7 @@ def _replace_for_the_router(plan: RestorePlan) -> None:
         if kind is None or not layout.is_older_layout(relative) or not re.fullmatch(
                 r"Virtual Families\d+\.ldw" + re.escape(layout.KINDS[kind]), relative.name, re.IGNORECASE):
             continue                       # each save file's pair once, from its older place (a helper file follows)
-        pair = layout.relative_places(kind, relative.name)
+        pair = layout.relative_places(kind, relative.name)[:2]       # with the short names, a file has one place
         if len(pair) < 2 or not all(p in restored for p in pair) or not any(p in unchanged for p in pair):
             continue
         older, own = pair
@@ -1281,7 +1335,7 @@ def _place(source: Path, target: Path) -> None:
     lp.long_path(target.parent).mkdir(parents=True, exist_ok=True)
     expected = _hash_file(source)
     while True:
-        temp = target.with_name(f"{target.name}.vf1-restore-{uuid.uuid4().hex[:12]}.tmp")
+        temp = lp.temporary_beside(target)
         try:
             writer = lp.long_path(temp).open("xb")     # a name nothing else holds
         except FileExistsError:
@@ -1328,7 +1382,7 @@ def restore_backup(
     """Restore ``backup`` (all of it, or one slot) into ``save_folder``.
 
     Refused while the game is running. First backs the current state up as
-    "Backup <date> (before restore)", then applies the plan file by file. On
+    "<date> Before Restore", then applies the plan file by file. On
     any failure every file already changed is put back from that before-
     restore backup, and the error says whether that succeeded.
     """
@@ -1459,7 +1513,7 @@ def _roll_back(save_folder: Path, before: BackupResult | None, done: list[Path])
     return problems
 
 
-DELETING = " (deleting)"
+DELETING = " Delete"
 
 
 def _clear_read_only(path: str) -> None:
@@ -1473,7 +1527,7 @@ def _clear_read_only(path: str) -> None:
 def delete_backup(save_folder: Path, backup: Path) -> None:
     """Delete one backup folder, which must be one of this save folder's backups.
 
-    The folder is first renamed "... (deleting)", which takes it off the list
+    The folder is first renamed "... Delete", which takes it off the list
     in one step, so a delete that is interrupted part-way never leaves a
     half-emptied folder that still looks like a usable backup.
     """

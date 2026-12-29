@@ -72,7 +72,7 @@ def test_manifest_row():
     assert row["label"] == "Family History Log" and row["category"] == "main" and row["default"] is True
     assert "Experimental" not in row["description"]
     assert row["files"] == [{"source": "vf1logs.dll", "target": "Virtual Families 1 Patcher Files/vf1logs.dll"}]
-    assert "Virtual Families 1 Patcher\\Save N\\Logs\\Family History" in row["description"]
+    assert "Patcher\\Save N\\Logs" in row["description"]
     assert not any(s["id"] == "FamilyLogs" for s in m["settings"])
 
 
@@ -253,6 +253,65 @@ def test_setting_off_or_missing_is_stock(built):
         w.start_family(0, "Ann", 1, 26)
         w.event(1, 0)
         assert not w.fs.files
+
+
+def test_the_log_installs_with_random_events_scale_with_money_on(built):
+    """vf1fun.dll puts that patch's jump inside the event dialog's handler before this DLL loads.  Up to v1.23 the log
+    then installed nothing at all, and wrote no history."""
+    va, size = L.MONEY_SCALE_SITE
+    source = (ROOT / "native" / "vf1fun" / "money_events.inc").read_text(encoding="utf-8")
+    assert f"InstallJump(0x{va:X}, kMsClickStock, sizeof kMsClickStock" in source
+    stock = re.search(r"kMsClickStock\[\] = \{([^}]*)\}", source).group(1)
+    assert len(stock.split(",")) == size
+
+    def jump(to):
+        def patch(w):
+            w.e.write(va, b"\xE9" + struct.pack("<i", to - (va + 5)) + b"\x90" * (size - 5))
+            w.code_before = w._code()
+        return patch
+    assert world(built, before_install=jump(0x10001000)).installed == 1
+    assert world(built, before_install=jump(0x41B1F0)).installed == 0       # not a companion's: refused as ever
+
+
+def test_the_log_installs_with_the_event_frequency_slider_moved(built):
+    """The slider writes its own wait over the game's 3,600 seconds.  Up to v1.23 the log then installed nothing."""
+    def slide(w):
+        for va in L.SLIDER_NUMBERS:
+            w.e.write(va, struct.pack("<I", 360))
+        w.code_before = w._code()
+    assert world(built, before_install=slide).installed == 1
+
+
+def test_nothing_the_main_dll_changes_stops_a_companion():
+    """A companion installs nothing when a byte it checks has changed.  So every game address vf1fun.dll names inside
+    such a check must be one the check leaves out (a call's target, a slider's number), or be named here with its
+    reason."""
+    known = {
+        0x41B14A: "Random Events Scale With Money's jump: vf1logs lets it through (PinsMatch)",
+        0x41B152: "where that jump goes back to; nothing is written there",
+    }
+    pins = []
+    for header in sorted((ROOT / "native").glob("*/*_sites.h")):
+        text = header.read_text(encoding="utf-8")
+        arrays = {m[1]: [int(x, 16) for x in re.findall(r"0x[0-9A-Fa-f]{2}\b", m[2])]
+                  for m in re.finditer(r"(\w+)\[\w*\]\s*=\s*\{([^{}]*)\}", text)}
+        pins += [(header.name, m[1], int(m[2], 16), int(m[3]), arrays[m[5]]) for m in re.finditer(
+            r'"(\w+)",\s*0x([0-9A-Fa-f]+)u?,\s*(\d+)u?,\s*(\w+),\s*(\w+)', text) if m[5] in arrays]
+    assert len(pins) > 60
+    clashes = []
+    for source in sorted((ROOT / "native" / "vf1fun").glob("*.*")):
+        if source.suffix not in (".inc", ".cpp", ".h"):
+            continue
+        for line in source.read_text(encoding="utf-8").splitlines():
+            for word in re.findall(r"0x(4[0-9A-Fa-f]{5})\b", line.split("//")[0]):
+                va = int(word, 16)
+                for header, name, start, size, mask in pins:
+                    at = va - start
+                    if not 0 < at < size or va in known:
+                        continue
+                    if not (all(mask[at:at + 4]) or all(mask[at + 1:at + 5])):      # a number, or a call's target
+                        clashes.append((header, name, hex(va), source.name))
+    assert not clashes, clashes
 
 
 @pytest.mark.parametrize("va", [0x48C2EE, 0x481D11, 0x4819E5, 0x424F93, 0x41B2C2, 0x419DE2, 0x41B0D1, 0x445002, 0x4857F8])
@@ -807,7 +866,9 @@ def test_the_wipe_asks_about_links_by_fps_rule_by_its_source():
     text = (SRC / "vf1logs.cpp").read_text(encoding="utf-8")
     wipe = text[text.index("static void WipeSlot("):]
     wipe = wipe[:wipe.index("\n}\n")]
-    assert "WipeFolder(path, t.n, t.n - (unsigned)(sizeof(kSaves) - 1) - 1, sizeof(path));" in wipe
+    # both of the slot's folders, neither when a link is on the way to either
+    assert "!WipeRefused(shorter, s.n, keep) && WipeFolder(path, t.n, keep, sizeof(path))" in wipe
+    assert "WipeFolder(shorter, s.n, keep, sizeof(shorter));" in wipe and "keep = Length(folder) - 1;" in wipe
     assert "DeleteTree(" not in wipe
     check = text[text.index("static bool IsLinkFolder("):text.index("static unsigned LinkOnTheWay(")]
     assert "GetFileAttributesW(wide)" in check and "FindFirstFileW(wide, &found)" in check
@@ -815,7 +876,7 @@ def test_the_wipe_asks_about_links_by_fps_rule_by_its_source():
     # the \\?\ (or \\?\UNC\) form: the one shared long form (native/common/long_path.h vf2_long_form)
     assert "if (!vf2_long_form(path, n, wide, VF2_LONG_ROOM)) return true;" in check
     assert '#include "../common/long_path.h"' in text
-    folder = text[text.index("static bool WipeFolder("):text.index("static void WipeSlot(")]
+    folder = text[text.index("static bool WipeRefused("):text.index("static void WipeSlot(")]
     assert folder.index("LinkOnTheWay(path, len, keep)") < folder.index("Log(line);") < folder.index("DeleteTree(")
     body = text[text.index("static void DeleteTree("):text.index("static void WipeSlot(")]
     assert "if (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;" in body

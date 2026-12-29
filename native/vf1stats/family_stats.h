@@ -38,6 +38,7 @@
 
 #include "family_stats_live.h"
 #include "../common/long_path.h"   // a file past MAX_PATH (a deep save folder) by its long form
+#include "../common/file_place.h"  // a file kept under its short name, or its longer place
 
 enum {
     FS_WRITTEN = 1,        // the statistics and the state were written (the same family, or the first save)
@@ -140,6 +141,13 @@ static bool FsReplace(const char *path, const char *text, unsigned len) {
         return false;
     }
     return true;
+}
+
+// What an earlier family's file is called: shorter beside the file's short name ("Statistics.previous-<stamp>-<k>.dat").
+static const char *FsPrevious(const char *path) {
+    unsigned n = FsLen(path);
+    while (n > 0 && path[n - 1] != '\\') --n;
+    return FsStarts(path + n, "Statistics.") ? "previous" : "previous-family";
 }
 
 // "<base>.<why>-<stamp>-<n><ext>" for the first n whose name is free; the file is moved there (never over another
@@ -305,6 +313,7 @@ struct FsLog { const char *root; unsigned count; char first[160]; };
 static void FsLogPath(const char *root, unsigned k, char *out, unsigned cap) {
     FsText t; t.Init(out, cap);
     t.S(root).S("\\Logs\\Family History\\Family History ").U(k).S(".txt");
+    file_place(out, cap);
 }
 
 // A file's size and last-write time: the same while nobody wrote to it.
@@ -722,6 +731,7 @@ static unsigned FsStatisticsText(char *buf, unsigned cap, const FsLive &live, co
 // ---------------------------------------------------------------- at the game's save
 static void FsPath(char *out, unsigned cap, const char *root, const char *name) {
     FsText t; t.Init(out, cap); t.S(root).S("\\Statistics\\").S(name);
+    file_place(out, cap);
 }
 
 // After the game saved slot live.saveSlot successfully: decide whose statistics these are, count, write.
@@ -729,10 +739,9 @@ static int FsAfterSave(const char *root, const FsLive &live) {
     static FsState st;
     static FsCounts counts;
     static FsLog log;
-    char dat[kFsPathCap], txt[kFsPathCap], folder[kFsPathCap];
+    char dat[kFsPathCap], txt[kFsPathCap];
     FsPath(dat, sizeof(dat), root, "Family Statistics.dat");
     FsPath(txt, sizeof(txt), root, "Family Statistics.txt");
-    { FsText t; t.Init(folder, sizeof(folder)); t.S(root).S("\\Statistics"); }
     if (FsLen(dat) + 16 >= kFsPathCap) return FS_FAILED;      // never a cut name
     int count = live.count < 0 ? 0 : live.count > (int)kFsMaxPeople ? (int)kFsMaxPeople : live.count;
 
@@ -771,19 +780,19 @@ static int FsAfterSave(const char *root, const FsLive &live) {
     unsigned cap = 64u * 1024u;
     char *buf = (char *)FsAlloc(cap);
     if (!buf) return FS_FAILED;
-    vf2_long_CreateDirectory(root, 0);
-    vf2_long_CreateDirectory(folder, 0);
+    file_make_parents(dat);
+    file_make_parents(txt);
     char aside[kFsPathCap + 32];
     aside[0] = 0;
     if (newFamily) {
         // The state first: until a new one is in place the old one says "another family", so a failure anywhere
         // here leaves the next save to find the change again. Nothing is deleted.
         unsigned long long stamp = GetTickCount64();
-        if (!FsMoveAside(dat, state == FS_STATE_DAMAGED ? "unreadable" : "previous-family", stamp, aside, sizeof(aside))) {
+        if (!FsMoveAside(dat, state == FS_STATE_DAMAGED ? "unreadable" : FsPrevious(dat), stamp, aside, sizeof(aside))) {
             FsFree(buf);
             return FS_FAILED;
         }
-        if (!FsMoveAside(txt, "previous-family", stamp)) {
+        if (!FsMoveAside(txt, FsPrevious(txt), stamp)) {
             if (aside[0]) vf2_long_MoveFileEx(aside, dat, MOVEFILE_WRITE_THROUGH);
             FsFree(buf);
             return FS_FAILED;

@@ -313,7 +313,7 @@
         "Keeps one log, the Family History, of every family event: births with twins and triplets, deaths and their cause, marriages, remarriages and divorces.",
         "Also who joins (adopted, The Little Visitor, Spawn Child) or leaves home, each new generation and heir, Start Over, Evict Family and Roll the Dice.",
         "Every Random Event is named: an Email Event by its subject line, a Popup Event by its title. The Family Tree Maker reads it all.",
-        "Each save slot gets its own log, in Virtual Families 1 Patcher\\Save N\\Logs\\Family History, beside your saves.",
+        "Each save slot gets its own log, in Patcher\\Save N\\Logs, beside your saves.",
         "A family started before this patch gets what its family tree holds added once, marked \"backfilled, no date\".",
         "Starting over or a new family clears that slot's log (backups are kept); evicting the family keeps it.",
         "Once a game day, a Daily changes record lists anyone whose health went up or down, or who fell sick or got well, on their own. A change of looks is written at the next save, when the game keeps it.",
@@ -323,7 +323,7 @@
     {
       "ids": ["FamilyStatistics"],
       "guide": [
-        "Writes a Family Statistics file every time the game saves: Virtual Families 1 Patcher\\Save N\\Statistics\\Family Statistics.txt, beside your saves.",
+        "Writes a Family Statistics file every time the game saves: Patcher\\Save N\\Statistics.txt, beside your saves.",
         "It shows who is at home now, the oldest of them and the generation, and counts births (twins and triplets), marriages, divorces, who joined or left, deaths by cause and the Random Events.",
         "The counts come from the Family History log, so it needs the Family History Log patch; events from before the log began are not counted.",
         "A new family in the same save slot starts new statistics; the old file is kept beside it.",
@@ -358,7 +358,7 @@
       "ids": ["NumberNamesAutomatically"],
       "guide": [
         "A baby named like someone at home gets the next number: \"Chip Kenobi\" is born \"Chip Kenobi II\", as in the Virtual Villagers patcher.",
-        "A number is never given twice, even when the namesake has died or left: every number is kept in Virtual Families 1 Patcher\\Save N\\Data\\Number Names.",
+        "A number is never given twice, even when the namesake has died or left: every number is kept in Patcher\\Save N.",
         "The one who had the name first becomes \"I\" when you run Repair Saves & Logs' Number duplicate names.",
         "A name too long for the game, or one that already ends in a number, is left as it is. A 7th to 28th child (Up to 28 Children) is numbered too.",
         "Each save can turn it off: untick Number family members who share a name automatically in Repair Saves & Logs.",
@@ -797,7 +797,7 @@
         "The game can stay open: it is paused for the copy, but the backup holds the family as of its last save.",
         "Game speed is set to Paused in the backup's family saves (your own saves are unchanged), so a restored backup opens paused and never catches up on the time since it was made.",
         "Only a family at Normal is paused. A save at another speed, or one that cannot be read, is copied exactly as it is.",
-        "Old backups are never replaced or deleted. Every copy is checked against the original. A file too deep for a backup (260 characters or more) is kept in its Long Paths (Fun Patcher) folder.",
+        "Old backups are never replaced or deleted. Every copy is checked against the original. A file too deep for a backup (260 characters or more) is kept in its Patcher Long folder.",
         "Back up before Start Over: with the Family History Log on, it wipes the slot's logs, statistics, data and Family Tree files. It keeps Backups (before-repair ones too) and tree pictures.",
         "Details... under each backup made shows what each family save in it holds."
       ]
@@ -864,7 +864,7 @@
         "The dead, those who left home (college, Boarding School, The Talent Scout) or the house (Divorce Spouse) and babies not yet born are not listed: they stay in the logs and on the family tree.",
         "Each family member has their name, generation, age, sex, head and body, skin tone, career, likes and dislikes, spouse, parents (with their head and body), and whether they were revived.",
         "Pick the save folder and the family, then Write Family Roster. The Family Tree Maker's Tools menu writes the open family's roster too.",
-        "The file is <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster\\Family Roster.txt; more than 256 people go on in Family Roster 2.txt and so on.",
+        "The file is <save folder>\\Patcher\\Save <N>\\Logs\\Roster.txt; more than 256 people go on in Roster 2.txt and so on.",
         "Writing again replaces the roster, so it always shows the family as the save has it now. The save is only read: the game may be running.",
         "Start Over and a new family in the slot clear the slot's logs, this roster too: write it again for the new family."
       ]
@@ -875,7 +875,7 @@
       "guide": [
         "Changes a family's name in its save, so the slot menu and the game show the new name.",
         "Quit the game first, from its own menu. Click Rename Family..., pick the family, type the new name (1 to 300 characters), then Rename.",
-        "Your saves are backed up first, as \"Backup <date> (before rename)\", so it can be undone with Restore Saves.",
+        "Your saves are backed up first, as \"<date> Before Rename\", so it can be undone with Restore Saves.",
         "Any letter works, accents and other alphabets too; each beyond A to Z takes 2 to 4 of the 19. The game shows them with Render Unicode with In-Game Fonts on.",
         "The Family History log, if the family has one, gets a record saying the family was renamed. Old log files keep their old name."
       ]
@@ -902,7 +902,7 @@
         "Quit the game first, from its own menu. Click Game Speed..., pick the family (each shows its speed now), choose Paused or Normal, then Set Speed.",
         "Paused works as if you paused just before the game last saved. Normal works as if you unpaused it right now, so the time it spent paused is never aged in.",
         "Set Normal just before you play: like any family at normal speed, it catches up on the time the game is closed after that.",
-        "Your saves are backed up first, as \"Backup <date> (before speed change)\". Like every backup, its families are Paused, so restoring it brings a family back Paused.",
+        "Your saves are backed up first, as \"<date> Before Speed\". Like every backup, its families are Paused, so restoring it brings a family back Paused.",
         "Time Controls' Slow, Fast, 5x and 10x are not offered: the game never keeps them in a save and loads every family at Normal or Paused.",
         "A save at any other speed is shown but not changed here; change it in the game instead.",
         "Set the speed in a backup... sets one save in a backup, never your own. Set the saves to Paused pauses backed-up saves still at Normal (the tick box) and those Choose saves... picks."
@@ -919,7 +919,18 @@
         "By generation: pick a generation (1 is the founders) and set a last name for all of it, or for each person in it, or press Random. The later generations follow.",
         "Changed names show in red bold. Anyone who cannot be given a name is listed. Nothing is written until you press Save.",
         "A changed last name renames that person in the save, in every Family History log and in the family tree. Quit the game first.",
-        "Your saves are backed up first, as \"Backup <date> (before last names)\", so it can be undone with Restore Saves."
+        "Your saves are backed up first, as \"<date> Before Names\", so it can be undone with Restore Saves."
+      ]
+    },
+    "move_files": {
+      "section": "Tools",
+      "title": "Move Files to Save Folders",
+      "guide": [
+        "Gives the patcher's own files in a save folder short names (Patcher\\Save N), so Windows never says a path is too long. Patching a game does this by itself.",
+        "Quit the game first. Click Move Files to Save Folders..., tick the save folders, then Move Files.",
+        "Your saves are backed up first, as \"<date> Before Tidy\", and every file is checked before the old one goes. If anything goes wrong, everything is put back.",
+        "If another patched copy of the game uses the same save folder, patch that copy again first; until then nothing is moved.",
+        "The game's own files and your backups are not touched. Older backups can still be restored."
       ]
     },
     "revive_backfill": {
@@ -950,7 +961,7 @@
       "title": "Repair Saves & Logs",
       "guide": [
         "Quit the game first, then pick the save folder and the family; the logs are checked. Only what can be put right safely is offered; Check Saves & Logs lists everything else.",
-        "Tick what to do, then Repair. Your saves are backed up first (\"Backup <date> (before repair)\"); Restore Saves undoes it. Give last names (off until ticked) names anyone in the family tree with none.",
+        "Tick what to do, then Repair. Your saves are backed up first (\"<date> Before Repair\"); Restore Saves undoes it. Give last names (off until ticked) names anyone in the family tree with none.",
         "Repairs: end cut-off records, set damaged data files aside (never deleted), restore long names the logs prove, and put values the game cannot hold back in its range.",
         "Restore names the Details screen cut short; number duplicates (Soda I, Soda II...): ticked if found. If on, Number ... automatically (this save's setting) numbers babies too and keeps that row ticked.",
         "Add renamed records: someone a backup or an older copy of the save proves was renamed (same looks, voice and parents; nobody else it could be) gets a record, marked as recorded afterwards.",
@@ -981,7 +992,7 @@
         "Their children and grandchildren follow by the inheritance rule. A tone you set yourself is never changed.",
         "Everyone is included, the dead too, even those with no tone yet; anyone who cannot be matched safely is grayed out, with why. Changes show in red bold; nothing is written until you press Apply.",
         "A family gets its tones the first time it is played with Skin Tones on; until then there is nothing to change here. Someone with no tone yet shows \"(not set yet)\" until the game or you give them one.",
-        "Your saves are backed up first, as \"Backup <date> (before skin tones)\", and the Family History log notes each change."
+        "Your saves are backed up first, as \"<date> Before Tones\", and the Family History log notes each change."
       ]
     },
     "game_mechanics": {

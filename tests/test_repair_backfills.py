@@ -835,7 +835,7 @@ def test_found_rows_are_ticked_and_repaired(app, folder):
     assert "Add revive records of family members who died with none made: 1 decided" in shown
     checklist._vf1_start()
     assert b"[backfilled, no date] Death 1\r\n" in log.read_bytes() and rb.sidecar_path(folder, 1).exists()
-    assert app.shown[-1][0] == "showinfo" and "(before repair)" in app.shown[-1][1][1]
+    assert app.shown[-1][0] == "showinfo" and "Before Repair" in app.shown[-1][1][1]
 
 
 def test_a_long_preview_shows_eight_lines_and_the_whole_list_on_request(app, folder, monkeypatch):

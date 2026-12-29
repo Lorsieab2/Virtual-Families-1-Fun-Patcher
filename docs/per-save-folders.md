@@ -6,9 +6,75 @@ files can be found, copied or deleted together (Virtual Villagers did the same: 
 what never moves, and the rules every reader and writer will follow. Each row was checked against the source; a
 `file:line` names the line that builds the path or touches the file.
 
-NOTHING MOVES AUTOMATICALLY. Every reader and writer builds today's path and asks the router
-(`patcher/vf1_save_layout.py`; later its native twin) where the file is. Only the player's own "Move Files to Save
-Folders..." (Repair Saves & Logs, a later step) moves files, and only once every installed DLL routes too.
+## 0. Short names
+
+No patcher file or folder name repeats the game's, the patcher's or the kind's name. Both games use the same names
+wherever they have the same file. S is save 1..5; n is the save file's number (S, and S+20 and S+40 for its older copies).
+The long names of the sections below stay the names a file is KNOWN by (`key`, `short` translate); sections 1 to 6
+describe the two longer layouts, which are still read.
+
+    <save>\Patcher\Save S\<Kind>.dat              the save's own file
+    <save>\Patcher\Save S\<Kind> n.dat            its older copies
+    <save>\Patcher\Save S\Logs\History k.txt      the logs a player reads
+    <save>\Patcher\Events\Written.dat             the Custom Events written in the game (every save's)
+    <save>\Backups\YYYY-MM-DD HH-MM-SS Reason     the reason in one or two words
+
+| Old name (below `Virtual Families 1 Patcher\Save S` or `Virtual Families 1 Patcher Data`) | Short name (below `Patcher\Save S`) |
+|---|---|
+| `<Kind>\Virtual Families<n>.ldw.dat`: Children, Revive, Skin Tones, Outfits, Item Slots, Event Mail, Time Skip, Last Names | `<Kind>.dat`, `<Kind> n.dat` |
+| `Names\Virtual Families<n>.ldw.txt` | `Names.txt` |
+| `Slot <S>.ini` | `Settings.ini` |
+| `Custom Events\Written Events.dat`; `Written Custom Events.dat` | `Patcher\Events\Written.dat`; `Patcher\Events\Older.dat` |
+| `Revive\Before Backfill <date>\Virtual Families<n>.ldw.dat` | `Patcher\Backfill <date>\Revive n.dat` |
+| `Logs\Family History\Family History <k>.txt` | `Logs\History k.txt` |
+| `Logs\Family Roster\Family Roster[ <k>].txt` | `Logs\Roster[ k].txt` |
+| `Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <S>.txt` | `Logs\Reconciliation.txt` |
+| `Daily Changes\Daily Changes.dat` | `Daily Changes.dat` |
+| `Statistics\Family Statistics.txt`, `.dat`, `.previous-family-<t>-<k>`, `.unreadable-<t>-<k>` | `Statistics.txt`, `.dat`, `.previous-t-k`, `.unreadable-t-k` |
+| `Data\Original Looks\Original Looks - Save <S>.dat` | `Original Looks.dat` |
+| `Data\Gender Presentation\Gender Presentation - Save <S>.dat` | `Gender.dat` |
+| `Data\Head Look\...`, `Data\Custom Likes\...`, `Data\Sex Changes\Sex Changes - Save <S>.txt` | `Head Look.dat`, `Custom Likes.dat`, `Sex Changes.txt` |
+| `Data\Number Names\Virtual Families 1 Number Names - Save <S>.dat` | `Number Names.dat` |
+| `Data\Log Checks\Virtual Families 1 Log Decisions - Save <S>.json` | `Log Decisions.json` |
+| `Data\Family Tree\Virtual Families 1 Family Tree - Save <S>.tree`; `... Family Tree Edits - Save <S>.json` | `Family Tree.tree`; `Tree Edits.json` |
+| the same with ` (earlier family, kept <date>)` | `Old Tree <date>.tree`; `Old Edits <date>.json` |
+| `Data\Family Tree\Pictures\...`; other exports in `Data\Family Tree` | `Pictures\...`; `Exports\...` |
+| `Family Tree\Virtual Families 1 Family Tree - Save <S>[ - Page <k>]...` | `Family Tree\Tree[ - Page k]...` |
+
+A helper file keeps its end beside its file: `.tmp`, `.unreadable-k.dat`, `.earlier-k.dat`, `.new-family.dat`,
+`.new-family-k.dat`, `.other-k.dat`. A file of neither table that is found in an older layout keeps its own name and its
+folders: below `Patcher\Save S` when it was in `Save S`, else below `Patcher\Other` or `Patcher\Other Saves`.
+
+Backups: `<date>` (Back Up Saves), `<date> Before Restore`, `Before Rename`, `Before Speed`, `Before Copy`,
+`Before Move` (a slot moved), `Before Names`, `Before Tones`, `Before Repair`, `Before Tidy` (before this move);
+`<date> Replaced Save S` (what a copy or a move set aside); ` 2`, ` 3`... after the date when two are made in one second;
+` tmp` while one is written and ` Part` when it could not be finished. Inside a backup, files whose path would still be
+too long go in `Patcher Long` (`Index.txt` names them). Every old backup name is still listed, read and restored; a
+restore writes the layout the save folder uses now.
+
+Budget (`tests/test_short_names.py`): from the save folder, every live file is at most 60 characters and every file
+inside a backup at most 100.
+
+**Where a file is.** Three places: the short one, `Virtual Families 1 Patcher\Save S\...` and `Virtual Families 1 Patcher Data\...`. One router on each side,
+`patcher/vf1_save_layout.py` (`route`) and `native/common/save_route.h` (`vf1_route_sidecar`, `vf1_route_place`), and both always give the same place:
+
+- The short names are IN USE in a save folder once its `Patcher` folder is there (a real folder, not a link). Only the
+  patcher makes that folder. Until then every answer is what sections 1 to 6 say.
+- In use: a file is read AND written at the short place, unless only a longer place has it, or a longer place's was
+  written last (a tie: the short one); then it is read and written there until the patcher moves it. So a DLL never
+  leaves two copies of a file, of which the stale one could come back later. DLLs never move or delete a longer one.
+- A link on the way to the short place: the longer places' answer, and the writer logs it (section 5 rule 1).
+
+**The move** (`patcher/vf1_short_names.py`: when a game is patched, and Move Files to Save Folders... on the Tools tab). Refused, nothing
+changed, while the game runs, and while any installed copy the patcher knows that uses the same save folder has a DLL
+that does not carry the marker "Virtual Families 1 per-save routing, version 2" (that DLL would not find a moved file).
+Then: the whole save folder is backed up (`<date> Before Tidy`); every file is copied to its short name through a
+temporary file, read back and compared; only then the old ones are deleted, each only while it still has the bytes that
+were copied; a second copy in another place only when the backup holds its very bytes. Any failure puts everything
+back. If it is stopped halfway, every file is still found by the rules above, and the next run goes on. A file whose
+short place is behind a link stays where it is. One Run Log line a file.
+
+The rest of this page is from before the short names: where the files are until they are moved.
 
 **The Python side routes (step 4).** No module but the router names `Virtual Families 1 Patcher Data`: each reader and
 writer asks `place` (one file: `vf1_names.names_path`, `vf1_last_names.record_path`, `vf1_genealogy.children_sidecar_path`,
@@ -60,8 +126,8 @@ native writer that the router kept in the older place because of a link logs the
 same words and with its paths relative to the save folder (`vf1_route_note`), in its own log (`<the DLL's name>.log`
 beside it: the one vf1kids, vf1revive and vf1skin already keep; vf1fun, vf1slots, vf1last and vf1text start one
 for it). Native readers log nothing either. With no save's own folder the
-router asks one question and every DLL behaves exactly as before. `Slot <S>.ini` (`features.inc`) and Custom Events
-never move and still build the older path. `tests/test_native_save_route.py` checks every caller and runs the router
+router asks one question and every DLL behaves exactly as before. The files with one long place
+(`Slot <S>.ini`, Custom Events, the logs, the statistics, the looks, Number Names) are given to `vf1_route_place`. `tests/test_native_save_route.py` checks every caller and runs the router
 on the real file system against `route`; each DLL's own emulated tests run it on moved files.
 
 `<save>` is the game's save folder, `Documents\LDW\<exe name cut at its first dot>` (or the picked folder's
@@ -108,7 +174,7 @@ Start Over and a new family wipe this folder: vf1logs `vf1logs.cpp` DeleteTree 1
 (called at 1718 and 2589) delete everything in it except any `Backups` folder and every picture (IsPicture 1373).
 Nothing in `Virtual Families 1 Patcher Data` is touched by it today.
 
-## 3. Not per save, never moved
+## 3. Not per save, never moved (between the two longer layouts; section 0 gives them short names too)
 
 - `Virtual Families0.ldw` (the options file), `ldwLog.txt` and `ldwLog <n>.txt` (vf1gamelog), the saves themselves.
 - `Virtual Families 1 Patcher Data\Slot <S>.ini` (owner's answer: leave it).
@@ -174,7 +240,7 @@ length of the backup's own path for it (`place` given the backup's Long Paths ma
 ## 6. Decisions (main PC, 2026-12-13)
 
 - Approved: the shared router in every sidecar DLL, with a Virtual Families marker string (not Virtual Villagers'
-  literal, which the log DLLs already contain): `vf1_route_marker`, "Virtual Families 1 per-save routing, version 1"
+  literal, which the log DLLs already contain): `vf1_route_marker`, "Virtual Families 1 per-save routing, version 1" (2 since the short names)
   (`native/common/save_route.h`), in every DLL that writes a routed file.
 - Start Over and a new family delete the moved sidecars, as Virtual Villagers does, but NEVER the "earlier" files
   (they never move, section 3).

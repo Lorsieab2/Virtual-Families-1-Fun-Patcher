@@ -177,7 +177,7 @@ def test_repair_restores_the_whole_name_everywhere_backed_up_and_logged(cut_fold
     repaired = text[text.index("] Repaired 1\r\n"):]
     assert "  Repair: Restore names the Details screen cut short\r\n" in repaired
     assert f"    Changed: {CUT} -> {FULL} (Male, head 11, body 12" in repaired
-    assert "  Backup: Backup 2026-12-13 12-00-00 (before repair)\r\n" in repaired
+    assert "  Backup: 2026-12-13 12-00-00 Before Repair\r\n" in repaired
     again = lt.check(cut_folder, 1)
     assert not [f for f in again.repairs if f.id in (cn.KIND_ID, "logged_renames")], "nothing offered again"
     assert f"{CUT} -> {FULL}" in lt.describe(done)
@@ -583,7 +583,7 @@ def test_the_checklist_shows_both_rows_and_the_run_log_gets_every_change(tk_root
     checklist._vf1_start()
     assert shown[-1][0] == "showinfo" and "Cid -> Cid I" in shown[-1][1][1]
     run_log = app.log_text.get("1.0", "end")
-    assert "Repair Saves & Logs: Save 1" in run_log and "Cid -> Cid II" in run_log and "(before repair)" in run_log
+    assert "Repair Saves & Logs: Save 1" in run_log and "Cid -> Cid II" in run_log and "Before Repair" in run_log
 
 
 # ---------------------------------------------------------------- the save's automatic numbering setting (Repair)

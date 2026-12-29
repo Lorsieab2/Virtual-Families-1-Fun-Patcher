@@ -12,7 +12,7 @@ Deaths, Arrived and Island Events records), with family words. In Virtual Famili
 
 ## The file (per save slot, beside the save)
 
-    <save folder>\Virtual Families 1 Patcher\Save <N>\Logs\Family History\Family History <k>.txt
+    <save folder>\Patcher\Save <N>\Logs\History <k>.txt
 
 It opens with `Family: <family name> (Save <N>)`. Each record is a heading `[YYYY-MM-DD HH:MM:SS] <Kind> <n>`
 (numbered per kind across all files, as the Virtual Villagers logs number theirs), its `  Label: value` lines (a
@@ -24,7 +24,7 @@ The read-only reconciliation (`patcher/vf1_reconcile.py`, run by every family pi
 numbered run and follows each family member a record names with their looks into the save or its Family Tree; a
 Death, Left Home or Divorce record explains only the family member whose name and looks it gives. A file missing
 from the run (`Family History 3.txt` with no `2`) is listed, as its later files are never read. It writes only its
-report, `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`;
+report, `Patcher\Save <N>\Logs\Reconciliation.txt`;
 this log is never changed by it.
 
 ## Every record
@@ -211,13 +211,13 @@ this log is never changed by it.
   Repair: Reset values the game cannot hold
     Changed: Ann: health -5, which the game keeps within its range; reset to 0
   How: Repair Saves & Logs
-  Backup: Backup 2026-12-06 10-00-00 (before repair)
+  Backup: 2026-12-06 10-00-00 Before Repair
   Generation: 1
 
 [...] Backup restored 1        (Restore Saves: at the end of each changed slot's log as restored)
-  Restored from: Backup 2026-12-01 09-00-00 (before rename)
+  Restored from: 2026-12-01 09-00-00 Before Rename
   Restored: Save 1               (or "the whole save folder")
-  The saves before the restore: Backup 2026-12-06 10-00-00 (before restore)
+  The saves before the restore: 2026-12-06 10-00-00 Before Restore
   How: Restore Saves
   Generation: 1
 
@@ -225,7 +225,7 @@ this log is never changed by it.
   Old speed: Normal
   New speed: Paused
   How: Game Speed window
-  Backup: Backup 2026-12-06 10-00-00 (before speed change)
+  Backup: 2026-12-06 10-00-00 Before Speed
   Generation: 1
 
 [backfilled, no date] Family Tree 1      (an existing family's first load, once: what the save's tree holds)
@@ -310,7 +310,7 @@ this log is never changed by it.
   Head: 3                        (the head and body in the newer of the two copies)
   Body: 4
   Generation: 1                  (only when both copies are at the same generation)
-  Note: Recorded afterwards (Ann in Backups\Backup 2026-12-01 10-00-00 (before last names)\Virtual Families1.ldw,
+  Note: Recorded afterwards (Ann in Backups\2026-12-01 10-00-00 Before Names\Virtual Families1.ldw,
         saved 2026-12-01 09:58:12, aged 26; Ann Smith in Virtual Families1.ldw, saved 2026-12-06 20:14:03, aged 27:
         the same sex, head, body, voice and parents' looks; when the name changed is not known, so the age is unknown)
 ```
@@ -482,7 +482,7 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   and goes on from where it left them (`Health: 90 -> 85` then `Health: 50 -> 48`); a sickness a feature started or
   ended is never written as `Became sick` or `Recovered`. A game event's illness (Allergy Season, The Power Failure
   B) is not in its record, so the day tells it. Kept between sessions in
-  `Virtual Families 1 Patcher\Save <N>\Daily Changes\Daily Changes.dat` (vf1logs.dll's own file), written at each
+  `Patcher\Save <N>\Daily Changes.dat` (vf1logs.dll's own file), written at each
   save before any record of it (a temporary file moved over the last), so a quit and a load neither lose a day nor
   write one twice; a load starts again from it (an unsaved session's changes are not counted); Start Over and a new
   family delete it with the slot's folder; Copy Player Slot and Move Player Slot copy and move it with that folder,

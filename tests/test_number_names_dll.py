@@ -36,7 +36,7 @@ def test_manifest_row():
     assert row["label"] == "Number Duplicate Names Automatically" and row["category"] == "main"
     assert row["default"] is False and row["requires"] == ["LastNames"]
     assert row["files"] == [{"source": "vf1numbers.dll", "target": "Virtual Families 1 Patcher Files/vf1numbers.dll"}]
-    assert "Virtual Families 1 Patcher\\Save N\\Data\\Number Names" in row["description"]
+    assert "beside each save (Patcher\\Save N)" in row["description"]
     assert "Off by default; Select All Patches and Owner's Defaults tick it." in row["description"]
     assert "On by default" not in row["description"]
     ids = [s["id"] for s in m["settings"]]

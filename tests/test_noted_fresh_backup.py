@@ -176,7 +176,7 @@ def test_a_restore_fails_and_puts_everything_back_when_the_note_cannot_be_read(s
     last_fresh(save, 1).write_bytes(b"VF1 LAST NAMES v1\nused\tChanged\n")
     before = note.read_bytes()
     backups = save / "Backups"
-    lock_note(monkeypatch, lambda: any("(before restore)" in p.name and not p.name.endswith(sb.IN_PROGRESS)
+    lock_note(monkeypatch, lambda: any("Before Restore" in p.name and not p.name.endswith(sb.IN_PROGRESS)
                                        for p in backups.iterdir()))
     with pytest.raises(sb.BackupError) as failed:
         restore(save, 1)

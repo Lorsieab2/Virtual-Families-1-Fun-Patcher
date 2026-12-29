@@ -107,7 +107,7 @@ def test_a_full_move_carries_every_file_and_leaves_the_source_empty(save):
             assert after[key] == value, key
     backups = sb.list_backups(save)
     assert len(backups) == 1 and backups[0].before_move and backups[0].label.endswith("(before move)")
-    assert backups[0].path.name.endswith(" (before move)")
+    assert backups[0].path.name.endswith(" Before Move")
     assert (backups[0].path / "Virtual Families21.ldw").read_bytes() == before["Virtual Families21.ldw"]   # (slot saves are Paused in a backup)
     assert not list(save.rglob("*.tmp"))
 
@@ -140,7 +140,7 @@ def test_an_occupied_target_is_set_aside_never_deleted(save):
     plan = ms.plan_move(save, 1, 2)
     assert plan.overwritten == "Jones"
     result = ms.move_slot(save, 1, 2, processes=Processes(), now=NOW)
-    asides = list((save / "Backups").glob("Replaced by move * - Save 2 - Jones"))
+    asides = list((save / "Backups").glob("* Replaced Save 2"))
     assert len(asides) == 1 and result.set_aside == asides[0] and result.overwritten == "Jones"
     for key, value in jones.items():                            # every file of Jones, kept with its path
         assert (asides[0] / key).read_bytes() == value, key
@@ -158,10 +158,10 @@ def test_an_empty_targets_leftovers_are_set_aside(save):
     assert plan.overwritten is None and {p.as_posix() for p in plan.removals} == {"Virtual Families23.ldw",
                                                                                   f"{DATA}/Slot 3.ini"}
     ms.move_slot(save, 1, 3, processes=Processes(), now=NOW)
-    aside = next((save / "Backups").glob("Replaced by move * - Save 3 - *"))
+    aside = next((save / "Backups").glob("* Replaced Save 3"))
     assert (aside / "Virtual Families23.ldw").read_bytes() == b"an older copy a deleted family left"
     assert (save / "Virtual Families23.ldw").read_bytes() == (save / "Backups").joinpath(
-        next(p.name for p in (save / "Backups").iterdir() if p.name.endswith("(before move)")),
+        next(p.name for p in (save / "Backups").iterdir() if p.name.endswith("Before Move")),
         "Virtual Families21.ldw").read_bytes()
 
 
@@ -201,7 +201,7 @@ def test_a_failure_writing_the_slot_menu_or_verifying_puts_everything_back(save,
 def _all_paths(folder: Path) -> tuple[dict[str, bytes], set[str]]:
     """Every file (its bytes) and every folder, the "(before move)" backup left out."""
     def keep(p: Path) -> bool:
-        return not any(part.endswith("(before move)") for part in p.relative_to(folder).parts)
+        return not any(part.endswith("Before Move") for part in p.relative_to(folder).parts)
     files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file() and keep(p)}
     dirs = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_dir() and keep(p)}
     return files, dirs - {"Backups"}
@@ -461,7 +461,7 @@ def test_the_time_skip_files_move_with_the_family(save):
                  "Virtual Families1.ldw.unreadable-1.dat"):
         assert f"{TIME_SKIP}/{name}" not in after, name
         assert after[moved_key(f"{TIME_SKIP}/{name}", 1, 4)] == files[f"{TIME_SKIP}/{name}"], name
-    aside = next((save / "Backups").glob("Replaced by move * - Save 4 - *"))
+    aside = next((save / "Backups").glob("* Replaced Save 4"))
     assert (aside / TIME_SKIP / "Virtual Families4.ldw.dat").read_bytes() == files[f"{TIME_SKIP}/Virtual Families4.ldw.dat"]
     assert ms.slot_of_relative(Path(TIME_SKIP, "Virtual Families21.ldw.dat"), 1)
     assert not ms.slot_of_relative(Path(TIME_SKIP, "Virtual Families22.ldw.dat"), 1)

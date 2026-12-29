@@ -26,6 +26,7 @@ import fnmatch
 import os
 import shutil
 import stat
+import uuid
 from pathlib import Path
 from typing import Callable, Iterable, Iterator
 
@@ -94,6 +95,12 @@ def _stat_is_link(info: os.stat_result) -> bool:
         return stat.S_ISLNK(info.st_mode)
     return bool(attributes & FILE_ATTRIBUTE_REPARSE_POINT) and bool(getattr(info, "st_reparse_tag", 0)
                                                                      & NAME_SURROGATE_BIT)
+
+
+def temporary_beside(path: "str | os.PathLike[str]") -> Path:
+    """A new short name for a temporary file in ``path``'s folder ("~<8 hex digits>.tmp", 13 characters whatever the
+    file's own name is): the longest path a tool makes is then never a temporary file's."""
+    return Path(path).with_name(f"~{uuid.uuid4().hex[:8]}.tmp")
 
 
 def is_link(path: "str | os.PathLike[str] | os.DirEntry[str]") -> bool:
