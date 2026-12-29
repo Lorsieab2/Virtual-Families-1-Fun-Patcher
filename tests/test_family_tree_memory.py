@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 import vf1_family_history as fh
 import vf1_genealogy as gen
 import vf1_tree_memory as mem
@@ -122,6 +124,42 @@ def test_a_new_family_starts_a_fresh_tree_file_and_keeps_the_old_one(tmp_path):
     assert [p.name for p in v.people.values()] == ["Zoe"] and any("new family" in n for n in v.notes)
     kept = [p.name for p in mem.tree_file(tmp_path, 1).parent.iterdir()]
     assert any("earlier family" in name for name in kept)
+
+
+@pytest.mark.parametrize("name, looks, spouse", [("Anne", 1, None), ("Ann", 8, None), ("Anne", 8, "Dan")])
+def test_a_childless_founder_renamed_or_with_new_looks_is_the_same_family(tmp_path, name, looks, spouse):
+    """Ann, whose divorced Bob only the tree remembers, is renamed or given other looks before any child: Bob and the
+    edits stay. With both changed, the spouse still beside her says it is her."""
+    save(tmp_path, {0: villager_record(**ANN), 1: villager_record(**BOB)},
+         [family_record(p_ann(), peep("Bob", head=2, body=2, slot=1), [])])
+    now = {0: villager_record(**ANN), 1: villager_record(**BOB, present=0)}
+    second = bytes(peep("", used=0, slot=-1))
+    if spouse:
+        now[3], second = villager_record(**DAN), peep("Dan", head=3, body=3, slot=3)
+    save(tmp_path, now, [family_record(p_ann(), second, [])])
+    edits = mem.tree_file(tmp_path, 1).parent / "Virtual Families 1 Family Tree Edits - Save 1.json"
+    edits.write_text("{}", encoding="utf-8")
+    now[0] = villager_record(**{**ANN, "name": name, "head": looks})
+    v = save(tmp_path, now, [family_record(peep(name, sex=1, head=looks, body=1, slot=0, index=-1), second, [])])
+    assert {p.name for p in v.people.values()} == {name, "Bob"} | ({spouse} if spouse else set())
+    assert by_name(v, "Bob").event == "Divorce Spouse" and edits.is_file()
+    assert not any("earlier family" in p.name for p in edits.parent.iterdir())
+
+
+@pytest.mark.parametrize("change", ("slot", "sex", "earlier"))
+def test_a_founder_only_alike_starts_a_new_family(tmp_path, change):
+    """The same looks under another name are not enough: another villager slot, another sex, or a save earlier than
+    the one the founder was last seen in, is a new family as before."""
+    save(tmp_path, {0: villager_record(**ANN)}, [family_record(p_ann(), bytes(peep("", used=0)), [])])
+    if change == "earlier":
+        path = mem.tree_file(tmp_path, 1)
+        data = json.loads(path.read_text("utf-8"))
+        data["members"]["list"][0]["last_seen"]["game_seconds"] += 10 ** 9
+        path.write_text(json.dumps(data), encoding="utf-8")
+    slot, sex = 2 if change == "slot" else 0, 0 if change == "sex" else 1
+    v = save(tmp_path, {slot: villager_record(**{**ANN, "name": "Zoe", "sex": sex})},
+             [family_record(peep("Zoe", sex=sex, head=1, body=1, slot=slot, index=-1), bytes(peep("", used=0)), [])])
+    assert [p.name for p in v.people.values()] == ["Zoe"] and any("new family" in n for n in v.notes)
 
 
 def test_remembering_never_writes_the_save_and_keeps_the_edits(tmp_path):
