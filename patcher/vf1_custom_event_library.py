@@ -75,12 +75,16 @@ HELP_TEXT = W(
     "Text\n"
     "Use the Insert menu for the name that changes: {name} is the first name of the event's family member. An "
     "empty line starts a new paragraph; the lines of one paragraph are joined into one.\n\n"
+    "Popup or email\n"
+    "The Event tab makes the event a popup or an email that waits on the computer, with its subject and sender. "
+    "There you also choose whether it comes by itself, and how often.\n\n"
     "Changes\n"
     "Money, food, happiness, health, energy and fed, a sickness or a cure, a promotion, mess in the house, weeds in "
-    "the yard, and cleaning: only what the game's own events do. A change is made to the event's family member or "
-    "to everyone. A gender presentation and a sex change are made to the event's family member, and need Change Sex "
-    "and Gender Presentation. Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" "
-    "first. Health never goes below 1, so no event kills.\n\n"
+    "the yard, and cleaning, as the game's own events do. Also a like or a dislike, the age, the first name and the "
+    "hairstyle of the event's family member, a new child, a collectible and a tray item. A change is made to "
+    "the event's family member or to everyone. A gender presentation and a sex change are made to the "
+    "event's family member, and need Change Sex and Gender Presentation. Lowering health, setting the food to 0, and changing a family member or the family for "
+    "good are risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\n"
     "Content filters\n"
     "Tick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When "
     "the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only "
@@ -103,7 +107,7 @@ HELP_TEXT = W(
     "Import share an event as a file. Closing with changes not saved asks whether to save them first.\n\n"
     "Left out\n"
     "The Virtual Villagers patcher's library has more that {game} cannot do, so it is left out here: changes "
-    "that kill someone, bring new people, start a puzzle, or change skills, titles or faith; the Roles tab (an "
+    "that kill someone or send them away, start a puzzle, or change skills, titles or faith; the Roles tab (an "
     "event here has one family member, {name}, or everyone); and the Lists tab and game words.")
 
 
@@ -115,6 +119,7 @@ def help_values() -> dict:
 
 
 SCROLLING = W("custom_event_library.scrolling", "Popups scroll in {game}: only the text limits count")
+MANY_ANSWERS = W("custom_event_library.fit.many_answers", "Many answers may hide the picture.")
 NO_EVENTS = W("custom_event_library.no_events", "(no events saved yet)")
 NOT_SAVED = W("custom_event_library.not_saved", "(not saved yet)")
 NO_TITLE = W("custom_event_library.no_title", "(no title)")
@@ -122,6 +127,8 @@ ENDS = W("custom_event_library.ends", "(the event ends)")
 NEW_TEXT = "Write what happens here."
 NEW_BUTTON = "A new button"
 OK_WORDS = W("custom_event_library.ok_button", "The OK button")
+KIND_NAMES = {"popup": W("custom_event_library.kind.popup", "Popup"),
+              "email": W("custom_event_library.kind.email", "Email")}
 PERSON = W("custom_event_library.person", "The event's family member")
 EVERYONE = W("custom_event_library.everyone", "Everyone")
 # The tabs (select_part goes to a tab by its constant).
@@ -145,7 +152,8 @@ EVENT_FILES = W("custom_event_library.event_files", "Custom Events")            
 
 # Changes, in the order the Add menu offers them, with their plain names (vf1_custom_events' effects, every one).
 EFFECT_ORDER = ("money", "food", "food_set", "happiness", "health", "energy", "fed", "sick", "cure", "promote",
-                "house_mess", "weeds", "clean_house", "clean_yard", "presentation", "sex_change")
+                "house_mess", "weeds", "clean_house", "clean_yard", "presentation", "sex_change", "like",
+                "dislike", "age", "rename", "hairstyle", "adopt", "child", "give_collectible", "give_tray_item")
 EFFECT_NAMES = {
     "money": W("custom_event_library.effect_name.money", "Add or take money"),
     "food": W("custom_event_library.effect_name.food", "Add or take food"),
@@ -165,11 +173,23 @@ EFFECT_NAMES = {
     # the Virtual Villagers patcher's name for it (vv_cie_library_window.EFFECT_NAMES), for a family member
     "sex_change": W("custom_event_library.effect_name.sex_change",
                     "A family member's sex changes (the game's own sex field)"),
+    "like": W("custom_event_library.effect_name.like", "Give a like"),
+    "dislike": W("custom_event_library.effect_name.dislike", "Give a dislike"),
+    "age": W("custom_event_library.effect_name.age", "Change age (years)"),
+    "rename": W("custom_event_library.effect_name.rename", "Rename"),
+    "hairstyle": W("custom_event_library.effect_name.hairstyle", "New hairstyle"),
+    "adopt": W("custom_event_library.effect_name.adopt", "Adopt a child"),
+    "child": W("custom_event_library.effect_name.child", "A child of the couple"),
+    "give_collectible": W("custom_event_library.effect_name.collectible", "A collectible"),
+    "give_tray_item": W("custom_event_library.effect_name.tray_item", "A tray item"),
 }
 EFFECT_KEYWORD = {"money": "Money", "food": "Food", "food_set": "Food", "happiness": "Happiness", "health": "Health",
                   "energy": "Energy", "fed": "Fed", "sick": "Sick", "cure": "Cure", "promote": "Promote",
                   "house_mess": "House mess", "weeds": "Weeds", "clean_house": "Clean house",
-                  "clean_yard": "Clean yard", "presentation": "Presentation", "sex_change": "Sex change"}
+                  "clean_yard": "Clean yard", "presentation": "Presentation", "sex_change": "Sex change",
+                  "like": "Like", "dislike": "Dislike", "age": "Age", "rename": "Rename", "hairstyle": "Hairstyle",
+                  "adopt": "Adopt", "child": "Child", "give_collectible": "Collectible",
+                  "give_tray_item": "Tray item"}
 STATS = ("happiness", "health", "energy", "fed")
 WHO_KINDS = STATS + ("sick", "cure", "promote")
 RISKY = {
@@ -179,6 +199,13 @@ RISKY = {
     "food_set": W("custom_event_library.risky.food_set",
                   "At your own risk: setting the food to 0 makes the game ask \"at your own risk\" first."),
 }
+CHANGES_FAMILY = W("custom_event_library.risky.family",
+                   "At your own risk: this event can change a family member or the family for good, so the game asks "
+                   "\"at your own risk\" first.")
+CHILD_SEX_NAMES = {0: W("custom_event_library.child.boy", "A boy"), 1: W("custom_event_library.child.girl", "A girl"),
+                   2: W("custom_event_library.child.any", "A boy or a girl")}
+AGE_WAYS = {0: W("custom_event_library.age.change", "Add or take years"),
+            1: W("custom_event_library.age.set", "Set the age")}
 # The stats by name, as describe_effect says them ("Happiness +10 for everyone").
 STAT_NAMES = {
     "happiness": W("custom_event_library.stat.happiness", "Happiness"),
@@ -263,11 +290,38 @@ def describe_effect(x: ce.Effect) -> str:
     if k == "sex_change":
         return T("custom_event_library.effect.sex_change",
                  "The event's family member's sex changes (a pregnancy goes on)")
+    if k in ("like", "dislike"):
+        words = ce.like_words()
+        word = words[x.a] if 0 <= x.a < len(words) else "?"
+        return T("custom_event_library.effect.like", "The event's family member now likes {word}", word=word) \
+            if k == "like" else \
+            T("custom_event_library.effect.dislike", "The event's family member now dislikes {word}", word=word)
+    if k == "age":
+        return T("custom_event_library.effect.age_set", "The event's family member is now {years} years old",
+                 years=x.a) if x.b else \
+            T("custom_event_library.effect.age", "The event's family member's age changes by {years} years",
+              years=f"{x.a:+d}")
+    if k == "rename":
+        return T("custom_event_library.effect.rename", "The event's family member is renamed {name}", name=x.name) \
+            if x.name else T("custom_event_library.effect.rename_random",
+                             "The event's family member gets a new random name")
+    if k == "hairstyle":
+        return T("custom_event_library.effect.hairstyle", "The event's family member gets a new random hairstyle")
+    if k == "adopt":
+        return T("custom_event_library.effect.adopt", "{child}, {years} years old, is adopted",
+                 child=T(CHILD_SEX_NAMES[x.b]), years=x.a)
+    if k == "child":
+        return T("custom_event_library.effect.child", "{child} of the couple, {years} years old, joins the family",
+                 child=T(CHILD_SEX_NAMES[x.b]), years=x.a)
+    if k == "give_collectible":
+        return T("custom_event_library.effect.collectible", "A collectible appears in the yard")
+    if k == "give_tray_item":
+        return T("custom_event_library.effect.tray_item", "An item is put in the tray")
     return k
 
 
 def risk_words(x: ce.Effect) -> str:
-    return T(RISKY[x.kind]) if x.risky else ""
+    return T(RISKY[x.kind]) if x.risky else T(CHANGES_FAMILY) if x.changes_family else ""
 
 
 def new_effect(kind: str) -> ce.Effect:
@@ -286,6 +340,10 @@ def new_effect(kind: str) -> ce.Effect:
         return ce.Effect(kind, 5)
     if kind == "presentation":
         return ce.Effect("presentation", 1)
+    if kind == "age":
+        return ce.Effect("age", 5)
+    if kind in ("adopt", "child"):
+        return ce.Effect(kind, 5, ce.CHILD_SEXES["any"])
     return ce.Effect(kind)
 
 
@@ -433,15 +491,21 @@ def canonical(text: str) -> str:
     return "\n\n".join(paragraphs)
 
 
-def looks_like_keyword(line: str) -> bool:
-    """True when a line of text would be read as a keyword line (Money: ..., Choice: ...)."""
+def looks_like_keyword(line: str, version: int = 1) -> bool:
+    """True when a line of text would be read as a keyword line (Money: ..., Choice: ...) in an event of this
+    Version: (From: ... is one only in version 3)."""
     m = ce._KEY_LINE.match(line.strip())
-    return bool(m and m.group(1).strip().lower() in ce.KEYWORDS)
+    return bool(m and m.group(1).strip().lower() in ce.keywords_for(version))
+
+
+def file_version(ev: ce.CustomEvent) -> int:
+    """The Version: the event's file gets: the one it needs, and never lower than the one its writer gave it."""
+    return max(ce.needed_version(ev), ev.version)
 
 
 def _outcome_shape(o: ce.Outcome) -> tuple:
     return (o.weight, canonical(o.result), o.next.strip(), tuple(o.content), tuple(o.conditions),
-            tuple((x.kind, x.a, x.b, x.target) for x in o.effects))
+            tuple((x.kind, x.a, x.b, x.target, x.name) for x in o.effects))
 
 
 EMPTY_OUTCOME = _outcome_shape(ce.Outcome())
@@ -456,7 +520,9 @@ def shape(ev: ce.CustomEvent) -> tuple:
         if len(choices) == 1 and not choices[0][0] and choices[0][1] == (EMPTY_OUTCOME,):
             choices = []
         pages.append((p.name.strip(), canonical(p.text), tuple(choices)))
-    return (ev.title.strip(), ev.enabled, ev.example, tuple(ev.content), tuple(pages))
+    email = (ev.subject.strip(), ev.sender.strip()) if ev.kind == "email" else ()
+    return (ev.title.strip(), ev.enabled, ev.example, tuple(ev.content), tuple(pages), ev.kind, email, ev.draw_weight,
+            ev.natural)
 
 
 # ---- Writing an event in the file format ---------------------------------------------------------------------------
@@ -467,13 +533,14 @@ class Written:
     text: str
     owners: dict[int, tuple | None] = field(default_factory=dict)  # line number (from 1) -> its part (None: the event)
     issues: list[tuple[tuple, str]] = field(default_factory=list)  # (part, why) the format cannot write as it is
+    version: int = 1                                               # the event's Version: (its keywords)
 
     def add(self, line: str, part: tuple | None) -> None:
         self.text += line + "\n"
         self.owners[self.text.count("\n")] = part
 
 
-def _wrap(paragraph: str, width: int = WRAP) -> list[str]:
+def _wrap(paragraph: str, width: int = WRAP, version: int = 1) -> list[str]:
     """A paragraph as lines of at most `width` characters where it can be cut: only at a single space, never before
     words that would be read as a keyword line, so the lines read back as exactly this paragraph."""
     pieces, start = [], 0
@@ -481,7 +548,7 @@ def _wrap(paragraph: str, width: int = WRAP) -> list[str]:
         cut = None
         for i in range(start + width, start, -1):
             if paragraph[i] == " " and paragraph[i - 1] != " " and i + 1 < len(paragraph) \
-                    and paragraph[i + 1] != " " and not looks_like_keyword(paragraph[i + 1:]):
+                    and paragraph[i + 1] != " " and not looks_like_keyword(paragraph[i + 1:], version):
                 cut = i
                 break
         if cut is None:
@@ -495,12 +562,12 @@ def _wrap(paragraph: str, width: int = WRAP) -> list[str]:
 def _text_lines(out: Written, key: str, text: str, part: tuple, indent: str) -> None:
     paragraphs = canonical(text).split("\n\n")
     for i, paragraph in enumerate(paragraphs):
-        pieces = _wrap(paragraph)
+        pieces = _wrap(paragraph, version=out.version)
         if i == 0:
             out.add(f"{indent}{key}: {pieces[0]}".rstrip(), part)
         else:
             out.add("", part)
-            if looks_like_keyword(paragraph):
+            if looks_like_keyword(paragraph, out.version):
                 out.issues.append((part, T("custom_event_library.problem.keyword_paragraph",
                                            "a paragraph starts with \"{start}:\", which the file would read as a "
                                            "keyword line. Reword the start of that paragraph",
@@ -529,15 +596,35 @@ def effect_line(x: ce.Effect) -> str:
         return f"{key}: {x.a}"
     if x.kind == "presentation":
         return f"{key}: {PRESENTATION_WORDS.get(x.a, 'other')}"
+    if x.kind in ("like", "dislike"):
+        words = ce.like_words()
+        return f"{key}: {words[x.a] if 0 <= x.a < len(words) else x.a} person"
+    if x.kind == "age":
+        return f"{key}: set {x.a} person" if x.b else f"{key}: {x.a:+d} person"
+    if x.kind == "rename":
+        return f"{key}: {x.name.strip() or 'random'} person"
+    if x.kind == "hairstyle":
+        return f"{key}: random person"
+    if x.kind in ("adopt", "child"):
+        return f"{key}: {next(k for k, v in ce.CHILD_SEXES.items() if v == x.b)} {x.a} house"
     return f"{key}: yes"
 
 
 def write_event(ev: ce.CustomEvent, newline: str = "\n") -> Written:
     """The event in the file format (vf1_custom_events' docstring), with the part each line belongs to."""
-    out = Written("")
+    out = Written("", version=file_version(ev))
     out.add(f"Event: {ev.title.strip()}".rstrip(), None)          # the event's own lines: the Event tab
-    if ce.needed_version(ev) > 1:
-        out.add(f"Version: {ce.needed_version(ev)}", None)         # older patchers leave it out (vf1_custom_events)
+    if out.version > 1:
+        out.add(f"Version: {out.version}", None)                   # older patchers leave it out (vf1_custom_events)
+    if ev.kind == "email":
+        out.add("Kind: email", None)
+        for key, value in (("Subject", ev.subject), ("From", ev.sender)):
+            if value.strip():
+                out.add(f"{key}: {value.strip()}", None)
+    if ev.draw_weight != 1:
+        out.add(f"Draw weight: {ev.draw_weight}", None)
+    if not ev.natural:
+        out.add("Natural: no", None)
     if ev.example:
         out.add("Example: yes", None)
     out.add("Enabled: " + ("yes" if ev.enabled else "no"), None)
@@ -1263,28 +1350,55 @@ class Library:
         self.title_var.trace_add("write", lambda *_: self._title_changed())
         self.title_count = ttk.Label(page, text="")
         self.title_count.grid(row=2, column=0, sticky="w")
+        how = ttk.Frame(page)
+        how.grid(row=3, column=0, sticky="w", pady=(10, 0))
+        ttk.Label(how, text=T("custom_event_library.event.how", "How it comes:")).grid(row=0, column=0, sticky="w")
+        self.kind_var = tk.StringVar(master=self.window, value="popup")
+        self.subject_var = tk.StringVar(master=self.window)
+        self.from_var = tk.StringVar(master=self.window)
+        for column, kind in enumerate(ce.KINDS, 1):
+            ttk.Radiobutton(how, text=T(KIND_NAMES[kind]), variable=self.kind_var, value=kind,
+                            command=self._header_changed).grid(row=0, column=column, sticky="w", padx=(6, 0))
+        self.email_entries = []
+        for row, (words, var) in enumerate(((T("custom_event_library.event.subject", "Subject:"), self.subject_var),
+                                            (T("custom_event_library.event.from", "From:"), self.from_var)), 1):
+            ttk.Label(how, text=words).grid(row=row, column=0, sticky="w", pady=(4, 0))
+            entry = ttk.Entry(how, textvariable=var, width=40)
+            entry.grid(row=row, column=1, columnspan=2, sticky="we", padx=(6, 0), pady=(4, 0))
+            self.email_entries.append(entry)
+            var.trace_add("write", lambda *_: self._header_changed())
+        self.draw_var = tk.StringVar(master=self.window)
+        ttk.Label(how, text=T("custom_event_library.event.draw_weight", "Draw weight (1 to {most}):",
+                              most=f"{ce.MAX_DRAW_WEIGHT:,}")).grid(row=3, column=0, sticky="w", pady=(4, 0))
+        ttk.Spinbox(how, from_=1, to=ce.MAX_DRAW_WEIGHT, textvariable=self.draw_var, width=8).grid(
+            row=3, column=1, sticky="w", padx=(6, 0), pady=(4, 0))
+        self.draw_var.trace_add("write", lambda *_: self._header_changed())
+        self.natural_var = tk.BooleanVar(master=self.window, value=True)
+        ttk.Checkbutton(how, text=T("custom_event_library.event.natural", "Can come by itself (with More Events)"),
+                        variable=self.natural_var, command=self._header_changed).grid(row=4, column=0, columnspan=3,
+                                                                                      sticky="w", pady=(4, 0))
         self.enabled_var = tk.BooleanVar(master=self.window, value=True)
         ttk.Checkbutton(page, text=T("custom_event_library.event.on", "On: the patcher puts this event in the game"),
-                        variable=self.enabled_var, command=self._enabled_changed).grid(row=3, column=0, sticky="w",
+                        variable=self.enabled_var, command=self._enabled_changed).grid(row=4, column=0, sticky="w",
                                                                                        pady=(10, 0))
         self.example_note = ttk.Label(page, text="", justify="left", wraplength=500)
-        self.example_note.grid(row=4, column=0, sticky="w")
+        self.example_note.grid(row=5, column=0, sticky="w")
         ttk.Label(page, text=T("custom_event_library.event.filters",
                                "Content filters this event touches (when the player ticks one in the patcher, the "
                                "event is left out):"), justify="left", wraplength=500).grid(
-            row=5, column=0, sticky="w", pady=(10, 2))
+            row=6, column=0, sticky="w", pady=(10, 2))
         holder, self.filter_list = scrolled_listbox(page, selectmode="multiple", height=8, width=60,
                                                     exportselection=False)
-        holder.grid(row=6, column=0, sticky="we")
+        holder.grid(row=7, column=0, sticky="we")
         for fid, words in ce.FILTERS.items():
             self.filter_list.insert("end", f"{fid}  {T(words)}")
         self.filter_list.bind("<<ListboxSelect>>", lambda _e: self._filters_changed())
         self.file_label = ttk.Label(page, text="", justify="left", wraplength=500)
-        self.file_label.grid(row=7, column=0, sticky="w", pady=(10, 0))
+        self.file_label.grid(row=8, column=0, sticky="w", pady=(10, 0))
         ttk.Label(page, justify="left", wraplength=500, text=T(
-            "custom_event_library.event.only_when_picked",
-            "A custom event happens only when you pick it in the game; it is never part of the game's own random "
-            "events, so their chances stay the game's own.")).grid(row=8, column=0, sticky="w", pady=(12, 0))
+            "custom_event_library.event.by_itself",
+            "You can always pick this event in the game. It can also come by itself when \"My custom events also come by "
+            "themselves\" is on.")).grid(row=9, column=0, sticky="w", pady=(12, 0))
         page.columnconfigure(0, weight=1)
 
     def _tab_text(self) -> None:
@@ -1486,6 +1600,12 @@ class Library:
         self._loading = True
         try:
             self.title_var.set(ev.title)
+            self.kind_var.set(ev.kind)
+            self.subject_var.set(ev.subject)
+            self.from_var.set(ev.sender)
+            self.draw_var.set(str(ev.draw_weight))
+            self.natural_var.set(ev.natural)
+            self._show_header()
             self.enabled_var.set(ev.enabled)
             self._select_filters(self.filter_list, ev.content)
         finally:
@@ -1720,6 +1840,10 @@ class Library:
             label = ttk.Label(self.fit_frame, text=words, foreground=RED if over else "")
             label.grid(row=row, column=2, sticky="w")
             self.fit_rows[what] = (bar, label)
+        item, page = part_at(self.ev, self.part), self.ev.pages[self.part[0]]
+        if not isinstance(item, ce.Outcome) and len(page.choices) > ce.MAX_CHOICES_BEFORE_3:
+            ttk.Label(self.fit_frame, text=T(MANY_ANSWERS)).grid(row=len(self.fit_rows), column=0, columnspan=3,
+                                                                 sticky="w", pady=(4, 0))
 
     # ---- the Event tab ----
 
@@ -1738,6 +1862,23 @@ class Library:
         if self._loading:
             return
         self.ev.title = self.title_var.get()
+        self.changed()
+
+    def _show_header(self) -> None:
+        for entry in self.email_entries:                # an e-mail's own; their words are kept with Popup picked
+            entry.configure(state="normal" if self.kind_var.get() == "email" else "disabled")
+
+    def _header_changed(self) -> None:
+        if self._loading:
+            return
+        self.ev.kind = self.kind_var.get()
+        email = self.ev.kind == "email"
+        self.ev.subject = self.subject_var.get() if email else ""
+        self.ev.sender = self.from_var.get() if email else ""
+        self.ev.natural = bool(self.natural_var.get())
+        typed = self.draw_var.get().strip().replace(",", "")
+        self.ev.draw_weight = int(typed) if typed.isascii() and typed.isdigit() and len(typed) < 10 else 0   # 0: refused
+        self._show_header()
         self.changed()
 
     def _enabled_changed(self) -> None:
@@ -2043,7 +2184,7 @@ class Library:
                                            "What happens to the family when this outcome is picked, in order (at most "
                                            "{count}).", count=ce.MAX_EFFECTS))
         for x in o.effects:
-            self.effect_list.insert("end", describe_effect(x) + (T(AT_OWN_RISK) if x.risky else ""))
+            self.effect_list.insert("end", describe_effect(x) + (T(AT_OWN_RISK) if risk_words(x) else ""))
         if self.effect_index is not None and self.effect_index < len(o.effects):
             self.effect_list.selection_set(self.effect_index)
         else:
@@ -2096,7 +2237,7 @@ class Library:
             return
         x = o.effects[self.effect_index]
         self.effect_list.delete(self.effect_index)
-        self.effect_list.insert(self.effect_index, describe_effect(x) + (T(AT_OWN_RISK) if x.risky else ""))
+        self.effect_list.insert(self.effect_index, describe_effect(x) + (T(AT_OWN_RISK) if risk_words(x) else ""))
         self.effect_list.selection_set(self.effect_index)
         self.effect_warning.configure(text=risk_words(x))
         self.changed()
@@ -2136,6 +2277,10 @@ class Library:
             self._effect_changed()
 
         box.bind("<<ComboboxSelected>>", changed)
+
+    def _effect_note(self, row: int, words: str) -> None:
+        ttk.Label(self.effect_form, justify="left", wraplength=460, text=words).grid(row=row, column=0, columnspan=2,
+                                                                                     sticky="w")
 
     def _effect_form(self) -> None:
         for child in self.effect_form.winfo_children():
@@ -2192,6 +2337,52 @@ class Library:
                 "As Change sex: the same head and body numbers, and a pregnancy goes on. For the event's family "
                 "member. Needs Change Sex and Gender Presentation; without it the change is not made, and the "
                 "outcome says so. Content filter F27.")).grid(row=1, column=0, columnspan=2, sticky="w")
+        elif x.kind in ("like", "dislike"):
+            self._choice_field(1, T("custom_event_library.form.like", "Like:") if x.kind == "like" else
+                               T("custom_event_library.form.dislike", "Dislike:"),
+                               dict(enumerate(ce.like_words())), x.a, set_attr("a"))
+            self._effect_note(2, T(
+                "custom_event_library.form.like_note",
+                "The game's own words. The same dislike goes away. With no free place among their likes, nothing "
+                "changes.") if x.kind == "like" else T(
+                "custom_event_library.form.dislike_note",
+                "The game's own words. The same like goes away. With no free place among their dislikes, nothing "
+                "changes."))
+        elif x.kind == "age":
+            self._choice_field(1, T("custom_event_library.form.age_way", "How:"),
+                               {k: T(v) for k, v in AGE_WAYS.items()}, x.b, set_attr("b"))
+            self._number_field(2, T("custom_event_library.form.years", "Years:"), x.a, set_attr("a"))
+            self._effect_note(3, T(
+                "custom_event_library.form.age_note",
+                "From -{most} to +{most} years, not 0, or an age from {low} to {high}. A grown-up stays 18 or older and "
+                "a child 5 or older. A pregnancy goes on.", most=ce.MAX_AGE_CHANGE, low=ce.AGE_SET[0],
+                high=ce.AGE_SET[1]))
+        elif x.kind == "rename":
+            ttk.Label(self.effect_form, text=T("custom_event_library.form.name", "Name:")).grid(
+                row=1, column=0, sticky="w", pady=2)
+            name = tk.StringVar(master=self.window, value=x.name)
+            ttk.Entry(self.effect_form, textvariable=name, width=24).grid(row=1, column=1, sticky="w", padx=(4, 0))
+
+            def renamed(*_args) -> None:
+                x.name = " ".join(name.get().split())
+                self._effect_changed()
+
+            name.trace_add("write", renamed)
+            self._effect_note(2, T(
+                "custom_event_library.form.rename_note",
+                "The new first name, up to {most} characters; empty: a random one of the game's names. A last name "
+                "stays. The Family Tree and their children's records follow.", most=ce.MAX_NAME))
+        elif x.kind == "hairstyle":
+            self._effect_note(1, T("custom_event_library.form.hairstyle_note",
+                                   "Any other hairstyle of their own sex, at random. Content filter F27."))
+        elif x.kind in ("adopt", "child"):
+            self._choice_field(1, T("custom_event_library.form.child", "Child:"),
+                               {k: T(v) for k, v in CHILD_SEX_NAMES.items()}, x.b, set_attr("b"))
+            self._number_field(2, T("custom_event_library.form.child_age", "Age:"), x.a, set_attr("a"))
+            self._effect_note(3, T(
+                "custom_event_library.form.child_note",
+                "From {low} to {high} years old. When the family or the house is full, no child comes and the outcome "
+                "says so.", low=ce.CHILD_AGES[0], high=ce.CHILD_AGES[1]))
         else:
             ttk.Label(self.effect_form, text=T("custom_event_library.form.nothing", "Nothing to set.")
                       if x.kind not in WHO_KINDS else "").grid(row=1, column=0, columnspan=2, sticky="w")

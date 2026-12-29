@@ -56,23 +56,27 @@ static bool NameAt(const char *list, int index, char *out, int cap) {
 static int *Likes(int i) { return (int *)(Villager(i) + 0x13620); }
 static int *Dislikes(int i) { return (int *)(Villager(i) + 0x1362C); }
 
+// Puts entry `at` of the likes (or dislikes) into the first free place of `to`, unless it is there already, and clears
+// its opposite, entry `opposite` of `from`. False: every place is full, and nothing was changed.
+static bool PutWord(int *to, int at, int *from, int opposite) {
+    int room = -1;
+    bool has = false;
+    for (int s = 0; s < 3; ++s) {
+        if (to[s] == at) has = true;
+        else if (to[s] == -1 && room < 0) room = s;
+    }
+    if (!has && room < 0) return false;
+    if (!has) to[room] = at;
+    for (int s = 0; s < 3; ++s) if (opposite >= 0 && from[s] == opposite) from[s] = -1;
+    return true;
+}
+
 // Gives the like called `name`, and clears the matching dislike. Returns 0 when done, or the reason.
 static const wchar_t *GiveLike(int i, const char *name) {
     int like = NameIndex(LikeNames(), name);
     if (like < 0) return TR(L"The game has no such like.");
-    int *l = Likes(i);
-    bool has = false;
-    for (int s = 0; s < 3; ++s) if (l[s] == like) has = true;
-    if (!has) {
-        int slot = -1;
-        for (int s = 0; s < 3 && slot < 0; ++s) if (l[s] == -1) slot = s;
-        if (slot < 0) return TR(L"Every like slot is already full.");
-        l[slot] = like;
-    }
-    int dislike = NameIndex(DislikeNames(), name);
-    int *d = Dislikes(i);
-    for (int s = 0; s < 3; ++s) if (dislike >= 0 && d[s] == dislike) d[s] = -1;
-    return 0;
+    return PutWord(Likes(i), like, Dislikes(i), NameIndex(DislikeNames(), name))
+               ? 0 : TR(L"Every like slot is already full.");
 }
 
 // Age in units is villager +0x2A34, 20 units = 1 year. Written directly to 360 (18 years) for everyone,

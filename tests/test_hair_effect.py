@@ -125,7 +125,7 @@ def test_every_hair_outcome_has_an_if_and_a_fallback_in_its_choice():
 
 
 def test_the_codes_are_the_next_free_ones():
-    codes = dict(me.EFFECT_CODES)
+    codes = {k: v for k, v in me.EFFECT_CODES.items() if v < 23}     # after them: test_custom_event_new_effects.py
     assert codes.pop("sex_change") == 22 == max(codes.values()) + 1     # players' events (test_sex_change_effect.py)
     assert codes.pop("hair") == 21 == max(codes.values()) + 1
     assert len(set(me.EFFECT_CODES.values())) == len(me.EFFECT_CODES)

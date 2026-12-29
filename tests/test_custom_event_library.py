@@ -569,6 +569,54 @@ def test_yes_saves_before_leaving_and_a_save_not_made_stays(window, dialogs, mon
     assert window.winfo_exists() and library.dirty and library.ev.title == "Not kept"
 
 
+def test_how_an_event_comes_is_picked_and_saved(window, dialogs):
+    library = window.library
+    library.event_box.current(0)
+    library.open_selected()
+    states = lambda: [str(entry.cget("state")) for entry in library.email_entries]   # noqa: E731
+    assert library.kind_var.get() == "popup" and states() == ["disabled"] * 2 and not library.dirty
+    library.kind_var.set("email")
+    library._header_changed()
+    library.subject_var.set("Cakes!")
+    library.from_var.set("The school")
+    assert states() == ["normal"] * 2 and library.dirty
+    library.save()
+    text = (library.folder / "My Events.txt").read_text(encoding="utf-8")
+    assert "Version: 3\nKind: email\nSubject: Cakes!\nFrom: The school\n" in text and text.count("Version: 3") == 1
+    # a popup again: no e-mail lines, the words still in the boxes for the next time
+    library.kind_var.set("popup")
+    library._header_changed()
+    assert states() == ["disabled"] * 2 and library.subject_var.get() == "Cakes!"
+    assert library.ev.subject == library.ev.sender == "" and lib.check_event(library.ev) == []
+    library.kind_var.set("email")
+    library._header_changed()
+    assert (library.ev.subject, library.ev.sender) == ("Cakes!", "The school")
+    library.subject_var.set("s" * 61)
+    assert any("60" in p.words for p in lib.check_event(library.ev))
+    library.new()
+    assert library.kind_var.get() == "popup" and library.subject_var.get() == ""
+
+
+def test_a_page_takes_seven_buttons_and_says_the_picture_may_go(window, dialogs, monkeypatch):
+    library = window.library
+    library.new()
+    notes = lambda: [w.cget("text") for w in library.fit_frame.winfo_children()      # noqa: E731
+                     if w.winfo_class() == "TLabel" and w.cget("text") == "Many answers may hide the picture."]
+    while len(library.ev.pages[0].choices) < 4 or not library.ev.pages[0].choices[0].label:
+        library.select_part((0,))
+        library.add_button()
+    library.select_part((0,))
+    assert notes() == []
+    while len(library.ev.pages[0].choices) < ce.MAX_CHOICES:
+        library.select_part((0,))
+        library.add_button()
+    library.select_part((0,))
+    assert len(notes()) == 1 and lib.check_event(library.ev) == [] and not dialogs
+    assert "Version: 3" in lib.write_event(library.ev).text
+    library.add_button()                                              # the eighth: refused
+    assert len(library.ev.pages[0].choices) == 7 and dialogs == ["A page has at most 7 buttons."]
+
+
 def test_save_keeps_a_backup_and_every_change_is_logged(window, dialogs, monkeypatch):
     library = window.library
     path = library.folder / "My Events.txt"

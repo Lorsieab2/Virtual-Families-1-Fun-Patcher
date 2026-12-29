@@ -1060,6 +1060,8 @@ static void MeCountEvent() {
 
 // The replacement chance in 100 (InstallMoreEvents reads it): 0 never replaces, 100 always tries.
 static unsigned gMeReplacePercent = ME_REPLACE_DEFAULT;
+// "My custom events also come by themselves" (settings.ini [MoreEvents] CustomNatural, off when missing).
+static bool gMeCustomNatural = false;
 
 static bool MeReplaceNatural(int kind, void *scene) {
     if (!gMoreEventsOn) return false;
@@ -1070,8 +1072,18 @@ static bool MeReplaceNatural(int kind, void *scene) {
         int person = MePickPerson(k);
         if (person >= 0) { can[n] = k; who[n] = person; ++n; }
     }
-    if (!n) return false;                       // none can happen now: the game's own event comes
-    int pick = (int)CeRandom((unsigned)n);
+    // the player's own events in the same draw: each as likely as its Draw weight: says, an added event weighing 1
+    const int someone = gMeCustomNatural ? CePickPerson() : -1;
+    const unsigned custom = someone >= 0 ? CeNaturalWeights(kind == ME_EMAIL, someone) : 0;
+    if (!n && !custom) return false;            // none can happen now: the game's own event comes
+    int pick = (int)CeRandom((unsigned)n + custom);
+    if (pick >= n) {
+        int index = -1;
+        CeNaturalWeights(kind == ME_EMAIL, someone, (unsigned)(pick - n), &index);
+        if (index < 0 || !IgCanShow(scene, someone)) return false;
+        MeCountEvent();
+        return CePlay(scene, index, someone, kind == ME_EMAIL, -1);   // free: nothing is asked or charged
+    }
     if (!IgCanShow(scene, who[pick])) return false;   // the popup cannot be shown: the game's own event comes
     MeCountEvent();
     return MePlay(can[pick], who[pick], scene);
@@ -1254,6 +1266,8 @@ static void InstallMoreEvents() {
     // The replacement chance (settings.ini [MoreEvents] ReplacePercent), kept to 0..100.
     int percent = (int)GetPrivateProfileIntW(L"MoreEvents", L"ReplacePercent", ME_REPLACE_DEFAULT, SettingsPath);
     gMeReplacePercent = (unsigned)(percent < 0 ? 0 : percent > 100 ? 100 : percent);
+    gMeCustomNatural = GetPrivateProfileIntW(L"MoreEvents", L"CustomNatural", 0, SettingsPath) == 1
+                       && SettingOn(L"CustomEvents", false);
     static const SliderCall popup[] = { { 0x445353, 0xE8, 0x41B360 } };
     SliderRetarget(popup, 1, (void *)&MeNaturalPopup);
     // the e-mail's call (0x44507D) is event_mail.inc's: it opens a waiting picked e-mail first, else MeNaturalEmail

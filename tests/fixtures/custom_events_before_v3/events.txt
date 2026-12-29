@@ -1,0 +1,72 @@
+# Events of format versions 1 and 2. compiled.dat, compiled_filtered.dat and problems.txt are what the patcher made of
+# this file before version 3 existed; tests/test_custom_events_v3.py checks that they never change.
+
+Event: A Letter Read Aloud
+Text: The letter says:
+    From: Grandma
+    Subject: Your birthday
+    Kind: regards
+    Draw weight: none
+    Natural: yes
+    Like: always
+    Age: 80
+    Child: mine
+    Rename: nobody
+    Hairstyle: grey
+    Adopt: a cat
+    Collectible: yes
+    Tray item: tea
+
+    To: {name}, with love.
+Choice: How nice
+    Result: She adds:
+        From: all of us
+        Dislike: rain
+    Money: +5
+Choice: Two
+Choice: Three
+    Next: more
+Choice: Four
+    Outcome: 3
+    Food: 5 to 50
+    Outcome: 1
+    Content: F05
+    Health: -5 everyone
+Page: more
+Text: Later.
+
+Event: Bare words
+Text: Just \ words and Zoë 日本語.
+
+Event: Version two
+Version: 2
+Content: F13
+Text: Dressing up.
+Choice: Yes
+    Outcome: 2
+    If: presentation available
+    Presentation: other
+    Outcome: 1
+    Result: No.
+    Sick: allergies person
+
+Event: One OK button
+Version: 1
+Text: It is done.
+Result: Quiet.
+Food: set 0
+Promote: everyone
+Weeds: 3
+
+Event: Off
+Enabled: no
+Text: Off.
+
+Event: Not indented
+Text: Hello.
+From: Grandma
+Money: +5
+
+Event: From the future
+Version: 4
+Text: Hello.

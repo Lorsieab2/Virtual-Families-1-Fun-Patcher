@@ -96,6 +96,7 @@ static int MePickState(int k, bool force, wchar_t *why, int cap);   // 1 can hap
 static void MeNeedsWords(int k, wchar_t *out, int cap);              // what it needs, in words
 static bool EvMailQueue(int kind, int index, int cost);   // event_mail.inc: an e-mail waiting on the computer
 enum { EV_MAIL_GAME = 1, EV_MAIL_MORE = 2, EV_MAIL_OVERRIDE = 0x100 };   // the kind, | OVERRIDE: picked with it
+enum { EV_MAIL_CUSTOM = 3 };   // ... a custom event (custom_events.inc), | its family member (event_mail.inc)
 static const int kPickMoreBase = 1000;   // more_events.inc ME_PICK_BASE
 static const wchar_t *MeTitle(int k);
 

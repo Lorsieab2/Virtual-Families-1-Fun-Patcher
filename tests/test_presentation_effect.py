@@ -241,7 +241,7 @@ def test_the_outcome_window_offers_the_presentation_as_vvs_editor_does():
     assert 'TR(L"Allergies"), 6' in fill and 'TR(L"An upset stomach"), 2' in fill
     show = _body("static void CeShowKind(HWND dlg) {")
     assert "code == CE_SICK || code == CE_PRESENTATION" in show and "CeFillChoice(dlg, code);" in show
-    assert 'code == CE_PRESENTATION ? TR(L"Style:") : TR(L"Sickness:")' in show
+    assert 'code == CE_PRESENTATION ? TR(L"Style:")' in show and ': TR(L"Sickness:")' in show
     assert 'ID_WO_CHOICE_LABEL, TR_N(L"Sickness:")' in _body("static Template &CeOutcomeTemplate() {")
     assert "if (code == CE_PRESENTATION) x.a = choice;" in _body("static bool CeEffectFromBoxes(")
     hint = _joined(_body("static const wchar_t *CeKindHint(int code) {").split("case CE_PRESENTATION:", 1)[1])
@@ -371,6 +371,7 @@ NEWER = "This event file was written by a newer patcher; update to use it."
 @pytest.mark.parametrize("more", [None, me.MoreSyntax], ids=["player file", "More Events"])
 def test_a_newer_version_is_refused_with_the_plain_message(more):
     assert one("Event: X\nVersion: 4\nText: y\n", more).problems == [f"line 2: {NEWER}"]
+    assert one("Event: X\nVersion: 3\nText: y\n", more).ok
     assert one("Event: X\nVersion: 2\nText: y\n", more).ok and one("Event: X\nVersion: 1\nText: y\n", more).ok
     assert one("Event: X\nVersion: two\nText: y\n", more).problems == ["line 2: Version: write 1, 2 or 3"]
     assert one("Event: X\n    Version: 2\nText: y\n", more).problems == \
@@ -421,7 +422,7 @@ def test_the_dll_reads_versions_1_to_3_and_refuses_a_newer_one_plainly():
     assert "(n == 6 && (version < 2 || outcome->condition != CE_IF_PRESENTATION))" in reader
     assert "(x->code == CE_PRESENTATION && version < 2)" in reader
     # the written events' file says the version its events need
-    assert 'CeBytesInt(b, CeNeededVersion(list, count));' in INC
+    assert "const int version = CeNeededVersion(list, count);" in INC and "CeBytesInt(b, version);" in INC
 
 # ===================================================================== in a process built from vf1fun.cpp
 STAND_IN = r'''

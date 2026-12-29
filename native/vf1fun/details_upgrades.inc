@@ -1494,6 +1494,11 @@ static Template &DuTemplate() {
 // The family member the Details screen shows: theGameState +1B308h, the villager id the screen passes to
 // CVillagerManager::GetVillager (0x44BC56..0x44BC67).
 typedef unsigned char *(__thiscall *GetVillagerFn)(void *manager, int id);
+// Whether the game counts the family member grown up (Set exact values' own rule: story_page.inc).
+static bool DuGrownUp(int slot) {
+    StoryWho s = StoryWhoOf(slot);
+    return s.ageUnits >= kGrownUpUnits || s.career || s.partner || s.pregnant;
+}
 static DuWho DuDetailsWho() {
     DuWho w = { 0, -1, false, false };
     unsigned char *gs = (unsigned char *)GameStateGet();
@@ -1504,10 +1509,7 @@ static DuWho DuDetailsWho() {
     w.slot = (int)(off / 0x145FC);
     w.v = v;
     w.living = VillagerPresent(w.slot);
-    w.grown = w.living && [&] {
-        StoryWho s = StoryWhoOf(w.slot);
-        return s.ageUnits >= kGrownUpUnits || s.career || s.partner || s.pregnant;
-    }();
+    w.grown = w.living && DuGrownUp(w.slot);
     return w;
 }
 

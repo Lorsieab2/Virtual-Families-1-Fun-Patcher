@@ -38,6 +38,10 @@
 
 // EV_MAIL_GAME: the game's event 1..71; EV_MAIL_MORE: More Events' k; either | EV_MAIL_OVERRIDE when it was picked
 // with Pick an Event's override (it is forced when it is opened, as it would have been at once: events.inc)
+// EV_MAIL_CUSTOM: a custom event, `index` its fingerprint (custom_events.inc CeFingerprint). Its kind also holds the
+// family member in it: | (villager slot + 1) << 16 (0: Random) | the low 10 bits of their name's FNV-1a << 22, so
+// another person in that slot is never taken for them. Never with EV_MAIL_OVERRIDE. An older vf1fun.dll does not know
+// the kind and gives back only that entry.
 struct EvMail { int kind, index, cost; };
 enum { EV_MAIL_MAX = 32 };
 static EvMail gMail[EV_MAIL_MAX];
@@ -58,6 +62,37 @@ static bool EvMailStock() {
     static const unsigned char pop[] = { 0x8B, 0x81, 0x08, 0xB8, 0x01, 0x00, 0x85, 0xC0 };
     return memcmp((const void *)0x424500, push, sizeof push) == 0 && memcmp((const void *)0x424030, has, sizeof has) == 0
         && memcmp((const void *)0x423FA0, pop, sizeof pop) == 0;
+}
+
+// What an entry's kind says without its marks: EV_MAIL_GAME, EV_MAIL_MORE or EV_MAIL_CUSTOM; a kind with any other bit
+// stays as it is, which is none of them.
+static const unsigned kMailCustomMarks = 0xFFDF0000u;   // a custom event's: bits 16-20 the slot, 22-31 the name
+static int EvMailBase(int kind) {
+    if ((kind & 0xFF) == EV_MAIL_CUSTOM) return (int)((unsigned)kind & ~kMailCustomMarks);
+    return kind & ~EV_MAIL_OVERRIDE;
+}
+
+static unsigned EvMailNameMark(int slot) {
+    static_assert(VillagerSlots <= 30);          // the slot has 5 bits
+    unsigned h = 2166136261u;
+    const unsigned char *name = Villager(slot) + 0x2A44;
+    for (int i = 0; i < 0x19 && name[i]; ++i) { h ^= name[i]; h *= 16777619u; }
+    return h & 0x3FF;
+}
+static int EvMailWhoKind(int who) {
+    if (!CeAtHome(who)) return EV_MAIL_CUSTOM;
+    return (int)(EV_MAIL_CUSTOM | (unsigned)(who + 1) << 16 | EvMailNameMark(who) << 22);
+}
+// The family member a custom event's kind names while they are at home under the same name, else -1 (Random).
+static int EvMailWho(int kind) {
+    const int who = (int)(((unsigned)kind >> 16) & 0x1F) - 1;
+    return CeAtHome(who) && EvMailNameMark(who) == (unsigned)kind >> 22 ? who : -1;
+}
+
+// True while another bought e-mail can wait; else *full says why not (all places taken, or no queue in this game file).
+static bool EvMailCanQueue(bool *full) {
+    *full = gMailOn && gMailCount >= EV_MAIL_MAX;
+    return gMailOn && !*full;
 }
 
 // A picked e-mail onto the computer. False (nothing waits, the caller gives the money back) when it cannot be.
@@ -89,7 +124,8 @@ static bool __fastcall EvMailOpen(void *events, void *, void *scene) {
     void *gs = GameStateGet();
     if (gs && (gMailCount > 0 || gMailNatural)) EvMailPush(gs, kMailEvent);   // the next stays on the computer
     bool done = false;
-    int base = m.kind & ~EV_MAIL_OVERRIDE;
+    int base = EvMailBase(m.kind);
+    if (base == EV_MAIL_CUSTOM) return CeOpenEmail(m.index, EvMailWho(m.kind), m.cost, scene);   // its own refund
     bool force = (m.kind & EV_MAIL_OVERRIDE) != 0;   // picked with Pick an Event's override (events.inc)
     if (base == EV_MAIL_GAME) {
         done = FireOnlyEvent(scene, m.index, force);
@@ -112,11 +148,11 @@ static void __fastcall EvMailNaturalQueue(void *gs, void *, int type) {
     EvMailPush(gs, type);
 }
 
-// VF1Fun_Startup: with Pick an Event or More Events on. The queue needs both calls and the mail functions stock, or
+// VF1Fun_Startup: with Pick an Event, Custom Events or More Events on. The queue needs both calls and the mail functions stock, or
 // it stays off (a picked e-mail is then refused and its money given back, as an event that cannot happen); the
 // opening call alone still brings More Events' natural e-mails.
 static void InstallEventMail() {
-    if (!SettingOn(L"PickAnEvent", true) && !gMoreEventsOn) return;
+    if (!SettingOn(L"PickAnEvent", true) && !SettingOn(L"CustomEvents", true) && !gMoreEventsOn) return;
     static const SliderCall open[] = { { 0x44507D, 0xE8, 0x41B3A0 } };
     static const SliderCall queue[] = { { 0x44531D, 0xE8, 0x424500 } };
     bool stock = EvMailStock() && SliderCallHolds(queue[0], (void *)&EvMailNaturalQueue);
@@ -190,7 +226,7 @@ enum { EV_MAIL_ID = 0x10000, EV_MAIL_V1_EVENTS = 65, EV_MAIL_V1_MIXERS = 3 };
 
 // What the file keeps for e-mail `m`'s event: a game event's number, a More Events event's Id (-1: none).
 static int EvMailStored(const EvMail &m) {
-    if ((m.kind & ~EV_MAIL_OVERRIDE) != EV_MAIL_MORE) return m.index;
+    if (EvMailBase(m.kind) != EV_MAIL_MORE) return m.index;
     if (m.index >= 0 && m.index < ME_COUNT) return EV_MAIL_ID | kMeIds[m.index];
     if (MeIsMixer(m.index)) return EV_MAIL_ID | ('M' << 8) | (m.index - ME_COUNT + 1);
     return -1;
@@ -257,10 +293,12 @@ static int EvMailDecode(const unsigned char *in, unsigned n, unsigned long long 
         // the kind, | EV_MAIL_OVERRIDE when it was picked with Pick an Event's override. Any other bit is a mark this
         // build does not know: that entry is not played but given back alone, as any entry it does not know (#220)
         // a More Events one: kept by its Id (EvMailStored), or by an earlier build's place
-        int base = kind & ~EV_MAIL_OVERRIDE;
+        // a custom event is looked up when it is opened: here any fingerprint is known
+        int base = EvMailBase(kind);
         int more = base == EV_MAIL_MORE ? EvMailMoreIndex(index) : -1;
         bool known = (base == EV_MAIL_GAME && index >= 1 && index <= kIslandEventCount)
-                  || (base == EV_MAIL_MORE && more >= 0 && more < MoreEventCount());
+                  || (base == EV_MAIL_MORE && more >= 0 && more < MoreEventCount())
+                  || (base == EV_MAIL_CUSTOM && index != 0);
         EvMail &to = known && cost >= 0 ? mail[good++] : bad[wrong++];
         to.kind = kind;
         to.index = known && base == EV_MAIL_MORE ? more : index;
@@ -338,14 +376,14 @@ static void EvMailPayOwed() {
         for (int i = 0; i < count; ++i) {
             const EvMail &m = gMailOwed.mail[i];
             // a More Events Id this build does not have as its letter and number (X99), as the lists write it
-            const int base = m.kind & ~EV_MAIL_OVERRIDE, letter = (m.index >> 8) & 0xFF;
-            if ((m.index & ~0xFFFF) == EV_MAIL_ID && letter >= 'A' && letter <= 'Z')
+            const int base = EvMailBase(m.kind), letter = (m.index >> 8) & 0xFF;
+            if (base == EV_MAIL_MORE && (m.index & ~0xFFFF) == EV_MAIL_ID && letter >= 'A' && letter <= 'Z')
                 swprintf(s, 100, LOG_EN(L"Unknown e-mail: kind %d, event %lc%02d"), base, (wchar_t)letter,
                          m.index & 0xFF);
             else
                 swprintf(s, 100, LOG_EN(L"Unknown e-mail: kind %d, event %d"), base, m.index);
             LogPickLines(PURCHASE_REFUNDED, s, m.cost, LOG_EN(L"Its event is not in this patcher's event list."),
-                         (m.kind & EV_MAIL_OVERRIDE) != 0);
+                         base != EV_MAIL_CUSTOM && (m.kind & EV_MAIL_OVERRIDE) != 0);
         }
         if (total > 0)
             swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer are for an event this version of the "

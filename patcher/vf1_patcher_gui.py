@@ -835,6 +835,28 @@ def save_more_events_replace_percent(percent: int, settings_path: Path | None = 
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+# Custom Events' own switch, in its Settings... window: on by default, as the Virtual Villagers patcher's "Install my
+# player events when patching"; kept in the local settings file ("custom_events_natural"). Works while More Events is on.
+CUSTOM_EVENTS_NATURAL = W("gui.custom_events_natural", "My custom events also come by themselves")
+CUSTOM_EVENTS_NATURAL_NOTE = W(
+    "gui.custom_events_natural_note",
+    "More Events then draws from its own events and the ones in this folder; an event with a bigger draw weight comes "
+    "more often. Events written in the game, and events with \"Natural: no\", come only when you pick them. Patch "
+    "again after a change.")
+NEEDS_MORE_EVENTS = W("gui.needs_more_events", "Needs More Events.")
+
+
+def load_custom_events_natural(settings_path: Path | None = None) -> bool:
+    return _load_settings_file(settings_path or local_settings_path()).get("custom_events_natural") is not False
+
+
+def save_custom_events_natural(on: bool, settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["custom_events_natural"] = bool(on)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def build_apply_namespace(
     *,
     game_dir: str,
@@ -857,6 +879,7 @@ def build_apply_namespace(
     sharp_picture_hd: int | None = None,
     check_logs_automatically: bool | None = None,
     more_events_replace_percent: int | None = None,
+    custom_events_natural: bool | None = None,
 ) -> Namespace:
     settings = settings or {}
     selected_settings = selected_settings or set()
@@ -911,6 +934,8 @@ def build_apply_namespace(
         # More Events' replacement chance (0..100, steps of 5); None keeps what the folder already holds.
         more_events_replace_percent=None if more_events_replace_percent is None
         else more_events.replace_percent(more_events_replace_percent),
+        # My custom events also come by themselves: "on" / "off"; None keeps what the folder already holds.
+        custom_events_natural=(None if custom_events_natural is None else "on" if custom_events_natural else "off"),
     )
 
 
@@ -1635,6 +1660,8 @@ class VF1PatcherGUI:
         self.check_logs_var = tk.BooleanVar(master=self.root, value=load_check_logs_automatically())
         # More Events' replacement chance (0..100, steps of 5), kept in the local settings file.
         self.more_events_replace_var = tk.IntVar(master=self.root, value=load_more_events_replace_percent())
+        self.custom_natural_var = tk.BooleanVar(master=self.root, value=load_custom_events_natural())
+        self.custom_natural_var.trace_add("write", lambda *_args: self._save_custom_natural())
         saved_filters = load_content_filter_settings()
         self.content_filter_vars = {f: tk.BooleanVar(master=self.root, value=f in saved_filters)
                                     for f in custom_events.FILTER_IDS}
@@ -2464,6 +2491,7 @@ class VF1PatcherGUI:
         self._set_picture_hd(patcher.SHARP_PICTURE_HD_DEFAULT)   # HD Graphics Disabled (the owner, 2026-12-11)
         self._set_skin_tone_settings(0, 0, patcher.SKIN_TONE_TWINS_DEFAULT)   # No preference, off, 100 / 0 / 0
         self._set_more_events_replace(more_events.REPLACE_PERCENT_DEFAULT)
+        self.custom_natural_var.set(True)                        # saved by its trace
 
     def _reset_upscaling(self) -> None:
         """Default Patches and Owner's Defaults put the Upscaling tab back to Picture size Off (the owner, 2026-12-12:
@@ -2502,6 +2530,7 @@ class VF1PatcherGUI:
         self._set_skin_tone_settings(0, SKIN_TONE_OWNERS_RANDOM, patcher.SKIN_TONE_TWINS_OWNERS_DEFAULT)
         # More Events' replacement chance at 50 (the owner, 2026-12-05: "Slider, 50% in OD").
         self._set_more_events_replace(more_events.REPLACE_PERCENT_OWNERS_DEFAULT)
+        self.custom_natural_var.set(True)                        # my custom events also come by themselves
 
     def select_difficulty_preset(self, name: str) -> None:
         """Easy, Normal or Hard: all eleven Difficulty Sliders set to the preset's numbers (saved at once, as the
@@ -2759,6 +2788,7 @@ class VF1PatcherGUI:
                 sharp_picture_hd=self.picture_hd(),
                 check_logs_automatically=self.check_logs_var.get(),
                 more_events_replace_percent=self.more_events_replace_percent(),
+                custom_events_natural=bool(self.custom_natural_var.get()),
             )
         except patcher.PatchError as exc:
             self._set_error(str(exc))
@@ -3567,6 +3597,10 @@ class VF1PatcherGUI:
         self._hold(dialog)
         return dialog
 
+    def _save_custom_natural(self) -> None:
+        with contextlib.suppress(OSError, TypeError, ValueError, tk.TclError):
+            save_custom_events_natural(bool(self.custom_natural_var.get()))
+
     def open_custom_events_window(self) -> tk.Toplevel:
         """Custom Events' Settings window: the Custom Events folder, every event found there and what the patcher
         will do with it (ready, off, kept out by a filter, or not used and why), with Open Folder and Check Again."""
@@ -3604,6 +3638,13 @@ class VF1PatcherGUI:
                 os.startfile(str(folder))  # type: ignore[attr-defined]
 
         check()
+        more_on = self.setting_vars.get(MORE_EVENTS_ID) is not None and bool(self.setting_vars[MORE_EVENTS_ID].get())
+        natural = ttk.Checkbutton(frame, text=T(CUSTOM_EVENTS_NATURAL), variable=self.custom_natural_var,
+                                  state="normal" if more_on else "disabled")
+        natural.pack(anchor="w", pady=(10, 0))
+        ttk.Label(frame, text=T(CUSTOM_EVENTS_NATURAL_NOTE) if more_on else T(NEEDS_MORE_EVENTS), wraplength=560,
+                  justify="left", foreground="#555555").pack(anchor="w", padx=(20, 0))
+        dialog.natural_check = natural
         # The Virtual Villagers patcher's Custom Island Event Library button, with its "?", in the patch's Settings
         # window; the list above is checked again when the library closes.
         library = ttk.Frame(frame)

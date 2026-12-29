@@ -50,7 +50,7 @@ def test_vf1fun_rc_builds_each_icon_under_vvs_number_and_build_bat_links_it():
     assert 'rc /nologo /i "%ROOT%\\native\\vf1fun" /fo"%ROOT%\\build\\vf1fun.res" "%ROOT%\\native\\vf1fun\\vf1fun.rc"' in bat
     cl = next(line for line in bat.splitlines() if line.startswith("cl "))
     assert '"%ROOT%\\native\\vf1fun\\vf1fun.cpp" "%ROOT%\\build\\vf1fun.res"' in cl
-    assert bat.index("rc /nologo") < bat.index("cl /nologo")
+    assert bat.index("rc /nologo") < bat.index(cl)
 
 
 def test_villager_upgrades_rows_have_vvs_picture_and_badge_places():

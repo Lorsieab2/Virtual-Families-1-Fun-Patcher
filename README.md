@@ -197,11 +197,15 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   yourself in plain text files in the patcher's **Custom Events** folder
   (beside How to Use.txt; the example file there is off and only shows the
   format). The Virtual Villagers Fun Patcher's Custom Island Events: an event
-  has a title, its text, up to 4 choices, random outcomes with weights, and
-  pages that branch (never in a loop), with only effects the game's own Random
+  has a title, its text, up to 7 answers, random outcomes with weights, and
+  pages that branch (never in a loop). It is a popup, or with `Kind: email` an
+  e-mail that waits on the computer with its answers (`Subject:` and `From:`
+  are its two lines there). Its effects are those the game's own Random
   Events already have (money, food, happiness, health, energy, fed, allergies
   or an upset stomach, a cure, a career promotion, house mess, weeds,
-  cleaning), plus the Virtual Villagers patcher's gender presentation:
+  cleaning); `Like:`, `Dislike:`, `Age:`, `Rename:` and `Hairstyle:` for the
+  event's person; `Adopt:` and `Child:` (a new child), `Collectible:` and
+  `Tray item:`; and the Virtual Villagers patcher's gender presentation:
   `Presentation: other` dresses the person in the other sex's style (the
   recorded sex stays) and `Presentation: own` brings their own style back,
   through Change Sex and Gender Presentation (without that row the change is
@@ -212,23 +216,32 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   as Change sex does (a pregnancy goes on; the popup says "<name> is now
   female." or "male."), with the same row, filter and `If:` as the
   presentation. An event with a presentation or an `If:` has `Version: 2`
-  under its `Event:` line, and one with a sex change `Version: 3`, so an older
+  under its `Event:` line, and one with a sex change or anything else new here
+  (an e-mail, more than 4 answers, the effects from `Like:` on, `Natural:`,
+  `Draw weight:`) `Version: 3`, so an older
   patcher leaves it out instead of reading it wrongly. The
   patcher checks every file at Enable/Disable Patches (the
   row's **Settings...** window lists each event and why one is not used) and
   compiles the accepted ones into the game. The picked one pops up as soon as
   the Upgrades menu is closed, for $2,000 (Pick an Event's price; free with
   Free and Guaranteed Cheats). Its popups are the game's own event popups whose
-  text **scrolls**, so long text is never cut. As in the Virtual Villagers patcher,
-  a custom event happens only when you pick it and is never part of the
-  game's random draw, so the game's own events keep exactly their odds. An
-  event that lowers health or sets the food to 0 asks "Do this at your own
-  risk?" first (Cancel is the default); health never goes below 1.
+  text **scrolls**, so long text is never cut; the keys 1 to 7 pick an answer,
+  and Enter or Esc is OK. With More Events on, **My custom events also come
+  by themselves** (the row's Settings... window, ticked at first;
+  `--custom-events-natural on` on the command line, where it is off) puts the
+  folder's events in More Events' own draw: an event with a bigger `Draw
+  weight:` (1 to 10,000) comes more often, `Natural: no` keeps one out, and
+  events written in the game come only when you pick them. The game's own
+  events keep their odds among themselves. An
+  event that lowers health, sets the food to 0 or changes a family member or
+  the family for good (`Age:`, `Rename:`, `Sex change:`, `Adopt:`, `Child:`)
+  asks "Do this at your own risk?" first (Cancel is the default) when you pick
+  it; health never goes below 1.
   - **Write an event in the game** (the Virtual Villagers patcher's Custom
     Island Event window): Custom Events... opens the **Custom Event** window on
     the editor: the **Event title** (a character counter, at most 60), the
-    **Description** (`{name}` is the family member in the picture), up to 4
-    answers and **Family member in the picture** (Random, or anyone at home).
+    **Description** (`{name}` is the family member in the picture), **Popup**
+    or **Email**, up to 7 answers and **Family member in the picture** (Random, or anyone at home).
     Each answer has its button words and 1 to 8 outcomes with their chances
     (1 to 1,000); each outcome has its result words and up to 16 effects, the
     same effects, ranges and refusals as a file's (0 is refused where it
