@@ -277,8 +277,9 @@ You need a free GitHub account: https://github.com/signup
 When the owner accepts it (the `accept-translation` label), a GitHub Action downloads the file, scans it with
 VirusTotal first (flagged or not scanned: refused, with a comment), downloads it again (it must be the scanned file),
 checks it as data only with the patcher's own validator, and writes it as `translations/<language code>.tsv` (or
-`<code>-<credit>.tsv`), credited only to the typed credit name. It scans that written file too, reads the issue
-again, regenerates `translations/manifest.json` with it, and keeps both as the run's download
+`<code>-<credit>.tsv`), credited only to the typed credit name. It scans that written file too, regenerates
+`translations/manifest.json` with it (a file that record leaves out is refused), reads the issue again, and keeps
+both as the run's download
 **`translation-issue-<N>`** (30 days), with `pr_title.txt`, `pr_body.md` (with `Closes #<N>`),
 `commit_message.txt` and the scan report, then comments the run's link on the issue. It pushes nothing and opens
 no pull request. If something is wrong it comments the problems instead and takes the label off.

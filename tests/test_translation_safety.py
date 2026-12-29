@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import tkinter as tk
@@ -132,12 +133,46 @@ def test_the_accept_flow_keeps_exactly_the_scanned_bytes_and_rechecks_before_kee
     names = [s.get("name", "") for s in steps]
     recheck = names.index("Read the issue again (it must still ask for exactly what was checked)")
     keep = names.index("Keep the checked files")
-    assert ids.index("gather") < recheck < keep
+    record = names.index("Scan again and regenerate the manifest")
+    assert ids.index("gather") < record < recheck
+    assert keep == recheck + 1                      # the scans take minutes: nothing comes between reading and keeping
     assert 'gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER"' in steps[recheck]["run"]
     assert "accept_translation.py recheck" in steps[recheck]["run"]
     assert "set -euo pipefail" in steps[recheck]["run"]                # a failed recheck keeps nothing
     for step in steps:
         assert "${{" not in step.get("run", "")
+
+
+def bash() -> str | None:
+    """Bash as the workflow's Linux runner has it; on Windows Git's own (System32's bash.exe is WSL's)."""
+    if sys.platform != "win32":
+        return shutil.which("bash")
+    git = shutil.which("git")
+    found = [p / "bin" / "bash.exe" for p in Path(git).resolve().parents] if git else []
+    return next((str(p) for p in found if p.is_file()), None)
+
+
+@pytest.mark.skipif(bash() is None, reason="needs bash")
+@pytest.mark.parametrize("listed", [True, False])
+def test_the_accept_flow_refuses_a_file_the_record_left_out(listed, tmp_path):
+    """The record scans the accepted file once more; left out of the manifest, it is never kept or called passed."""
+    step = next(s for s in load("accept-translation.yml")["jobs"]["accept"]["steps"]
+                if s.get("name") == "Add the manifest to the download")
+    manifest = {"about": "x", "files": {"de.tsv": {}, **({"fr.tsv": {"sha256": "0"}} if listed else {})}}
+    manifest["files"]["de.tsv"] = {"sha256": "1"}
+    (tmp_path / "translations").mkdir()
+    (tmp_path / "translations" / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    (tmp_path / "work" / "checked" / "translations").mkdir(parents=True)
+    (tmp_path / "work" / "checked.txt").write_text("translations/fr.tsv\n", encoding="utf-8", newline="\n")
+    (tmp_path / "step.sh").write_text(step["run"], encoding="utf-8", newline="\n")
+    done = subprocess.run([bash(), "step.sh"], cwd=tmp_path, capture_output=True, text=True,
+                          env={**os.environ, "WORK": "work", "RUN_URL": "https://example.invalid/run"}, timeout=60)
+    assert (done.returncode == 0) == listed, done.stdout + done.stderr
+    assert (tmp_path / "work" / "checked" / "translations" / "manifest.json").exists() == listed
+    comment = tmp_path / "work" / "comment.md"
+    assert comment.exists() != listed
+    if not listed:
+        assert "nothing was kept" in comment.read_text(encoding="utf-8")
 
 
 def test_any_automatic_merge_is_pinned_to_the_checked_commit():
