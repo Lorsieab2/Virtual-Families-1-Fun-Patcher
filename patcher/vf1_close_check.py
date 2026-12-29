@@ -60,6 +60,19 @@ def save_folder_for(exe: Path, documents: Path | None = None) -> Path | None:
     return vf1_save_folder.save_folder_for(exe, documents)
 
 
+def session_folders(exe: Path) -> list[Path]:
+    """Where the game at ``exe`` may have saved this session: its save folder and, when a save root was picked, the one
+    in Documents too. The companion lets the game save there for a session when that root cannot be used
+    (vf1_save_folder.newer_fallback_saves); only a family saved while the game ran is checked (played_slots)."""
+    import vf1_save_folder
+    folders = [save_folder_for(exe)]
+    if vf1_save_folder.read_choice(exe).root is not None:
+        documents = save_backup.documents_folder()
+        if documents is not None:
+            folders.append(documents / vf1_save_folder.LDW / vf1_save_folder.exe_stem(exe))
+    return list(dict.fromkeys(folder for folder in folders if folder is not None))
+
+
 def wait_for_exit(pid: int) -> None:
     """Return when the process ``pid`` has ended (at once when it cannot be opened: it is gone)."""
     if sys.platform != "win32":
@@ -252,11 +265,11 @@ def main(argv: list[str] | None = None) -> int:
     since = time.time()
     with contextlib.suppress(Exception):         # the window's words in the translation chosen (else English)
         vf1_window_text.load_chosen()
-    folder = save_folder_for(Path(args.exe))
+    folders = session_folders(Path(args.exe))
     wait_for_exit(args.pid)
-    if folder is None or not lp.long_path(folder).is_dir():
-        return 0
-    check_after_close(folder, since)
+    for folder in folders:
+        if lp.long_path(folder).is_dir():
+            check_after_close(folder, since)
     return 0
 
 
