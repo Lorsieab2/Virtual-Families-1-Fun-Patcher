@@ -4,7 +4,7 @@
 // vf1_custom_events.EFFECT_KEYWORDS_3). Each is made by the routine the patcher's own menus use, for the event's person:
 //   Like / Dislike  PutWord (villager_upgrades.inc): the first free place, the opposite cleared; full: nothing changes.
 //   Age             DuMoveAge (details_upgrades.inc): a pregnancy's age at conception moves with it. A grown-up never
-//                   under 18, a child never under 5 (Grant Youth's floors), nobody aged past CE_AGE_SET_HIGH.
+//                   taken under 18, a child never under 5 (Grant Youth's floors), nobody aged past CE_AGE_SET_HIGH.
 //   Rename          the Details screen's own rename, through the call that screen makes (RenameLikeDetails), so the
 //                   Family Tree's copy and every DLL of the patcher's that follows a rename follow this one.
 //   Adopt / Child   AdoptOutsideChild / SpawnChild (family.inc): the Family Tree, the last name and the Family History
@@ -47,7 +47,7 @@ static int CeAgeTarget(int age, bool grown, int years, bool set) {
     const int floor = grown ? kDuGrownFloor : kDuChildFloor, most = CE_AGE_SET_HIGH * 20;
     int target = set ? years * 20 : age + years * 20;
     if (target > most) target = age > most && !set ? age : most;
-    if (target < floor) target = !set && age < floor ? age : floor;
+    if (target < floor && (set || target < age)) target = !set && age < floor ? age : floor;   // years more always count
     return target;
 }
 
