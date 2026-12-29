@@ -60,6 +60,9 @@ class Copy:
     order: int                      # live folder first, then the backups by name (ties of `when`)
     save: object
     data: bytes
+    root: Path | None = None        # the folder it belongs to, whose Names files give its whole names: the save
+                                    # folder, or the backup (its save may be in the backup's Long Paths folder)
+    stored: dict | None = None      # a backup's long files' places (vf1_save_backup.long_places); None: no backup
 
 
 @dataclass(frozen=True)
@@ -97,13 +100,13 @@ def _saved_at(save) -> datetime:
     return save.header.real_time(save.time.saved_at).astimezone().replace(tzinfo=None)
 
 
-def _read(path: Path, label: str, order: int) -> Copy | None:
+def _read(path: Path, label: str, order: int, root: Path, stored: dict | None = None) -> Copy | None:
     try:
         data = lp.long_path(path).read_bytes()
         save = save_format.parse_save(data)
     except (OSError, save_format.SaveFormatError, struct.error, ValueError, IndexError):
         return None
-    return Copy(path, label, _saved_at(save), order, save, data)
+    return Copy(path, label, _saved_at(save), order, save, data, root, stored)
 
 
 def _backups(folder: Path) -> list[Path]:
@@ -123,7 +126,7 @@ def copies(folder: Path, slot: int, backups: bool = True) -> tuple[Copy | None, 
     the logs, as the Virtual Villagers patcher's does)."""
     folder = Path(folder)
     prefix = save_format.SAVE_PREFIX
-    now = _read(folder / f"{prefix}{slot}.ldw", f"{prefix}{slot}.ldw", 0)
+    now = _read(folder / f"{prefix}{slot}.ldw", f"{prefix}{slot}.ldw", 0, folder)
     if now is None:
         return None, []
     found: list[Copy] = []
@@ -140,7 +143,8 @@ def copies(folder: Path, slot: int, backups: bool = True) -> tuple[Copy | None, 
             stored = {}
         for number in numbers:
             name = f"{prefix}{number}.ldw"
-            c = _read(stored.get(Path(name), where / name), f"{label}{name}", order)
+            c = _read(stored.get(Path(name), where / name), f"{label}{name}", order, where,
+                      stored if label else None)
             order += 1
             if c is None or c.data in seen:
                 continue
@@ -273,8 +277,10 @@ def find(folder: Path, slot: int, entries: list,
     books = {Path(folder): vf1_names.Book(Path(folder))}
     seen_by_copy = []
     for k, c in enumerate(all_copies):
-        where = c.path.parent
-        book = books.get(where) or books.setdefault(where, vf1_names.Book(where))
+        where = c.root
+        if where not in books:
+            books[where] = vf1_names.Book(where, c.stored, Path(folder))
+        book = books[where]
         seen_by_copy.append(people(c, k, book, slot))
     current = seen_by_copy[index_now]
     timelines: dict[int, list[Seen]] = {i: [t] for i, t in enumerate(current)}

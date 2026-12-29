@@ -247,11 +247,14 @@ def names_as_stored(folder: Path) -> set[str]:
 
 
 class Book:
-    """Every slot's Names file in one save folder: what the readers show, and what the tools write."""
+    """Every slot's Names file in one save folder: what the readers show, and what the tools write.  For a backup,
+    ``stored``: its long files' places (vf1_save_backup.long_places), so a Names file kept in its Long Paths folder is
+    read there, and ``live``: the save folder it is of (vf1_save_layout.place)."""
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, stored: dict[Path, Path] | None = None, live: Path | None = None):
         self.folder = Path(folder)
-        self.slots: dict[int, list[Entry]] = {s: read_slot(self.folder, s) for s in range(1, 6)}
+        self.slots: dict[int, list[Entry]] = {
+            s: read(layout.place(self.folder, FOLDER, file_name(s), stored, live)) for s in range(1, 6)}
         self._stored: set[str] | None = None        # names_as_stored, read when a short form is made
 
     def taken(self) -> dict[str, str]:

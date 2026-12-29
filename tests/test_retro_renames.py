@@ -14,8 +14,10 @@ import pytest
 
 import vf1_genealogy as gen
 import vf1_log_tools as lt
+import vf1_names
 import vf1_retro_renames as retro
 import vf1_save_backup as sb
+import vf1_save_layout
 from test_vf1_save import build_save, family_record, peep, villager_record
 
 NOW = datetime(2026, 12, 8, 12, 0, 0)
@@ -199,6 +201,28 @@ def test_a_short_form_with_no_whole_name_is_never_compared(tmp_path):
     backup(folder, "Backup 2026-12-01 10-00-00", save({0: "Annabelle", 1: "Bob"}, earlier=DAY))
     write_log(folder)
     assert fix_of(folder) is None
+
+
+@pytest.mark.parametrize("save_too", (False, True))
+def test_a_backups_names_file_in_its_long_paths_folder_is_read(tmp_path, save_too):
+    """A deep backup keeps a long file under a short name in its Long Paths folder: its Names file is found there, so
+    a short form in its save is still the whole name (whether or not its save went there as well)."""
+    whole, short = "Annabelle Longlastname", "Annabelle Longl..."
+    folder = make_folder(tmp_path, save({0: "Ann Smith", 1: "Bob"}))
+    path = backup(folder, "Backup 2026-12-01 10-00-00", save({0: short, 1: "Bob"}, earlier=DAY))
+    write_log(folder)
+    assert fix_of(folder) is None, "a short form with no whole name is never compared"
+    long = path.parent / sb.LONG_PATHS
+    long.mkdir()
+    names = vf1_save_layout.older_place("", vf1_names.FOLDER, vf1_names.file_name(1))
+    (long / "1 names.txt").write_bytes(vf1_names.render([vf1_names.Entry(short, vf1_names.MEMBER_ROOM, whole)]))
+    index = f"1 names.txt\t{names}\r\n"
+    if save_too:
+        path.rename(long / "2 save.ldw")
+        index += f"2 save.ldw\t{path.name}\r\n"
+    (long / sb.LONG_PATHS_INDEX).write_text(index, encoding="utf-8", newline="")
+    assert [(c.before.name, c.after.name) for c in retro.find(folder, 1, [])[0]] == [(whole, "Ann Smith")]
+    assert fix_of(folder) is not None
 
 
 def test_no_log_means_no_records(renamed):
