@@ -43,6 +43,9 @@ and differ in the others (a quit was last); N+40, where present, always differs 
 
 ### 1.2 The patcher's own per-slot files (VERIFIED from the patcher's source)
 
+The places below are the older layout's. The patcher now keeps the same files under short names in
+`Patcher\Save <N>`: the table is in `docs/per-save-folders.md`, section 0.
+
 | File | Belongs to | Source |
 |---|---|---|
 | `Virtual Families 1 Patcher Data\Slot <N>.ini`, N = 1..5 | slot N | `native/vf1fun/features.inc` SidecarPath / SaveVillageState: written after `theGameState::Save(slot)` only for `slot` 1..5, read after Load(1..5). **Never rotated**: there is no `Slot 21.ini` and no backup ini. |
