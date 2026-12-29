@@ -29,10 +29,13 @@
 #                              Presentation: own brings their own style back. It needs the patch Change Sex
 #                              and Gender Presentation: without it the change is not made, and the outcome
 #                              says so. Content filter F27 drops such an outcome.
+# Sex change: yes              the person's sex changes, as Change sex does (a pregnancy goes on). It needs the
+#                              same patch, and F27 drops such an outcome too.
 # If: presentation available   (after Outcome:) this outcome comes only when that patch is on; give the
 #                              choice another outcome with no If:, for when it is off.
-# Version: 2                   (under Event:) an event with Presentation: or If: starts so; older patchers
-#                              then leave it out instead of reading it wrongly.
+# Version: 2                   (under Event:) an event with Presentation: or If: starts so, and one with
+#                              Sex change: with Version: 3; older patchers then leave it out instead of
+#                              reading it wrongly.
 
 Event: Example Event
 Example: yes

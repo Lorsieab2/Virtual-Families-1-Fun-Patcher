@@ -146,7 +146,8 @@ NOT_SHOWN_IN = {
                              *(",".join(names) + "," for names in vf1_more_events.FIRST_NAMES)},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",
-                     "PatcherAchievements", "BankInterestPercent", "MaidNextVisit", "GardenerNextVisit"},
+                     "PatcherAchievements", "BankInterestPercent", "MaidNextVisit", "GardenerNextVisit",
+                     "MoneyDoubler", "FoodDoubler"},
 }
 
 

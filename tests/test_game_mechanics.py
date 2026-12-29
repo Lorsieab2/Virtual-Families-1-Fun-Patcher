@@ -260,7 +260,7 @@ def test_every_named_setting_is_the_manifests_label_and_default():
 def test_every_patcher_line_names_its_setting_and_is_verified():
     named = [f"({gm.setting(k)}" for k in gm.PATCH_SETTINGS] + [f"; {gm.setting('SpecialUpgrades')})"]
     lines = patched()
-    assert len(lines) == 106                         # 82, the eleven Difficulty Sliders, Every Random Event Can Happen, More Events (2), Family Event Packs, Owned Upgrades (2), Skin Tones, Scrollable Item Slots (2),
+    assert len(lines) == 108                         # 82, the Money and Food Doublers, the eleven Difficulty Sliders, Every Random Event Can Happen, More Events (2), Family Event Packs, Owned Upgrades (2), Skin Tones, Scrollable Item Slots (2),
                                                       # Change Sex and Gender Presentation, Original Looks, Random Events Scale With Money
     for fact in lines:
         assert fact.text.startswith(gm.PATCHER_PREFIX), fact.text
@@ -268,7 +268,7 @@ def test_every_patcher_line_names_its_setting_and_is_verified():
         assert fact.label in (gm.VERIFIED_E, gm.VERIFIED_C), fact.text
     # the old UNCONFIRMED "patcher upgrades" lines are gone: every upgrade is now a verified line
     assert "The patcher's" not in PAGE
-    for name in ("Brokerage Account", "Food Club", "Health Plan", "Lucky Rock", "Maid", "Gardener", "Roll the Dice",
+    for name in ("Brokerage Account", "Food Club", "Health Plan", "Lucky Rock", "Maid", "Gardener", "Money Doubler", "Food Doubler", "Roll the Dice",
                  "Time Warp", "Adoption Services", "Boarding School", "Systematic Desensitization", "Psychotherapy",
                  "Higher Learning Classes", "Advanced Career Training", "Career Change"):
         assert any(name in f.text for f in lines), name
@@ -369,7 +369,8 @@ def test_up_to_28_children():
 
 def test_marriage_and_next_generation():
     find(r"Each candidate is the opposite sex", gm.MARRIAGE)
-    same = pin(gm.MARRIAGE, "(Cheat Upgrades, off by default)", "Enable Same-Sex Marriage", "same sex as the head")
+    same = pin(gm.MARRIAGE, "(Cheat Upgrades, off by default)", "Marriage candidates", "same sex as the head",
+               "with Either each candidate is the same sex or the opposite sex, 50% each")
     nextgen = pin(gm.MARRIAGE, "(Allow Older Pregnancies, on by default)", "with no death",
                   "oldest family member at home is 60 or older")
     assert same.label == nextgen.label == gm.VERIFIED_E
@@ -444,7 +445,7 @@ def test_every_store_item_has_its_own_entry():
         assert any(t.startswith(f"{name} (${price:,}, ") for t in store), name
     for room in ("Kitchen", "Office", "Workshop"):
         assert room in " ".join(texts(gm.CAREER_ROOMS))
-    for name in ("Brokerage Account", "Food Club", "Health Plan", "Lucky Rock", "Maid", "Gardener"):
+    for name in ("Brokerage Account", "Food Club", "Health Plan", "Lucky Rock", "Maid", "Gardener", "Money Doubler", "Food Doubler"):
         assert any(name in t for t in texts(gm.PATCHER_SPECIAL)), name
     menu = " ".join(texts(gm.PATCHER_MENU))
     for page_title in gm.UPGRADES_PAGES:

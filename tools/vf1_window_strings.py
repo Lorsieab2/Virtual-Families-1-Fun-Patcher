@@ -204,6 +204,7 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_sliders.py": ("SECTION", "NEVER_FAILS_ID"),
     # (and the problem a newer Version: gets: English, as every problem the file's check writes)
     "vf1_custom_events.py": ("FOLDER_NAME", "COMPILED_NAME", "FILTERS_SECTION", "FORMAT_LINE", "FORMAT_LINE_2",
+                             "FORMAT_LINE_3",
                              "NOTE_PREFIX", "KEYWORDS", "NEWER_VERSION"),
     # the game's name, file and folder names, and a new page's text and a new button's words (written into the
     # event's file, as the player's own text)

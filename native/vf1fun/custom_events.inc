@@ -30,6 +30,9 @@
 // VF1Gender_SetPresentation, as the Villager Cheats' Looks area does (looks_page.inc SetPresentationLogged): only that
 // DLL's Gender Presentation file is written, never the save. The DLL is found with GetModuleHandle and GetProcAddress,
 // never loaded here; without it the change is not made and the outcome's line says so (CePresentationMake).
+// A sex change (CE_SEX_CHANGE, the Virtual Villagers patcher's "sex_change", code 22: cie-v6-binary.md section 29) goes
+// through the same DLL's VF1Gender_ChangeSex, as the Looks area's Change sex does: that DLL writes the sex the game
+// keeps, tells the other DLLs and writes the Family History record (CeSexChangeMake).
 // A new hairstyle (CE_HAIR, More Events' "Hair: random"; the owner: "hairstyles can change. same as vv") is the
 // Virtual Villagers patcher's appearance effect with "head": "random" (VVFP repository
 // docs/event-collection/cie-v6-binary.md section 22; story_graph.inc CG_LOOK_RANDOM, CGE_APPEARANCE): the person's head
@@ -100,11 +103,14 @@ enum { CE_PRESENTATION = CE_WEATHER + 1 };
 // A new hairstyle for the event's person (vf1_more_events.MORE_CODES "hair", More Events only: a player's
 // Custom Events.dat never holds it, the reader stops at it); b as CE_PRESENTATION's: 1 made, -1 refused (CeLinesFor).
 enum { CE_HAIR = CE_PRESENTATION + 1 };
+// A sex change for the event's person (vf1_custom_events.EFFECT_CODES "sex_change"): a = b = 0 in a file; b as
+// CE_PRESENTATION's: 1 made, -1 refused (CeLinesFor).
+enum { CE_SEX_CHANGE = CE_HAIR + 1 };
 // An outcome's If: (vf1_custom_events.CONDITIONS): the presentation can be made for the event's person now
 // (CePresentationReady).
 enum { CE_IF_PRESENTATION = 5 };
-// The newest VF1CE version this reads (vf1_custom_events.FORMAT_LINE_2): 1, and 2 (If: and Presentation).
-enum { CE_FILE_VERSION = 2 };
+// The newest VF1CE version this reads (vf1_custom_events.FORMAT_LINE_3): 1, 2 (If: and Presentation) and 3 (Sex change).
+enum { CE_FILE_VERSION = 3 };
 enum { CE_TARGET_PERSON = 0, CE_TARGET_EVERYONE = 1, CE_TARGET_OTHERS = 2 };
 static bool gCeMore;                          // a More Events event is playing (more_events.inc)
 struct CeEffect;
@@ -356,7 +362,7 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
     char *line = data, *field[6];
     int len[6];
     bool header = false, newer = false;
-    int version = 0;                      // the file's VF1CE version: 2 when it can hold Presentation and If:
+    int version = 0;                      // the file's VF1CE version: 2 can hold Presentation and If:, 3 Sex change too
     CeEvent *ev = 0;
     CePage *page = 0;
     CeChoice *choice = 0;
@@ -429,8 +435,11 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
             CeEffect *x = &outcome->effects[outcome->effectCount++];
             --effects;
             x->code = atoi(field[1]); x->a = atoi(field[2]); x->b = atoi(field[3]); x->target = atoi(field[4]);
-            if (((x->code < CE_MONEY || x->code > CE_CLEAN_YARD) && x->code != CE_PRESENTATION)
-                || (x->code == CE_PRESENTATION && version < 2)) {
+            if (((x->code < CE_MONEY || x->code > CE_CLEAN_YARD) && x->code != CE_PRESENTATION
+                 && x->code != CE_SEX_CHANGE)
+                || (x->code == CE_PRESENTATION && version < 2) || (x->code == CE_SEX_CHANGE && version < 3)) {
+                bad = true;
+            } else if (x->code == CE_SEX_CHANGE && (x->a || x->b || x->target)) {
                 bad = true;
             } else if (x->code == CE_PRESENTATION && ((x->a != 0 && x->a != 1) || x->b || x->target)) {
                 bad = true;
@@ -517,6 +526,25 @@ static bool CePresentationMake(int person, int on) {
     return SetPresentationLogged(person, on ? 1 : 0) == 1;
 }
 
+// ---- a sex change (CE_SEX_CHANGE): vf1gender.dll's VF1Gender_ChangeSex, looked up the same way
+// The sex the game keeps for `person` now (0 male, 1 female), or -1: vf1gender.dll is not in the game or not started,
+// nobody at home there, or a sex the game does not use.
+static int CeSexNow(int person) {
+    typedef int (__cdecl *NowFn)(int, int *, int *, int *);
+    NowFn now = (NowFn)CeGenderProc("VF1Gender_Now");
+    int sex = -1, head = 0, body = 0;
+    if (person < 0 || !now || now(person, &sex, &head, &body) != 1) return -1;
+    return sex == 0 || sex == 1 ? sex : -1;
+}
+static bool CeSexChangeReady(int person) { return CeGenderProc("VF1Gender_ChangeSex") && CeSexNow(person) >= 0; }
+// The person's sex changed to the other one, once, as the Looks area's Change sex makes it (vf1gender.dll writes its own
+// "Appearance changed" record). False: not made -- as CePresentationMake's.
+static bool CeSexChangeMake(int person) {
+    typedef int (__cdecl *ChangeFn)(int);
+    if (!CeSexChangeReady(person)) return false;
+    return ((ChangeFn)CeGenderProc("VF1Gender_ChangeSex"))(person) == 1;
+}
+
 // ---- a new hairstyle (CE_HAIR): the Virtual Villagers patcher's "head": "random". Virtual Families 1 has no hair field
 // and no dye: the head row (+0x2A60) is the face and hairstyle, one of AppearanceRows (0-49) of the person's own sex's
 // sheet, and every row fits every age (vf1fun.cpp Head). VV's rule (story_graph.inc CGE_APPEARANCE): any row of the
@@ -590,6 +618,9 @@ static void CeApply(const CeEffect &x, int person) {
         return;
     case CE_HAIR:
         if (!x.b) CeHairMake(person);
+        return;
+    case CE_SEX_CHANGE:
+        if (!x.b) CeSexChangeMake(person);
         return;
     }
     if (x.target == CE_TARGET_EVERYONE || x.target == CE_TARGET_OTHERS) {
@@ -710,6 +741,14 @@ static void CeEffectLine(const CeEffect &x, int person, wchar_t *out, int cap) {
         else
             CeLineCopy(out, cap, TR(L"{name}'s hairstyle changes."));
         return;
+    // VV's "<R> is now male." / "<R> is now female." (CG_AUTO_LINES "sex_change"); made: the sex now is the new one
+    case CE_SEX_CHANGE:
+        if (x.b < 0 || (x.b == 0 && !CeSexChangeReady(person)))
+            CeLineCopy(out, cap, TR(L"The change to {name}'s sex could not be made."));
+        else
+            CeLineCopy(out, cap, (CeSexNow(person) == 0) == (x.b > 0) ? TR(L"{name} is now male.")
+                                                                     : TR(L"{name} is now female."));
+        return;
     }
     // CE_WEATHER: Virtual Families 1 has no weather (MeApplyHouse): no line
 }
@@ -769,6 +808,7 @@ static void CeLinesFor(CeEffect *fx, int n, int person, bool draw, wchar_t *text
         if (ranged) x.b = x.a;
         if (x.code == CE_PRESENTATION && draw && !x.b) x.b = CePresentationMake(person, x.a) ? 1 : -1;   // made once
         if (x.code == CE_HAIR && draw && !x.b) x.b = CeHairMake(person) ? 1 : -1;
+        if (x.code == CE_SEX_CHANGE && draw && !x.b) x.b = CeSexChangeMake(person) ? 1 : -1;
         wchar_t line[CE_LINE_CAP];
         CeEffectLine(x, person, line, CE_LINE_CAP);                // before anything is made: who it reaches now
         if (!line[0]) continue;
@@ -1053,7 +1093,7 @@ enum { CE_MAX_TITLE = 60, CE_MAX_CHOICE = 60, CE_MAX_TEXT = 20000, CE_MAX_MONEY 
        CE_MAX_WEIGHT = 1000, CE_MAX_MESS = 15 };
 static_assert(kCeFileMaxMoney == CE_MAX_MONEY && kCeFileMaxFood == CE_MAX_FOOD);   // the loader checks these limits
 static const unsigned kCeSickFilter = 1u << 7;   // F08, Serious illness and medical emergencies (EFFECT_FILTERS)
-static const unsigned kCeLastingFilter = 1u << 26;   // F27, Lasting changes to a villager (EFFECT_FILTERS presentation)
+static const unsigned kCeLastingFilter = 1u << 26;   // F27, Lasting changes to a villager (EFFECT_FILTERS presentation, sex_change)
 
 // ---- text
 struct CeBuf { wchar_t *s; size_t n, cap; bool bad; };   // a growing wide string (bad: memory ran out)
@@ -1155,6 +1195,7 @@ static const wchar_t *CeKindName(int code) {
     case CE_CLEAN_HOUSE: return TR(L"Clean house");
     case CE_CLEAN_YARD: return TR(L"Clean yard");
     case CE_PRESENTATION: return TR(L"Gender presentation");
+    case CE_SEX_CHANGE: return TR(L"Sex change");
     }
     return L"?";
 }
@@ -1201,6 +1242,13 @@ static const wchar_t *CeKindHint(int code) {
                       L"here can't change a gender presentation.");
         return TR(L"The event's person dresses in the other sex's style, or in their own again; the recorded sex "
                   L"stays. It needs Change Sex and Gender Presentation: without it the change is not made.");
+    case CE_SEX_CHANGE:
+        if (gContentFilters & kCeLastingFilter)
+            return TR(L"Your Content Filters keep out lasting changes to a family member (F27), so an event written "
+                      L"here can't change a sex.");
+        return TR(L"The event's person's sex changes, as Change sex does: the same head and body numbers, and a "
+                  L"pregnancy goes on. It needs Change Sex and Gender Presentation: without it the change is not "
+                  L"made.");
     }
     return L"";
 }
@@ -1226,6 +1274,7 @@ static void CeEffectText(const CeEffect &x, wchar_t *out, int cap) {
         swprintf(out, cap, L"%ls: %ls (%ls)", name, x.a ? TR(L"the other style") : TR(L"their own style"),
                  TR(L"the event's person"));
         return;
+    case CE_SEX_CHANGE: swprintf(out, cap, L"%ls (%ls)", name, TR(L"the event's person")); return;
     }
     wcsncpy_s(out, cap, name, _TRUNCATE);
 }
@@ -1291,6 +1340,15 @@ static bool CeEffectValid(const CeEffect &x, unsigned filters, const wchar_t **w
             return false;
         }
         return true;
+    case CE_SEX_CHANGE:
+        if (filters & kCeLastingFilter) {
+            *why = TR(L"Your Content Filters keep out lasting changes to a family member (F27), so an event written "
+                      L"here can't change a sex. Untick F27 in the patcher's Content Filters to use it.");
+            return false;
+        }
+        if (!x.a && !x.b && x.target == CE_TARGET_PERSON) return true;
+        *why = TR(L"A sex change is only for the event's person.");
+        return false;
     default:
         *why = TR(L"That is not an effect an event can have.");
         return false;
@@ -1555,23 +1613,28 @@ static void CeBytesText(CeBytes &b, const wchar_t *s) {
     free(u);
     free(e.s);
 }
-// The written events need version 2 (an If: or a Presentation): a file without them stays version 1, which every
-// vf1fun.dll reads.
-static bool CeNeedsVersion2(const CeEvent *const *list, int count) {
+// The version the written events need (vf1_custom_events.needed_version): 3 for a Sex change, 2 for an If: or a
+// Presentation; a file without them stays version 1, which every vf1fun.dll reads.
+static int CeNeededVersion(const CeEvent *const *list, int count) {
+    int version = 1;
     for (int i = 0; i < count; ++i)
         for (int p = 0; p < list[i]->pageCount; ++p)
             for (int c = 0; c < list[i]->pages[p].choiceCount; ++c)
                 for (int o = 0; o < list[i]->pages[p].choices[c].outcomeCount; ++o) {
                     const CeOutcome &oc = list[i]->pages[p].choices[c].outcomes[o];
-                    if (oc.condition) return true;
-                    for (int k = 0; k < oc.effectCount; ++k)
-                        if (oc.effects[k].code == CE_PRESENTATION) return true;
+                    if (oc.condition && version < 2) version = 2;
+                    for (int k = 0; k < oc.effectCount; ++k) {
+                        if (oc.effects[k].code == CE_SEX_CHANGE) return 3;
+                        if (oc.effects[k].code == CE_PRESENTATION) version = 2;
+                    }
                 }
-    return false;
+    return version;
 }
 static void CeSerialize(const CeEvent *const *list, int count, CeBytes &b) {
     CeBytesStr(b, "VF1CE");
-    CeBytesStr(b, CeNeedsVersion2(list, count) ? "\t2\r\n" : "\t1\r\n");
+    CeBytesStr(b, "\t");
+    CeBytesInt(b, CeNeededVersion(list, count));
+    CeBytesStr(b, "\r\n");
     for (int i = 0; i < count; ++i) {
         const CeEvent &e = *list[i];
         CeBytesStr(b, "E\t");
@@ -1832,6 +1895,7 @@ static INT_PTR CALLBACK CeOutcomeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) 
         SetDlgItemTextW(dlg, ID_WO_RESULT, o->result ? o->result : L"");
         for (int code = CE_MONEY; code <= CE_CLEAN_YARD; ++code) CeComboAdd(dlg, ID_WO_KIND, CeKindName(code), code);
         CeComboAdd(dlg, ID_WO_KIND, CeKindName(CE_PRESENTATION), CE_PRESENTATION);
+        CeComboAdd(dlg, ID_WO_KIND, CeKindName(CE_SEX_CHANGE), CE_SEX_CHANGE);
         SendDlgItemMessageW(dlg, ID_WO_KIND, CB_SETCURSEL, 0, 0);
         CeComboAdd(dlg, ID_WO_WHO, TR(L"The event's person"), CE_TARGET_PERSON);
         CeComboAdd(dlg, ID_WO_WHO, TR(L"Everyone"), CE_TARGET_EVERYONE);
@@ -2090,7 +2154,8 @@ static wchar_t *CeNotHereText() {
            L"one skill, and Promote raises it."),
         TR(L"- More than 4 buttons on a popup: the game's popup has room for 4."),
         TR(L"Everything an event here can do is in the Outcome window's Effect list: money, food, happiness, health, "
-           L"energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning."),
+           L"energy, fed, a sickness or a cure, a career promotion, house mess, weeds, cleaning, a gender "
+           L"presentation and a sex change."),
     };
     CeBuf b = {};
     for (size_t k = 0; k < sizeof lines / sizeof lines[0]; ++k) {
@@ -2136,7 +2201,7 @@ static Template &CeNotHereTemplate() {
 // A written event the Content Filters keep out now (F08 ticked after it was written: its sickness): listed, marked
 // "kept out by your Content Filters" and never played, as in the Virtual Families 2 patcher. (The patcher already left
 // out the compiled events a filter keeps out.)
-// A gender presentation the same with F27 (vf1_custom_events.EFFECT_FILTERS).
+// A gender presentation or a sex change the same with F27 (vf1_custom_events.EFFECT_FILTERS).
 // The filters that keep written event `ev` out (kCeSickFilter, kCeLastingFilter), 0 when none does: what the
 // description, the "Not offered:" note, the refusal and the log name (as Codex found in the Virtual Families 2 patcher,
 // #765: an event kept out only by F27 was refused as sickness).
@@ -2145,6 +2210,7 @@ static unsigned CeKeptOutBy(const CeEvent &ev) {
     unsigned kept = 0;
     if ((gContentFilters & kCeSickFilter) && CeEventSickens(ev)) kept |= kCeSickFilter;
     if ((gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_PRESENTATION)) kept |= kCeLastingFilter;
+    if ((gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_SEX_CHANGE)) kept |= kCeLastingFilter;
     return kept;
 }
 static bool CeKeptOut(const CeEvent &ev) {
@@ -2169,7 +2235,11 @@ static void CeDescribe(const CeEvent &ev, CeBuf &b) {
         CeBufAdd(b, TR(L"It can make someone sick, which your Content Filters keep out (F08), so it is not played."));
         CeBufAdd(b, L"\r\n");
     }
-    if (kept & kCeLastingFilter) {
+    if ((kept & kCeLastingFilter) && CeEventHas(ev, CE_SEX_CHANGE)) {
+        CeBufAdd(b, TR(L"It can change a sex, which your Content Filters keep out (F27), so it is not played."));
+        CeBufAdd(b, L"\r\n");
+    }
+    if ((kept & kCeLastingFilter) && CeEventHas(ev, CE_PRESENTATION)) {
         CeBufAdd(b, TR(L"It can change a gender presentation, which your Content Filters keep out (F27), so it is not "
                        L"played."));
         CeBufAdd(b, L"\r\n");
@@ -2238,6 +2308,9 @@ static wchar_t *CeNotOfferedNote() {
             if (f == 0)
                 _snwprintf_s(line, 300, _TRUNCATE, TR(L"%.80ls: it can make someone sick, which your Content Filters "
                                                       L"keep out (F08)."), gCustomEvents[i].title);
+            else if (CeEventHas(gCustomEvents[i], CE_SEX_CHANGE))
+                _snwprintf_s(line, 300, _TRUNCATE, TR(L"%.80ls: it can change a sex, which your Content Filters keep "
+                                                      L"out (F27)."), gCustomEvents[i].title);
             else
                 _snwprintf_s(line, 300, _TRUNCATE, TR(L"%.80ls: it can change a gender presentation, which your "
                                                       L"Content Filters keep out (F27)."), gCustomEvents[i].title);
@@ -2732,7 +2805,16 @@ static bool CeBuy(HWND owner, int index, int who) {
     // a written event the Content Filters now keep out (F08 or F27 ticked after it was written): which one says so
     if (const unsigned kept = CeKeptOutBy(ev)) {
         const bool f08 = (kept & kCeSickFilter) != 0, f27 = (kept & kCeLastingFilter) != 0;
-        Message(owner, f08 && f27
+        const bool sex = f27 && CeEventHas(ev, CE_SEX_CHANGE);
+        Message(owner, f08 && sex
+                           ? TR(L"This event can make someone sick and change a sex, and your Content Filters keep "
+                                L"both out (F08, F27). Edit the event to take them out, or untick F08 and F27 in the "
+                                L"patcher.")
+                       : sex
+                           ? TR(L"This event can change a sex, and your Content Filters keep lasting changes to a "
+                                L"family member out (F27). Edit the event to take the change out, or untick F27 in "
+                                L"the patcher.")
+                       : f08 && f27
                            ? TR(L"This event can make someone sick and change a gender presentation, and your Content "
                                 L"Filters keep both out (F08, F27). Edit the event to take them out, or untick F08 and "
                                 L"F27 in the patcher.")

@@ -230,7 +230,16 @@ static void BuyBrokerage() {
 }
 // Its price times the Prices slider (sliders.inc): the list, the question and the charge all read this.
 static int PurchasePrice(const Purchase &p) { return SliderPrice(p.price); }
-enum { ID_SU_LIST = 540, ID_SU_BUY, ID_SU_DESC };
+// The Money and Food Doublers: VV's Tech and Food Point Doublers (the Virtual Villagers patcher's Tech screen rows 3 and
+// 4, 500,000 tech points; the owner, 2026-12-13: $500,000 here). VV's picture (104, 105) and, while owned, its green
+// checkmark (109) beside the Buy button when one is picked in the list; owned, the button reads Remove, which asks
+// first as every upgrade's removal here (the owner, Q50), and is not refunded.
+static void DuSetIcon(HWND dlg, int id, int resource);   // details_upgrades.inc: VV's picture into an SS_ICON
+static bool PurchaseIsDoubler(const Purchase &p) {
+    return p.owned == &VillageState::moneyDoubler || p.owned == &VillageState::foodDoubler;
+}
+enum { ID_SU_LIST = 540, ID_SU_BUY, ID_SU_DESC, ID_SU_ICON, ID_SU_CHECK };
+enum { SU_ICON_MONEY = 104, SU_ICON_FOOD = 105, SU_ICON_CHECK = 109 };
 static const Purchase kPurchases[] = {
     { 0, TR_N(L"Brokerage Account"), 10000, &VillageState::brokerage, TR_N(L"Upgrade your broker: a permanent 2% boost to your family's banking interest rate, up to 11%. Buy again to remove it: the rate then drops to 1%, as in the Virtual Families 2 patcher.") },
     { 1, TR_N(L"Food Club"), 10000, &VillageState::foodClub, TR_N(L"It's a CSA (Community Sources Agriculture) subscription! Bags of organic, local groceries containing all 4 food groups, delivered each day (helps prevent accidental starvation). Plus a permanent 50% discount on all food! Buy again to remove it.") },
@@ -238,7 +247,23 @@ static const Purchase kPurchases[] = {
     { 3, TR_N(L"Lucky Rock"), 77777, &VillageState::luckyRock, TR_N(L"This lucky rock increases the rate and rarity of random collectibles that appear in the yard. Buy again to remove it.") },
     { 4, TR_N(L"Maid"), 1000, &VillageState::maid, TR_N(L"No more stray wrappers and socks, ever! A maid comes every game hour during the day. Buy again to let her go.") },
     { 5, TR_N(L"Gardener"), 1000, &VillageState::gardener, TR_N(L"Had enough of pulling weeds? A gardener comes every game hour during the day. Buy again to let him go.") },
+    { 6, TR_N(L"Money Doubler"), 500000, &VillageState::moneyDoubler, TR_N(L"Doubles every salary payment and the pay for each job done, as the Virtual Villagers patcher's Tech Point Doubler. A career event's pay is a salary too; other events, purchases and cheats are never doubled. Remove it at any time; it is not refunded.") },
+    { 7, TR_N(L"Food Doubler"), 500000, &VillageState::foodDoubler, TR_N(L"Doubles the food of every grocery bag put in the kitchen and of the School Fund-raiser, as the Virtual Villagers patcher's Food Point Doubler. Cheats and the Food Club are never doubled. Remove it at any time; it is not refunded.") },
 };
+
+// The row picked: its words, and for a Doubler VV's picture, the checkmark while owned and Remove on the button.
+static void ShowPurchaseRow(HWND dlg, int sel) {
+    const Purchase &p = kPurchases[sel];
+    SetDlgItemTextW(dlg, ID_SU_DESC, Tr(p.what));
+    bool doubler = PurchaseIsDoubler(p), owned = doubler && PurchaseOwned(p);
+    if (doubler) {
+        DuSetIcon(dlg, ID_SU_ICON, p.owned == &VillageState::moneyDoubler ? SU_ICON_MONEY : SU_ICON_FOOD);
+        DuSetIcon(dlg, ID_SU_CHECK, SU_ICON_CHECK);
+    }
+    ShowWindow(GetDlgItem(dlg, ID_SU_ICON), doubler ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(dlg, ID_SU_CHECK), owned ? SW_SHOW : SW_HIDE);
+    SetDlgItemTextW(dlg, ID_SU_BUY, owned ? TR(L"Remove") : TR(L"Buy"));
+}
 
 static void FillPurchases(HWND dlg) {
     HWND list = GetDlgItem(dlg, ID_SU_LIST);
@@ -251,7 +276,7 @@ static void FillPurchases(HWND dlg) {
     }
     SendMessageW(list, LB_SETCURSEL, sel < 0 ? 0 : sel, 0);
     sel = sel < 0 ? 0 : sel;
-    SetDlgItemTextW(dlg, ID_SU_DESC, Tr(kPurchases[sel].what));
+    ShowPurchaseRow(dlg, sel);
 }
 
 // The Family History log: a Special Upgrade bought (its price, the money) or removed; the Brokerage Account's rate.
@@ -263,6 +288,12 @@ static void LogPurchase(const Purchase &p, bool bought, long long moneyBefore, i
     if (bought) LogChangeLine(lines, 400, LOG_EN(L"Money: $%lld -> $%lld\n"), moneyBefore, (long long)CurrentMoney());
     if (p.owned == &VillageState::brokerage)
         LogChangeLine(lines, 400, LOG_EN(L"Bank interest rate: %lld%% -> %lld%%\n"), rateBefore, BankRate());
+    if (PurchaseIsDoubler(p)) {   // VV's "Village changed" line: "<row>: off -> on"
+        wchar_t line[96];
+        swprintf(line, 96, LOG_EN(L"%ls: %ls -> %ls\n"), p.name, bought ? LOG_EN(L"off") : LOG_EN(L"on"),
+                 bought ? LOG_EN(L"on") : LOG_EN(L"off"));
+        wcscat_s(lines, 400, line);
+    }
     LogCheat(-1, LOG_EN(L"Special Upgrades"), lines);
 }
 
@@ -279,7 +310,7 @@ static INT_PTR CALLBACK PurchasesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         HWND list = GetDlgItem(dlg, ID_SU_LIST);
         int sel = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
         if (LOWORD(wp) == ID_SU_LIST && HIWORD(wp) == LBN_SELCHANGE && sel >= 0) {
-            SetDlgItemTextW(dlg, ID_SU_DESC, Tr(kPurchases[sel].what));
+            ShowPurchaseRow(dlg, sel);
         } else if (LOWORD(wp) == ID_SU_BUY && sel >= 0) {
             const Purchase &p = kPurchases[sel];
             wchar_t text[300];
@@ -351,6 +382,9 @@ static Template &PurchasesTemplate() {
     t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 10, 10, 230, 90, ID_SU_LIST, L"");
     t.Item(STATIC, SS_LEFT, 10, 104, 230, 48, ID_SU_DESC, L"");
     t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 10, 156, 75, 16, ID_SU_BUY, TR_N(L"Buy"));
+    // a Doubler's picture and, owned, the checkmark on it (VV's places: the badge 14 right and 12 down)
+    t.Item(STATIC, SS_ICON, 113, 152, 24, 24, ID_SU_ICON, L"");
+    t.Item(STATIC, SS_ICON, 127, 164, 12, 12, ID_SU_CHECK, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 165, 156, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
