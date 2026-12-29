@@ -56,9 +56,11 @@ def _hex_bytes(text: str) -> bytes:
 
 # ===================================================================== the game's own code, as the files rely on it
 def _run() -> str:
-    """IgRun's body, with the two pieces it runs (building the panel, taking it over) where it first runs them."""
+    """IgRun's body, with the pieces it runs (building the panel until the text fits, taking it over)
+    where it first runs them."""
     body = lambda head: POPUP.split(head, 1)[1].split("\n}\n", 1)[0]                      # noqa: E731
-    return (body("static bool IgRun(").replace("IgBuild()", body("static bool IgBuild() {"), 1)
+    return (body("static bool IgRun(").replace("IgBuildFit()", body("static bool IgBuildFit() {"), 1).replace(
+        "IgBuild()", body("static bool IgBuild() {"), 1)
             .replace("IgTakeOver();", body("static void IgTakeOver() {"), 1))
 
 
