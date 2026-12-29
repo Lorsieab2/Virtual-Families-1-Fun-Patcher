@@ -85,10 +85,20 @@ struct CeEffect { int code, a, b, target; };
 struct CeOutcome { int weight, next, effectCount; wchar_t *result; CeEffect *effects; int condition; };
 struct CeChoice { wchar_t *label; int outcomeCount; CeOutcome *outcomes; };
 struct CePage { wchar_t *text; int choiceCount; CeChoice *choices; };
-struct CeEvent { wchar_t *title; bool risky; int pageCount; CePage *pages; bool written; };
+// kind: CE_KIND_POPUP or CE_KIND_EMAIL (0, a More Events' or an unfinished one, is a popup); subject and from: an
+// e-mail's ("" or 0: the title, "Your Neighbors"); drawWeight and natural: how it comes by itself. A version 1 or 2 file
+// has none of these: a popup, weight 1, natural.
+struct CeEvent {
+    wchar_t *title; bool risky; int pageCount; CePage *pages; bool written;
+    int kind; wchar_t *subject, *from; int drawWeight; bool natural;
+};
+enum { CE_KIND_POPUP = 1, CE_KIND_EMAIL = 2 };   // the compiled file's numbers (vf1_custom_events.KINDS)
+static bool CeIsEmail(const CeEvent &ev) { return ev.kind == CE_KIND_EMAIL; }
 // CE_MAX_WRITTEN: the events written in the game (Write an Event, below), after the compiled ones
-enum { CE_MAX_EVENTS = 200, CE_MAX_PAGES = 32, CE_MAX_CHOICES = 4, CE_MAX_OUTCOMES = 8, CE_MAX_EFFECTS = 16,
+enum { CE_MAX_EVENTS = 200, CE_MAX_PAGES = 32, CE_MAX_CHOICES = 7, CE_MAX_OUTCOMES = 8, CE_MAX_EFFECTS = 16,
        CE_MAX_WRITTEN = 200 };
+// CE_CHOICES_BEFORE_3: a page's most answers in a version 1 or 2 file
+enum { CE_CHOICES_BEFORE_3 = 4, CE_MAX_HEADER = 60, CE_MAX_DRAW_WEIGHT = 10000 };
 enum { CE_MONEY = 1, CE_FOOD, CE_FOOD_SET, CE_HAPPINESS, CE_HEALTH, CE_ENERGY, CE_FED, CE_SICK, CE_CURE, CE_PROMOTE,
        CE_HOUSE_MESS, CE_WEEDS, CE_CLEAN_HOUSE, CE_CLEAN_YARD };
 // More Events' own effects (more_events.inc; vf1_more_events.MORE_CODES). A player's Custom Events.dat can never hold
@@ -103,8 +113,9 @@ enum { CE_HAIR = CE_PRESENTATION + 1 };
 // An outcome's If: (vf1_custom_events.CONDITIONS): the presentation can be made for the event's person now
 // (CePresentationReady).
 enum { CE_IF_PRESENTATION = 5 };
-// The newest VF1CE version this reads (vf1_custom_events.FORMAT_LINE_2): 1, and 2 (If: and Presentation).
-enum { CE_FILE_VERSION = 2 };
+// The newest VF1CE version this reads (vf1_custom_events.FORMAT_LINE_3): 1, 2 (If: and Presentation) and 3 (E lines of 9
+// fields: the kind, subject, from, draw weight and natural; up to 7 answers on a page).
+enum { CE_FILE_VERSION = 3 };
 enum { CE_TARGET_PERSON = 0, CE_TARGET_EVERYONE = 1, CE_TARGET_OTHERS = 2 };
 static bool gCeMore;                          // a More Events event is playing (more_events.inc)
 struct CeEffect;
@@ -207,6 +218,35 @@ static bool CeMoveWritten() {
 }
 
 static void CeLoadFile(const wchar_t *path, int limit, bool written);
+static int CeLetters(const wchar_t *s);
+
+// A field that is only digits, `low` to `high`; else false.
+static bool CeFieldNumber(const char *s, int n, int low, int high, int *out) {
+    if (n < 1 || n > 9) return false;
+    int v = 0;
+    for (int i = 0; i < n; ++i) {
+        if (s[i] < '0' || s[i] > '9') return false;
+        v = v * 10 + (s[i] - '0');
+    }
+    *out = v;
+    return v >= low && v <= high;
+}
+
+// A version 3 E line's fields past the page count (vf1_custom_events.compile_events): kind, subject, from, draw weight
+// and natural. False when one is not what the patcher writes; only an e-mail has a subject or a sender.
+static bool CeReadHeader(CeEvent &ev, char **field, const int *len) {
+    int natural = 0;
+    if (!CeFieldNumber(field[4], len[4], CE_KIND_POPUP, CE_KIND_EMAIL, &ev.kind)
+        || !CeFieldNumber(field[7], len[7], 1, CE_MAX_DRAW_WEIGHT, &ev.drawWeight)
+        || !CeFieldNumber(field[8], len[8], 0, 1, &natural))
+        return false;
+    ev.natural = natural == 1;
+    ev.subject = CeText(field[5], len[5]);
+    ev.from = CeText(field[6], len[6]);
+    if (!ev.subject || !ev.from) return false;
+    if (!CeIsEmail(ev) && (ev.subject[0] || ev.from[0])) return false;
+    return CeLetters(ev.subject) <= CE_MAX_HEADER && CeLetters(ev.from) <= CE_MAX_HEADER;
+}
 
 // The writer's limits (CE_MAX_MONEY / CE_MAX_FOOD below; the patcher's MAX_MONEY / MAX_FOOD): the loader checks every
 // amount against them again, so a damaged or hand-edited file can never push a huge amount into the game.
@@ -353,10 +393,11 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
     // a NUL inside it ends the text there: what follows is never read, so the file is damaged
     bool whole = strlen(data) == size;
     if (!whole) CeLoadRefused(path, 0, 0);
-    char *line = data, *field[6];
-    int len[6];
+    enum { FIELDS = 10 };                 // one more than the longest line has (E in version 3: 9)
+    char *line = data, *field[FIELDS];
+    int len[FIELDS];
     bool header = false, newer = false;
-    int version = 0;                      // the file's VF1CE version: 2 when it can hold Presentation and If:
+    int version = 0;                      // the file's VF1CE version: 2 when it can hold Presentation and If:, 3 more
     CeEvent *ev = 0;
     CePage *page = 0;
     CeChoice *choice = 0;
@@ -367,7 +408,7 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
         char *end = strchr(line, '\n');
         char *next = end ? end + 1 : line + strlen(line);
         if (end) { *end = 0; if (end > line && end[-1] == '\r') end[-1] = 0; }
-        int n = CeFields(line, field, len, 6);
+        int n = CeFields(line, field, len, FIELDS);
         char kind = len[0] == 1 ? field[0][0] : 0;
         if (!header) {
             version = n == 2 && len[0] == 5 && strncmp(field[0], "VF1CE", 5) == 0 ? atoi(field[1]) : 0;
@@ -378,7 +419,7 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
             }
             header = version >= 1;
             if (!header) bad = true;
-        } else if (kind == 'E' && n == 4 && !pages && !choices && !outcomes && !effects
+        } else if (kind == 'E' && n == (version >= 3 ? 9 : 4) && !pages && !choices && !outcomes && !effects
                    && gCustomEventCount < last) {
             int count = atoi(field[3]);
             if (count < 1 || count > CE_MAX_PAGES) { bad = true; break; }
@@ -386,13 +427,17 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
             ev->title = CeText(field[1], len[1]);
             ev->risky = field[2][0] == '1';
             ev->written = written;
+            ev->kind = CE_KIND_POPUP;
+            ev->drawWeight = 1;
+            ev->natural = true;
+            ev->subject = ev->from = 0;
             ev->pageCount = 0;
             ev->pages = (CePage *)calloc(count, sizeof(CePage));
             pages = count;
-            if (!ev->title || !ev->pages) bad = true;
+            if (!ev->title || !ev->pages || (version >= 3 && !CeReadHeader(*ev, field, len))) bad = true;
         } else if (kind == 'P' && n == 3 && ev && pages && !choices && !outcomes && !effects) {
             int count = atoi(field[2]);
-            if (count < 0 || count > CE_MAX_CHOICES) { bad = true; break; }
+            if (count < 0 || count > (version >= 3 ? CE_MAX_CHOICES : CE_CHOICES_BEFORE_3)) { bad = true; break; }
             page = &ev->pages[ev->pageCount++];
             --pages;
             page->text = CeText(field[1], len[1]);
@@ -440,7 +485,7 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
             }
         } else if (n == 1 && len[0] == 0) {
             // a blank line
-        } else if (kind == 'E' && n == 4 && !pages && !choices && !outcomes && !effects) {   // one past the limit
+        } else if (kind == 'E' && n == (version >= 3 ? 9 : 4) && !pages && !choices && !outcomes && !effects) {   // one past the limit
             CeLoadTooMany(path, limit);
             bad = true;
         } else {
@@ -1390,6 +1435,8 @@ static void CeEventFree(CeEvent &e) {
     }
     free(e.pages);
     free(e.title);
+    free(e.subject);
+    free(e.from);
     memset(&e, 0, sizeof e);
 }
 
@@ -1495,6 +1542,9 @@ static const wchar_t *CeDraftProblem(const wchar_t *title, const wchar_t *text, 
 static bool CeEventFromDraft(const CeDraft &d, const wchar_t *title, const wchar_t *text, CeEvent &out) {
     memset(&out, 0, sizeof out);
     out.written = true;
+    out.kind = CE_KIND_POPUP;
+    out.drawWeight = 1;
+    out.natural = true;
     out.title = CeDup(title);
     out.pages = (CePage *)calloc(1, sizeof(CePage));
     if (!out.title || !out.pages) { CeEventFree(out); return false; }
@@ -1555,29 +1605,46 @@ static void CeBytesText(CeBytes &b, const wchar_t *s) {
     free(u);
     free(e.s);
 }
-// The written events need version 2 (an If: or a Presentation): a file without them stays version 1, which every
-// vf1fun.dll reads.
-static bool CeNeedsVersion2(const CeEvent *const *list, int count) {
-    for (int i = 0; i < count; ++i)
-        for (int p = 0; p < list[i]->pageCount; ++p)
+// The version the written events need (vf1_custom_events.needed_version): 3 for an e-mail, a draw weight, one that never
+// comes by itself or a page of more than 4 answers, 2 for an If: or a Presentation; a file without them stays version 1,
+// which every vf1fun.dll reads.
+static int CeNeededVersion(const CeEvent *const *list, int count) {
+    int version = 1;
+    for (int i = 0; i < count; ++i) {
+        if (CeIsEmail(*list[i]) || list[i]->drawWeight != 1 || !list[i]->natural) return 3;
+        for (int p = 0; p < list[i]->pageCount; ++p) {
+            if (list[i]->pages[p].choiceCount > CE_CHOICES_BEFORE_3) return 3;
             for (int c = 0; c < list[i]->pages[p].choiceCount; ++c)
                 for (int o = 0; o < list[i]->pages[p].choices[c].outcomeCount; ++o) {
                     const CeOutcome &oc = list[i]->pages[p].choices[c].outcomes[o];
-                    if (oc.condition) return true;
+                    if (oc.condition) version = 2;
                     for (int k = 0; k < oc.effectCount; ++k)
-                        if (oc.effects[k].code == CE_PRESENTATION) return true;
+                        if (oc.effects[k].code == CE_PRESENTATION) version = 2;
                 }
-    return false;
+        }
+    }
+    return version;
 }
 static void CeSerialize(const CeEvent *const *list, int count, CeBytes &b) {
-    CeBytesStr(b, "VF1CE");
-    CeBytesStr(b, CeNeedsVersion2(list, count) ? "\t2\r\n" : "\t1\r\n");
+    const int version = CeNeededVersion(list, count);
+    CeBytesStr(b, "VF1CE\t");
+    CeBytesInt(b, version);
+    CeBytesStr(b, "\r\n");
     for (int i = 0; i < count; ++i) {
         const CeEvent &e = *list[i];
         CeBytesStr(b, "E\t");
         CeBytesText(b, e.title);
         CeBytesStr(b, CeEventRisky(e) ? "\t1\t" : "\t0\t");
         CeBytesInt(b, e.pageCount);
+        if (version >= 3) {                             // the 5 fields every version 3 E line goes on with
+            CeBytesStr(b, CeIsEmail(e) ? "\t2\t" : "\t1\t");
+            if (CeIsEmail(e)) CeBytesText(b, e.subject);
+            CeBytesStr(b, "\t");
+            if (CeIsEmail(e)) CeBytesText(b, e.from);
+            CeBytesStr(b, "\t");
+            CeBytesInt(b, e.drawWeight);
+            CeBytesStr(b, e.natural ? "\t1" : "\t0");
+        }
         CeBytesStr(b, "\r\n");
         for (int p = 0; p < e.pageCount; ++p) {
             const CePage &page = e.pages[p];

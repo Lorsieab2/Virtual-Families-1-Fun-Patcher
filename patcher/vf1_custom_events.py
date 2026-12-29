@@ -23,12 +23,21 @@ with "#" is a note and is skipped.  A line that starts (indented or not) with on
 keyword line; every other line continues the text of the Text: or Result: above it (a blank line is a paragraph).
 
     Event: <title>                 starts an event (the popup's title; at most 60 characters)
+    Version: 3                     needed for the lines marked (3) here and for a page with more than 4 choices; 2 for
+                                   Presentation: and If:.  An older patcher then leaves the event out
+    Kind: popup | email            (3) how it comes (default popup); an email waits on the family's computer and opens
+                                   in the game's own e-mail look when a family member is dropped there
+    Subject: <words>               (3) with Kind: email, its subject line (at most 60 characters; default the title)
+    From: <words>                  (3) with Kind: email, who it is from (at most 60; default "Your Neighbors")
+    Draw weight: <number>          (3) how often it comes by itself, against the others (1..10,000; default 1)
+    Natural: yes | no              (3) whether it may come by itself (default yes)
     Enabled: yes | no              (default yes)
     Example: yes                   marks the shipped example; it is never compiled while Enabled: no
     Content: F07, F23              the content filters the event touches (F01..F28); see FILTERS
     Text: <words>                  the first page's text ({name} is the event's person's first name)
     Page: <name>                   starts another page, reached by an outcome's Next:
-    Choice: <button words>         a choice on the page (at most 4; none: one OK button)
+    Choice: <button words>         a choice on the page (at most 7, more than 4 only with Version: 3; none: one OK
+                                   button)
     Outcome: <weight>              a random outcome of the choice above (weight 1..1000; default one outcome)
     Content: F02                   (after Outcome:) the filters this outcome alone touches
     Result: <words>                the outcome's own page of text (optional)
@@ -47,6 +56,10 @@ keyword line; every other line continues the text of the Text: or Result: above 
                                    and Gender Presentation's choice; the recorded sex stays); F27
     If: presentation available     (after Outcome:) the outcome can come only while Change Sex and Gender
                                    Presentation is in the game; another outcome of its choice must have no If:
+
+VERSION 3.  The lines marked (3) stand right under Event: (before its Text:), each at most once.  They are keywords only
+in an event with "Version: 3": in any other event such a line is read exactly as it always was, so an old event whose
+text has an indented line "From: Grandma" keeps it.
 
 PRESENTATION.  The Virtual Villagers patcher's "presentation" effect (code 23; its Custom Events' OTHER PRESENTATION
 <who> and OWN PRESENTATION <who>): the person keeps the sex the game records and is drawn with the other sex's look
@@ -84,10 +97,14 @@ FORMAT_LINE = "VF1CE\t1"
 # A file with an If: or a Presentation is version 2 (custom_events.inc CE_FILE_VERSION): every older vf1fun.dll refuses
 # its header whole instead of reading those lines wrongly. A file without them stays version 1.
 FORMAT_LINE_2 = "VF1CE\t2"
+# A file with an e-mail, a draw weight, Natural: no or a page of more than 4 choices is version 3: every event's E line
+# then has 9 fields (compile_events). A file that needs none of them stays version 1 or 2, byte for byte.
+FORMAT_LINE_3 = "VF1CE\t3"
 # An event's "Version:" (as the Virtual Villagers patcher's "Version:" line, vv_player_events.py TOP_KEYS): 2 for a
-# player's event with Presentation: or If:. Every older patcher refuses the line ("unknown line Version:"), so it
-# leaves the event out instead of folding those lines into its text; a newer number is refused with NEWER_VERSION.
-EVENT_VERSION = 2
+# player's event with Presentation: or If:, 3 for the version 3 lines (needed_version). Every older patcher refuses the
+# line ("unknown line Version:", or NEWER_VERSION), so it leaves the event out instead of folding those lines into its
+# text; a newer number is refused with NEWER_VERSION.
+EVENT_VERSION = 3
 NEWER_VERSION = "This event file was written by a newer patcher; update to use it."
 
 # The Virtual Villagers Fun Patcher's content filters, word for word (src/vv_event_content.py FILTERS).
@@ -176,7 +193,8 @@ CONDITIONS = {"presentation available": 5}
 MAX_TITLE = 60
 MAX_CHOICE = 60
 MAX_TEXT = 20000
-MAX_CHOICES = 4
+MAX_CHOICES = 7
+MAX_CHOICES_BEFORE_3 = 4       # what an event without Version: 3 may have (every older patcher's limit)
 MAX_OUTCOMES = 8
 MAX_EFFECTS = 16
 MAX_PAGES = 32
@@ -185,10 +203,19 @@ MAX_MONEY = 1_000_000
 MAX_FOOD = 100_000
 MAX_WEIGHT = 1000
 MAX_MESS = 15
+MAX_HEADER = 60                # an e-mail's Subject: and From:
+MAX_DRAW_WEIGHT = 10_000
 
+# How an event comes, with the number of the compiled file (custom_events.inc CE_KIND_POPUP, CE_KIND_EMAIL).
+KINDS = {"popup": 1, "email": 2}
+_KIND_WORDS = {"popup": "popup", "email": "email", "e-mail": "email"}
 KEYWORDS = ("event", "enabled", "example", "content", "text", "page", "choice", "outcome", "result", "next", "money",
             "food", "happiness", "health", "energy", "fed", "sick", "cure", "promote", "house mess", "weeds",
             "clean house", "clean yard", "presentation", "if", "version")
+# Keywords only in an event with Version: 3 (every other event reads such a line as it always did).
+HEADER_KEYWORDS_3 = ("kind", "subject", "from", "draw weight", "natural")
+EFFECT_KEYWORDS_3: tuple[str, ...] = ()
+KEYWORDS_3 = HEADER_KEYWORDS_3 + EFFECT_KEYWORDS_3
 _KEY_LINE = re.compile(r"^([A-Za-z][A-Za-z ]*?)\s*:\s?(.*)$")
 
 
@@ -240,7 +267,12 @@ class CustomEvent:
     content: list[str] = field(default_factory=list)
     pages: list[Page] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
-    version: int = 1        # its Version: (EVENT_VERSION when it has Presentation: or If:)
+    version: int = 1        # its Version: (needed_version says which one it must have)
+    kind: str = "popup"     # Kind: popup or email (KINDS)
+    subject: str = ""       # an email's Subject: ("": the title)
+    sender: str = ""        # an email's From: ("": Your Neighbors)
+    draw_weight: int = 1    # Draw weight: (against the others, when it comes by itself)
+    natural: bool = True    # Natural: may it come by itself
     more: object = None     # More Events' own lines (vf1_more_events.More); None for a custom event
 
     @property
@@ -375,6 +407,60 @@ def _yes(value: str) -> bool | None:
     return True if v in ("yes", "y", "on", "true", "1") else False if v in ("no", "n", "off", "false", "0") else None
 
 
+def keywords_for(version: int) -> tuple[str, ...]:
+    """The keywords of a player's event with this Version:."""
+    return KEYWORDS + (KEYWORDS_3 if version >= 3 else ())
+
+
+def _versions(lines: list[str]) -> dict[int, int]:
+    """Each event's Version: (its Event: line's number from 1 -> the last whole number written), read ahead: which
+    lines are keywords depends on it, and Version: may stand under them."""
+    out: dict[int, int] = {}
+    start = 0
+    for number, raw in enumerate(lines, 1):
+        m = _KEY_LINE.match(raw.strip())
+        key = m.group(1).strip().lower() if m else ""
+        if key == "event":
+            start = number
+            out[start] = 1
+        elif key == "version" and start and raw[:1] not in " \t":
+            value = m.group(2).strip()
+            if value.isascii() and value.isdigit() and len(value) < 10:
+                out[start] = int(value)
+    return out
+
+
+def _needs_3(what: str) -> str:
+    return (f"{what} needs Version: 3 (older patchers then leave it out instead of misreading it)")
+
+
+def _header_line(ev: CustomEvent, key: str, value: str) -> str:
+    """One of HEADER_KEYWORDS_3 read into the event: "", or the reason it cannot be."""
+    name = key.capitalize()
+    v = " ".join(value.split())
+    if key == "kind":
+        if v.lower() not in _KIND_WORDS:
+            return "Kind: write popup or email"
+        ev.kind = _KIND_WORDS[v.lower()]
+    elif key in ("subject", "from"):
+        if not v:
+            return f"{name}: needs 1 to {MAX_HEADER} characters"
+        if len(v) > MAX_HEADER:
+            return f"{name}: is longer than {MAX_HEADER} characters"
+        setattr(ev, "sender" if key == "from" else "subject", v)
+    elif key == "draw weight":
+        n = _number(v)
+        if n is None or not 1 <= n <= MAX_DRAW_WEIGHT:
+            return f"Draw weight: write a whole number from 1 to {MAX_DRAW_WEIGHT:,}"
+        ev.draw_weight = n
+    else:
+        flag = _yes(v)
+        if flag is None:
+            return "Natural: write yes or no"
+        ev.natural = flag
+    return ""
+
+
 def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
     """Every event in one file's text, each with its problems (an event with problems is never compiled).
 
@@ -387,12 +473,19 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
     choice: Choice | None = None
     outcome: Outcome | None = None
     target: tuple[object, str] | None = None     # (object, attribute) the following text lines continue
-    for number, raw in enumerate(text.splitlines(), 1):
+    all_lines = text.splitlines()
+    versions = _versions(all_lines) if more is None else {}
+    plain = keywords
+    seen: set[str] = set()                       # the version 3 lines this event already has
+    for number, raw in enumerate(all_lines, 1):
         line = raw.rstrip()
         if line.lstrip().startswith("#") and not (target and raw[:1] in " \t"):
             continue
         m = _KEY_LINE.match(line.strip())
         key = m.group(1).strip().lower() if m else ""
+        if key == "event":
+            keywords = plain + (KEYWORDS_3 if versions.get(number, 1) == 3 else ())
+            seen = set()
         if m and key in keywords:
             value = m.group(2)
             target = None
@@ -419,11 +512,22 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
                 if raw[:1] in " \t":
                     ev.problems.append(f"{where}: Version: write it at the start of its line")
                 elif not (low.isascii() and low.isdigit()) or int(low) < 1:   # only 0-9: "²".isdigit() too
-                    ev.problems.append(f"{where}: Version: write 1 or {EVENT_VERSION}")
+                    ev.problems.append(f"{where}: Version: write 1, 2 or {EVENT_VERSION}")
                 elif int(low) > EVENT_VERSION:
                     ev.problems.append(f"{where}: {NEWER_VERSION}")
                 else:
                     ev.version = int(low)
+            elif more is None and key in HEADER_KEYWORDS_3:
+                name = key.capitalize()
+                if key in seen:
+                    why = f"this event already has a {name}:"
+                elif ev.pages[0].text or len(ev.pages) > 1 or page.choices:
+                    why = f"{name}: write it right under Event:, before Text:"
+                else:
+                    why = _header_line(ev, key, value)
+                seen.add(key)
+                if why:
+                    ev.problems.append(f"{where}: {why}")
             elif key in ("enabled", "example"):
                 flag = _yes(value)
                 if flag is None:
@@ -502,6 +606,9 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
             continue
         # A line that starts, not indented, like a keyword ("Mony: 5") is a mistyped keyword, even inside a text:
         # a text line that really starts that way is written indented, as every continued line may be.
+        if more is None and key in KEYWORDS_3 and ev is not None and (target is None or line[:1] not in " \t"):
+            ev.problems.append(f"line {number}: " + _needs_3(m.group(1).strip().capitalize() + ":"))
+            continue
         if m and line[:1] not in " \t" and ev is not None and (target is None or len(key.split()) <= 2):
             ev.problems.append(f"line {number}: unknown line {m.group(1).strip()}: (a keyword is misspelt, or a "
                                f"line of text: indent it)")
@@ -521,17 +628,31 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
             ev.problems.append(f"line {number}: this line is not part of a Text: or Result: (indent it, or start it "
                                f"with a keyword)")
     for ev in events:
-        _check(ev)
-        if more is None and ev.version < EVENT_VERSION and needs_version_2(ev):
-            ev.problems.append(f"line {ev.line}: an event with Presentation: or If: starts with Version: "
-                               f"{EVENT_VERSION} (older patchers then leave it out instead of misreading it)")
+        _check(ev, MAX_CHOICES if more is None else MAX_CHOICES_BEFORE_3)
+        if more is not None:
+            continue
+        if ev.kind != "email" and (ev.subject or ev.sender):
+            ev.problems.append(f"line {ev.line}: Subject: and From: are only for an event with Kind: email")
+        needed = needed_version(ev)
+        if ev.version < needed == 2:
+            ev.problems.append(f"line {ev.line}: an event with Presentation: or If: starts with Version: 2 (older "
+                               f"patchers then leave it out instead of misreading it)")
+        elif ev.version < needed:      # its own lines were not even read without it: only the choices are left
+            crowded = next(p for p in ev.pages if len(p.choices) > MAX_CHOICES_BEFORE_3)
+            ev.problems.append(f"line {crowded.line}: "
+                               + _needs_3(f"a page with more than {MAX_CHOICES_BEFORE_3} choices"))
     return events
 
 
-def needs_version_2(ev: CustomEvent) -> bool:
-    """The event has a Presentation: or an If: (the lines a version 1 reader does not know)."""
-    return any(o.conditions or any(x.kind == "presentation" for x in o.effects)
-               for p in ev.pages for c in p.choices for o in c.outcomes)
+def needed_version(ev: CustomEvent) -> int:
+    """The lowest version that holds the event: 3 with an e-mail, a draw weight, Natural: no or a page of more than 4
+    choices, 2 with a Presentation: or an If: (the lines an older reader does not know), else 1."""
+    outcomes = [o for p in ev.pages for c in p.choices for o in c.outcomes]
+    kinds = {x.kind for o in outcomes for x in o.effects}
+    if (ev.kind == "email" or ev.draw_weight != 1 or not ev.natural
+            or any(len(p.choices) > MAX_CHOICES_BEFORE_3 for p in ev.pages)):
+        return 3
+    return 2 if "presentation" in kinds or any(o.conditions for o in outcomes) else 1
 
 
 def _ok_choice(page: Page, number: int) -> Choice:
@@ -541,7 +662,7 @@ def _ok_choice(page: Page, number: int) -> Choice:
     return choice
 
 
-def _check(ev: CustomEvent) -> None:
+def _check(ev: CustomEvent, most_choices: int = MAX_CHOICES) -> None:
     """Every rule a whole event must pass (problems are added to ev.problems)."""
     for page in ev.pages:
         page.text = page.text.strip("\n")
@@ -560,8 +681,8 @@ def _check(ev: CustomEvent) -> None:
         labelled = [c for c in page.choices if c.label]
         if labelled and len(labelled) != len(page.choices):
             ev.problems.append(f"{where}: an Outcome or effect comes before the page's first Choice:")
-        if len(page.choices) > MAX_CHOICES:
-            ev.problems.append(f"{where}: more than {MAX_CHOICES} choices")
+        if len(page.choices) > most_choices:
+            ev.problems.append(f"{where}: more than {most_choices} choices")
         for c in page.choices:
             if c.label and not c.outcomes:
                 c.outcomes.append(Outcome(line=c.line))      # a choice with nothing written: it just closes
@@ -714,8 +835,11 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
     Custom Events' Settings window passes tr=vf1_window_text.T to show it in the window's words).
 
     Lines (UTF-8, tab-separated, "\\n" "\\t" "\\\\" escaped):
-        VF1CE 1                                                  (2 when an event has an If: or a Presentation)
-        E <title> <risky 0/1> <page count>                       an event
+        VF1CE 1                                                  (2 when an event has an If: or a Presentation, 3
+                                                                 when one needs Version: 3: needed_version)
+        E <title> <risky 0/1> <page count>                       an event; in a version 3 file every one goes on with
+          [<kind> <subject> <from> <draw weight> <natural 0/1>]  these (kind 1 popup, 2 email; an empty subject or
+                                                                 from is the default)
         P <text>                                                 its pages, in order (page 0 first)
         C <label> <outcome count>                                the page's choices ("" = one OK button)
         O <weight> <next page or -1> <effect count> <result> [<if>]   a choice's outcomes (<if>: CONDITIONS, only
@@ -724,8 +848,9 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
     """
     report: list[str] = []
     lines = [FORMAT_LINE]
+    heads: list[tuple[int, CustomEvent]] = []    # each E line's place, for the version 3 fields
     count = 0
-    newer = False
+    version = 1
     for ev in events:
         label = f"{ev.file}: {ev.title or tr('custom_events.no_title', '(no title)')}"
         if not ev.ok:
@@ -750,8 +875,9 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
                              count=MAX_EVENTS))
             continue
         e = prepared.event
-        newer = newer or needs_version_2(e)
+        version = max(version, needed_version(e))
         index = {p.name.lower(): i for i, p in enumerate(e.pages)}
+        heads.append((len(lines), e))
         lines.append("\t".join(("E", _esc(e.title), "1" if e.risky else "0", str(len(e.pages)))))
         labels = note_labels(e) if notes else []
         for i, p in enumerate(e.pages):
@@ -775,8 +901,12 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
                              event=label))
         else:
             report.append(tr("custom_events.ready", "{event}: ready", event=label))
-    if newer:
-        lines[0] = FORMAT_LINE_2
+    lines[0] = {1: FORMAT_LINE, 2: FORMAT_LINE_2, 3: FORMAT_LINE_3}[version]
+    if version >= 3:
+        for at, e in heads:
+            email = e.kind == "email"
+            lines[at] = "\t".join((lines[at], str(KINDS[e.kind]), _esc(e.subject) if email else "",
+                                   _esc(e.sender) if email else "", str(e.draw_weight), "1" if e.natural else "0"))
     return ("\r\n".join(lines) + "\r\n").encode("utf-8"), report
 
 

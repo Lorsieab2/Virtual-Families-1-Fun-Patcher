@@ -426,10 +426,16 @@ def canonical(text: str) -> str:
     return "\n\n".join(paragraphs)
 
 
-def looks_like_keyword(line: str) -> bool:
-    """True when a line of text would be read as a keyword line (Money: ..., Choice: ...)."""
+def looks_like_keyword(line: str, version: int = 1) -> bool:
+    """True when a line of text would be read as a keyword line (Money: ..., Choice: ...) in an event of this
+    Version: (From: ... is one only in version 3)."""
     m = ce._KEY_LINE.match(line.strip())
-    return bool(m and m.group(1).strip().lower() in ce.KEYWORDS)
+    return bool(m and m.group(1).strip().lower() in ce.keywords_for(version))
+
+
+def file_version(ev: ce.CustomEvent) -> int:
+    """The Version: the event's file gets: the one it needs, and never lower than the one its writer gave it."""
+    return max(ce.needed_version(ev), ev.version)
 
 
 def _outcome_shape(o: ce.Outcome) -> tuple:
@@ -449,7 +455,9 @@ def shape(ev: ce.CustomEvent) -> tuple:
         if len(choices) == 1 and not choices[0][0] and choices[0][1] == (EMPTY_OUTCOME,):
             choices = []
         pages.append((p.name.strip(), canonical(p.text), tuple(choices)))
-    return (ev.title.strip(), ev.enabled, ev.example, tuple(ev.content), tuple(pages))
+    email = (ev.subject.strip(), ev.sender.strip()) if ev.kind == "email" else ()
+    return (ev.title.strip(), ev.enabled, ev.example, tuple(ev.content), tuple(pages), ev.kind, email, ev.draw_weight,
+            ev.natural)
 
 
 # ---- Writing an event in the file format ---------------------------------------------------------------------------
@@ -460,13 +468,14 @@ class Written:
     text: str
     owners: dict[int, tuple | None] = field(default_factory=dict)  # line number (from 1) -> its part (None: the event)
     issues: list[tuple[tuple, str]] = field(default_factory=list)  # (part, why) the format cannot write as it is
+    version: int = 1                                               # the event's Version: (its keywords)
 
     def add(self, line: str, part: tuple | None) -> None:
         self.text += line + "\n"
         self.owners[self.text.count("\n")] = part
 
 
-def _wrap(paragraph: str, width: int = WRAP) -> list[str]:
+def _wrap(paragraph: str, width: int = WRAP, version: int = 1) -> list[str]:
     """A paragraph as lines of at most `width` characters where it can be cut: only at a single space, never before
     words that would be read as a keyword line, so the lines read back as exactly this paragraph."""
     pieces, start = [], 0
@@ -474,7 +483,7 @@ def _wrap(paragraph: str, width: int = WRAP) -> list[str]:
         cut = None
         for i in range(start + width, start, -1):
             if paragraph[i] == " " and paragraph[i - 1] != " " and i + 1 < len(paragraph) \
-                    and paragraph[i + 1] != " " and not looks_like_keyword(paragraph[i + 1:]):
+                    and paragraph[i + 1] != " " and not looks_like_keyword(paragraph[i + 1:], version):
                 cut = i
                 break
         if cut is None:
@@ -488,12 +497,12 @@ def _wrap(paragraph: str, width: int = WRAP) -> list[str]:
 def _text_lines(out: Written, key: str, text: str, part: tuple, indent: str) -> None:
     paragraphs = canonical(text).split("\n\n")
     for i, paragraph in enumerate(paragraphs):
-        pieces = _wrap(paragraph)
+        pieces = _wrap(paragraph, version=out.version)
         if i == 0:
             out.add(f"{indent}{key}: {pieces[0]}".rstrip(), part)
         else:
             out.add("", part)
-            if looks_like_keyword(paragraph):
+            if looks_like_keyword(paragraph, out.version):
                 out.issues.append((part, T("custom_event_library.problem.keyword_paragraph",
                                            "a paragraph starts with \"{start}:\", which the file would read as a "
                                            "keyword line. Reword the start of that paragraph",
@@ -527,10 +536,19 @@ def effect_line(x: ce.Effect) -> str:
 
 def write_event(ev: ce.CustomEvent, newline: str = "\n") -> Written:
     """The event in the file format (vf1_custom_events' docstring), with the part each line belongs to."""
-    out = Written("")
+    out = Written("", version=file_version(ev))
     out.add(f"Event: {ev.title.strip()}".rstrip(), None)          # the event's own lines: the Event tab
-    if ce.needs_version_2(ev):
-        out.add(f"Version: {ce.EVENT_VERSION}", None)              # older patchers leave it out (vf1_custom_events)
+    if out.version > 1:
+        out.add(f"Version: {out.version}", None)                   # older patchers leave it out (vf1_custom_events)
+    if ev.kind == "email":
+        out.add("Kind: email", None)
+        for key, value in (("Subject", ev.subject), ("From", ev.sender)):
+            if value.strip():
+                out.add(f"{key}: {value.strip()}", None)
+    if ev.draw_weight != 1:
+        out.add(f"Draw weight: {ev.draw_weight}", None)
+    if not ev.natural:
+        out.add("Natural: no", None)
     if ev.example:
         out.add("Example: yes", None)
     out.add("Enabled: " + ("yes" if ev.enabled else "no"), None)

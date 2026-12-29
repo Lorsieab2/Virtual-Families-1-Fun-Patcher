@@ -1,0 +1,32 @@
+VF1CE	2
+E	A Letter Read Aloud	1	2
+P	The letter says: From: Grandma Subject: Your birthday Kind: regards Draw weight: none Natural: yes Like: always Age: 80 Child: mine Rename: nobody Hairstyle: grey Adopt: a cat Collectible: yes Tray item: tea\n\nTo: {name}, with love.	4
+C	How nice	1
+O	1	-1	1	She adds: From: all of us Dislike: rain
+X	1	5	5	0
+C	Two	1
+O	1	-1	0	
+C	Three	1
+O	1	1	0	
+C	Four	2
+O	3	-1	1	
+X	2	5	50	0
+O	1	-1	1	
+X	5	-5	0	1
+P	Later.	0
+E	Bare words	0	1
+P	Just \\ words and Zoë 日本語.	0
+E	Version two	0	1
+P	Dressing up.	1
+C	Yes	2
+O	2	-1	1		5
+X	20	1	0	0
+O	1	-1	1	No.
+X	8	6	0	0
+E	One OK button	1	1
+P	It is done.	1
+C		1
+O	1	-1	3	Quiet.
+X	3	0	0	0
+X	10	0	0	1
+X	12	3	0	0

@@ -1620,7 +1620,7 @@ def test_the_custom_events_windows_are_vvs_with_cancel_and_save_beside_the_saves
     for name, value in (("TITLE", ce.MAX_TITLE), ("CHOICE", ce.MAX_CHOICE), ("TEXT", ce.MAX_TEXT),
                         ("MONEY", ce.MAX_MONEY), ("FOOD", ce.MAX_FOOD), ("WEIGHT", ce.MAX_WEIGHT), ("MESS", ce.MAX_MESS)):
         assert f"CE_MAX_{name} = {value}" in inc, name
-    assert "CE_MAX_CHOICES = 4" in inc and "CE_MAX_OUTCOMES = 8" in inc and "CE_MAX_EFFECTS = 16" in inc
+    assert "CE_MAX_CHOICES = 7" in inc and "CE_MAX_OUTCOMES = 8" in inc and "CE_MAX_EFFECTS = 16" in inc
     assert f"kCeSickFilter = 1u << {ce.FILTER_IDS.index('F08')};" in inc
 
 
