@@ -15200,8 +15200,8 @@
   },
   {
    "name": "mechanics.careers.working_on_career_plans",
-   "english": "Working on career plans: a piece of career work (the success roll above), energy -2 twice, dirtiness +1 and hunger +1 (see Actions).",
-   "room": 396,
+   "english": "Working on career plans: a piece of career work (the success roll above), energy -2 (one of the five work actions applies it twice), dirtiness +1 and hunger +1 (see Actions).",
+   "room": 522,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -31437,6 +31437,14 @@
    ]
   },
   {
+   "name": "translations.close_with_email",
+   "english": "A line with an email address was not saved.\n\n{email_message}\n\nClose without saving that line?",
+   "room": 279,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
    "name": "translations.code",
    "english": "Its language code (e.g. fr, tr, ja, zh-Hans); leave empty if you do not know it:",
    "room": 240,
@@ -32224,6 +32232,14 @@
    "name": "translations.saved_automatically",
    "english": "Saved automatically.",
    "room": 80,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.saved_but_email",
+   "english": "Saved {file}, but not {count} line(s) with an email address.",
+   "room": 180,
    "where": [
     "patcher/vf1_translations_window.py"
    ]
