@@ -93,25 +93,33 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    shows how. Click Enable/Disable Patches after each
                    change. Or write it in the game: the Custom Event
                    window opens on the editor (an event title, its
-                   description, up to 4 answers, each with its outcomes,
-                   chances and effects, and the family member in the
-                   picture). Queue event saves it beside your saves, so
+                   description, popup or email, up to 7 answers, each
+                   with its outcomes, chances and effects, and the
+                   family member in the picture). Queue event saves it beside your saves, so
                    patching again keeps it, and buys it. Cancel keeps
                    what you wrote for next time. From the library...
                    lists every event to play, edit or delete; Not in
                    this game... says what a Virtual Villagers event can
                    do that this game cannot. An event written in the
                    game has one page; pages that branch are written in
-                   the folder. It pops up as soon as the Upgrades menu
-                   is closed; its text scrolls, so it is never cut.
-                   Custom events never change how often the game's own
-                   events come. A file's event can also change a family
+                   the folder. A popup shows as soon as the Upgrades menu
+                   is closed; its text scrolls, so it is never cut. An
+                   email waits on the computer, with its answers. The
+                   keys 1 to 7 pick an answer; Enter or Esc is OK.
+                   With More Events on, the folder's events also happen
+                   on their own while "My custom events also come by
+                   themselves" is ticked in Custom Events' Settings
+                   window (it is at first); the ones written in the game
+                   come only when you pick them. A file's event can also change a family
                    member's gender presentation (Presentation: other or
                    own), with Change Sex and Gender Presentation on; such
                    an event starts with Version: 2. With the same patch
                    on, Sex change: yes changes the person's sex, as
                    Change sex does; that event starts with Version: 3.
-                   The game's own editor offers both.
+                   An email, more than 4 answers, and changes to a like,
+                   a dislike, the age, the first name or the hairstyle,
+                   a new child, a collectible or a tray item start with
+                   Version: 3 too. The game's own editor offers them all.
   More Events      (patch More Events, off by default; Owner's Defaults
                    ticks it) the owner's 68 new Random Events: 29 letters
                    in the inbox and 39 popups. The Family Trip, Milestone

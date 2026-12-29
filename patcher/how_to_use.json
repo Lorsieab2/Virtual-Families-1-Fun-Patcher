@@ -214,13 +214,13 @@
       "ids": ["CustomEvents"],
       "guide": [
         "Adds Custom Events to the Upgrades button: events you write yourself. Write them in .txt files in the Custom Events folder beside How to Use.txt (the example file there is off and shows how).",
-        "Or write one in the game: Upgrades, Custom Events... (event title, description, up to 4 answers with outcomes and effects, and the family member in the picture).",
+        "Or write one in the game: Upgrades, Custom Events... (event title, description, popup or email, up to 7 answers with outcomes and effects, and the family member in the picture).",
         "Queue event saves it beside your saves (patching again keeps it) and buys it; Cancel keeps what you wrote. It has one page; pages that branch are written in the folder.",
         "From the library... plays, edits or deletes an event (Delete keeps a copy of the file first). Not in this game... says what a Virtual Villagers event can do that this game cannot.",
-        "An event has its text, up to 4 choices, random outcomes and pages that branch, with money, food, happiness, health, sickness, the game's other effects, a gender presentation change and a sex change.",
+        "A popup, or an e-mail on the computer, with up to 7 answers, random outcomes and pages. It can change money, food, stats, sickness, likes, age, name, looks or sex, or bring a child or an item.",
         "Settings... shows every event found and what the patcher will do with it. Click Enable/Disable Patches after writing or changing one.",
-        "$2,000 each, like Pick an Event (free with Free and Guaranteed Cheats). It shows in the game's own popup, in the game's own fonts; long text scrolls, never cut.",
-        "The game's own Random Events keep their odds: a custom event happens only when you pick it."
+        "$2,000 each, like Pick an Event (free with Free and Guaranteed Cheats). It shows in the game's own popup and fonts; long text scrolls. The keys 1 to 7 pick an answer; Enter or Esc is OK.",
+        "With More Events on, the folder's events also happen on their own while \"My custom events also come by themselves\" is ticked in Settings... Ones written in the game come only when picked."
       ]
     },
     {
@@ -1050,14 +1050,14 @@
       "section": "Tools",
       "title": "Custom Event Library",
       "guide": [
-        "Write your own events with buttons, random outcomes and pages that branch, then pick one to happen from Custom Events in the game.",
+        "Write your own events with buttons, random outcomes and pages that branch, then pick one to happen from Custom Events in the game. The Event tab makes it a popup or an email.",
         "Each event is kept in the patcher's Custom Events folder, in the same text files you can write by hand. Save changes only that event in its file.",
         "The tree on the left shows every page, its buttons and each button's outcomes with their chances; the tabs on the right edit the chosen part: its text, its buttons and weights, its changes.",
         "The Check tab lists every problem (click one to go to it) and the chances of every outcome. Popups scroll in this game, so the fit meter shows only the text limits.",
         "When you patch, the patcher puts in the game the events that are on and pass every check. {name} is the first name of the event's family member.",
         "Delete moves an event's file to the Recycle Bin (its other events are written back without it). Export and Import share an event as a file. New from the Example Event starts from the example.",
         "Nothing is written until Save, which first keeps a copy in Library Backups and logs every change. Closing unsaved asks Yes, No or Cancel.",
-        "Left out, as this game cannot do them: changes that kill, bring new people, start a puzzle, or change skills, titles or faith; Roles; Lists."
+        "Left out, as this game cannot do them: changes that kill or send someone away, start a puzzle, or change skills, titles or faith; Roles; Lists."
       ]
     },
     "translations": {
@@ -1118,7 +1118,7 @@
       "guide": [
         "More Events: how often a natural Random Event is one of the added events instead, of the same kind (a letter for a letter, a popup for a popup).",
         "0 to 100% in steps of 5: 0% never, 100% every time one of them can happen now. Drag the slider or type a number in the box.",
-        "Events you pick (Pick an Event, Roll the Dice, Custom Events) are never replaced.",
+        "Events you pick (Pick an Event, Roll the Dice, Custom Events) are never replaced. Your own custom events take part too while \"My custom events also come by themselves\" is ticked.",
         "Default 30%. Owner's Defaults sets 50%, Default Patches puts it back to 30%; Select All Patches leaves it as it is.",
         "Patch again after a change."
       ]
