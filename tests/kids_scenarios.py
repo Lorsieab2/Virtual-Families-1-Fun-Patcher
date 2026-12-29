@@ -29,7 +29,7 @@ import vf1_kids_sites as K  # noqa: E402
 
 from kids_emu import Emu, EmuError, deep_folder  # noqa: E402
 from route_seams import RouteSeams, link_line  # noqa: E402
-from unicorn.x86_const import UC_X86_REG_EDI, UC_X86_REG_ESI, UC_X86_REG_ESP  # noqa: E402
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDI, UC_X86_REG_ESI, UC_X86_REG_ESP  # noqa: E402
 
 STRIDE = K.VILLAGER_STRIDE
 SAVE_DIR = "C:\\Users\\Tester\\Documents\\LDW\\VF1 Kids Test"
@@ -580,6 +580,26 @@ def scenario_six_stock_then_extras(w: KidsWorld):
     w.set_villager(29, "Kid 29", 0)
     assert w.add_offspring(29) == 0
     assert w.e.read(w.record(2), K.FAMILY_RECORD_SIZE) == b"\0" * K.FAMILY_RECORD_SIZE
+
+
+def scenario_details_children_row(w: KidsWorld):
+    """The Details screen's Children row is 6 - EmptyOffspringSlots (0x44B726): with 28 allowed it read "-20" for two
+    children (seen in the running game). It shows the children, whatever the room; every other caller gets the room."""
+    def row():
+        esp = w.e.sp_top - 0x40
+        w.e.setreg(UC_X86_REG_ESP, esp)
+        w.e.setreg(UC_X86_REG_ECX, w.tree())
+        w.e.uc.emu_start(0x44B726, 0x44B732)
+        return s32(w.e.reg(UC_X86_REG_ECX))
+    w.start_family()
+    assert row() == 0
+    w.have_children(2)
+    assert row() == 2 and w.empty_slots() == 26
+    w.have_children(8, first_slot=4)
+    assert row() == 10
+    for slot in range(12, 30):                          # no free place in the house: still ten children
+        w.set_villager(slot, f"Guest {slot}", 0)
+    assert w.empty_slots() == 0 and row() == 10
 
 
 def scenario_free_slots_cap(w: KidsWorld):
