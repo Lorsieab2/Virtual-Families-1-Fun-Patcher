@@ -20,7 +20,7 @@
    "where": [
     "native/vf1fun/appearance_page.inc:138",
     "native/vf1fun/appearance_page.inc:315",
-    "native/vf1fun/family_page.inc:263",
+    "native/vf1fun/family_page.inc:282",
     "native/vf1fun/looks_page.inc:71"
    ]
   },
@@ -33,7 +33,7 @@
    "where": [
     "native/vf1fun/appearance_page.inc:138",
     "native/vf1fun/appearance_page.inc:316",
-    "native/vf1fun/family_page.inc:262",
+    "native/vf1fun/family_page.inc:281",
     "native/vf1fun/looks_page.inc:71"
    ]
   },
@@ -117,7 +117,7 @@
     "native/vf1fun/appearance_page.inc:320",
     "native/vf1fun/custom_events.inc:2130",
     "native/vf1fun/family_page.inc:155",
-    "native/vf1fun/family_page.inc:290",
+    "native/vf1fun/family_page.inc:309",
     "native/vf1fun/owned_upgrades.inc:330",
     "native/vf1fun/pages.inc:120",
     "native/vf1fun/pages.inc:202",
@@ -3979,7 +3979,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:288"
+    "native/vf1fun/family.inc:296"
    ]
   },
   {
@@ -3989,7 +3989,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:290"
+    "native/vf1fun/family.inc:298"
    ]
   },
   {
@@ -3999,7 +3999,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:292"
+    "native/vf1fun/family.inc:300"
    ]
   },
   {
@@ -4009,7 +4009,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:294"
+    "native/vf1fun/family.inc:302"
    ]
   },
   {
@@ -4019,7 +4019,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:302"
+    "native/vf1fun/family.inc:310"
    ]
   },
   {
@@ -4029,9 +4029,9 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:343",
-    "native/vf1fun/family.inc:370",
-    "native/vf1fun/family.inc:401",
+    "native/vf1fun/family.inc:351",
+    "native/vf1fun/family.inc:378",
+    "native/vf1fun/family.inc:409",
     "native/vf1fun/family_page.inc:15",
     "native/vf1fun/services.inc:64"
    ]
@@ -4043,8 +4043,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:345",
-    "native/vf1fun/family.inc:372"
+    "native/vf1fun/family.inc:353",
+    "native/vf1fun/family.inc:380"
    ]
   },
   {
@@ -4054,7 +4054,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:349"
+    "native/vf1fun/family.inc:357"
    ]
   },
   {
@@ -4064,9 +4064,9 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:354",
-    "native/vf1fun/family.inc:374",
-    "native/vf1fun/family.inc:399"
+    "native/vf1fun/family.inc:362",
+    "native/vf1fun/family.inc:382",
+    "native/vf1fun/family.inc:407"
    ]
   },
   {
@@ -4076,7 +4076,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:396"
+    "native/vf1fun/family.inc:404"
    ]
   },
   {
@@ -4086,7 +4086,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:397"
+    "native/vf1fun/family.inc:405"
    ]
   },
   {
@@ -4096,7 +4096,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:398"
+    "native/vf1fun/family.inc:406"
    ]
   },
   {
@@ -4106,7 +4106,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:400"
+    "native/vf1fun/family.inc:408"
    ]
   },
   {
@@ -4116,7 +4116,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:403"
+    "native/vf1fun/family.inc:411"
    ]
   },
   {
@@ -4126,7 +4126,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:409"
+    "native/vf1fun/family.inc:417"
    ]
   },
   {
@@ -4136,7 +4136,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family.inc:412",
+    "native/vf1fun/family.inc:420",
     "native/vf1fun/services.inc:163",
     "native/vf1fun/services.inc:238",
     "native/vf1fun/vf1fun.cpp:998"
@@ -4350,7 +4350,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:201"
+    "native/vf1fun/family_page.inc:216"
    ]
   },
   {
@@ -4360,7 +4360,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:202"
+    "native/vf1fun/family_page.inc:217"
    ]
   },
   {
@@ -4370,7 +4370,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:224"
+    "native/vf1fun/family_page.inc:239"
    ]
   },
   {
@@ -4380,7 +4380,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:227"
+    "native/vf1fun/family_page.inc:242"
    ]
   },
   {
@@ -4390,7 +4390,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:250"
+    "native/vf1fun/family_page.inc:265"
    ]
   },
   {
@@ -4400,77 +4400,37 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:253"
+    "native/vf1fun/family_page.inc:268"
    ]
   },
   {
-   "id": "vf1fun.enable_same_sex_marriage",
-   "english": "Enable Same-Sex Marriage",
+   "id": "vf1fun.marriage_candidates",
+   "english": "Marriage candidates:",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:254"
+    "native/vf1fun/family_page.inc:270"
    ]
   },
   {
-   "id": "vf1fun.allow_reroll_of_marriage_candidates_reject_shows_another",
-   "english": "Allow Reroll of Marriage Candidates (Reject shows another)",
-   "room": 174,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/family_page.inc:255"
-   ]
-  },
-  {
-   "id": "vf1fun.force_marriage_email",
-   "english": "Force Marriage Email",
+   "id": "vf1fun.opposite_sex",
+   "english": "Opposite sex",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:256"
+    "native/vf1fun/family_page.inc:271"
    ]
   },
   {
-   "id": "vf1fun.divorce_spouse_spouse_leaves",
-   "english": "Divorce Spouse (spouse leaves)...",
-   "room": 99,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/family_page.inc:257"
-   ]
-  },
-  {
-   "id": "vf1fun.next_pregnancy_stays_set_until_a_pregnancy_succeeds",
-   "english": "Next pregnancy (stays set until a pregnancy succeeds)",
-   "room": 159,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/family_page.inc:258"
-   ]
-  },
-  {
-   "id": "vf1fun.force_successful_pregnancy",
-   "english": "Force Successful Pregnancy",
+   "id": "vf1fun.same_sex",
+   "english": "Same sex",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:259"
-   ]
-  },
-  {
-   "id": "vf1fun.babies",
-   "english": "Babies:",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/family_page.inc:260"
+    "native/vf1fun/family_page.inc:272"
    ]
   },
   {
@@ -4480,7 +4440,68 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:261"
+    "native/vf1fun/family_page.inc:273",
+    "native/vf1fun/family_page.inc:280"
+   ]
+  },
+  {
+   "id": "vf1fun.allow_reroll_of_marriage_candidates_reject_shows_another",
+   "english": "Allow Reroll of Marriage Candidates (Reject shows another)",
+   "room": 174,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/family_page.inc:274"
+   ]
+  },
+  {
+   "id": "vf1fun.force_marriage_email",
+   "english": "Force Marriage Email",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/family_page.inc:275"
+   ]
+  },
+  {
+   "id": "vf1fun.divorce_spouse_spouse_leaves",
+   "english": "Divorce Spouse (spouse leaves)...",
+   "room": 99,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/family_page.inc:276"
+   ]
+  },
+  {
+   "id": "vf1fun.next_pregnancy_stays_set_until_a_pregnancy_succeeds",
+   "english": "Next pregnancy (stays set until a pregnancy succeeds)",
+   "room": 159,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/family_page.inc:277"
+   ]
+  },
+  {
+   "id": "vf1fun.force_successful_pregnancy",
+   "english": "Force Successful Pregnancy",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/family_page.inc:278"
+   ]
+  },
+  {
+   "id": "vf1fun.babies",
+   "english": "Babies:",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/family_page.inc:279"
    ]
   },
   {
@@ -4490,7 +4511,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:264"
+    "native/vf1fun/family_page.inc:283"
    ]
   },
   {
@@ -4500,7 +4521,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:265"
+    "native/vf1fun/family_page.inc:284"
    ]
   },
   {
@@ -4510,7 +4531,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:266"
+    "native/vf1fun/family_page.inc:285"
    ]
   },
   {
@@ -4520,7 +4541,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:267"
+    "native/vf1fun/family_page.inc:286"
    ]
   },
   {
@@ -4530,7 +4551,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:268"
+    "native/vf1fun/family_page.inc:287"
    ]
   },
   {
@@ -4540,7 +4561,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:269"
+    "native/vf1fun/family_page.inc:288"
    ]
   },
   {
@@ -4550,7 +4571,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:275"
+    "native/vf1fun/family_page.inc:294"
    ]
   },
   {
@@ -4560,7 +4581,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:276"
+    "native/vf1fun/family_page.inc:295"
    ]
   },
   {
@@ -4570,7 +4591,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:278"
+    "native/vf1fun/family_page.inc:297"
    ]
   },
   {
@@ -4580,7 +4601,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:280"
+    "native/vf1fun/family_page.inc:299"
    ]
   },
   {
@@ -4590,7 +4611,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:281"
+    "native/vf1fun/family_page.inc:300"
    ]
   },
   {
@@ -4600,7 +4621,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:282"
+    "native/vf1fun/family_page.inc:301"
    ]
   },
   {
@@ -4610,7 +4631,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:283"
+    "native/vf1fun/family_page.inc:302"
    ]
   },
   {
@@ -4620,7 +4641,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:285"
+    "native/vf1fun/family_page.inc:304"
    ]
   },
   {
@@ -4630,7 +4651,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:286"
+    "native/vf1fun/family_page.inc:305"
    ]
   },
   {
@@ -4640,7 +4661,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:287"
+    "native/vf1fun/family_page.inc:306"
    ]
   },
   {
@@ -4650,7 +4671,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:288"
+    "native/vf1fun/family_page.inc:307"
    ]
   },
   {
@@ -4660,7 +4681,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/family_page.inc:289"
+    "native/vf1fun/family_page.inc:308"
    ]
   },
   {

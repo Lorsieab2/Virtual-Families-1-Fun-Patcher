@@ -147,8 +147,9 @@ this log is never changed by it.
 
 [...] Cheat 1                  (vf1fun's cheats and stores: one record per button, what it changed)
   Cheat: Money and Food Cheats | Flea Market | Store, Achievement and Collection Cheats | House and Yard
-     | Special Upgrades | Owned Upgrades
-  Money: $1000 -> $11000         (each change on its own line: "Bought: Cola for $5", "Turned on: ...")
+     | Special Upgrades | Owned Upgrades | Family: Marriage, Babies and Children
+  Money: $1000 -> $11000         (each change on its own line: "Bought: Cola for $5", "Turned on: ...",
+                                  "Marriage candidates: Opposite sex -> Either")
   Generation: 1
 
 [...] Time Warp 1              [...] Achievement unlocked 1

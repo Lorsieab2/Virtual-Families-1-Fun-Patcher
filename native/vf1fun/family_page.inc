@@ -1,6 +1,6 @@
 // family_page.inc -- the Upgrades menu's Family page. Included after family.inc.
 
-enum { ID_FA_STATUS = 700, ID_FA_SAMESEX, ID_FA_REROLL, ID_FA_EMAIL, ID_FA_DIVORCE,
+enum { ID_FA_STATUS = 700, ID_FA_CAND_OPPOSITE, ID_FA_CAND_SAME, ID_FA_CAND_EITHER, ID_FA_REROLL, ID_FA_EMAIL, ID_FA_DIVORCE,
        ID_FA_FORCE, ID_FA_ANYGENDER, ID_FA_MALE, ID_FA_FEMALE, ID_FA_ANYCOUNT, ID_FA_SINGLE, ID_FA_TWINS,
        ID_FA_TRIPLETS, ID_FA_NAME, ID_FA_AGE, ID_FA_CHILD_BOY, ID_FA_CHILD_GIRL, ID_FA_ADOPT_BOY, ID_FA_ADOPT_GIRL,
        ID_FA_NEWPERSON, ID_FA_EVICT, ID_FA_REVIVE };
@@ -19,7 +19,7 @@ static void RefreshFamily(HWND dlg) {
                  KidsChildren ? KidsChildren() : 6 - EmptyOffspringSlots(FamilyTree), KidsLimit ? KidsLimit() : 6,
                  Pregnant(a) || Pregnant(b) ? TR(L"        Expecting") : L"");
     SetDlgItemTextW(dlg, ID_FA_STATUS, s);
-    CheckDlgButton(dlg, ID_FA_SAMESEX, gVillage.sameSex ? BST_CHECKED : BST_UNCHECKED);
+    CheckRadioButton(dlg, ID_FA_CAND_OPPOSITE, ID_FA_CAND_EITHER, ID_FA_CAND_OPPOSITE + SavedCandidates(gVillage.sameSex));
     CheckDlgButton(dlg, ID_FA_REROLL, gVillage.reroll ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(dlg, ID_FA_FORCE, (gVillage.armed & ARM_FORCE) ? BST_CHECKED : BST_UNCHECKED);
     int g = (gVillage.armed & ARM_MALE) ? ID_FA_MALE : (gVillage.armed & ARM_FEMALE) ? ID_FA_FEMALE : ID_FA_ANYGENDER;
@@ -168,6 +168,21 @@ static void ReadArmed(HWND dlg) {
     gVillage.armed = m;
 }
 
+// Marriage candidates (owner item #11): the radio button now checked becomes the family's choice, and each change is
+// written to the Family History log as a Cheat record ("Marriage candidates: Opposite sex -> Either").
+static const wchar_t *const kCandidateWords[] = { LOG_EN(L"Opposite sex"), LOG_EN(L"Same sex"), LOG_EN(L"Either") };
+static void ReadCandidates(HWND dlg, int id) {
+    if (IsDlgButtonChecked(dlg, id) != BST_CHECKED) return;
+    int before = SavedCandidates(gVillage.sameSex), now = id - ID_FA_CAND_OPPOSITE;
+    if (now == before) return;
+    gVillage.sameSex = now;
+    if (LogOn()) {
+        wchar_t lines[120];
+        swprintf(lines, 120, LOG_EN(L"Marriage candidates: %ls -> %ls\n"), kCandidateWords[before], kCandidateWords[now]);
+        LogCheat(-1, LOG_EN(L"Family: Marriage, Babies and Children"), lines);
+    }
+}
+
 static void Report(HWND dlg, const wchar_t *problem, const wchar_t *done) {
     if (problem || done) Message(dlg, problem ? problem : done);
     RefreshFamily(dlg);
@@ -190,7 +205,7 @@ static INT_PTR CALLBACK FamilyProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         wchar_t name[VF1_NAME_BOX_BYTES + 1];
         GetDlgItemTextW(dlg, ID_FA_NAME, name, VF1_NAME_BOX_BYTES + 1);
         switch (id) {
-        case ID_FA_SAMESEX: gVillage.sameSex = IsDlgButtonChecked(dlg, id) == BST_CHECKED; break;
+        case ID_FA_CAND_OPPOSITE: case ID_FA_CAND_SAME: case ID_FA_CAND_EITHER: ReadCandidates(dlg, id); break;
         case ID_FA_REROLL: gVillage.reroll = IsDlgButtonChecked(dlg, id) == BST_CHECKED; break;
         case ID_FA_FORCE: case ID_FA_ANYGENDER: case ID_FA_MALE: case ID_FA_FEMALE:
         case ID_FA_ANYCOUNT: case ID_FA_SINGLE: case ID_FA_TWINS: case ID_FA_TRIPLETS:
@@ -251,8 +266,12 @@ static Template &FamilyTemplate() {
     // two lines tall: two long names, the children and "Expecting" wrap to a second line at 100%, 125% and 150%
     t.Item(STATIC, SS_LEFT, 10, 6, 280, 16, ID_FA_STATUS, L"");
     t.Item(BUTTON, BS_GROUPBOX, 6, 24, 288, 62, -1, TR_N(L"Marriage"));
-    t.Item(BUTTON, check, 14, 36, 260, 12, ID_FA_SAMESEX, TR_N(L"Enable Same-Sex Marriage"));
-    t.Item(BUTTON, check, 14, 50, 260, 12, ID_FA_REROLL, TR_N(L"Allow Reroll of Marriage Candidates (Reject shows another)"));
+    // Marriage candidates (owner item #11, the Virtual Villagers Fun Patcher's "any sex" couples as a choice)
+    t.Item(STATIC, SS_LEFT, 14, 37, 80, 12, -1, TR_N(L"Marriage candidates:"));
+    t.Item(BUTTON, radio | WS_GROUP | WS_TABSTOP, 96, 36, 62, 12, ID_FA_CAND_OPPOSITE, TR_N(L"Opposite sex"));
+    t.Item(BUTTON, radio, 160, 36, 52, 12, ID_FA_CAND_SAME, TR_N(L"Same sex"));
+    t.Item(BUTTON, radio, 214, 36, 44, 12, ID_FA_CAND_EITHER, TR_N(L"Either"));
+    t.Item(BUTTON, check | WS_GROUP, 14, 50, 260, 12, ID_FA_REROLL, TR_N(L"Allow Reroll of Marriage Candidates (Reject shows another)"));
     t.Item(BUTTON, push, 14, 65, 130, 16, ID_FA_EMAIL, TR_N(L"Force Marriage Email"));
     t.Item(BUTTON, push, 152, 65, 134, 16, ID_FA_DIVORCE, TR_N(L"Divorce Spouse (spouse leaves)..."));
     t.Item(BUTTON, BS_GROUPBOX, 6, 90, 288, 74, -1, TR_N(L"Next pregnancy (stays set until a pregnancy succeeds)"));
