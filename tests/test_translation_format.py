@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
+import time
 import unittest
 
 import pytest
@@ -315,6 +316,15 @@ def test_a_file_that_is_not_the_game_is_refused(tmp_path):
     with pytest.raises(ts.StringsError):
         ts.read_table(b"MZ" + b"\0" * 200)
     assert ts.find_vanilla_exe([tmp_path]) is None
+
+
+def test_a_long_line_is_searched_for_an_address_in_step_with_its_length():
+    """200,000 letters with no address: from every letter on, this took minutes."""
+    start = time.perf_counter()
+    assert not tf.contains_email("a" * 200_000)
+    assert tf.contains_email("a" * 200_000 + " bob@example.com")
+    assert tf.contains_email("(bob.k@example.com") and tf.contains_email("bob [at] example [dot] com")
+    assert time.perf_counter() - start < 5
 
 
 if __name__ == "__main__":

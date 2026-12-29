@@ -441,7 +441,15 @@ class TranslationsWindow:
         self.open_editor(path)
 
     def open_editor(self, path: Path) -> TranslationEditor:
+        """The editor for this file: one at a time, as each saves the whole file (two would undo each other's work)."""
         game = self.game
+        self.editors = [e for e in self.editors if e.window.winfo_exists()]
+        for editor in self.editors:
+            if editor.path.resolve() == Path(path).resolve() and not editor.file.fatal:
+                editor.window.deiconify()
+                editor.window.lift()
+                editor.window.focus_set()
+                return editor
         editor = TranslationEditor(self.window, game, path, self.entries(game, ask=False),
                                    self.game_folders(game), on_save=self._saved)
         self.editors.append(editor)

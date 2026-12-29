@@ -1335,8 +1335,8 @@ class Library:
             "custom_event_library.next.buttons",
             "The buttons of this page, up to {count}. With no button of your own, the popup has one OK "
             "button. Click a button in the tree to give it outcomes.", count=ce.MAX_CHOICES)).pack(anchor="w")
-        self.button_rows = ttk.Frame(self.buttons_frame)
-        self.button_rows.pack(fill="x", pady=(6, 0))
+        self.next_button_rows = ttk.Frame(self.buttons_frame)
+        self.next_button_rows.pack(fill="x", pady=(6, 0))
         actions = ttk.Frame(self.buttons_frame)
         actions.pack(fill="x", pady=(6, 0))
         self.add_button_button = ttk.Button(actions, text=T("custom_event_library.next.add_button", "Add a button"),
@@ -1780,19 +1780,19 @@ class Library:
             self.chance_label.configure(text=T(CHANCE, chance=percent(chance(c, self.part[2]))))
 
     def show_button_rows(self) -> None:
-        for child in self.button_rows.winfo_children():
+        for child in self.next_button_rows.winfo_children():
             child.destroy()
         page = self.ev.pages[self.part[0]]
         labelled = [c for c in page.choices if c.label or len(page.choices) > 1]
         if not labelled:
-            ttk.Label(self.button_rows, text=T("custom_event_library.next.no_buttons",
+            ttk.Label(self.next_button_rows, text=T("custom_event_library.next.no_buttons",
                                                "No buttons of your own: the popup has one OK button.")).grid(
                 row=0, column=0, sticky="w")
         for i, c in enumerate(labelled):
-            ttk.Label(self.button_rows, text=T("custom_event_library.next.button_number", "Button {number}:",
+            ttk.Label(self.next_button_rows, text=T("custom_event_library.next.button_number", "Button {number}:",
                                                number=i + 1)).grid(row=i, column=0, sticky="w", pady=2)
             var = tk.StringVar(master=self.window, value=c.label)
-            ttk.Entry(self.button_rows, textvariable=var, width=40).grid(row=i, column=1, sticky="w", padx=4)
+            ttk.Entry(self.next_button_rows, textvariable=var, width=40).grid(row=i, column=1, sticky="w", padx=4)
             var.trace_add("write", lambda *_a, c=c, var=var: self._button_label(c, var))
         self.add_button_button.configure(state="normal" if len(labelled) < ce.MAX_CHOICES else "disabled")
         self.remove_button_button.configure(state="normal" if labelled else "disabled")

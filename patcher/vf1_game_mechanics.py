@@ -1268,7 +1268,7 @@ def _babies() -> list[Fact]:
         Fact(g, T("mechanics.babies.the_wait_for_the",
                   "the wait for the next baby (below) not over: “It is too soon to try to make a baby again.”, "
                   "both shake their heads, and if more than 1 hour of the wait is left it is cut to 55 minutes "
-                  "from that moment (real time); so once you try, you never wait more than 55 minutes;"),
+                  "from that moment (real time); so after a try you never wait more than 1 hour;"),
              C, sub=True),
         Fact(g, T("mechanics.babies.otherwise_they_meet_waiting",
                   "otherwise they meet (Waiting for someone and Embracing) and the meeting is checked: the other "

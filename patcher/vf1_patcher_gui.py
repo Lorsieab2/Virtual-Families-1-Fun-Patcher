@@ -3553,6 +3553,7 @@ class VF1PatcherGUI:
         line.bind("<Destroy>", forget, add="+")
 
         def close() -> None:
+            commit()                        # a number typed and not yet taken
             self._more_events_window = None
             dialog.destroy()
 

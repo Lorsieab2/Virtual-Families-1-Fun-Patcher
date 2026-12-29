@@ -732,3 +732,12 @@ def test_the_drive_question_asked_early_is_not_asked_again(tmp_path, fresh_drive
     tr.prepare_recycle_bin(tmp_path, lambda root: 5).join(10)       # no error escapes the early question
     with pytest.raises(tr.RecycleBinUnavailable):
         tr.check_recycle_bins([tmp_path / "a.txt"], lambda root: 5)
+
+
+def test_a_second_edit_shows_the_open_editor(window):
+    path = window.test["path"]
+    first = window.open_editor(path)
+    assert window.open_editor(path) is first and window.editors == [first]
+    first.close()
+    again = window.open_editor(path)                          # closed: a new one
+    assert again is not first and window.editors == [again]

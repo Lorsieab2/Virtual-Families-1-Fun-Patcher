@@ -79,7 +79,9 @@ DECLARED = {"name": "person", "name2": "person", "award": "number"}
 # the usual spelled-out disguises ("name [at] domain [dot] com").
 _EMAIL_AT = r"(?:@|\uFF20|\s*[\(\[\{<]\s*at\s*[\)\]\}>]\s*)"
 _EMAIL_DOT = r"(?:\.|\s*[\(\[\{<]\s*dot\s*[\)\]\}>]\s*)"
-_LOCAL = r"[A-Za-z0-9!#$%&'*+/=?^_`|~.-]+"
+# Tried from the first letter of a run only (a match from inside one is that run's too), so a long line takes no longer
+# than its length.
+_LOCAL = r"(?<![A-Za-z0-9!#$%&'*+/=?^_`|~.-])[A-Za-z0-9!#$%&'*+/=?^_`|~.-]+"
 EMAIL_RE = re.compile(
     # name, at sign, domain, dot, tld (also with the full-width at sign or "[at]" / "[dot]")
     _LOCAL + _EMAIL_AT + r"[A-Za-z0-9-]+(?:" + _EMAIL_DOT + r"[A-Za-z0-9-]+)*" + _EMAIL_DOT + r"[A-Za-z]{2,}"
