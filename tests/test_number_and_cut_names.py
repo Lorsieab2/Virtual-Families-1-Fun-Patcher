@@ -423,6 +423,23 @@ def test_namesakes_of_the_same_looks_keep_their_name_and_are_listed(tmp_path):
     assert not [f for f in result.repairs if f.id == nn.KIND_ID] and "left as it is: 2 family members" in result.text
 
 
+def test_a_brother_and_sister_alike_are_numbered_each_by_their_sex(tmp_path):
+    """Two Cids of one head and body, a man and a woman: each line with a sex follows its own Cid, and what names a
+    Cid without one (a father's line, "Current spouse of Cid", a child's father in the save) is left as it is."""
+    history = birth(1, "Cid", "Male", 11, 12) + birth(2, "Cid", "Female", 11, 12) + marriage("Cid") \
+        + named_as_father("Cid")
+    folder = make_folder(tmp_path, family(dee=("Cid", 1, 11, 12)), history)
+    lt.repair(folder, 1, {nn.KIND_ID}, processes=Processes(), now=NOW)
+    save = vs.read_save(folder / "Virtual Families1.ldw")
+    man, woman = save.villagers[0].name, save.villagers[4].name
+    assert {man, woman} == {"Cid I", "Cid II"}
+    text = log_text(folder)
+    assert f"  Child: {man}\r\n    Sex: Male\r\n" in text and f"  Child: {woman}\r\n    Sex: Female\r\n" in text
+    assert f"  Family member: {man}\r\n    Age: 30\r\n    Sex: Male\r\n" in text
+    assert "  Current spouse of Cid: Fay\r\n" in text and "  Father: Cid\r\n" in text
+    assert save.villagers[2].parent1_name == "Cid"
+
+
 def test_the_cut_names_are_restored_first_and_the_numbering_planned_again(tmp_path):
     """The heir's name was cut to "Maximilian Fi" and his sister is called that too: restoring his whole name leaves
     nobody to number, so only the restore is written and logged."""
