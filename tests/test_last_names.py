@@ -457,6 +457,26 @@ def test_a_rename_reaches_every_field_that_names_the_person(folder):
     assert len(differ) <= 4 * len(" Hunter"), "nothing else changes"
 
 
+def test_a_long_name_never_takes_a_name_already_stored(folder):
+    """"Bartholomew Chr..." typed as a name fits its field, so no Names file line tells of it: a long name's short form
+    is another one, or both would show as the long name."""
+    typed, long = "Bartholomew Chr...", "Bartholomew Christopher"
+    assert vf1_names.short_form(long, vf1_names.MEMBER_ROOM, {}) == typed
+    path = folder / "Virtual Families1.ldw"
+    before = path.read_bytes()
+    named, _n = ln.rename_save(before, {key("Bob", 7, 8, 0): typed}, lambda s: s)
+    # only an older copy of the save has it: loading that copy must still show the name typed
+    (folder / "Virtual Families41.ldw").write_bytes(named)
+    assert typed in vf1_names.names_as_stored(folder)
+    work = ln.plan(folder, 1, {key("Ann", 3, 4, 1): long})
+    assert [(e.full, e.short) for e in work.names] == [(long, "Bartholomew Ch2...")]
+    # both given at once
+    (folder / "Virtual Families41.ldw").unlink()
+    work = ln.plan(folder, 1, {key("Bob", 7, 8, 0): typed, key("Ann", 3, 4, 1): long})
+    assert [(e.full, e.short) for e in work.names] == [(long, "Bartholomew Ch2...")]
+    assert vf1_names.Book(folder).store(1, typed, vf1_names.MEMBER_ROOM) == (typed, None)
+
+
 def test_a_namesake_with_other_looks_keeps_their_name(folder):
     data = (folder / "Virtual Families1.ldw").read_bytes()
     out, _n = ln.rename_save(data, {key("Bob", 7, 9, 0): "Bob Hunter"}, lambda s: s)

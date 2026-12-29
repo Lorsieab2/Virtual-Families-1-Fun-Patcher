@@ -180,6 +180,7 @@ def find(folder: Path, slot: int, entries: list | None = None) -> Found:
     same: dict[tuple, int] = {}
     for m in members:
         same[m.key] = same.get(m.key, 0) + 1
+    matched: list[tuple[ln.Member, list[str]]] = []
     for m in members:
         if book.full(slot, m.stored) != m.stored or m.name.endswith(vf1_names.MARK):
             continue                                    # a short form: its whole name is the Names file's
@@ -189,12 +190,17 @@ def find(folder: Path, slot: int, entries: list | None = None) -> Found:
                         and (not seen or seen == {sex} or bool({name, m.name} & sex_changed))
                         and not dead((name, head, body), (m.name, head, body)) and name not in living_names
                         and vf1_names.name_problem(name) is None})
-        if not found:
-            continue
-        if same[m.key] > 1:
+        if found:
+            matched.append((m, found))
+    for m, found in matched:
+        # a man and a woman alike in all else, and a whole name the log gives no sex for: it fits them both
+        alike = sum(1 for other, theirs in matched if (other.head, other.body) == (m.head, m.body)
+                    and set(theirs) & set(found))
+        alike = max(alike, same[m.key])
+        if alike > 1:
             out.note(*(tr("cut_names.note_alike", "{count} living family members are called {name} (head {head}, "
                           "body {body}), so which of them is {whole} cannot be told; their names are left as they are",
-                          count=same[m.key], name=m.name, head=m.head, body=m.body, whole=" / ".join(found))
+                          count=alike, name=m.name, head=m.head, body=m.body, whole=" / ".join(found))
                        for tr in (T, E)))
             continue
         if len(found) > 1:

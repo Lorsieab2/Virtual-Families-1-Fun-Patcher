@@ -115,6 +115,9 @@ class Person:
     # Their skin tone as the Skin Tones patch keeps it (vf1_skin_tones): 1..10, 15 Default/Base Game, 0 none kept.
     # Read from the save's Skin Tones file as vf1skin.dll finds them (read_skin_tones); never guessed.
     skin_tone: int = 0
+    # The head and body are the Family History log's (the save no longer holds them): for their portrait only. A record
+    # of theirs may show another look, so the tools that rename people by their look leave them alone.
+    logged_look: bool = False
 
     @property
     def key(self) -> Key:

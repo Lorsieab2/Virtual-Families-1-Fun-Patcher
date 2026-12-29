@@ -1250,7 +1250,8 @@ def plan_missing_deaths(save, entries: list, whole_of) -> tuple[list[MissingDeat
     recorded: dict[tuple[str, str], list[str]] = {}
     for e in part:
         if e.kind == "Death":
-            recorded.setdefault((e.get("Name", ""), e.get("Sex", "")), []).append((e.get("Head") or "").strip())
+            recorded.setdefault((whole_of(e.get("Name", "")), e.get("Sex", "")), []).append(
+                (e.get("Head") or "").strip())      # whole: an older log has a long name's short form
     groups: dict[tuple[str, str], list[MissingDeath]] = {}
     for d in revive.dead_in_tree(save):
         if revive._alive(save, d):           # alive again (Revive), or a namesake with their looks: not proved dead
@@ -1698,8 +1699,12 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
     the two, "Don't know" adds nothing and asks again. Never guessed: when namesakes share her name and looks, the
     player is asked which Death record is hers, as VV asks ("more than one record with her name and looks says she
     died"), with one "Yes" per record; a namesake who died before her Conception is not her, and the one her "Lost
-    before birth" record follows is hers."""
+    before birth" record follows is hers. A log written before its names were whole has a long name's short form: it is
+    read as the whole name (as vf1_family_history.read reads it)."""
     answers = answers or {}
+
+    def looks_key(name, sub_or_entry) -> tuple[str, str, str]:
+        return _looks_key(whole_of(name or ""), sub_or_entry)
     records = _log_records(texts)
     start = 0
     for i, rec in enumerate(records):
@@ -1730,8 +1735,8 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             mother = e.sub("Mother")
             father = e.sub("Father")
             known = e.get("Father") not in (None, "", "(unknown)") and "Head" in father and "Body" in father
-            open_[_looks_key(e.get("Mother"), mother)] = (
-                (e.get("Father"), father["Head"].strip(), father["Body"].strip()) if known else None,
+            open_[looks_key(e.get("Mother"), mother)] = (
+                (whole_of(e.get("Father")), father["Head"].strip(), father["Body"].strip()) if known else None,
                 _lost_count(e.get("Babies Nursing")), _whole_years(mother.get("Age at conception")), e.when)
         elif e.kind == "Birth" and not e.backfilled:   # one recorded afterwards does not say when it was
             # A man who carried a woman's baby is its Birth's Father (vf1logs.dll's parents by their sex), while his
@@ -1740,24 +1745,24 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             father = e.get("Father") or ""
             carried = f"Carried by {father}, who is male (named as the Father;"
             if father and any(label == "Note" and value.startswith(carried) for label, value, _sub in e.fields):
-                open_.pop(_looks_key(father, e.sub("Father")), None)
+                open_.pop(looks_key(father, e.sub("Father")), None)
             else:
-                open_.pop(_looks_key(e.get("Mother"), e.sub("Mother")), None)
+                open_.pop(looks_key(e.get("Mother"), e.sub("Mother")), None)
         elif e.kind == "Divorce":
             for label in ("Family member", "Divorced"):
-                open_.pop(_looks_key(e.get(label), e.sub(label)), None)
+                open_.pop(looks_key(e.get(label), e.sub(label)), None)
         elif e.kind == "Left Home":
-            open_.pop(_looks_key(e.get("Name"), e), None)
+            open_.pop(looks_key(e.get("Name"), e), None)
         elif e.kind == "Appearance changed" and e.get("Old head") is not None and e.get("New head") is not None:
-            old = (e.get("Name") or "", e.get("Old head", "").strip(), (e.get("Old body") or "").strip())
+            old = (whole_of(e.get("Name") or ""), e.get("Old head", "").strip(), (e.get("Old body") or "").strip())
             if old in open_:
                 open_[(old[0], e.get("New head", "").strip(), (e.get("New body") or "").strip())] = open_.pop(old)
         elif e.kind == LOST_KIND:
-            death = last_death.get(_looks_key(e.get("Mother"), e.sub("Mother")))
+            death = last_death.get(looks_key(e.get("Mother"), e.sub("Mother")))
             if death is not None:
                 recorded.add(id(death))
         elif e.kind == "Death":
-            key = _looks_key(e.get("Name"), e)
+            key = looks_key(e.get("Name"), e)
             deaths.setdefault(key, []).append(rec)
             last_death[key] = rec
             if key in open_ and not e.backfilled:
@@ -1798,11 +1803,14 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
         the same record asked either way (Codex on #320); a Yes naming a record no longer hers is no answer."""
         father, when = (conceived[id(base)][0], conceived[id(base)][3]) if base is not None else (None, "(unknown)")
         who = (key[0], _qid_number(key[1]), _qid_number(key[2]))
-        qid = f"{LOST_QID}|{who!r}|conceived {when}|died " + ", ".join(str(r.entry.when) for r in every)
+        asked = f"|conceived {when}|died " + ", ".join(str(r.entry.when) for r in every)
+        qid = f"{LOST_QID}|{who!r}{asked}"
         place = {id(r): i for i, r in enumerate(every)}
         question = LostQuestion(qid, recs, *key, babies, father, [died_at(r) for r in every], why,
                                 [place[id(r)] for r in recs])
-        answer = answers.get(question.qid)
+        # an answer kept while the question still named her by the short form her record has
+        logged = (every[0].entry.get("Name") or "", *who[1:])
+        answer = answers.get(qid, answers.get(f"{LOST_QID}|{logged!r}{asked}"))
         rec = question.chosen(answer)
         if rec is not None:
             line, lost = not rec.nursing, id(rec) not in recorded
@@ -1826,7 +1834,7 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
     for rec in part:
         if id(rec) not in conceived:
             continue
-        key = _looks_key(rec.entry.get("Name"), rec.entry)
+        key = looks_key(rec.entry.get("Name"), rec.entry)
         # Her Nursing line alone does not close it: only her Lost before birth record does, as a Birth or a Lost before
         # birth record closes the Virtual Villagers patcher's (plan_lost), so a kept Yes still adds a lost one (Codex
         # on VF2 #773).

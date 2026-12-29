@@ -851,16 +851,32 @@ def _put(buf: bytearray, at: int, width: int, stored: str) -> None:
     buf[at:at + width] = encoded + b"\0" * (width - len(encoded))
 
 
-def rename_save(data: bytes, renames: dict[tuple, str], whole) -> tuple[bytes, int]:
+def shared_looks(keys) -> set[tuple]:
+    """The (name, head, body) that a man and a woman among ``keys`` (whole name, head, body, sex) share: a line or a
+    field that names one of them without a sex cannot say which."""
+    seen: dict[tuple, set] = {}
+    for name, head, body, sex in keys:
+        seen.setdefault((name, head, body), set()).add(sex)
+    return {looks for looks, sexes in seen.items() if len(sexes) > 1}
+
+
+def _one_by_looks(renames: dict[tuple, str], shared=frozenset()) -> dict[tuple, tuple]:
+    """(whole name, head, body) -> the one key of ``renames`` with that name and those looks, for what names a person
+    without their sex; nobody for looks two people share (``shared``: shared_looks of everyone known)."""
+    alike = shared_looks(renames) | set(shared)
+    return {key[:3]: key for key in renames if key[:3] not in alike}
+
+
+def rename_save(data: bytes, renames: dict[tuple, str], whole, shared=frozenset()) -> tuple[bytes, int]:
     """``data`` (a slot save) with every person of ``renames`` ((whole name, head, body, sex) -> new stored name)
     renamed: their own name, their Family Tree entries (name, head, body and sex), and the parents' names in their
-    children's records and a pregnant mother's father-of-the-baby name (name, head and body). ``whole(stored)`` gives a
-    stored name's whole name. Returns the new bytes and how many fields changed."""
+    children's records and a pregnant mother's father-of-the-baby name (name, head and body; left as they are where a
+    man and a woman share all three, ``shared``). ``whole(stored)`` gives a stored name's whole name. Returns the new bytes and how many fields changed."""
     header = save_format.parse_header(data)
     base = header.size - save_format.GS_BASE
     buf = bytearray(data)
     changed = 0
-    by_looks = {(name, head, body): new for (name, head, body, _sex), new in renames.items()}
+    by_looks = {looks: renames[key] for looks, key in _one_by_looks(renames, shared).items()}
     for k in range(save_format.VILLAGER_SLOTS):
         rec = base + save_format.GS_VILLAGERS + k * save_format.VILLAGER_RECORD
         sex, head, body = struct.unpack_from("<i", buf, rec + 0xC)[0], *struct.unpack_from("<ii", buf, rec + 0x34)
@@ -946,16 +962,17 @@ _REV_BIO, _REV_PEEP, _REV_PARENT1, _REV_PARENT2, _REV_WHOLE, _REV_WHOLE_SIZE = 4
 _REV_HEADER, _REV_ENTRY = 52, gen.REVIVE_ENTRY
 
 
-def rename_revive_file(data: bytes, renames: dict[tuple, str], whole_renames: dict[tuple, str], whole) -> bytes:
+def rename_revive_file(data: bytes, renames: dict[tuple, str], whole_renames: dict[tuple, str], whole,
+                       shared=frozenset()) -> bytes:
     """A Revive file with every snapshot of a renamed person given the new name (stored form in the bio and the Family
-    Tree entries, the whole name in its whole-name field) and the renamed parents' names in each bio, so vf1revive
-    still knows them by name, sex, head and body; its checksum made again. The same bytes when nobody is renamed or it
+    Tree entries, the whole name in its whole-name field) and the renamed parents' names in each bio (``shared``: as
+    rename_save), so vf1revive still knows them by name, sex, head and body; its checksum made again. The same bytes when nobody is renamed or it
     is not a Revive file."""
     if gen.sidecar_key(data) is None or data[:8] != gen.REVIVE_MAGIC:
         return data
     count = struct.unpack_from("<I", data, 48)[0]
     buf = bytearray(data)
-    by_looks = {(name, head, body): new for (name, head, body, _sex), new in renames.items()}
+    by_looks = {looks: renames[key] for looks, key in _one_by_looks(renames, shared).items()}
     for i in range(count):
         e = _REV_HEADER + i * _REV_ENTRY
         bio = e + _REV_BIO
@@ -985,15 +1002,10 @@ def rename_revive_file(data: bytes, renames: dict[tuple, str], whole_renames: di
     return bytes(buf)
 
 
-def _key_renames(whole_renames: dict[tuple, str]) -> dict[str, str]:
+def _key_renames(whole_renames: dict[tuple, str], shared=frozenset()) -> dict[str, str]:
     """The Family Tree Maker's keys of the renamed ("name|head|body"), only where one person has that name and look."""
-    out: dict[str, str] = {}
-    seen: dict[str, int] = {}
-    for (name, head, body, _sex), new in whole_renames.items():
-        old = f"{name}|{head}|{body}"
-        seen[old] = seen.get(old, 0) + 1
-        out[old] = f"{new}|{head}|{body}"
-    return {old: new for old, new in out.items() if seen[old] == 1}
+    return {f"{name}|{head}|{body}": f"{whole_renames[key]}|{head}|{body}"
+            for (name, head, body), key in _one_by_looks(whole_renames, shared).items()}
 
 
 def _renamed_key(key: str, keys: dict[str, str]) -> str:
@@ -1016,7 +1028,7 @@ def _rename_keys(value, keys: dict[str, str]):
 
 
 def rename_tree_file(data: bytes, whole_renames: dict[tuple, str], edits_only: bool = False,
-                     family: tuple[dict, dict] | None = None) -> bytes:
+                     family: tuple[dict, dict] | None = None, shared=frozenset()) -> bytes:
     """The Family Tree Maker's tree file (vf1_tree_memory) with each renamed member's remembered name changed (by name,
     sex, head and body) and its edits' keys ("name|head|body...") following them; the edits file
     (``edits_only``) has only the keys. ``family`` (the save's vf1_tree_memory.family_id before and after the renames):
@@ -1029,7 +1041,7 @@ def rename_tree_file(data: bytes, whole_renames: dict[tuple, str], edits_only: b
         return data
     if not isinstance(tree, dict):
         return data
-    keys = _key_renames(whole_renames)
+    keys = _key_renames(whole_renames, shared)
     if edits_only:
         out = _rename_keys(tree, keys)
     else:
@@ -1083,16 +1095,18 @@ def _looks_after(lines: list[str], i: int, indent: str, own: bool) -> dict[str, 
     return out
 
 
-def rename_log(text: str, renames: dict[tuple, str], whole, unique: dict[str, str], skip: tuple[str, ...] = ()) -> str:
+def rename_log(text: str, renames: dict[tuple, str], whole, unique: dict[str, str], skip: tuple[str, ...] = (),
+               shared=frozenset()) -> str:
     """A Family History file's text with each renamed person's name changed: every line that names them with their
-    head and body (and sex, when the line has one), and the lines that name a person without looks ("Current spouse of
+    head and body (and sex, when the line has one; a line without one is left as it is where a man and a woman share
+    the name and looks, ``shared``), and the lines that name a person without looks ("Current spouse of
     <name>: <name>", "Earlier spouse: <name> (...)", "Family members: <name>, ...") only for a name ``unique`` gives
     (a name only that person has). A record of a kind in ``skip`` ("Death"...) is left as it is. Everything else stays
     byte for byte."""
     lines = text.split("\n")
-    by_words = {}
-    for (name, head, body, sex), new in renames.items():
-        by_words[(name, str(head), str(body))] = (SEX_WORDS[sex], new)
+    by_words = {(name, str(head), str(body), SEX_WORDS[sex]): new for (name, head, body, sex), new in renames.items()}
+    by_looks = {(name, str(head), str(body)): renames[key]
+                for (name, head, body), key in _one_by_looks(renames, shared).items()}
     out = list(lines)
     skipping = False
     for i, line in enumerate(lines):
@@ -1122,10 +1136,10 @@ def rename_log(text: str, renames: dict[tuple, str], whole, unique: dict[str, st
         looks = _looks_after(lines, i, indent, own=label == "Name")
         if "Head" not in looks or "Body" not in looks:
             continue
-        hit = by_words.get((whole(value), looks["Head"], looks["Body"]))
-        if hit is None or (looks.get("Sex") in ("Male", "Female") and looks["Sex"] != hit[0]):
-            continue
-        out[i] = f"{indent}{label}: {hit[1]}{cr}"
+        who = (whole(value), looks["Head"], looks["Body"])
+        new = by_words.get((*who, looks["Sex"])) if looks.get("Sex") in ("Male", "Female") else by_looks.get(who)
+        if new is not None:
+            out[i] = f"{indent}{label}: {new}{cr}"
     return "\n".join(out)
 
 
@@ -1186,8 +1200,8 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
         if problem:
             raise LastNamesError(f"{new}: {problem}")
         stored = vf1_names.short_form(new, ROOM, taken)
+        taken[stored] = new                     # a name kept as it is too: no other name's short form may equal it
         if stored != new:
-            taken[stored] = new
             out.names.append(vf1_names.Entry(stored, ROOM, new))
         renames[key] = stored
         out.renamed[key] = new
@@ -1218,6 +1232,12 @@ def _tree_keys(folder: Path, slot: int) -> set[tuple]:
         return set()
 
 
+def _shared_by_anyone(folder: Path, slot: int, renames) -> set[tuple]:
+    """shared_looks of ``renames``' people, the living and everyone the family tree knows."""
+    keys = set(renames) | {m.key for m in family_members(folder, slot)}
+    return shared_looks(keys | _tree_keys(folder, slot))
+
+
 def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], book, seen: dict[str, set],
                 everyone: bool = False) -> None:
     """The file changes of giving ``renames`` (key -> new stored name; ``out.renamed``: key -> new whole name): the
@@ -1227,6 +1247,8 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
     (the whole family tree, alive or dead), the dead and gone extra children too."""
     def whole(stored: str) -> str:
         return book.full(slot, stored)
+    # a man and a woman of one name, head and body, renamed or not: what names one without a sex is nobody's
+    shared = _shared_by_anyone(folder, slot, out.renamed)
     saves: list[tuple[bytes, bytes]] = []
     own_save = None
     for extra in GENERATIONS:
@@ -1236,7 +1258,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
         except FileNotFoundError:
             continue
         try:
-            updated, n = rename_save(data, renames, whole)
+            updated, n = rename_save(data, renames, whole, shared)
         except save_format.SaveFormatError:
             if extra:
                 continue
@@ -1257,7 +1279,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
         return rename_children_file(data, renames, whole, every_state=everyone)
 
     def revive(data: bytes, renames: dict, whole) -> bytes:
-        return rename_revive_file(data, renames, whole_renames, whole)
+        return rename_revive_file(data, renames, whole_renames, whole, shared)
     for kind, fix in ((gen.CHILDREN_KIND, children), (gen.REVIVE_KIND, revive),
                       (gen.SKIN_KIND, rename_skin_file), (gen.TIME_SKIP_KIND, None),
                       (gen.EVENT_MAIL_KIND, None)):
@@ -1295,10 +1317,10 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
     unique = {}
     for key, new in out.renamed.items():
         looks = {(str(h), str(b)) for h, b in seen.get(key[0], set())}
-        if len(looks) <= 1:
+        if len(looks) <= 1 and key[:3] not in shared:
             unique[key[0]] = new
     for path, data, text in texts:
-        updated = rename_log(text, whole_renames, whole, unique)
+        updated = rename_log(text, whole_renames, whole, unique, shared=shared)
         if updated != text:
             out.changes.append(rename.FileChange(path, data, updated.encode("utf-8")))
     # the Family Tree Maker's tree file (its memory of every member, living and dead, and its edits) and its edits
@@ -1318,7 +1340,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
             data = lp.long_path(path).read_bytes()
         except OSError:
             continue
-        updated = rename_tree_file(data, whole_renames, edits_only, family=main)
+        updated = rename_tree_file(data, whole_renames, edits_only, family=main, shared=shared)
         if updated != data:
             out.changes.append(rename.FileChange(path, data, updated))
     # the Last Names file: own rules follow the person; their new last names join the used ones (the family's own
@@ -1356,8 +1378,8 @@ def plan_everyone(folder: Path, slot: int, renamed: dict[tuple, str]) -> Plan:
         if problem:
             raise LastNamesError(f"{new}: {problem}")
         stored = vf1_names.short_form(new, ROOM, taken)
+        taken[stored] = new                     # a name kept as it is too: no other name's short form may equal it
         if stored != new:
-            taken[stored] = new
             out.names.append(vf1_names.Entry(stored, ROOM, new))
         renames[key] = stored
         out.renamed[key] = new
@@ -1533,17 +1555,19 @@ PARENT_FIELDS = ((_PARENT1, _PARENT_FIELD, _PARENT1_LOOKS, _PARENT1_LOOKS + 4, "
                  (_PENDING, _PENDING_FIELD, _PENDING_LOOKS[0], _PENDING_LOOKS[1], "expecting father"))
 
 
-def parents_at_home(data: bytes, stored: dict[tuple, str], whole) -> tuple[bytes, dict[tuple, list[tuple[str, str]]]]:
+def parents_at_home(data: bytes, stored: dict[tuple, str], whole,
+                    shared=frozenset()) -> tuple[bytes, dict[tuple, list[tuple[str, str]]]]:
     """``data`` (a slot save) with the father's and mother's names in each living child's record at home (present,
     alive, not left home), and a living mother's expecting father there, renamed where they name a person of
     ``stored`` ((whole name, head, body, sex) -> new stored name) by name AND looks -- the Virtual Villagers patcher's
     plan_renames for its living villagers (its src/vv_last_names.py: "A parent is the renamed villager only by name
-    AND looks", the father, mother and expecting fields alike). Nobody's own name, Family Tree entry or any other field
+    AND looks", the father, mother and expecting fields alike; a man and a woman who share both, ``shared``, are not
+    told apart and the field is left as it is). Nobody's own name, Family Tree entry or any other field
     changes; anyone dead or away from home keeps the name. Returns the new bytes and, for each key, (the whole name of
     the one whose record it is, "father" / "mother" / "expecting father") for every field changed, in slot order."""
     save = save_format.parse_save(data)
     base = save_format.parse_header(data).size - save_format.GS_BASE
-    by_looks = {key[:3]: key for key in stored}
+    by_looks = _one_by_looks(stored, shared)
     buf = bytearray(data)
     out: dict[tuple, list[tuple[str, str]]] = {}
     for v in save.villagers:
@@ -1633,7 +1657,9 @@ def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
                 looks = _looks_after(lines, line_no, m.group(1), own=m.group(2) == "Name")
                 if "Head" in looks and "Body" in looks:
                     seen.setdefault(whole(m.group(3)), set()).add((looks["Head"], looks["Body"]))
-    unique = {key[0]: new for key, new in wanted.items() if len(seen.get(key[0], set())) <= 1}
+    shared = _shared_by_anyone(folder, slot, wanted)
+    unique = {key[0]: new for key, new in wanted.items()
+              if len(seen.get(key[0], set())) <= 1 and key[:3] not in shared}
     # the save: the parent's name in each living child's record at home, stored as every family member's name is
     # (vf1_names: a name longer than ROOM as its short form, the whole name in the Names file)
     taken = book.taken()
@@ -1641,8 +1667,8 @@ def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
     entries: dict[tuple, vf1_names.Entry] = {}
     for key, new in wanted.items():
         short = vf1_names.short_form(new, ROOM, taken)
+        taken[short] = new
         if short != new:
-            taken[short] = new
             entries[key] = vf1_names.Entry(short, ROOM, new)
         stored[key] = short
     changes = []
@@ -1655,7 +1681,7 @@ def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
         data = None
     if data is not None:
         try:
-            updated, parents = parents_at_home(data, stored, whole)
+            updated, parents = parents_at_home(data, stored, whole, shared)
         except save_format.SaveFormatError:
             raise LastNamesError(T("last_names.save_unreadable", "{file} could not be read, so nothing was changed.",
                                    file=save_file.name)) from None
@@ -1666,7 +1692,7 @@ def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
                 changes.append(rename.FileChange(path, before, after))
             names_entries = [entries[key] for key in parents if key in entries]
     for path, data, text in texts:
-        updated = rename_log(text, wanted, whole, unique, skip=LOGS_ONLY_SKIP)
+        updated = rename_log(text, wanted, whole, unique, skip=LOGS_ONLY_SKIP, shared=shared)
         if updated != text:
             changes.append(rename.FileChange(path, data, updated.encode("utf-8")))
     if not changes:

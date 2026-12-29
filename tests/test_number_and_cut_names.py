@@ -226,6 +226,25 @@ def test_two_whole_names_decide_nothing(tmp_path):
     assert found.cuts == [] and "could be Maximilian Fiddle / Maximilian Fitzroy" in found.notes[0]
 
 
+def named_as_father(who: str) -> str:
+    """Gus's Birth record: ``who`` only as his father, whose sex no line gives."""
+    return (f"[2026-11-06 10:00:00] Birth 9\r\n  Child: Gus\r\n    Sex: Male\r\n    Head: 21\r\n    Body: 22\r\n"
+            f"  Mother: Fay\r\n    Head: 15\r\n    Body: 16\r\n  Father: {who}\r\n    Head: 11\r\n    Body: 12\r\n"
+            "  Born as: Single birth\r\n  Generation: 2\r\n\r\n")
+
+
+def test_a_whole_name_logged_without_a_sex_fits_one_living_member_only(tmp_path):
+    """A brother and sister of one cut name, head and body: a whole name the log gives no sex for is given to neither;
+    with its sex logged it is that one's."""
+    both = family(cid=CUT, dee=(CUT, 1, 11, 12))
+    found = cn.find(make_folder(tmp_path / "a", both, named_as_father(FULL)), 1)
+    assert found.cuts == [] and found.log_notes[0].startswith(f"2 living family members are called {CUT} ")
+    found = cn.find(make_folder(tmp_path / "b", both, named_as_father(FULL) + birth(1, FULL, "Female", 11, 12)), 1)
+    assert [(c.member.sex, c.full) for c in found.cuts] == [(1, FULL)]
+    found = cn.find(make_folder(tmp_path / "c", family(cid=CUT), named_as_father(FULL)), 1)
+    assert [(c.member.sex, c.full) for c in found.cuts] == [(0, FULL)]
+
+
 def test_refused_while_the_game_runs_and_nothing_changes(cut_folder):
     before = files(cut_folder)
     with pytest.raises(lt.GameRunning):
@@ -402,6 +421,23 @@ def test_namesakes_of_the_same_looks_keep_their_name_and_are_listed(tmp_path):
     assert any("2 family members are called Cid and look the same" in note for note in wanted.notes)
     result = lt.check(folder, 1)
     assert not [f for f in result.repairs if f.id == nn.KIND_ID] and "left as it is: 2 family members" in result.text
+
+
+def test_a_brother_and_sister_alike_are_numbered_each_by_their_sex(tmp_path):
+    """Two Cids of one head and body, a man and a woman: each line with a sex follows its own Cid, and what names a
+    Cid without one (a father's line, "Current spouse of Cid", a child's father in the save) is left as it is."""
+    history = birth(1, "Cid", "Male", 11, 12) + birth(2, "Cid", "Female", 11, 12) + marriage("Cid") \
+        + named_as_father("Cid")
+    folder = make_folder(tmp_path, family(dee=("Cid", 1, 11, 12)), history)
+    lt.repair(folder, 1, {nn.KIND_ID}, processes=Processes(), now=NOW)
+    save = vs.read_save(folder / "Virtual Families1.ldw")
+    man, woman = save.villagers[0].name, save.villagers[4].name
+    assert {man, woman} == {"Cid I", "Cid II"}
+    text = log_text(folder)
+    assert f"  Child: {man}\r\n    Sex: Male\r\n" in text and f"  Child: {woman}\r\n    Sex: Female\r\n" in text
+    assert f"  Family member: {man}\r\n    Age: 30\r\n    Sex: Male\r\n" in text
+    assert "  Current spouse of Cid: Fay\r\n" in text and "  Father: Cid\r\n" in text
+    assert save.villagers[2].parent1_name == "Cid"
 
 
 def test_the_cut_names_are_restored_first_and_the_numbering_planned_again(tmp_path):

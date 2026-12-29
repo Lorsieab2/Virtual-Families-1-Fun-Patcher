@@ -208,7 +208,7 @@ def load(folder: Path, slot: int) -> Tree:
     people = []
     for p in sorted(known, key=lambda q: (q.generation, q.order_key())):
         key = None
-        if p.head is not None and p.body is not None and SEX.get(p.sex or "") is not None:
+        if p.head is not None and p.body is not None and SEX.get(p.sex or "") is not None and not p.logged_look:
             key = (p.name, p.head, p.body, SEX[p.sex])
         people.append(TreePerson(
             p.id, p.name, key, p.how, p.father if p.father in ids else None, p.mother if p.mother in ids else None,

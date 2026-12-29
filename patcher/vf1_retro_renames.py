@@ -60,6 +60,9 @@ class Copy:
     order: int                      # live folder first, then the backups by name (ties of `when`)
     save: object
     data: bytes
+    root: Path | None = None        # the folder it belongs to, whose Names files give its whole names: the save
+                                    # folder, or the backup (its save may be in the backup's Long Paths folder)
+    stored: dict | None = None      # a backup's long files' places (vf1_save_backup.long_places); None: no backup
 
 
 @dataclass(frozen=True)
@@ -126,6 +129,7 @@ def copies(folder: Path, slot: int, backups: bool = True) -> tuple[Copy | None, 
     now = _read(folder / f"{prefix}{slot}.ldw", f"{prefix}{slot}.ldw", 0)
     if now is None:
         return None, []
+    now.root = folder
     found: list[Copy] = []
     seen = {now.data}
     order = 1
@@ -145,6 +149,7 @@ def copies(folder: Path, slot: int, backups: bool = True) -> tuple[Copy | None, 
             if c is None or c.data in seen:
                 continue
             seen.add(c.data)
+            c.root, c.stored = where, stored if label else None
             if c.when < now.when:
                 found.append(c)
     return now, found
@@ -273,8 +278,10 @@ def find(folder: Path, slot: int, entries: list,
     books = {Path(folder): vf1_names.Book(Path(folder))}
     seen_by_copy = []
     for k, c in enumerate(all_copies):
-        where = c.path.parent
-        book = books.get(where) or books.setdefault(where, vf1_names.Book(where))
+        where = c.root
+        if where not in books:
+            books[where] = vf1_names.Book(where, c.stored, Path(folder))
+        book = books[where]
         seen_by_copy.append(people(c, k, book, slot))
     current = seen_by_copy[index_now]
     timelines: dict[int, list[Seen]] = {i: [t] for i, t in enumerate(current)}

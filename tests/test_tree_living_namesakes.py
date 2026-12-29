@@ -107,11 +107,101 @@ def test_edits_made_while_alone_stay_with_that_family_member():
     old_hal, young_hal = named(both, "Hal")
     assert edits.entries[ft.entry_key(both, old_hal)] == {"lines": ["the elder's"]}
     assert ft.entry_key(both, young_hal) not in edits.entries
-    # The younger one's own edit, then he is gone again: the elder takes back his own under the plain key.
+    # The younger one's own edit, then he is gone again: the elder keeps his own, and the younger, still on the tree
+    # with the plain key, is given none of them.
     edits.entries[ft.entry_key(both, young_hal)] = {"lines": ["the younger's"]}
     ft.settle_namesakes(alone, edits)
-    assert edits.entries["Hal|8|9"] == {"lines": ["the elder's"]}
+    elder, younger = named(alone, "Hal")
+    assert edits.entries[ft.entry_key(alone, elder)] == {"lines": ["the elder's"]}
+    assert ft.entry_key(alone, younger) == "Hal|8|9" and "Hal|8|9" not in edits.entries
     assert {"lines": ["the younger's"]} in [e for k, e in edits.entries.items() if k.startswith(ft.PARKED)]
+    # What is then made for each stays theirs, opened again (another reading of the save) or with a namesake born.
+    edits.entries["Hal|8|9"] = {"lines": ["the dead one's"]}
+    for v, dead in ((alone, True), (family(namesake_save(second_hal_dead=True)), True), (family(namesake_save()), False)):
+        ft.settle_namesakes(v, edits)
+        assert not ft.settle_namesakes(v, ft.Edits.from_data(edits.to_data()))
+        old_hal, young_hal = named(v, "Hal")
+        assert edits.entries[ft.entry_key(v, old_hal)] == {"lines": ["the elder's"]}
+        if dead:
+            assert edits.entries[ft.entry_key(v, young_hal)] == {"lines": ["the dead one's"]}
+
+
+def test_a_namesake_gone_from_the_tree_gives_the_plain_key_back():
+    edits = ft.Edits()
+    both = family(namesake_save())
+    ft.settle_namesakes(both, edits)
+    elder, younger = named(both, "Hal")
+    edits.entries[ft.entry_key(both, elder)] = {"lines": ["the elder's"]}
+    del both.people[younger.id]
+    gen.mark_namesakes(both)
+    ft.settle_namesakes(both, edits)
+    assert edits.entries == {"Hal|8|9": {"lines": ["the elder's"]}} and ft.entry_key(both, elder) == "Hal|8|9"
+
+
+def cal_and_gia(village) -> str:
+    fam = next(f for f in ft.layout(village, ft.Edits()).families
+               if village.people[f.father].name == "Cal" and village.people[f.mother].name == "Gia")
+    return ft.family_key(village, fam)
+
+
+def test_a_familys_colour_and_lines_follow_a_parent_who_gains_a_namesake():
+    """Cal and Gia's colour, their lines' style, a dragged piece, a deleted one: kept under their keys, which change
+    while a son has Cal's name and looks, and change back when he is gone."""
+    alone = family(namesake_save())
+    plain = cal_and_gia(alone)
+    assert plain == "Cal|4|5||Gia|6|7"
+    edits = ft.Edits()
+    edits.family_colours[plain] = "#112233"
+    edits.family_lines[plain] = {"width": 5}
+    edits.line_moves[f"{plain}|from Cal|4|5 0"] = [3.0, 0.0]
+    edits.free_lines.append(f"{plain}|from Cal|4|5 0")
+    edits.hidden += [f"line:{plain}|couple", f"line:{plain}|leg Bo|3|3|g2.c2"]
+    edits.words[f"onward:{plain}"] = "Next page"
+    edits.page_edits["1"] = {"family_colours": {plain: "#445566"}}
+    first = edits.to_data()
+    ft.settle_namesakes(alone, edits)
+    assert edits.key_owners["Cal|4|5"] == "g1.c0"
+    both = family(namesake_save())
+    bo = named(both, "Bo")[1]                   # the grandson, now with Cal's name and looks
+    bo.name, bo.head, bo.body = "Cal", 4, 5
+    gen.mark_namesakes(both)
+    key = cal_and_gia(both)
+    assert key == "Cal|4|5|g1.c0||Gia|6|7"
+    assert ft.settle_namesakes(both, edits)
+    assert edits.family_colours == {key: "#112233"} and edits.family_lines == {key: {"width": 5}}
+    assert edits.line_moves == {f"{key}|from Cal|4|5|g1.c0 0": [3.0, 0.0]} and edits.free_lines == list(edits.line_moves)
+    assert edits.hidden == [f"line:{key}|couple", f"line:{key}|leg Bo|3|3|g2.c2"]
+    assert edits.words == {f"onward:{key}": "Next page"}
+    assert edits.page_edits["1"]["family_colours"] == {key: "#445566"}
+    assert not ft.settle_namesakes(both, edits)
+    ft.settle_namesakes(alone, edits)
+    assert {k: v for k, v in edits.to_data().items() if k not in ("key_owners", "namesakes")} \
+        == {k: v for k, v in first.items() if k not in ("key_owners", "namesakes")}
+
+
+def test_a_familys_colour_whose_owner_cannot_be_told_is_left_as_it_is():
+    """No record of whose the plain key was (the namesakes lived before the tree was opened): nothing is given away."""
+    both = family(namesake_save())
+    bo = named(both, "Bo")[1]
+    bo.name, bo.head, bo.body = "Cal", 4, 5
+    gen.mark_namesakes(both)
+    edits = ft.Edits()
+    edits.family_colours["Cal|4|5||Gia|6|7"] = "#112233"
+    ft.settle_namesakes(both, edits)
+    assert edits.family_colours == {"Cal|4|5||Gia|6|7": "#112233"}
+    assert not ft.settle_namesakes(both, edits)
+
+
+def test_edits_made_before_the_log_gave_the_looks_stay_with_them():
+    v = family(namesake_save())
+    ann = named(v, "Ann")[0]
+    ann.logged_look = True
+    edits = ft.Edits()
+    edits.entries["Ann|None|None"] = {"lines": ["hers"]}
+    edits.family_colours["Ann|None|None||-"] = "#112233"
+    ft.settle_namesakes(v, edits)
+    assert edits.entries == {ft.entry_key(v, ann): {"lines": ["hers"]}}
+    assert edits.family_colours == {f"{ft.entry_key(v, ann)}||-": "#112233"}
 
 
 def test_the_tree_draws_both_namesakes():

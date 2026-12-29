@@ -377,6 +377,20 @@ def _gone_with(departures: list[Seen], s: Seen) -> bool:
     return False
 
 
+def _later_names(done: set[tuple[str, str]], name: str) -> set[str]:
+    """Every name the log says someone called `name` was given since, one rename after another (`done`:
+    vf1_retro_renames.logged)."""
+    later: set[str] = set()
+    todo = [name]
+    while todo:
+        old = todo.pop()
+        for a, b in done:
+            if a == old and b != name and b not in later:
+                later.add(b)
+                todo.append(b)
+    return later
+
+
 def _in(roster: list[Seen], s: Seen) -> bool:
     return any(r.name == s.name and r.head == s.head and r.body == s.body for r in roster)
 
@@ -435,10 +449,29 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
         file=now.path.name, count=n, generations=g))
     sex_changed = set(h.sex_changed) if h is not None else set()
     looks_changed = {e.get("Name") for e in part if e.kind == "Appearance changed"}
+    texts = []
+    for p in read_files:
+        try:
+            texts.append(vf1_text.decode_lines(lp.long_path(p).read_bytes()))
+        except OSError:
+            continue
+    done = retro.logged(part, texts) if part else set()
+
+    def gone(s: Seen) -> bool:
+        """A departure record is theirs, under this name or, with their looks, one a record gave them since."""
+        if _gone_with(departures, s):
+            return True
+        later = _later_names(done, s.name)
+        return s.head is not None and s.body is not None and any(
+            d.name in later and (d.head, d.body) == (s.head, s.body)
+            and (d.sex is None or s.sex is None or d.sex == s.sex or d.name in sex_changed) for d in departures)
+
+    grouped: set[tuple] = set()                 # who the questions about several lost at once name (Seen.key)
 
     for k in range(len(chain) - 1):
         a, c = chain[k], chain[k + 1]
         old = [s for s, v in rosters[k] if not v.dead]
+        old_all = [s for s, _v in rosters[k]]
         new_all = [s for s, _v in rosters[k + 1]]
         seen_old = retro.people(a, 0, book, slot)
         seen_new = retro.people(c, 1, book, slot)
@@ -453,10 +486,10 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
         for s in old:
             if (s.name, s.sex, s.head, s.body) in kept or s.name == "" or s.name.endswith(vf1_names.MARK):
                 continue
-            if _in(new_all, s):
+            if s in new_all:
                 continue
-            other_sex = [n for n in new_all if n.name == s.name and (n.head, n.body) == (s.head, s.body)
-                         and n.sex != s.sex]
+            # (someone of the other sex who was there before too is a namesake, not them)
+            other_sex = [n for n in new_all if n.key == s.key and n not in old_all]
             if other_sex:
                 if s.name in sex_changed:
                     continue                    # recorded (an Appearance changed record, or the Sex Changes file)
@@ -480,7 +513,7 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
                         head=s.head, body=s.body, new_head=n.head, new_body=n.body, before=a.path.name,
                         after=c.path.name))
                 continue
-            if _gone_with(departures, s) or _in(tree_now, s):
+            if gone(s) or _in(tree_now, s):
                 continue                        # a departure record, or the Family Tree still holds them
             if log_began is None or c.when < log_began:
                 b.note("lost", f"before-log|{s.key}|save", lambda tr, s=s, a=a, c=c: tr(
@@ -490,6 +523,7 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
                 continue
             lost.append(s)
         if len(lost) >= LOST_MANY:
+            grouped |= {s.key for s in lost}
             # The id names who (their keys, in order): an answer about them never answers for others lost between
             # copies of the same names.
             who = "|".join(sorted(str(s.key) for s in lost))
@@ -509,13 +543,7 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
     # The log against the save now: everyone a record names, followed into the save or its Family Tree.
     roster_now = [s for s, _v in rosters[-1]] + tree_now
     if part:
-        texts = []
-        for p in read_files:
-            try:
-                texts.append(vf1_text.decode_lines(lp.long_path(p).read_bytes()))
-            except OSError:
-                continue
-        written = retro.written(retro.logged(part, texts))
+        written = retro.written(done)
         recorded: dict[tuple, Seen] = {}
         for e in part:
             if e.kind in DEPARTURES:
@@ -525,7 +553,7 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
                     recorded.setdefault((s.name, s.head, s.body), s)
         everyone_now = set(roster_now)
         for s in recorded.values():
-            if _in(roster_now, s) or _gone_with(departures, s):
+            if _in(roster_now, s) or gone(s):
                 continue
             same_name = {r for r in everyone_now if r.name == s.name and (s.sex is None or r.sex == s.sex)}
             if same_name and s.name in looks_changed:
@@ -543,7 +571,7 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
                     and (s.sex is None or r.sex == s.sex or r.name in sex_changed)}
             if len({r.name for r in same}) == 1:
                 n = next(iter(same))
-                if written(s.name, n.name) or s.name in sex_changed:
+                if written(s.name, n.name) or n.name in _later_names(done, s.name) or s.name in sex_changed:
                     continue                    # a rename on record
                 if n.name.startswith(s.name + " "):
                     b.note("name", f"related|{s.key}|{n.name}", lambda tr, s=s, n=n: tr(
@@ -560,7 +588,7 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
                      lambda tr, s=s: tr("reconcile.give_back", "{old} is right (give the name back)", old=s.name)],
                     rename=(n.name, n.head, n.body, n.sex, s.name))
                 continue
-            if b.has(f"lost|{s.key}|") or b.has("lost-many|"):
+            if b.has(f"lost|{s.key}|") or s.key in grouped:
                 continue
             b.ask("lost", f"lost|{s.key}|log", lambda tr, s=s: tr(
                 "reconcile.lost_log", "{who} is in the Family History log but nowhere in the save or its Family Tree, "

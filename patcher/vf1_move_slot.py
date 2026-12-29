@@ -30,7 +30,8 @@ What moves (source S, target T; Copy Player Slot's file list, and here nothing o
 
 What changes inside a moved file (the slot number, nowhere else)
     * A Family History file's first line "Family: <name> (Save <S>)" says "(Save <T>)".
-    * A Family Tree Maker tree file's "slot".
+    * A Family Tree Maker tree file's "slot", and, in its tree and edits files, the whole path of a picture kept in
+      the slot (one pasted on the tree). A picture from anywhere else is named as it was.
     * The newest Family History file (when the slot has a Family History log) gets one record at its end, in the
       log's own layout, as Copy Player Slot writes its "Family Copied" record (the owner, 2026-11-28: Move writes
       a "Family Moved" line with the old and new slot): "[YYYY-MM-DD HH:MM:SS] Family Moved <n>",
@@ -423,6 +424,10 @@ def plan_move(folder: Path, source: int, target: int, when: datetime | None = No
         elif relative.suffix.lower() == ".tree" and relative.parts[0].casefold() == LOGS_ROOT.casefold():
             move.data = moved_tree(raw, source, target)
         plan.moves.append(move)
+    places = {cs.place_key(m.source): str(m.target) for m in plan.moves}
+    for m in plan.moves:
+        if cs.is_tree_data(m.source.relative_to(folder)):
+            m.data = cs.relocated_pictures(m.data if m.data is not None else m.original, places) or m.data
     newest_log = with_moved_record(plan.moves, source, target, name, when, folder)
     plan.moved_record = newest_log.target if newest_log is not None else None
     # Nothing set aside, nor moved into, through a link (a "Save <T>" that is a link is set aside whole, as the link).

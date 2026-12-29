@@ -208,6 +208,58 @@ def test_an_answer_about_several_lost_at_once_is_only_theirs(tmp_path):
     assert again.qid.startswith("lost-many|Virtual Families21.ldw|Virtual Families1.ldw|('Hal', 30, 50)|")
 
 
+def test_several_lost_at_once_never_hide_someone_else_lost(tmp_path):
+    """The question about four lost between two copies names those four; a fifth only the log knows is asked about."""
+    folder = make_folder(tmp_path, save({}))
+    four = {n: dict(sex=1, head=20 + k, body=40 + k) for k, n in enumerate(["Dee", "Eve", "Fay", "Gus"])}
+    (folder / "Virtual Families21.ldw").write_bytes(save(four, earlier=3600))
+    when = before(folder)
+    write_log(folder, person("Marriage", 1, when, "Married", "Bob", "Male", 12, 19)
+              + person("Birth", 1, when, "Child", "Dee", "Female", 20, 40)
+              + person("Birth", 2, when, "Child", "Extra", "Female", 30, 31))
+    many, extra = rc.reconcile(folder, 1).questions
+    assert many.qid.startswith("lost-many|") and "Extra" not in many.text(E)
+    assert extra.qid == "lost|('Extra', 30, 31)|log"
+
+
+def test_a_sex_that_changed_with_no_record_is_asked(tmp_path):
+    folder = make_folder(tmp_path, save({"Cid": dict(sex=0, head=13, body=14)}))
+    (folder / "Virtual Families21.ldw").write_bytes(save({"Cid": dict(sex=1, head=13, body=14)}, earlier=3600))
+    birth = person("Birth", 1, before(folder), "Child", "Cid", "Female", 13, 14)
+    write_log(folder, birth)
+    [q] = rc.reconcile(folder, 1).questions
+    assert q.qid == "sex|('Cid', 13, 14)" and "is female in Virtual Families21.ldw but male in" in q.text(E)
+    write_log(folder, birth + flat("Appearance changed", 1, before(folder), "Cid", "Male", 13, 14,
+                                   "  Old sex: Female\r\n  New sex: Male\r\n  How: Change sex\r\n"))
+    assert rc.reconcile(folder, 1).questions == [], "a record says it"
+
+
+def test_a_namesake_of_the_other_sex_who_stays_is_no_sex_change(tmp_path):
+    """A brother and sister alike in name and looks; she leaves home, with a record: he did not change sex."""
+    folder = make_folder(tmp_path, save({"Cid": dict(sex=0, head=13, body=14)}))
+    both = bytearray(save({"Cid": dict(sex=0, head=13, body=14), "Cib": dict(sex=1, head=13, body=14)}, earlier=3600))
+    (folder / "Virtual Families21.ldw").write_bytes(bytes(both).replace(b"Cib\0", b"Cid\0"))
+    write_log(folder, flat("Left Home", 1, before(folder), "Cid", "Female", 13, 14))
+    assert rc.reconcile(folder, 1).questions == []
+
+
+def test_someone_renamed_on_record_who_then_left_is_not_lost(tmp_path):
+    """Cid, renamed Zed and then Zoe on record, left home as Zoe: neither the log's Cid nor the older copy's is lost.
+    A departure under the new name with other looks is somebody else's."""
+    folder = make_folder(tmp_path, save({}))
+    (folder / "Virtual Families21.ldw").write_bytes(save({"Cid": dict(sex=1, head=13, body=14)}, earlier=3600))
+    when = before(folder)
+
+    def renamed(n, old, new):
+        return f"[{when}] Renamed {n}\r\n  Old name: {old}\r\n  New name: {new}\r\n\r\n"
+    start = (person("Birth", 1, when, "Child", "Cid", "Female", 13, 14) + renamed(1, "Cid", "Zed")
+             + renamed(2, "Zed", "Zoe"))
+    write_log(folder, start + flat("Left Home", 1, when, "Zoe", "Female", 13, 14))
+    assert rc.reconcile(folder, 1).questions == []
+    write_log(folder, start + flat("Left Home", 1, when, "Zoe", "Female", 15, 16))
+    assert "lost|('Cid', 13, 14)|save" in [q.qid for q in rc.reconcile(folder, 1).questions]
+
+
 def test_a_rename_with_no_record_is_a_contradiction_with_the_virtual_villagers_id(family):
     (family / "Virtual Families1.ldw").write_bytes(save({"Zed": dict(sex=1, head=13, body=14)}))
     [q] = rc.reconcile(family, 1).questions

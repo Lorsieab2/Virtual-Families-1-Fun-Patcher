@@ -69,7 +69,8 @@ What changes in the copy, and why each copied file still matches the copied save
     * "Slot <S>.ini" holds nothing about its slot or name; it is copied as it is.
     * The Family Tree Maker's files are named after their slot ("... - Save <S>.tree", "... Edits - Save
       <S>.json"), so they are renamed for T, and the tree file's own "slot" (and, for the family's current
-      tree file, "family") are set to T and the new name.
+      tree file, "family") are set to T and the new name. A picture pasted on the tree is kept in the slot and named
+      by its whole path: the copy names its own copy of it. A picture from anywhere else is named as it was.
     * The Family History log is copied whole (logs are never rewritten, so old files keep their "Family: ...
       (Save S)" header); its newest file ends with one more record, in the log's own layout:
       "[YYYY-MM-DD HH:MM:SS] Family Copied <n>", "  Copied from: Save <S>", "  Old name: ...", "  New name: ...".
@@ -440,6 +441,45 @@ def _rebind_children(data: bytes, sources: dict[int, bytes], targets: dict[int, 
     return (data, False) if rekeyed is None else (rekeyed, True)
 
 
+def place_key(path) -> str:
+    """A file's place, however its path is spelled (upper and lower case, slashes)."""
+    return os.path.normcase(os.path.normpath(str(path)))
+
+
+def is_tree_data(relative: Path) -> bool:
+    """One of the Family Tree Maker's own files in a slot ("Save <N>\\Data\\Family Tree": the tree file, its edits)."""
+    return ([p.casefold() for p in relative.parts[2:-1]] == ["data", vf1_tree_memory.TREE_FOLDER.casefold()]
+            and relative.parts[0].casefold() == LOGS_ROOT.casefold() and relative.suffix.lower() in (".tree", ".json"))
+
+
+def relocated_pictures(data: bytes, places: dict[str, str]) -> bytes | None:
+    """A Family Tree Maker file whose pictures (a pasted one is kept in the slot, "Data\\Family Tree\\Pictures", and
+    named by its whole path) go to their new places (``places``: place_key -> the new path); None when it names none of
+    them. Any other picture, and everything else, stays as it is."""
+    try:
+        text = data.decode("utf-8")
+        tree = json.loads(text)
+    except (UnicodeDecodeError, ValueError):
+        return None
+    changed = False
+
+    def visit(value) -> None:
+        nonlocal changed
+        for key, item in list(value.items() if isinstance(value, dict) else enumerate(value)):
+            if isinstance(item, (dict, list)):
+                visit(item)
+            elif key in ("picture", "background_image") and isinstance(item, str) and place_key(item) in places:
+                value[key], changed = places[place_key(item)], True
+    if isinstance(tree, (dict, list)):
+        visit(tree)
+    if not changed:
+        return None
+    # laid out as the file was: the edits file's own layout (vf1_family_tree.Edits.save), else the tree file's
+    if text.startswith('{\n  "') or text.startswith('{\r\n  "'):
+        return (json.dumps(tree, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    return json.dumps(tree, indent=1).encode("utf-8")
+
+
 def _rewrite_tree(data: bytes, name: str, source: int, target: int, new_name: str) -> bytes:
     """A Family Tree Maker tree file for the target: its "slot", and for the current one its "family"."""
     try:
@@ -548,6 +588,8 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
         if at is not None and rename.save_name(raw) == old_stored:
             copy = rename._with_name(raw, at, rename.FAMILY_NAME_FIELD, stored)
         sources[number], targets[number] = raw, copy
+    places: dict[str, str] = {}                       # each file's place -> the copy's (relocated_pictures)
+    trees: list[int] = []                             # the Family Tree Maker's files, by their index in writes
     newest_history: tuple[int, int] | None = None     # (file number, index in writes)
     copied_numbers: list[int] = []
     files = slot_files(folder, source, plan.links)
@@ -604,11 +646,16 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
         else:
             body = raw
         plan.writes.append(Write(dest, body, None, what))
+        places[place_key(folder / relative)] = str(folder / dest)
+        if is_tree_data(relative):
+            trees.append(len(plan.writes) - 1)
         number = _history_number(relative)
         if number is not None:
             copied_numbers.append(len(plan.writes) - 1)
             if newest_history is None or number > newest_history[0]:
                 newest_history = (number, len(plan.writes) - 1)
+    for index in trees:
+        plan.writes[index].data = relocated_pictures(plan.writes[index].data, places) or plan.writes[index].data
     if newest_history is not None:
         count = 1
         for index in copied_numbers:

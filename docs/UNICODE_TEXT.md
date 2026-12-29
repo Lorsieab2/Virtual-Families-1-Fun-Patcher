@@ -443,7 +443,9 @@ used again; a name that fits and is no other name's short form is stored as it i
 fits with the mark (trailing spaces dropped) + "...", then + "2...", "3..." until it stands for no other name in
 any slot (a family name's short form shows in the slot menu beside the others). It is unique, so it names one
 family member: it follows them wherever the game copies their name (their children's parents' names, the Family
-Tree's records, their death), through Copy Player Slot, Back Up / Restore Saves and a rename.
+Tree's records, their death), through Copy Player Slot, Back Up / Restore Saves and a rename. The patcher's tools also
+leave out every name in the saves that ends with "..." (a name typed that way fits its field, so no line tells of it:
+`vf1_names.names_as_stored`).
 
 **The Names file**: `<saves>\Virtual Families 1 Patcher Data\Names\Virtual Families<N>.ldw.txt`, UTF-8 text (the file's names are text, never the game's mixed bytes; the DLL converts) in lines
 `VF1 Names 2`, then `short<TAB>room<TAB>whole name<TAB>CRC` (room: the field's bytes it was made for; CRC: the CRC-32

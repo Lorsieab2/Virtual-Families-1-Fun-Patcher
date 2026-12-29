@@ -206,6 +206,49 @@ def test_a_death_after_the_save_was_made_is_not_in_its_file(folder):
     assert [s.name for s in snapshots(folder)] == ["Cal"]
 
 
+@pytest.mark.parametrize("ending", ("Evict Family", "Start Over"))
+def test_an_older_save_keeps_the_deaths_before_a_later_eviction(folder, ending):
+    # The older copy is of the family evicted afterwards: its childless spouse's death is
+    # only in the log. The next family's undated death is never put in it, and its own save never gets the older one.
+    villagers = {0: villager_record(name="Ann", sex=1, age=600, head=43, body=3)}
+    ann = peep("Ann", sex=1, head=43, body=3, slot=0, index=-1)
+    data = with_saved_at(build_save(villagers, [family_record(ann, peep(used=0), [])]), 9000)
+    old = with_saved_at(data, 3000)
+    (folder / "Virtual Families1.ldw").write_bytes(data)
+    (folder / "Virtual Families21.ldw").write_bytes(old)
+    before = rb._saved_at(vs.parse_save(old)).strftime("%Y-%m-%d %H:%M:%S")
+    after = rb._saved_at(vs.parse_save(data)).strftime("%Y-%m-%d %H:%M:%S")
+    assert before < after
+    write_log(folder, 1, [death(1, "Bob", "Male", 31, "Work accident", 12, 19, "Parent (married in)", when=before),
+                          f"[{after}] {ending} 1\r\n  Family: Testfamily\r\n\r\n",
+                          death(1, "Zed", "Male", 40, "Disease", 5, 6, "Parent (married in)",
+                                when="backfilled, no date")])
+    rb.backfill(folder, game_running=False, now=NOW)
+    assert [s.name for s in snapshots(folder, 21)] == ["Bob"]
+    assert [s.name for s in snapshots(folder, 1)] == ["Zed"]
+
+
+def test_a_namesakes_record_of_another_age_is_never_theirs(folder):
+    # Only the father's record is left (dead at 65); the log says his son, with his name and head, died at 8.
+    villagers = {0: villager_record(name="Ann", sex=1, age=600, head=43, body=3),
+                 1: villager_record(name="Bob", sex=0, present=0, age=1300, head=12, body=40, health=0, cause=2)}
+    ann = peep("Ann", sex=1, head=43, body=3, slot=0, index=-1)
+    kids = [peep("Bob", sex=0, head=12, body=12, slot=-1)]
+    (folder / "Virtual Families1.ldw").write_bytes(build_save(villagers, [family_record(ann, peep(used=0), kids)]))
+    write_log(folder, 1, [death(1, "Bob", "Male", 8, "Disease", 12, 12, "Child")])
+    rb.backfill(folder, game_running=False, now=NOW)
+    [s] = snapshots(folder)
+    assert (s.name, s.source, s.age_units, s.cause, s.body) == ("Bob", rb.SOURCE_TREE, 160, 0, 12)
+    assert s.marks()["age at death"] == "inferred"
+    # A living namesake in an older save, already older than that, is not him either.
+    alive = {**villagers, 1: villager_record(name="Bob", sex=0, age=1200, head=12, body=40)}
+    here, other = (rb.SaveFile(Path(n), b"", vs.parse_save(build_save(v, [family_record(ann, peep(used=0), kids)])), 3)
+                   for n, v in (("a", villagers), ("b", alive)))
+    [d] = rb.dead_in_tree(here.save)
+    d.age_years = 8
+    assert rb.best_source(d, here, [other])[0] is None
+
+
 def test_only_the_dead_are_backfilled(folder):
     # Bob divorced (his place emptied, not dead) and Dee left with The Talent Scout (present 0, alive, slot kept).
     villagers = {0: villager_record(name="Ann", sex=1, age=600, head=43, body=3),
