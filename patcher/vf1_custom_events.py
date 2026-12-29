@@ -17,7 +17,8 @@ promotion (Professional Career Training), house mess (The Blowing Trash), weeds 
 (Housekeeping and Landscaping Services); with Version: 3 also a like or dislike, the age, the first name, a hairstyle,
 a child, a collectible and a tray item, each as the patcher's own menus make it. Nothing else can be set. "Risky"
 effects (lowering health, setting food to 0) are allowed, as the Virtual Villagers owner asked for Custom Island
-Events, behind a "Do this at your own risk" question in the game (Cancel is the default).
+Events, behind a "Do this at your own risk" question in the game when the player picks the event (Cancel is the
+default); one that comes by itself does not ask.
 
 THE FORMAT (the example file explains it to players too).  One file holds any number of events.  A line that starts
 with "#" is a note and is skipped.  A line that starts (indented or not) with one of the keywords below and ":" is a
@@ -265,7 +266,7 @@ class Effect:
 
     @property
     def changes_family(self) -> bool:
-        """It changes a family member or the family for good, so the game asks "at your own risk" first too."""
+        """It changes a family member or the family for good, so the game asks "at your own risk" too when picked."""
         return self.kind in ("sex_change", "age", "rename", "adopt", "child")
 
 
@@ -1004,7 +1005,7 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
                                                + ((_esc(x.name),) if x.name else ())))
         count += 1
         if e.risky or e.changes_family:
-            report.append(tr("custom_events.ready_risky", "{event}: ready (asks 'at your own risk' first)",
+            report.append(tr("custom_events.ready_risky", "{event}: ready (asks 'at your own risk' when you pick it)",
                              event=label))
         else:
             report.append(tr("custom_events.ready", "{event}: ready", event=label))

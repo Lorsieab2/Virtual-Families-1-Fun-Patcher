@@ -43,7 +43,7 @@ def test_it_is_read_for_the_events_person():
     assert [(x.kind, x.a, x.b, x.target) for x in ev.pages[0].choices[0].outcomes[0].effects] == \
         [("sex_change", 0, 0, 0), ("happiness", 10, 0, 1)]
     data, report = ce.compile_events([ev])
-    assert report == ["t.txt: A New Chapter: ready (asks 'at your own risk' first)"]     # a change for good
+    assert report == ["t.txt: A New Chapter: ready (asks 'at your own risk' when you pick it)"]     # a change for good
     assert data.decode().startswith("VF1CE\t3\r\n") and "\r\nX\t22\t0\t0\t0\r\n" in data.decode()
 
 

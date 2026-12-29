@@ -1512,10 +1512,10 @@ static const wchar_t *CeKindHint(int code) {
                   L"in that range. 0 changes nothing.");
     case CE_FOOD_SET:
         return TR(L"Sets the food to a number from 0 to 100,000. Setting it to 0 makes the event ask \"at your own "
-                  L"risk\" before it plays.");
+                  L"risk\" when you pick it.");
     case CE_HEALTH:
-        return TR(L"From -100 to 100, not 0. Warning: lowering health makes the event ask \"at your own risk\" before "
-                  L"it plays. An event never takes health below 1, so it never kills.");
+        return TR(L"From -100 to 100, not 0. Warning: lowering health makes the event ask \"at your own risk\" when "
+                  L"you pick it. An event never takes health below 1, so it never kills.");
     case CE_HAPPINESS: case CE_ENERGY: case CE_FED:
         return TR(L"From -100 to 100, not 0. The value stays within the game's own range.");
     case CE_SICK:
@@ -1551,10 +1551,10 @@ static const wchar_t *CeKindHint(int code) {
                   L"their dislikes, nothing changes.");
     case CE_AGE:
         return TR(L"From -35 to 35 years, not 0, or an age from 5 to 75. A grown-up stays 18 or older and a child 5 or "
-                  L"older. The event asks \"at your own risk\" first.");
+                  L"older. The event asks \"at your own risk\" when you pick it.");
     case CE_RENAME:
         return TR(L"A new first name of up to 18 characters; empty: a random one of the game's names. A last name "
-                  L"stays. The event asks \"at your own risk\" first.");
+                  L"stays. The event asks \"at your own risk\" when you pick it.");
     case CE_NEW_HAIR:
         if (gContentFilters & kCeLastingFilter)
             return TR(L"Your Content Filters keep out lasting changes to a family member (F27), so an event written "
@@ -1562,7 +1562,7 @@ static const wchar_t *CeKindHint(int code) {
         return TR(L"Another hairstyle of their own sex, at random.");
     case CE_ADOPT: case CE_CHILD:
         return TR(L"A child from 2 to 13 years old. When the family or the house is full, no child comes. The event "
-                  L"asks \"at your own risk\" first.");
+                  L"asks \"at your own risk\" when you pick it.");
     case CE_GIVE_COLLECTIBLE: return TR(L"A collectible appears in the yard.");
     case CE_GIVE_TRAY_ITEM: return TR(L"An item is put in the tray.");
     }
@@ -2652,13 +2652,13 @@ static void CeDescribe(const CeEvent &ev, CeBuf &b) {
                            : TR(L"From the patcher's Custom Events folder."));
     CeBufAdd(b, L"\r\n");
     if (ev.risky || CeEventRisky(ev)) {
-        CeBufAdd(b, TR(L"Risky: it can lower health or set the food to 0, so it asks \"at your own risk\" before it "
-                       L"plays."));
+        CeBufAdd(b, TR(L"Risky: it can lower health or set the food to 0, so it asks \"at your own risk\" when you "
+                       L"pick it."));
         CeBufAdd(b, L"\r\n");
     }
     if (CeEventChangesFamily(ev)) {
-        CeBufAdd(b, TR(L"It can change a family member or the family for good, so it asks \"at your own risk\" before it "
-                       L"plays."));
+        CeBufAdd(b, TR(L"It can change a family member or the family for good, so it asks \"at your own risk\" when you "
+                       L"pick it."));
         CeBufAdd(b, L"\r\n");
     }
     const unsigned kept = CeKeptOutBy(ev);

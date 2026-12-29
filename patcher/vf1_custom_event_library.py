@@ -84,7 +84,8 @@ HELP_TEXT = W(
     "hairstyle of the event's family member, a new child, a collectible and a tray item. A change is made to "
     "the event's family member or to everyone. A gender presentation and a sex change are made to the "
     "event's family member, and need Change Sex and Gender Presentation. Lowering health, setting the food to 0, and changing a family member or the family for "
-    "good are risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\n"
+    "good are risky: the game asks \"at your own risk\" when you pick such an event, but not when it comes by itself. "
+    "Health never goes below 1, so no event kills.\n\n"
     "Content filters\n"
     "Tick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When "
     "the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only "
@@ -194,14 +195,15 @@ STATS = ("happiness", "health", "energy", "fed")
 WHO_KINDS = STATS + ("sick", "cure", "promote")
 RISKY = {
     "health": W("custom_event_library.risky.health",
-                "At your own risk: lowering health makes the game ask \"at your own risk\" first. Health never goes "
-                "below 1."),
+                "At your own risk: lowering health makes the game ask \"at your own risk\" when you pick the event. "
+                "Health never goes below 1."),
     "food_set": W("custom_event_library.risky.food_set",
-                  "At your own risk: setting the food to 0 makes the game ask \"at your own risk\" first."),
+                  "At your own risk: setting the food to 0 makes the game ask \"at your own risk\" when you pick the "
+                  "event."),
 }
 CHANGES_FAMILY = W("custom_event_library.risky.family",
                    "At your own risk: this event can change a family member or the family for good, so the game asks "
-                   "\"at your own risk\" first.")
+                   "\"at your own risk\" when you pick it.")
 CHILD_SEX_NAMES = {0: W("custom_event_library.child.boy", "A boy"), 1: W("custom_event_library.child.girl", "A girl"),
                    2: W("custom_event_library.child.any", "A boy or a girl")}
 AGE_WAYS = {0: W("custom_event_library.age.change", "Add or take years"),

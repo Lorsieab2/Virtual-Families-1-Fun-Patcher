@@ -231,3 +231,25 @@ def test_a_weight_out_of_range_is_refused():
     ev.draw_weight = 0                                                             # as the library's box sets a wrong one
     ce._check(ev)
     assert ev.problems == ["Draw weight: write a whole number from 1 to 10,000"]
+
+
+def test_no_text_says_that_every_risky_event_asks_first():
+    """Only an event that is picked asks "at your own risk"; one that comes by itself does not, and the check
+    box's own note says so."""
+    import vf1_custom_event_library as lib
+    note, health = str(gui.CUSTOM_EVENTS_NATURAL_NOTE), 'lowers health, sets the food to 0 or changes a family member'
+    assert health in note and "can then come up without asking" in note
+    assert '"Natural: no" in its file keeps it out' in note
+    native = (ROOT / "native" / "vf1fun" / "custom_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    hints = native.split("static const wchar_t *CeKindHint(int code) {", 1)[1].split("\n}\n", 1)[0]
+    words = native.split("static void CeDescribe(const CeEvent &ev, CeBuf &b) {", 1)[1].split("\n}\n", 1)[0]
+    texts = ["".join(re.findall(r'L"((?:[^"\\]|\\.)*)"', m)).replace('\\"', '"')
+             for m in re.findall(r'TR\(((?:\s*L"(?:[^"\\]|\\.)*")+)\)', hints + words)]
+    texts += [str(lib.HELP_TEXT), str(lib.CHANGES_FAMILY), *map(str, lib.RISKY.values())]
+    texts += ce.compile_events(ce.parse("Event: A\nText: a\nHealth: -5\n", "t.txt"))[1]
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    texts += [p["description"] for p in manifest["settings"] if p["id"] == "CustomEvents"]
+    asking = [t for t in texts if re.search(r"asks? [\"'](Do this )?at your own risk", t)]
+    assert len(asking) == 5 + 2 + 4 + 1 + 1
+    for text in asking:
+        assert re.search(r"at your own risk\??[\"'] (first )?when you pick ", text), text

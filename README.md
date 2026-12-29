@@ -236,7 +236,8 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   event that lowers health, sets the food to 0 or changes a family member or
   the family for good (`Age:`, `Rename:`, `Sex change:`, `Adopt:`, `Child:`)
   asks "Do this at your own risk?" first (Cancel is the default) when you pick
-  it; health never goes below 1.
+  it, but not when it comes by itself (`Natural: no` keeps it from coming so);
+  health never goes below 1.
   - **Write an event in the game** (the Virtual Villagers patcher's Custom
     Island Event window): Custom Events... opens the **Custom Event** window on
     the editor: the **Event title** (a character counter, at most 60), the
