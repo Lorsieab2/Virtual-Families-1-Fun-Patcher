@@ -207,8 +207,12 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   through Change Sex and Gender Presentation (without that row the change is
   not made and the outcome says so; Content Filter F27 drops such an
   outcome). An outcome with `If: presentation available` comes only while
-  that row is on, and another outcome of its choice comes otherwise. An event
-  with either line has `Version: 2` under its `Event:` line, so an older
+  that row is on, and another outcome of its choice comes otherwise. `Sex
+  change: yes` changes the sex the game keeps for the event's person, exactly
+  as Change sex does (a pregnancy goes on; the popup says "<name> is now
+  female." or "male."), with the same row, filter and `If:` as the
+  presentation. An event with a presentation or an `If:` has `Version: 2`
+  under its `Event:` line, and one with a sex change `Version: 3`, so an older
   patcher leaves it out instead of reading it wrongly. The
   patcher checks every file at Enable/Disable Patches (the
   row's **Settings...** window lists each event and why one is not used) and

@@ -1434,6 +1434,14 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.sex_change",
+   "english": "The event's family member's sex changes (a pregnancy goes on)",
+   "room": 183,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.sick",
    "english": "{who} gets {sickness}",
    "room": 80,
@@ -1557,6 +1565,14 @@
    "name": "custom_event_library.effect_name.promote",
    "english": "Give a promotion",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.sex_change",
+   "english": "A family member's sex changes (the game's own sex field)",
+   "room": 168,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1866,6 +1882,14 @@
    ]
   },
   {
+   "name": "custom_event_library.form.sex_change",
+   "english": "As Change sex: the same head and body numbers, and a pregnancy goes on. For the event's family member. Needs Change Sex and Gender Presentation; without it the change is not made, and the outcome says so. Content filter F27.",
+   "room": 672,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.form.sickness",
    "english": "Sickness:",
    "room": 80,
@@ -1923,7 +1947,7 @@
   },
   {
    "name": "custom_event_library.help.3",
-   "english": "Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.\n\nFitting on the screen\nPopups scroll in {game}, so text never runs off the screen.",
+   "english": "A gender presentation and a sex change are made to the event's family member, and need Change Sex and Gender Presentation. Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.\n\nFitting on the screen\nPopups scroll in {game}, so text never runs off the screen.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -29636,7 +29660,7 @@
   },
   {
    "name": "setting.CustomEvents.description.1",
-   "english": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why.",
+   "english": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning, and, with Change Sex and Gender Presentation on, a gender presentation or a sex change for the event's person.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29644,8 +29668,16 @@
   },
   {
    "name": "setting.CustomEvents.description.2",
-   "english": "Or write one in the game: the Custom Event window opens on the editor; Queue event saves it beside your saves and buys it, and From the library... plays, edits or deletes one. The picked event pops up as soon as the Upgrades menu is closed, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1.",
+   "english": "The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why. Or write one in the game: the Custom Event window opens on the editor; Queue event saves it beside your saves and buys it, and From the library... plays, edits or deletes one. The picked event pops up as soon as the Upgrades menu is closed, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds.",
    "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.CustomEvents.description.3",
+   "english": "An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1.",
+   "room": 360,
    "where": [
     "patcher/manifest.json"
    ]

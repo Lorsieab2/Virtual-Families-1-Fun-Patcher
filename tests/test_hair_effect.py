@@ -126,6 +126,7 @@ def test_every_hair_outcome_has_an_if_and_a_fallback_in_its_choice():
 
 def test_the_codes_are_the_next_free_ones():
     codes = dict(me.EFFECT_CODES)
+    assert codes.pop("sex_change") == 22 == max(codes.values()) + 1     # players' events (test_sex_change_effect.py)
     assert codes.pop("hair") == 21 == max(codes.values()) + 1
     assert len(set(me.EFFECT_CODES.values())) == len(me.EFFECT_CODES)
     conds = dict(me.CONDITIONS)
@@ -139,7 +140,8 @@ def test_the_codes_are_the_next_free_ones():
     mine = ce.parse("Event: Mine\nVersion: 2\nText: hi\nChoice: Go\nOutcome: 1\nIf: hair available\nResult: x\n"
                     "Hair: random\nOutcome: 1\nResult: y\n", "mine.txt")
     assert mine[0].problems and mine[0].more is None
-    assert "x->code != CE_PRESENTATION)" in INC and "outcome->condition != CE_IF_PRESENTATION" in INC
+    assert "x->code != CE_PRESENTATION\n                 && x->code != CE_SEX_CHANGE)" in INC
+    assert "outcome->condition != CE_IF_PRESENTATION" in INC
 
 
 @pytest.mark.parametrize("line, why", [("Hair: blue", "Hair: write random"), ("Hair: random everyone",

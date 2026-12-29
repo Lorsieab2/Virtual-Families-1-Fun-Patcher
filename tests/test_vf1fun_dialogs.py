@@ -589,6 +589,9 @@ static int Writer(const char *folder) {
         // the gender presentation: the Style box (1 the other style, 0 their own), for the event's person; F27 refuses it
         { CE_PRESENTATION, L"", L"", 0, 1, 0, true }, { CE_PRESENTATION, L"", L"", 0, 0, 0, true },
         { CE_PRESENTATION, L"", L"", 0, 2, 0, false }, { CE_PRESENTATION, L"", L"", 0, 1, 1u << 26, false },
+        // the sex change: nothing to pick, for the event's person whatever the Who box says; F27 refuses it
+        { CE_SEX_CHANGE, L"", L"", 0, 6, 0, true }, { CE_SEX_CHANGE, L"5", L"", 1, 1, 0, true },
+        { CE_SEX_CHANGE, L"", L"", 0, 6, 1u << 26, false }, { CE_HAIR, L"", L"", 0, 0, 0, false },
     };
     int k = 0;
     for (const Box &b : kBoxes) {
@@ -693,7 +696,8 @@ static int Writer(const char *folder) {
                                  Fx(CE_PROMOTE, L"", L"", 1, 0), Fx(CE_ENERGY, L"-5", L"", 0, 0),
                                  Fx(CE_FED, L"+7", L"", 1, 0), Fx(CE_FOOD, L"-20", L"30", 0, 0),
                                  Fx(CE_SICK, L"", L"", 1, 6),
-                                 Fx(CE_PRESENTATION, L"", L"", 0, 1), Fx(CE_PRESENTATION, L"", L"", 0, 0) };
+                                 Fx(CE_PRESENTATION, L"", L"", 0, 1), Fx(CE_PRESENTATION, L"", L"", 0, 0),
+                                 Fx(CE_SEX_CHANGE, L"", L"", 0, 6) };
     for (const CeEffect &e : rightFx) r.effects[r.effectCount++] = e;
     const wchar_t *words1 = L"Hello {name}.\r\n\r\nA second paragraph with a \\ backslash and Zoë 日本語.";
     CHECK(CeDraftProblem(L"Written in the game", words1, w1, 0) == 0, "event 1 is refused");
@@ -1128,11 +1132,13 @@ static void RuntimeTexts() {
     RuntimeFit("Custom Events: the library", CustomEventsTemplate, ID_CE_NOTE, s);
     for (int code = CE_MONEY; code <= CE_PRESENTATION; ++code)
         RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(code));
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SEX_CHANGE));
     gContentFilters |= kCeSickFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SICK));
     gContentFilters &= ~kCeSickFilter;
     gContentFilters |= kCeLastingFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_PRESENTATION));
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SEX_CHANGE));
     gContentFilters &= ~kCeLastingFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"The OK button has this one outcome."));
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"How likely it is, against the answer's other outcomes."));
@@ -1568,7 +1574,7 @@ def test_story_health_zero_asks_yes_no_first_and_no_writes_nothing():
 COMPILED_TEXT = "Event: From the folder\nText: Folder words.\nChoice: Fine\n"
 WRITTEN_TEXT = """\
 Event: Written in the game
-Version: 2
+Version: 3
 Text: Hello {name}.
 
     A second paragraph with a \\ backslash and Zoë 日本語.
@@ -1594,6 +1600,7 @@ Choice: Go right
     Sick: allergies everyone
     Presentation: other
     Presentation: own
+    Sex change: yes
 
 Event: A quiet one
 Text: Nothing much happens.

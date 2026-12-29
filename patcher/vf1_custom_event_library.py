@@ -78,8 +78,9 @@ HELP_TEXT = W(
     "Changes\n"
     "Money, food, happiness, health, energy and fed, a sickness or a cure, a promotion, mess in the house, weeds in "
     "the yard, and cleaning: only what the game's own events do. A change is made to the event's family member or "
-    "to everyone. Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" first. "
-    "Health never goes below 1, so no event kills.\n\n"
+    "to everyone. A gender presentation and a sex change are made to the event's family member, and need Change Sex "
+    "and Gender Presentation. Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" "
+    "first. Health never goes below 1, so no event kills.\n\n"
     "Content filters\n"
     "Tick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When "
     "the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only "
@@ -144,7 +145,7 @@ EVENT_FILES = W("custom_event_library.event_files", "Custom Events")            
 
 # Changes, in the order the Add menu offers them, with their plain names (vf1_custom_events' effects, every one).
 EFFECT_ORDER = ("money", "food", "food_set", "happiness", "health", "energy", "fed", "sick", "cure", "promote",
-                "house_mess", "weeds", "clean_house", "clean_yard", "presentation")
+                "house_mess", "weeds", "clean_house", "clean_yard", "presentation", "sex_change")
 EFFECT_NAMES = {
     "money": W("custom_event_library.effect_name.money", "Add or take money"),
     "food": W("custom_event_library.effect_name.food", "Add or take food"),
@@ -161,11 +162,14 @@ EFFECT_NAMES = {
     "clean_house": W("custom_event_library.effect_name.clean_house", "Clean the house"),
     "clean_yard": W("custom_event_library.effect_name.clean_yard", "Clean the yard"),
     "presentation": W("custom_event_library.effect_name.presentation", "Change the gender presentation"),
+    # the Virtual Villagers patcher's name for it (vv_cie_library_window.EFFECT_NAMES), for a family member
+    "sex_change": W("custom_event_library.effect_name.sex_change",
+                    "A family member's sex changes (the game's own sex field)"),
 }
 EFFECT_KEYWORD = {"money": "Money", "food": "Food", "food_set": "Food", "happiness": "Happiness", "health": "Health",
                   "energy": "Energy", "fed": "Fed", "sick": "Sick", "cure": "Cure", "promote": "Promote",
                   "house_mess": "House mess", "weeds": "Weeds", "clean_house": "Clean house",
-                  "clean_yard": "Clean yard", "presentation": "Presentation"}
+                  "clean_yard": "Clean yard", "presentation": "Presentation", "sex_change": "Sex change"}
 STATS = ("happiness", "health", "energy", "fed")
 WHO_KINDS = STATS + ("sick", "cure", "promote")
 RISKY = {
@@ -256,6 +260,9 @@ def describe_effect(x: ce.Effect) -> str:
         return T("custom_event_library.effect.presentation_other",
                  "The event's family member dresses in the other style") if x.a else \
             T("custom_event_library.effect.presentation_own", "The event's family member is back to their own style")
+    if k == "sex_change":
+        return T("custom_event_library.effect.sex_change",
+                 "The event's family member's sex changes (a pregnancy goes on)")
     return k
 
 
@@ -529,8 +536,8 @@ def write_event(ev: ce.CustomEvent, newline: str = "\n") -> Written:
     """The event in the file format (vf1_custom_events' docstring), with the part each line belongs to."""
     out = Written("")
     out.add(f"Event: {ev.title.strip()}".rstrip(), None)          # the event's own lines: the Event tab
-    if ce.needs_version_2(ev):
-        out.add(f"Version: {ce.EVENT_VERSION}", None)              # older patchers leave it out (vf1_custom_events)
+    if ce.needed_version(ev) > 1:
+        out.add(f"Version: {ce.needed_version(ev)}", None)         # older patchers leave it out (vf1_custom_events)
     if ev.example:
         out.add("Example: yes", None)
     out.add("Enabled: " + ("yes" if ev.enabled else "no"), None)
@@ -2179,6 +2186,12 @@ class Library:
                 "Needs Change Sex and Gender Presentation; the recorded sex stays. Without it the change is not "
                 "made, and the outcome says so. Content filter F27.")).grid(row=2, column=0, columnspan=2,
                                                                           sticky="w")
+        elif x.kind == "sex_change":
+            ttk.Label(self.effect_form, justify="left", wraplength=460, text=T(
+                "custom_event_library.form.sex_change",
+                "As Change sex: the same head and body numbers, and a pregnancy goes on. For the event's family "
+                "member. Needs Change Sex and Gender Presentation; without it the change is not made, and the "
+                "outcome says so. Content filter F27.")).grid(row=1, column=0, columnspan=2, sticky="w")
         else:
             ttk.Label(self.effect_form, text=T("custom_event_library.form.nothing", "Nothing to set.")
                       if x.kind not in WHO_KINDS else "").grid(row=1, column=0, columnspan=2, sticky="w")

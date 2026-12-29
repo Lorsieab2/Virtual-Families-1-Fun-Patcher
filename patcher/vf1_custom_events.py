@@ -45,6 +45,7 @@ keyword line; every other line continues the text of the Text: or Result: above 
     Clean yard: yes
     Presentation: other | own      the person dresses in the other sex's style, or their own again (Change Sex
                                    and Gender Presentation's choice; the recorded sex stays); F27
+    Sex change: yes                the person's sex changes, as Change sex does (the sex the game keeps); F27
     If: presentation available     (after Outcome:) the outcome can come only while Change Sex and Gender
                                    Presentation is in the game; another outcome of its choice must have no If:
 
@@ -55,6 +56,11 @@ GetModuleHandle and GetProcAddress (never loading it).  Only that DLL's own Gend
 never the save.  When the DLL is not in the game (its row off) the change is not made and the outcome's line says
 so, as the Virtual Villagers patcher's "could not be made" line does; If: presentation available leaves such an
 outcome out instead, so another outcome of the choice comes.
+
+SEX CHANGE.  The Virtual Villagers patcher's "sex_change" effect (its number too: 22), only for the event's person:
+vf1gender.dll's VF1Gender_ChangeSex, exactly as Villager Cheats' Change sex makes it (the same head and body numbers, a
+pregnancy goes on, the Family History log's record).  Without that DLL the change is not made and the outcome's line
+says so; If: presentation available fits it as well.  Players' events only: no More Events event has it.
 
 CONTENT FILTERS.  The Virtual Villagers Fun Patcher's 28 filters (src/vv_event_content.py FILTERS, same ids and
 words).  A ticked filter keeps its content out: a custom event that touches it is left out (not compiled); a random
@@ -84,10 +90,12 @@ FORMAT_LINE = "VF1CE\t1"
 # A file with an If: or a Presentation is version 2 (custom_events.inc CE_FILE_VERSION): every older vf1fun.dll refuses
 # its header whole instead of reading those lines wrongly. A file without them stays version 1.
 FORMAT_LINE_2 = "VF1CE\t2"
+# A file with a Sex change is version 3, for the same reason.
+FORMAT_LINE_3 = "VF1CE\t3"
 # An event's "Version:" (as the Virtual Villagers patcher's "Version:" line, vv_player_events.py TOP_KEYS): 2 for a
-# player's event with Presentation: or If:. Every older patcher refuses the line ("unknown line Version:"), so it
+# player's event with Presentation: or If:, 3 for one with Sex change: (needed_version). Every older patcher refuses the line ("unknown line Version:"), so it
 # leaves the event out instead of folding those lines into its text; a newer number is refused with NEWER_VERSION.
-EVENT_VERSION = 2
+EVENT_VERSION = 3
 NEWER_VERSION = "This event file was written by a newer patcher; update to use it."
 
 # The Virtual Villagers Fun Patcher's content filters, word for word (src/vv_event_content.py FILTERS).
@@ -159,16 +167,18 @@ EFFECT_CODES = {
     "cure": 9, "promote": 10, "house_mess": 11, "weeds": 12, "clean_house": 13, "clean_yard": 14,
     # after More Events' own 15..19 (vf1_more_events.MORE_CODES): custom_events.inc CE_PRESENTATION
     "presentation": 20,
+    # after More Events' hair (21): custom_events.inc CE_SEX_CHANGE, the Virtual Villagers patcher's own number
+    "sex_change": 22,
 }
 TARGET_PERSON, TARGET_EVERYONE = 0, 1
 SYMPTOMS = {"upset stomach": 2, "allergies": 6}   # the Power Failure's and Allergy Season's SetSymptom numbers
 # Presentation: other (1, the other sex's style) or own (0, their own again); on / off are the same words.
 PRESENTATIONS = {"other": 1, "own": 0, "on": 1, "off": 0}
 # The sickness effect carries F08 (as the Virtual Villagers patcher's EFFECT_FILTERS "sick"); a gender presentation
-# F27, "Lasting changes to a villager" (the Virtual Villagers patcher tags its appearance outcomes so), and so does More
-# Events' new hairstyle ("hair", vf1_more_events.MORE_CODES; a player's file never has it): VV's "The Changing Hair
+# or a sex change F27, "Lasting changes to a villager" (the Virtual Villagers patcher tags its appearance outcomes
+# so), and so does More Events' new hairstyle ("hair", vf1_more_events.MORE_CODES; a player's file never has it): VV's "The Changing Hair
 # Color" (anrel30) is F27 on its hair outcomes (the main PC, 2026-12-15).
-EFFECT_FILTERS = {"sick": ("F08",), "presentation": ("F27",), "hair": ("F27",)}
+EFFECT_FILTERS = {"sick": ("F08",), "presentation": ("F27",), "sex_change": ("F27",), "hair": ("F27",)}
 # An outcome's If: in a player's file (More Events have these and their own: vf1_more_events.CONDITIONS), with the
 # number custom_events.inc reads (CE_IF_PRESENTATION; more_events.inc ME_IF_PRESENTATION is the same).
 CONDITIONS = {"presentation available": 5}
@@ -188,7 +198,7 @@ MAX_MESS = 15
 
 KEYWORDS = ("event", "enabled", "example", "content", "text", "page", "choice", "outcome", "result", "next", "money",
             "food", "happiness", "health", "energy", "fed", "sick", "cure", "promote", "house mess", "weeds",
-            "clean house", "clean yard", "presentation", "if", "version")
+            "clean house", "clean yard", "presentation", "sex change", "if", "version")
 _KEY_LINE = re.compile(r"^([A-Za-z][A-Za-z ]*?)\s*:\s?(.*)$")
 
 
@@ -240,7 +250,7 @@ class CustomEvent:
     content: list[str] = field(default_factory=list)
     pages: list[Page] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
-    version: int = 1        # its Version: (EVENT_VERSION when it has Presentation: or If:)
+    version: int = 1        # its Version: (needed_version: Presentation:, If: and Sex change: need one)
     more: object = None     # More Events' own lines (vf1_more_events.More); None for a custom event
 
     @property
@@ -347,6 +357,10 @@ def _effect(key: str, value: str) -> tuple[Effect | None, str]:
         if not words or words[0] not in PRESENTATIONS or _target(" ".join(words[1:])) != TARGET_PERSON:
             return None, "Presentation: write other or own (the event's person)"
         return Effect("presentation", PRESENTATIONS[words[0]]), ""
+    if key == "sex change":
+        if low not in ("yes", "", "person", "the person"):
+            return None, "Sex change: write yes (it is for the event's person)"
+        return Effect("sex_change"), ""
     return None, f"unknown effect {key}"
 
 
@@ -419,7 +433,7 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
                 if raw[:1] in " \t":
                     ev.problems.append(f"{where}: Version: write it at the start of its line")
                 elif not (low.isascii() and low.isdigit()) or int(low) < 1:   # only 0-9: "²".isdigit() too
-                    ev.problems.append(f"{where}: Version: write 1 or {EVENT_VERSION}")
+                    ev.problems.append(f"{where}: Version: write 1, 2 or {EVENT_VERSION}")
                 elif int(low) > EVENT_VERSION:
                     ev.problems.append(f"{where}: {NEWER_VERSION}")
                 else:
@@ -522,16 +536,22 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
                                f"with a keyword)")
     for ev in events:
         _check(ev)
-        if more is None and ev.version < EVENT_VERSION and needs_version_2(ev):
-            ev.problems.append(f"line {ev.line}: an event with Presentation: or If: starts with Version: "
-                               f"{EVENT_VERSION} (older patchers then leave it out instead of misreading it)")
+        needed = needed_version(ev)
+        if more is None and ev.version < needed:
+            what = "Sex change:" if needed == 3 else "Presentation: or If:"
+            ev.problems.append(f"line {ev.line}: an event with {what} starts with Version: "
+                               f"{needed} (older patchers then leave it out instead of misreading it)")
     return events
 
 
-def needs_version_2(ev: CustomEvent) -> bool:
-    """The event has a Presentation: or an If: (the lines a version 1 reader does not know)."""
-    return any(o.conditions or any(x.kind == "presentation" for x in o.effects)
-               for p in ev.pages for c in p.choices for o in c.outcomes)
+def needed_version(ev: CustomEvent) -> int:
+    """The lowest version that holds the event: 3 with a Sex change:, 2 with a Presentation: or an If: (the lines an
+    older reader does not know), else 1."""
+    outcomes = [o for p in ev.pages for c in p.choices for o in c.outcomes]
+    kinds = {x.kind for o in outcomes for x in o.effects}
+    if "sex_change" in kinds:
+        return 3
+    return 2 if "presentation" in kinds or any(o.conditions for o in outcomes) else 1
 
 
 def _ok_choice(page: Page, number: int) -> Choice:
@@ -714,7 +734,8 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
     Custom Events' Settings window passes tr=vf1_window_text.T to show it in the window's words).
 
     Lines (UTF-8, tab-separated, "\\n" "\\t" "\\\\" escaped):
-        VF1CE 1                                                  (2 when an event has an If: or a Presentation)
+        VF1CE 1                                                  (2 when an event has an If: or a Presentation,
+                                                                 3 when one has a Sex change)
         E <title> <risky 0/1> <page count>                       an event
         P <text>                                                 its pages, in order (page 0 first)
         C <label> <outcome count>                                the page's choices ("" = one OK button)
@@ -725,7 +746,7 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
     report: list[str] = []
     lines = [FORMAT_LINE]
     count = 0
-    newer = False
+    version = 1
     for ev in events:
         label = f"{ev.file}: {ev.title or tr('custom_events.no_title', '(no title)')}"
         if not ev.ok:
@@ -750,7 +771,7 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
                              count=MAX_EVENTS))
             continue
         e = prepared.event
-        newer = newer or needs_version_2(e)
+        version = max(version, needed_version(e))
         index = {p.name.lower(): i for i, p in enumerate(e.pages)}
         lines.append("\t".join(("E", _esc(e.title), "1" if e.risky else "0", str(len(e.pages)))))
         labels = note_labels(e) if notes else []
@@ -775,8 +796,7 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
                              event=label))
         else:
             report.append(tr("custom_events.ready", "{event}: ready", event=label))
-    if newer:
-        lines[0] = FORMAT_LINE_2
+    lines[0] = {1: FORMAT_LINE, 2: FORMAT_LINE_2, 3: FORMAT_LINE_3}[version]
     return ("\r\n".join(lines) + "\r\n").encode("utf-8"), report
 
 

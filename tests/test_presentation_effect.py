@@ -3,7 +3,8 @@
 The Virtual Villagers patcher's effect "presentation" (code 23; VVFP-ref origin/main docs/event-collection/
 cie-v6-binary.md section 34, src/vv_player_events.py OTHER PRESENTATION <who> / OWN PRESENTATION <who>): the person
 keeps the sex the game records and is drawn with the other sex's look, or their own again. "The Person They Have
-Always Been changes presentation only (look and clothes); the recorded sex stays", so there is no sex change effect.
+Always Been changes presentation only (look and clothes); the recorded sex stays", so no More Events event
+has a sex change (players' events do: tests/test_sex_change_effect.py).
 Players' Custom Events have it as well as More Events (Q63).
 
 * the parser reads Presentation: other / own and If: presentation available in a player's file and in More Events,
@@ -369,9 +370,9 @@ NEWER = "This event file was written by a newer patcher; update to use it."
 
 @pytest.mark.parametrize("more", [None, me.MoreSyntax], ids=["player file", "More Events"])
 def test_a_newer_version_is_refused_with_the_plain_message(more):
-    assert one("Event: X\nVersion: 3\nText: y\n", more).problems == [f"line 2: {NEWER}"]
+    assert one("Event: X\nVersion: 4\nText: y\n", more).problems == [f"line 2: {NEWER}"]
     assert one("Event: X\nVersion: 2\nText: y\n", more).ok and one("Event: X\nVersion: 1\nText: y\n", more).ok
-    assert one("Event: X\nVersion: two\nText: y\n", more).problems == ["line 2: Version: write 1 or 2"]
+    assert one("Event: X\nVersion: two\nText: y\n", more).problems == ["line 2: Version: write 1, 2 or 3"]
     assert one("Event: X\n    Version: 2\nText: y\n", more).problems == \
         ["line 2: Version: write it at the start of its line"]
 
@@ -382,7 +383,7 @@ def test_a_version_in_other_digits_is_a_problem_and_the_next_event_is_still_read
     # "²".isdigit() is True but int("²") raises (Codex on #313): only 0-9 are a version, and the next event is read
     events = ce.parse(f"Event: X\nVersion: {version}\nText: y\nEvent: Z\nVersion: 2\nText: w\n", "t.txt", more=more)
     assert [e.title for e in events] == ["X", "Z"]
-    assert events[0].problems == ["line 2: Version: write 1 or 2"]
+    assert events[0].problems == ["line 2: Version: write 1, 2 or 3"]
     assert events[1].ok and events[1].version == 2
 
 
@@ -409,18 +410,18 @@ def test_the_library_writes_version_2_when_it_is_needed():
     assert "Version:" not in lib.write_event(one("Event: X\nText: y\nMoney: +5\n")).text
 
 
-def test_the_dll_reads_versions_1_and_2_and_refuses_a_newer_one_plainly():
+def test_the_dll_reads_versions_1_to_3_and_refuses_a_newer_one_plainly():
     reader = INC.split("static void CeLoadFile(const wchar_t *path, int limit, bool written) {", 1)[1].split("\n}\n", 1)[0]
     assert 'version = n == 2 && len[0] == 5 && strncmp(field[0], "VF1CE", 5) == 0 ? atoi(field[1]) : 0;' in reader
     assert "if (version > CE_FILE_VERSION) {" in reader and "CeLoadNewer(path);" in reader
-    assert "enum { CE_FILE_VERSION = 2 };" in INC
+    assert "enum { CE_FILE_VERSION = 3 };" in INC
     newer = _joined(_body("static void CeLoadNewer(const wchar_t *path) {"))
     assert f'TR(L"{NEWER}")' in newer
     # a version 1 file never has the version 2 lines
     assert "(n == 6 && (version < 2 || outcome->condition != CE_IF_PRESENTATION))" in reader
     assert "(x->code == CE_PRESENTATION && version < 2)" in reader
     # the written events' file says the version its events need
-    assert 'CeBytesStr(b, CeNeedsVersion2(list, count) ? "\\t2\\r\\n" : "\\t1\\r\\n");' in INC
+    assert 'CeBytesInt(b, CeNeededVersion(list, count));' in INC
 
 # ===================================================================== in a process built from vf1fun.cpp
 STAND_IN = r'''
@@ -572,7 +573,7 @@ def test_loaded_but_not_started_is_not_available(built, monkeypatch):
 
 
 def test_a_newer_compiled_file_is_refused_with_the_plain_message(built, tmp_path):
-    (tmp_path / ce.COMPILED_NAME).write_bytes(b"VF1CE\t3\r\nE\tX\t0\t1\r\nP\ty\t0\r\n")
+    (tmp_path / ce.COMPILED_NAME).write_bytes(b"VF1CE\t4\r\nE\tX\t0\t1\r\nP\ty\t0\r\n")
     exe, _dll, _settings = built
     run = subprocess.run([str(exe), str(tmp_path / "settings.ini")], capture_output=True, timeout=60)
     assert run.returncode == 0, run.stderr

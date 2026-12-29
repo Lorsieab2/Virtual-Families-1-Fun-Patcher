@@ -108,7 +108,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    events come. A file's event can also change a family
                    member's gender presentation (Presentation: other or
                    own), with Change Sex and Gender Presentation on; such
-                   an event starts with Version: 2.
+                   an event starts with Version: 2. With the same patch
+                   on, Sex change: yes changes the person's sex, as
+                   Change sex does; that event starts with Version: 3.
+                   The game's own editor offers both.
   More Events      (patch More Events, off by default; Owner's Defaults
                    ticks it) the owner's 68 new Random Events: 29 letters
                    in the inbox and 39 popups. The Family Trip, Milestone
