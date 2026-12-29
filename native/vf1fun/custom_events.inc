@@ -1237,7 +1237,6 @@ static unsigned CeNaturalWeights(bool email, int person, unsigned at = 0, int *f
 
 static void PlayCustomEvent(void *scene, int index) {
     if (index < 0 || index >= gCustomEventCount) return;
-    const CeEvent &ev = gCustomEvents[index];
     int cost = CustomEventCost();
     // the family member in the picture (the Custom Event window's "Family member in the picture:"), while still at
     // home; else (Random, or gone since) one drawn now
