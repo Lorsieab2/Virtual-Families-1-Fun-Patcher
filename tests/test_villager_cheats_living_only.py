@@ -14,7 +14,7 @@ CUSTOM = (ROOT / "native" / "vf1fun" / "custom_events.inc").read_text(encoding="
 
 
 def _body(source: str, signature: str) -> str:
-    start = source.index(signature)
+    start = source.index(signature + " {")          # its body, not a forward declaration
     depth, i = 0, source.index("{", start)
     for j in range(i, len(source)):
         depth += {"{": 1, "}": -1}.get(source[j], 0)

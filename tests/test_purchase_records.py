@@ -556,7 +556,7 @@ def test_a_safe_custom_event_asks_only_the_price(emu):
     emu.dialog_answer = 1
     emu.answers = [IDOK]
     assert emu.call(emu.dll_export("T_Custom")) == 1
-    assert emu.boxes == [PRICE_QUESTION] and purchases(emu) == []
+    assert emu.boxes == [PRICE_QUESTION, "Your custom event is on its way."] and purchases(emu) == []
 
 
 def test_a_custom_event_that_cannot_be_shown_is_logged(emu):

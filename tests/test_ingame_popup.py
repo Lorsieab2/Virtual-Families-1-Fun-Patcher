@@ -235,7 +235,7 @@ def test_every_event_uses_the_in_game_popup():
     assert '#include "ingame_popup.inc"' in CPP and '#include "event_mail.inc"' in CPP
     assert CPP.index('#include "ingame_popup.inc"') < CPP.index('#include "custom_events.inc"')
     assert CPP.index('#include "outfits.inc"') < CPP.index('#include "event_mail.inc"')
-    assert "IgRun(scene, gCeTitle, &gCeFirst, person, false, CeAnswer)" in CUSTOM
+    assert "IgRun(scene, gCeTitle, &gCeFirst, person, email, CeAnswer)" in CUSTOM   # e-mail: Kind: email
     assert "IgRun(scene, gMeTitle, &gMeFirst, person, e.kind == ME_EMAIL, MeAnswer)" in MORE
     handler = CPP.split("static bool __fastcall StoreHandleMessage(", 1)[1].split("\n}\n", 1)[0]
     assert handler.index("ShowUpgrades();") < handler.index("FirePickedEvent(scene, picked);")
@@ -341,8 +341,11 @@ def test_a_mail_file_for_another_save_is_given_back_never_dropped():
     assert "EventMailTick();" in (NATIVE / "features.inc").read_text(encoding="utf-8")
     dec = MAIL.split("static int EvMailDecode(", 1)[1].split("\n}\n", 1)[0]
     assert "OutfitGet32(in + 32) == saveSize" in dec               # bound to the save's hash and size
-    # only the override mark is known: an entry with any other mark is given back alone (#220), never the whole file
-    assert "int base = kind & ~EV_MAIL_OVERRIDE;" in dec and "bad[wrong++]" in dec and "return -1;" not in dec.split(
+    # only the override mark is known (and a custom event's own: tests/test_custom_event_email.py): an entry with any
+    # other mark is given back alone (#220), never the whole file
+    base = MAIL.split("static int EvMailBase(int kind) {", 1)[1].split("\n}\n", 1)[0]
+    assert "return kind & ~EV_MAIL_OVERRIDE;" in base
+    assert "int base = EvMailBase(kind);" in dec and "bad[wrong++]" in dec and "return -1;" not in dec.split(
         "for (unsigned i = 0;", 1)[1]
     assert "more < MoreEventCount()" in dec                        # More Events' mixers can wait too (Good News)
 

@@ -38,7 +38,7 @@ RELEASED = "E01 E02 E03 E04 E05 E06 E07 E08 E09 E10 E11 E12 E13 E14 E15 E16 E17 
 def test_an_unknown_id_is_logged_as_its_letter_and_number():
     """The FP review (VF1 finding 5): a refunded entry the build does not know was logged as "event 86081"; an Id
     (0x10000 | letter << 8 | number) is logged as its letter and number, P65 style; anything else as its number."""
-    tick = MAIL.split("static void EventMailTick() {", 1)[1].split("\n}\n", 1)[0]
+    tick = MAIL.split("static void EvMailPayOwed() {", 1)[1].split("\n}\n", 1)[0]
     assert "(m.index & ~0xFFFF) == EV_MAIL_ID && letter >= 'A' && letter <= 'Z'" in tick
     assert 'LOG_EN(L"Unknown e-mail: kind %d, event %lc%02d")' in tick
     assert 'LOG_EN(L"Unknown e-mail: kind %d, event %d")' in tick

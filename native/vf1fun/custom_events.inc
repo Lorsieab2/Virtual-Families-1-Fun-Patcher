@@ -127,6 +127,8 @@ static int gCompiledEventCount;               // gCustomEvents[0..this) are Cust
 static bool gCustomEventsLoaded;
 static int gCustomPending;                    // the custom event (1-based) to play once the store's windows close
 static int gCustomWho = -1;                   // its family member in the picture (a villager slot), or -1: Random
+static bool EvMailCanQueue(bool *full);       // event_mail.inc: another bought e-mail can wait on the computer
+static int EvMailWhoKind(int who);            // ... the kind of a custom event's e-mail, its family member in it
 
 // A field of a compiled line, unescaped ("\n" becomes a line break the text box shows), as a new wide string.
 static wchar_t *CeText(const char *s, int n) {
@@ -918,8 +920,9 @@ static void CeComposeFree(CePopup &p) {
     for (int k = 0; k < 5; ++k) { free(p.owned[k]); p.owned[k] = 0; }
 }
 
+// `head`: an e-mail's From: and To: lines, shown as they are ({name} is only for the event's own words), or 0.
 static void CeCompose(CePopup &p, const wchar_t *title, const wchar_t *before, const wchar_t *text, int person,
-                      const CePage *page) {
+                      const CePage *page, const wchar_t *head = 0) {
     memset(&p, 0, sizeof p);
     // More Events' words are the patches' own text: translated here (TR_N marked them in more_events_data.inc)
     if (gCeMore) {
@@ -940,7 +943,17 @@ static void CeCompose(CePopup &p, const wchar_t *title, const wchar_t *before, c
         a = both;
         b = 0;
     }
-    p.owned[0] = a ? a : b;
+    a = a ? a : b;
+    if (head && head[0]) {
+        size_t n = wcslen(head) + (a ? wcslen(a) : 0) + 3;
+        wchar_t *both = (wchar_t *)malloc(n * sizeof(wchar_t));
+        if (both) {
+            swprintf(both, n, L"%ls\n\n%ls", head, a ? a : L"");
+            free(a);
+            a = both;
+        }
+    }
+    p.owned[0] = a;
     p.text = p.owned[0] ? p.owned[0] : L"";
     for (int k = 0; page && k < page->choiceCount && k < 4; ++k) {
         if (gCeMore) p.labels[k] = p.owned[1 + k] = CeWithName(Tr(page->choices[k].label), person);
@@ -999,11 +1012,28 @@ static IgContent gCeFirst;                           // the first page shown (th
 static char gCeTitle[IG_TITLE_BYTES];
 static struct { int event, page, person, steps; } gCePlay;
 
-// Page `page` (or none: -1) of the event, after `before` (a result, or 0), as the popup shows it.
-static void CePageContent(const CeEvent &ev, const wchar_t *before, int page, int person, IgContent *out) {
+// The first lines of an event's e-mail (then a blank line and its words): who it is from, and the family it is to.
+static void CeEmailHead(const CeEvent &ev, wchar_t *out, int cap) {
+    const wchar_t *sender = ev.from && ev.from[0] ? ev.from : TR(L"Your Neighbors");
+    unsigned char *gs = (unsigned char *)GameStateGet();
+    const wchar_t *family = gs ? NameW((const char *)(gs + 0x1B12C), 0x1C) : L"";    // the save's family name
+    wchar_t to[CE_NAME_CAP + 100];
+    if (family && family[0]) _snwprintf_s(to, CE_NAME_CAP + 100, _TRUNCATE, TR(L"To: The %ls Family"), family);
+    else wcsncpy_s(to, CE_NAME_CAP + 100, TR(L"To: Your Family"), _TRUNCATE);
+    _snwprintf_s(out, cap, _TRUNCATE, L"%ls %ls\n%ls", TR(L"From:"), sender, to);
+}
+
+// An event's title row: its title, or an e-mail's subject.
+static const wchar_t *CeTitleRow(const CeEvent &ev, bool email) {
+    return email && ev.subject && ev.subject[0] ? ev.subject : ev.title;
+}
+
+// Page `page` (or none: -1) of the event, after `before` (a result, or 0), as the popup shows it (`head`: CeCompose).
+static void CePageContent(const CeEvent &ev, const wchar_t *before, int page, int person, IgContent *out,
+                          const wchar_t *head = 0) {
     CePopup p;
     bool has = page >= 0 && page < ev.pageCount;
-    CeCompose(p, ev.title, before, has ? ev.pages[page].text : 0, person, has ? &ev.pages[page] : 0);
+    CeCompose(p, ev.title, before, has ? ev.pages[page].text : 0, person, has ? &ev.pages[page] : 0, head);
     CeContent(p, out);
     CeComposeFree(p);
 }
@@ -1048,6 +1078,25 @@ static void CeLogPurchase(int what, int index, int price, const wchar_t *how) {
     CeLogPurchaseTitled(what, index >= 0 && index < gCustomEventCount ? gCustomEvents[index].title : 0, price, how);
 }
 
+// Event `ev` (place `index`) in the game's own popup, or in its e-mail look, to its end. False: it could not be shown,
+// and nothing happened. `cost` is what its Family History record says was paid (-1: nothing said).
+static bool CePlay(void *scene, int index, int person, bool email, int cost) {
+    const CeEvent &ev = gCustomEvents[index];
+    static wchar_t head[CE_NAME_CAP + CE_MAX_HEADER * 2 + 400];
+    head[0] = 0;
+    if (email) CeEmailHead(ev, head, (int)(sizeof head / sizeof head[0]));
+    gCePlay.event = index;
+    gCePlay.page = 0;
+    gCePlay.person = person;
+    gCePlay.steps = 0;
+    CePageContent(ev, 0, 0, person, &gCeFirst, head);
+    IgBytes(CeTitleRow(ev, email), gCeTitle, IG_TITLE_BYTES);
+    CeLogBegin();
+    if (!IgRun(scene, gCeTitle, &gCeFirst, person, email, CeAnswer)) return false;
+    CeLogEvent(CE_LOG_CUSTOM, ev.title, person, cost);   // the Family History log: what happened, and the price
+    return true;
+}
+
 static void PlayCustomEvent(void *scene, int index) {
     if (index < 0 || index >= gCustomEventCount) return;
     const CeEvent &ev = gCustomEvents[index];
@@ -1062,22 +1111,98 @@ static void PlayCustomEvent(void *scene, int index) {
         return;
     }
     MoneyAdjust(Money, (float)-cost, false);
-    gCePlay.event = index;
-    gCePlay.page = 0;
-    gCePlay.person = person;
-    gCePlay.steps = 0;
-    CePageContent(ev, 0, 0, person, &gCeFirst);
-    IgBytes(ev.title, gCeTitle, IG_TITLE_BYTES);
-    CeLogBegin();
-    if (!IgRun(scene, gCeTitle, &gCeFirst, person, false, CeAnswer)) {
+    if (!CePlay(scene, index, person, false, cost)) {
         MoneyAdjust(Money, (float)cost, false);
         CeLogPurchase(PURCHASE_REFUNDED, index, cost, LOG_EN(L"Its popup could not be shown."));
         wchar_t s[200];
         swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
         Message(GameWindow(), s);
-        return;
     }
-    CeLogEvent(CE_LOG_CUSTOM, ev.title, person, cost);   // the Family History log: what happened, and the price
+}
+
+// ---- an e-mail event (Kind: email): bought in the Custom Event window or the library, it waits on the family's
+// computer as a picked Email Event does (event_mail.inc) and opens in the game's e-mail look when a family member is
+// dropped there. It is found again by its title and first page's words, so a save keeps no copy of it.
+
+// Which event it is: its title and its first page's words, never 0 (a line break is the same as typed or as read back).
+static int CeFingerprint(const CeEvent &ev) {
+    unsigned h = 2166136261u;
+    for (const wchar_t *s = ev.title; s && *s; ++s) { h ^= (unsigned)*s; h *= 16777619u; }
+    h ^= 0xFFFFu; h *= 16777619u;
+    for (const wchar_t *s = ev.pageCount > 0 ? ev.pages[0].text : 0; s && *s; ++s) {
+        if (*s == L'\r') continue;
+        h ^= (unsigned)*s; h *= 16777619u;
+    }
+    return h ? (int)h : 1;
+}
+
+// The place in gCustomEvents of the event with that fingerprint (an e-mail before a popup with the same words), or -1.
+static int CeFindEvent(int fingerprint) {
+    LoadCustomEvents();
+    int found = -1;
+    for (int i = 0; i < gCustomEventCount; ++i) {
+        if (CeFingerprint(gCustomEvents[i]) != fingerprint) continue;
+        if (CeIsEmail(gCustomEvents[i])) return i;
+        if (found < 0) found = i;
+    }
+    return found;
+}
+
+// The Family History record of an e-mail event paid for when it was queued (LogPickLines' "Purchase made").
+static void CeLogPurchaseMade(const wchar_t *title, int price) {
+    if (!LogOn() || !LogsRecord) return;
+    wchar_t lines[600];
+    _snwprintf_s(lines, 600, _TRUNCATE,
+                 LOG_EN(L"Item: %ls\nEvent: %.100ls (%ls)\nPrice: $%d\nCharged: $%d\nChanged by: %ls\n"),
+                 LOG_EN(L"Custom Events"), title ? title : L"", LOG_EN(L"Email Event"), price, price,
+                 LOG_EN(L"Custom Events"));
+    LogsRecord(LOG_EN(L"Purchase made"), -1, lines);
+}
+
+// An e-mail event that was paid for could not come: its money back, logged, and the player told.
+static void CeGiveBackEmail(HWND owner, const wchar_t *title, int cost, const wchar_t *how) {
+    MoneyAdjust(Money, (float)cost, false);
+    CeLogPurchaseTitled(PURCHASE_REFUNDED, title, cost, how);
+    wchar_t s[300];
+    if (cost > 0)
+        swprintf(s, 300, TR(L"Your e-mail event could not happen, so it was not played. Your $%d was given back."), cost);
+    else
+        wcscpy_s(s, 300, TR(L"Your e-mail event could not happen, so it was not played. Nothing was charged."));
+    Message(owner, s);
+}
+
+// Bought (the questions already answered): the price now, and the e-mail on the computer. False: refused or given back.
+static bool CeQueueEmail(HWND owner, int index, int who, int price) {
+    const wchar_t *title = gCustomEvents[index].title;
+    MoneyAdjust(Money, (float)-price, false);
+    CeLogPurchaseMade(title, price);
+    if (EvMailQueue(EvMailWhoKind(who), CeFingerprint(gCustomEvents[index]), price)) return true;
+    CeGiveBackEmail(owner, title, price, LOG_EN(L"Its e-mail could not be put on the computer."));
+    return false;
+}
+
+static unsigned CeKeptOutBy(const CeEvent &ev);
+
+// Opened on the computer (event_mail.inc): the event plays in the e-mail look, whatever kind its file says now, with
+// `who` in it (the family member picked when it was bought) or, with them gone, one at home drawn now. Its price was
+// taken when it was queued. False: it could not happen, and the money was given back.
+static bool CeOpenEmail(int fingerprint, int who, int cost, void *scene) {
+    const int index = CeFindEvent(fingerprint);
+    if (index < 0) {
+        CeGiveBackEmail(GameWindow(), 0, cost, LOG_EN(L"Its event is no longer among the custom events."));
+        return false;
+    }
+    const wchar_t *title = gCustomEvents[index].title;
+    if (CeKeptOutBy(gCustomEvents[index])) {
+        CeGiveBackEmail(GameWindow(), title, cost, LOG_EN(L"Your Content Filters keep it out now."));
+        return false;
+    }
+    const int person = CeAtHome(who) ? who : CePickPerson();
+    if (!IgCanShow(scene, person) || !CePlay(scene, index, person, true, -1)) {
+        CeGiveBackEmail(GameWindow(), title, cost, LOG_EN(L"It could not happen when its e-mail was opened."));
+        return false;
+    }
+    return true;
 }
 
 // ---- the Custom Event window on the Upgrades menu, its library, and the events written in the game
@@ -1466,11 +1591,15 @@ struct CeDraft {
     int answerCount;
     CeChoice answers[CE_MAX_CHOICES];
     wchar_t *title, *text;
+    bool email;                    // How it comes: Popup or Email; the subject and sender typed are kept either way
+    wchar_t *subject, *from;
 };
 static void CeDraftFree(CeDraft &d) {
     for (int k = 0; k < d.answerCount; ++k) CeChoiceFree(d.answers[k]);
     free(d.title);
     free(d.text);
+    free(d.subject);
+    free(d.from);
     memset(&d, 0, sizeof d);
 }
 // A new event (e 0) or a copy of event e's first page.
@@ -1479,7 +1608,10 @@ static bool CeDraftFrom(CeDraft &d, const CeEvent *e) {
     const CePage *p = e && e->pageCount > 0 ? &e->pages[0] : 0;
     d.title = CeDup(e ? e->title : L"");
     d.text = CeDup(p ? p->text : L"");
-    bool fine = d.title && d.text;
+    d.email = e && CeIsEmail(*e);
+    d.subject = CeDup(e && e->subject ? e->subject : L"");
+    d.from = CeDup(e && e->from ? e->from : L"");
+    bool fine = d.title && d.text && d.subject && d.from;
     for (int c = 0; fine && p && c < p->choiceCount && c < CE_MAX_CHOICES; ++c) {
         fine = CeChoiceCopy(d.answers[c], p->choices[c]);
         if (fine) d.answerCount = c + 1;
@@ -1518,6 +1650,8 @@ static const wchar_t *CeDraftProblem(const wchar_t *title, const wchar_t *text, 
     if (!title || !title[0]) return TR(L"The event needs a title (1 to 60 characters).");
     if (CeLetters(title) > CE_MAX_TITLE)
         return TR(L"The title is longer than 60 characters. A title has 1 to 60 characters.");
+    if (d.email && CeLetters(d.subject) > CE_MAX_HEADER) return TR(L"The subject is longer than 60 characters.");
+    if (d.email && CeLetters(d.from) > CE_MAX_HEADER) return TR(L"The sender is longer than 60 characters.");
     if (!text || !text[0]) return TR(L"The event needs its text (1 to 20,000 characters).");
     if (CeLetters(text) > CE_MAX_TEXT)
         return TR(L"The text is longer than 20,000 characters. The text has 1 to 20,000 characters.");
@@ -1542,12 +1676,14 @@ static const wchar_t *CeDraftProblem(const wchar_t *title, const wchar_t *text, 
 static bool CeEventFromDraft(const CeDraft &d, const wchar_t *title, const wchar_t *text, CeEvent &out) {
     memset(&out, 0, sizeof out);
     out.written = true;
-    out.kind = CE_KIND_POPUP;
+    out.kind = d.email ? CE_KIND_EMAIL : CE_KIND_POPUP;
+    out.subject = CeDup(d.email ? d.subject : L"");
+    out.from = CeDup(d.email ? d.from : L"");
     out.drawWeight = 1;
     out.natural = true;
     out.title = CeDup(title);
     out.pages = (CePage *)calloc(1, sizeof(CePage));
-    if (!out.title || !out.pages) { CeEventFree(out); return false; }
+    if (!out.title || !out.pages || !out.subject || !out.from) { CeEventFree(out); return false; }
     out.pageCount = 1;
     CePage &p = out.pages[0];
     p.text = CeDup(text);
@@ -2221,6 +2357,16 @@ static bool CeKeptOut(const CeEvent &ev) {
 // What the event is: its words, its answers, each answer's outcomes with their chances and what each changes.
 static void CeDescribe(const CeEvent &ev, CeBuf &b) {
     wchar_t line[700];
+    if (CeIsEmail(ev)) {
+        CeBufAdd(b, TR(L"Subject:"));
+        CeBufAdd(b, L" ");
+        CeBufAdd(b, CeTitleRow(ev, true));
+        CeBufAdd(b, L"\r\n");
+        CeBufAdd(b, TR(L"From:"));
+        CeBufAdd(b, L" ");
+        CeBufAdd(b, ev.from && ev.from[0] ? ev.from : TR(L"Your Neighbors"));
+        CeBufAdd(b, L"\r\n\r\n");
+    }
     CeBufAdd(b, ev.title);
     CeBufAdd(b, L"\r\n");
     CeBufAdd(b, ev.written ? TR(L"Written in the game: Edit... changes it, Delete removes it.")
@@ -2345,11 +2491,14 @@ static void CeFillList(HWND dlg, int select) {
     SendMessageW(list, LB_RESETCONTENT, 0, 0);
     int pick = 0;
     for (int i = 0; i < gCustomEventCount; ++i) {
-        wchar_t line[400];
+        wchar_t line[400], title[200];
+        _snwprintf_s(title, 200, _TRUNCATE, L"%ls: %.80ls",
+                     CeIsEmail(gCustomEvents[i]) ? TR(L"Email Event") : TR(L"Popup Event"),
+                     gCustomEvents[i].title ? gCustomEvents[i].title : L"");
         if (gCustomEvents[i].written)
-            swprintf(line, 400, TR(L"%.80ls  (written in the game)"), gCustomEvents[i].title);
+            swprintf(line, 400, TR(L"%.150ls  (written in the game)"), title);
         else
-            wcsncpy_s(line, 400, gCustomEvents[i].title ? gCustomEvents[i].title : L"", _TRUNCATE);
+            wcscpy_s(line, 400, title);
         if (CeKeptOut(gCustomEvents[i])) {          // listed, marked, never played (CeKeptOut)
             wcsncat_s(line, 400, L" - ", _TRUNCATE);
             wcsncat_s(line, 400, TR(L"kept out by your Content Filters"), _TRUNCATE);
@@ -2514,7 +2663,8 @@ static int CeLibrary(HWND owner) {
 // ---- the Custom Event window: the editor, first (VV's Custom Island Event dialog 302 opens on it: the area 1 spec,
 // 2026-12-11)
 enum { ID_WE_TITLE = 1500, ID_WE_COUNT, ID_WE_TEXT, ID_WE_ANSWERS, ID_WE_ADD, ID_WE_EDIT, ID_WE_REMOVE, ID_WE_TEXT_COUNT,
-       ID_WE_WHO, ID_WE_NOT_HERE, ID_WE_LIBRARY, ID_WE_HELP };
+       ID_WE_WHO, ID_WE_NOT_HERE, ID_WE_LIBRARY, ID_WE_HELP, ID_WE_POPUP, ID_WE_EMAIL, ID_WE_SUBJECT, ID_WE_FROM,
+       ID_WE_NOTE };
 
 static void CeFillAnswers(HWND dlg, const CeDraft &d, int select) {
     HWND list = GetDlgItem(dlg, ID_WE_ANSWERS);
@@ -2557,8 +2707,27 @@ static int CeWhoPicked(HWND dlg) {
     return CeAtHome(who) ? who : -1;
 }
 
+// "How it comes:": the subject and the sender only with Email (their words stay in the boxes), and what it means.
+static const wchar_t *CeHowNote(bool email) {
+    return email ? TR(L"It comes as an e-mail: drop a family member on the computer to read it. Queue event also keeps it "
+                      L"on this computer (From the library... lists it); Cancel keeps what you typed for the next time.")
+                 : TR(L"Queue event saves the event on this computer, apart from the patcher's own files, and buys it. An "
+                      L"event written here has one page; pages that branch are written in the patcher's Custom Events "
+                      L"folder.");
+}
+static void CeShowHowItComes(HWND dlg) {
+    const bool email = IsDlgButtonChecked(dlg, ID_WE_EMAIL) == BST_CHECKED;
+    EnableWindow(GetDlgItem(dlg, ID_WE_SUBJECT), email);
+    EnableWindow(GetDlgItem(dlg, ID_WE_FROM), email);
+    SetDlgItemTextW(dlg, ID_WE_NOTE, CeHowNote(email));
+}
+
 // The draft in the window's boxes and lists.
 static void CeShowDraft(HWND dlg) {
+    CheckRadioButton(dlg, ID_WE_POPUP, ID_WE_EMAIL, gCeKept.d.email ? ID_WE_EMAIL : ID_WE_POPUP);
+    SetDlgItemTextW(dlg, ID_WE_SUBJECT, gCeKept.d.subject ? gCeKept.d.subject : L"");
+    SetDlgItemTextW(dlg, ID_WE_FROM, gCeKept.d.from ? gCeKept.d.from : L"");
+    CeShowHowItComes(dlg);
     SetDlgItemTextW(dlg, ID_WE_TITLE, gCeKept.d.title ? gCeKept.d.title : L"");
     SetDlgItemTextW(dlg, ID_WE_TEXT, gCeKept.d.text ? gCeKept.d.text : L"");
     CeShowCount(dlg, ID_WE_TITLE, ID_WE_COUNT, CE_MAX_TITLE);
@@ -2567,18 +2736,28 @@ static void CeShowDraft(HWND dlg) {
     CeFillWho(dlg, gCeKept.who);
 }
 
+// How it comes, its subject and its sender, from the boxes to the draft.
+static void CeKeepHeader(HWND dlg) {
+    wchar_t *subject = CeBoxText(dlg, ID_WE_SUBJECT), *from = CeBoxText(dlg, ID_WE_FROM);
+    if (subject) { free(gCeKept.d.subject); gCeKept.d.subject = subject; }
+    if (from) { free(gCeKept.d.from); gCeKept.d.from = from; }
+    gCeKept.d.email = IsDlgButtonChecked(dlg, ID_WE_EMAIL) == BST_CHECKED;
+}
+
 // The words typed and the family member picked, kept in the draft for the next opening (Cancel keeps them, as VV's).
 static void CeKeepBoxes(HWND dlg) {
     wchar_t *title = CeBoxText(dlg, ID_WE_TITLE), *text = CeBoxText(dlg, ID_WE_TEXT);
     if (title) { free(gCeKept.d.title); gCeKept.d.title = title; }
     if (text) { free(gCeKept.d.text); gCeKept.d.text = text; }
+    CeKeepHeader(dlg);
     gCeKept.who = CeWhoPicked(dlg);
 }
 
-// Two drafts hold the same title, text and answers (every outcome's chance, next page, words and effects).
+// Two drafts hold the same title, text, kind, subject, sender and answers (every outcome's chance, next page, words and effects).
 static bool CeSameWords(const wchar_t *a, const wchar_t *b) { return !wcscmp(a ? a : L"", b ? b : L""); }
 static bool CeSameDraft(const CeDraft &a, const CeDraft &b) {
     if (!CeSameWords(a.title, b.title) || !CeSameWords(a.text, b.text) || a.answerCount != b.answerCount) return false;
+    if (a.email != b.email || !CeSameWords(a.subject, b.subject) || !CeSameWords(a.from, b.from)) return false;
     for (int c = 0; c < a.answerCount; ++c) {
         const CeChoice &x = a.answers[c], &y = b.answers[c];
         if (!CeSameWords(x.label, y.label) || x.outcomeCount != y.outcomeCount) return false;
@@ -2601,6 +2780,7 @@ static bool CeSameDraft(const CeDraft &a, const CeDraft &b) {
 static bool CeKeptUnsaved() {
     if (gCeKept.index < 0)
         return (gCeKept.d.title && gCeKept.d.title[0]) || (gCeKept.d.text && gCeKept.d.text[0]) ||
+               (gCeKept.d.subject && gCeKept.d.subject[0]) || (gCeKept.d.from && gCeKept.d.from[0]) ||
                gCeKept.d.answerCount > 0;
     if (gCeKept.index >= gCustomEventCount) return true;
     CeDraft saved;
@@ -2615,6 +2795,7 @@ static bool CeKeptUnsaved() {
 // gCustomEvents of the event to buy, or -1 (refused: said why, nothing bought).
 static int CeQueueDraft(HWND dlg) {
     CeDraft &d = gCeKept.d;
+    CeKeepHeader(dlg);
     wchar_t *title = CeBoxText(dlg, ID_WE_TITLE), *text = CeBoxText(dlg, ID_WE_TEXT);
     const wchar_t *why = title && text ? CeDraftProblem(title, text, d, gContentFilters) : L"";
     if (why && why[0] && !CeDraftProblem(title, text, d, 0)) {   // only the Content Filters keep it out: a refusal
@@ -2682,6 +2863,7 @@ static INT_PTR CALLBACK CeWriterProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         int id = LOWORD(wp);
         if (id == ID_WE_TITLE && HIWORD(wp) == EN_CHANGE) { CeShowCount(dlg, ID_WE_TITLE, ID_WE_COUNT, CE_MAX_TITLE); return TRUE; }
         if (id == ID_WE_TEXT && HIWORD(wp) == EN_CHANGE) { CeShowCount(dlg, ID_WE_TEXT, ID_WE_TEXT_COUNT, CE_MAX_TEXT); return TRUE; }
+        if ((id == ID_WE_POPUP || id == ID_WE_EMAIL) && HIWORD(wp) == BN_CLICKED) { CeShowHowItComes(dlg); return TRUE; }
         int row = CeSelectedRow(dlg, ID_WE_ANSWERS);
         if (id == ID_WE_ADD && HIWORD(wp) == BN_CLICKED) {
             if (d.answerCount >= CE_MAX_CHOICES) { Message(dlg, TR(L"An event has at most 4 answers.")); return TRUE; }
@@ -2713,8 +2895,9 @@ static INT_PTR CALLBACK CeWriterProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                                   L"outcomes and their chances, and each outcome's words and effects. {name} is the "
                                   L"first name of the family member in the picture."),
                                   TR(L"Queue event saves the event on this computer (apart from the patcher's own files, "
-                                  L"so patching again keeps it), asks the price, and the event pops up as soon as the "
-                                  L"Upgrades menu is closed. Cancel keeps what you wrote for next time."),
+                                  L"so patching again keeps it) and asks the price. A Popup comes as soon as the Upgrades "
+                                  L"menu is closed; an Email waits on the computer until a family member is dropped "
+                                  L"there. Cancel keeps what you wrote for next time."),
                                   TR(L"From the library... lists every event, from the patcher's Custom Events folder and "
                                   L"written here, to play, edit or delete. Not in this game... says what a Virtual "
                                   L"Villagers island event can do that this game cannot.")),
@@ -2746,34 +2929,38 @@ static INT_PTR CALLBACK CeWriterProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 static Template &CeWriterTemplate() {
     static Template t;
     const DWORD push = BS_PUSHBUTTON | WS_TABSTOP;
-    t.Begin(TR_N(L"Custom Event"), 420, 300);
+    t.Begin(TR_N(L"Custom Event"), 420, 332);
     t.Item(STATIC, SS_LEFT, 8, 10, 56, 10, -1, TR_N(L"Event title:"));
     t.Item(EDIT, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, 66, 8, 250, 13, ID_WE_TITLE, L"");
     t.Item(STATIC, SS_LEFT, 322, 10, 90, 10, ID_WE_COUNT, L"");
-    t.Item(STATIC, SS_LEFT, 8, 26, 56, 10, -1, TR_N(L"Description:"));
-    t.Item(EDIT, ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 66, 24, 346, 78,
+    t.Item(STATIC, SS_LEFT, 8, 27, 92, 10, -1, TR_N(L"How it comes:"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 104, 26, 100, 12, ID_WE_POPUP, TR_N(L"Popup"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON, 210, 26, 100, 12, ID_WE_EMAIL, TR_N(L"Email"));
+    t.Item(STATIC, SS_LEFT | WS_GROUP, 8, 42, 56, 10, -1, TR_N(L"Subject:"));
+    t.Item(EDIT, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, 66, 40, 150, 13, ID_WE_SUBJECT, L"");
+    t.Item(STATIC, SS_LEFT, 222, 42, 36, 10, -1, TR_N(L"From:"));
+    t.Item(EDIT, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, 262, 40, 150, 13, ID_WE_FROM, L"");
+    t.Item(STATIC, SS_LEFT, 8, 58, 56, 10, -1, TR_N(L"Description:"));
+    t.Item(EDIT, ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 66, 56, 346, 78,
            ID_WE_TEXT, L"");
-    t.Item(STATIC, SS_LEFT, 66, 104, 346, 10, ID_WE_TEXT_COUNT, L"");
-    t.Item(STATIC, SS_LEFT, 66, 116, 346, 20, -1,
+    t.Item(STATIC, SS_LEFT, 66, 136, 346, 10, ID_WE_TEXT_COUNT, L"");
+    t.Item(STATIC, SS_LEFT, 66, 148, 346, 20, -1,
            TR_N(L"{name} in the description or a result is the first name of the family member in the picture."));
-    t.Item(BUTTON, BS_GROUPBOX, 8, 138, 404, 86, -1,
+    t.Item(BUTTON, BS_GROUPBOX, 8, 170, 404, 86, -1,
            TR_N(L"Answers (up to 4 buttons; none: one OK button; double-click to edit)"));
-    t.Item(LISTBOX, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP, 16, 152, 300,
+    t.Item(LISTBOX, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP, 16, 184, 300,
            66, ID_WE_ANSWERS, L"");
-    t.Item(BUTTON, push, 322, 152, 82, 14, ID_WE_ADD, TR_N(L"Add..."));
-    t.Item(BUTTON, push, 322, 168, 82, 14, ID_WE_EDIT, TR_N(L"Edit..."));
-    t.Item(BUTTON, push, 322, 184, 82, 14, ID_WE_REMOVE, TR_N(L"Remove"));
-    t.Item(STATIC, SS_LEFT, 8, 232, 112, 10, -1, TR_N(L"Family member in the picture:"));
-    t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 122, 230, 190, 64, ID_WE_WHO, L"");
-    t.Item(STATIC, SS_LEFT, 8, 248, 404, 26, -1,
-           TR_N(L"Queue event saves the event on this computer, apart from the patcher's own files, and buys it. An "
-                L"event written here has one page; pages that branch are written in the patcher's Custom Events "
-                L"folder."));
-    t.Item(BUTTON, push, 8, 278, 80, 16, ID_WE_NOT_HERE, TR_N(L"Not in this game..."));
-    t.Item(BUTTON, push, 92, 278, 80, 16, ID_WE_LIBRARY, TR_N(L"From the library..."));
-    t.Item(BUTTON, push, 176, 278, 20, 16, ID_WE_HELP, L"?");
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 278, 278, 64, 16, IDOK, TR_N(L"Queue event"));
-    t.Item(BUTTON, push, 346, 278, 66, 16, IDCANCEL, TR_N(L"Cancel"));
+    t.Item(BUTTON, push, 322, 184, 82, 14, ID_WE_ADD, TR_N(L"Add..."));
+    t.Item(BUTTON, push, 322, 200, 82, 14, ID_WE_EDIT, TR_N(L"Edit..."));
+    t.Item(BUTTON, push, 322, 216, 82, 14, ID_WE_REMOVE, TR_N(L"Remove"));
+    t.Item(STATIC, SS_LEFT, 8, 264, 112, 10, -1, TR_N(L"Family member in the picture:"));
+    t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 122, 262, 190, 64, ID_WE_WHO, L"");
+    t.Item(STATIC, SS_LEFT, 8, 280, 404, 26, ID_WE_NOTE, L"");   // CeShowHowItComes
+    t.Item(BUTTON, push, 8, 310, 80, 16, ID_WE_NOT_HERE, TR_N(L"Not in this game..."));
+    t.Item(BUTTON, push, 92, 310, 80, 16, ID_WE_LIBRARY, TR_N(L"From the library..."));
+    t.Item(BUTTON, push, 176, 310, 20, 16, ID_WE_HELP, L"?");
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 278, 310, 64, 16, IDOK, TR_N(L"Queue event"));
+    t.Item(BUTTON, push, 346, 310, 66, 16, IDCANCEL, TR_N(L"Cancel"));
     return t;
 }
 
@@ -2790,8 +2977,8 @@ static bool CeRiskOk(HWND owner) {
 }
 
 // Event `index` (queued in the editor, or picked in the library) bought: the refusals, the risky question, the price
-// question; then it is on its way (it pops up as soon as the Upgrades menu is closed, so there is no "on its way"
-// box: the area 1 spec lets Virtual Families 1 skip it). Every outcome is logged. True when it was bought.
+// question; then it is on its way: a popup comes, and is charged, as soon as the Upgrades menu is closed; an e-mail is
+// charged now and waits on the computer. Every outcome is logged. True when it was bought.
 static bool CeBuy(HWND owner, int index, int who) {
     if (index < 0 || index >= gCustomEventCount) return false;
     const CeEvent &ev = gCustomEvents[index];
@@ -2816,6 +3003,18 @@ static bool CeBuy(HWND owner, int index, int who) {
                             : LOG_EN(L"Your Content Filters keep serious illness out (F08)."));
         return false;
     }
+    const bool email = CeIsEmail(ev);
+    bool full = false;
+    if (email && !EvMailCanQueue(&full)) {      // before any question: nothing is charged
+        Message(owner, full ? TR(L"32 bought events are already waiting to happen, so no more can be queued now. "
+                                 L"Nothing was charged.")
+                            : TR(L"E-mail events are not available with this game file, so no event was queued. Choose "
+                                 L"Popup instead."));
+        CeLogPurchase(PURCHASE_REFUSED, index, price,
+                      full ? LOG_EN(L"32 bought e-mails already wait on the computer.")
+                           : LOG_EN(L"E-mail events are not available with this game file."));
+        return false;
+    }
     // the Virtual Villagers patcher's rule for risky (never crashing) effects: allowed, at the player's own risk
     if ((ev.risky || CeEventRisky(ev)) && !CeRiskOk(owner)) {
         CeLogPurchase(PURCHASE_CANCELLED, index, price,
@@ -2831,8 +3030,15 @@ static bool CeBuy(HWND owner, int index, int who) {
         CeLogPurchase(PURCHASE_CANCELLED, index, price, LOG_EN(L"The player pressed Cancel on the price question."));
         return false;
     }
-    gCustomPending = index + 1;
-    gCustomWho = who;
+    if (email) {
+        if (!CeQueueEmail(owner, index, who, price)) return false;
+        MessageTitled(owner, TR(L"Your custom event is on its way. It comes as an e-mail: drop a family member on the "
+                                L"computer to read it."), TR(L"Custom Event"));
+    } else {
+        gCustomPending = index + 1;
+        gCustomWho = who;
+        MessageTitled(owner, TR(L"Your custom event is on its way."), TR(L"Custom Event"));
+    }
     if (index == gCeKept.index) CeKeptReset();        // the draft was queued: the next one starts fresh (VV)
     return true;
 }

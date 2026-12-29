@@ -555,7 +555,7 @@ def test_an_override_pick_waiting_as_an_email_keeps_its_override_in_the_file(emu
     signed = lambda v: v - (1 << 32) if v & 0x80000000 else v                  # noqa: E731
     # a mark or kind this build does not know: that e-mail alone is not played but given back (#220), never the file
     assert signed(emu.call(emu.dll_export("T_MailDecode"), (0x201,))) == -100
-    assert signed(emu.call(emu.dll_export("T_MailDecode"), (3,))) == -100
+    assert signed(emu.call(emu.dll_export("T_MailDecode"), (4,))) == -100
     # opened on the computer: one picked with the override is forced, as it would have been at once
     event = emu.call(emu.dll_export("T_Event"), (BIRDWATCHER,))
     assert emu.call(emu.dll_export("T_MailOpen"), (1, BIRDWATCHER)) == 0 and emu.dialogs == []   # given back

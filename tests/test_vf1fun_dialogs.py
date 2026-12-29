@@ -514,7 +514,8 @@ static bool SameFile(const wchar_t *a, const wchar_t *b) {
 // the real Custom Event window, driven from a timer inside its own modal loop: the boxes filled, a family member
 // picked in "Family member in the picture:" (its row; -1: left as it is), then a button
 static const wchar_t *gPokeTitle, *gPokeText;
-static int gPokeButton, gPokeWhoRow = -1, gWhoRows;
+static const wchar_t *gPokeSubject, *gPokeFrom;       // set: Email is picked and these are typed
+static int gPokeButton, gPokeWhoRow = -1, gWhoRows, gPokeEmail;
 static wchar_t gWhoRow1[64];
 static BOOL CALLBACK FindDialog(HWND w, LPARAM p) {
     wchar_t cls[16]; GetClassNameW(w, cls, 16);
@@ -529,6 +530,15 @@ static void CALLBACK Poke(HWND, UINT, UINT_PTR id, DWORD) {
     SetWindowPos(dlg, 0, -20000, -20000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     if (gPokeTitle) SetDlgItemTextW(dlg, ID_WE_TITLE, gPokeTitle);
     if (gPokeText) SetDlgItemTextW(dlg, ID_WE_TEXT, gPokeText);
+    gPokeEmail = IsWindowEnabled(GetDlgItem(dlg, ID_WE_SUBJECT)) ? 1 : 0;   // what the draft opened as
+    if (gPokeSubject) {
+        CheckRadioButton(dlg, ID_WE_POPUP, ID_WE_EMAIL, ID_WE_EMAIL);
+        SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(ID_WE_EMAIL, BN_CLICKED), (LPARAM)GetDlgItem(dlg, ID_WE_EMAIL));
+        if (IsWindowEnabled(GetDlgItem(dlg, ID_WE_SUBJECT)) && IsWindowEnabled(GetDlgItem(dlg, ID_WE_FROM)))
+            gPokeEmail |= 2;                                                 // the boxes open with Email
+        SetDlgItemTextW(dlg, ID_WE_SUBJECT, gPokeSubject);
+        SetDlgItemTextW(dlg, ID_WE_FROM, gPokeFrom);
+    }
     gWhoRows = (int)SendDlgItemMessageW(dlg, ID_WE_WHO, CB_GETCOUNT, 0, 0);
     gWhoRow1[0] = 0;
     if (gWhoRows > 1) SendDlgItemMessageW(dlg, ID_WE_WHO, CB_GETLBTEXT, 1, (LPARAM)gWhoRow1);
@@ -779,6 +789,18 @@ static int Writer(const char *folder) {
     CHECK(gCeKept.index == -1, "the draft still points at the deleted event");
     CHECK(SameFile(written, kept), "the file after the delete");
     CHECK(SameFile(bak, before), "the copy kept before the delete");
+    CeKeptReset();
+    // an e-mail made in the real window: saved with its subject and sender, opened again as an e-mail
+    gPokeSubject = L"  Hello {there}  ";
+    gPokeFrom = L"Zoë";
+    CHECK(DriveWriter(-1, L"By e-mail", L"Dear {name}.", IDOK) == 4 && gPokeEmail == 2, "the e-mail: %d", gPokeEmail);
+    gPokeSubject = gPokeFrom = 0;
+    swprintf(before, MAX_PATH, L"%ls\\with an e-mail.dat", dir);
+    CopyFileW(written, before, FALSE);
+    CHECK(CeIsEmail(gCustomEvents[4]) && !wcscmp(gCustomEvents[4].subject, L"Hello {there}") &&
+          !wcscmp(gCustomEvents[4].from, L"Zoë") && !CeIsEmail(gCustomEvents[3]), "the e-mail as it was read back");
+    CHECK(DriveWriter(4, 0, 0, IDCANCEL) == -1 && gPokeEmail == 1 && !CeKeptUnsaved(), "the e-mail opened again");
+    CHECK(CeDeleteNow(4) == 0 && SameFile(written, kept), "the file after the e-mail's delete");
     CeKeptReset();
     // the old file's one-time copy to Custom Events\Written Events.dat, the old file kept
     wchar_t data[MAX_PATH], old[MAX_PATH], now[MAX_PATH];
@@ -1131,6 +1153,7 @@ static void RuntimeTexts() {
     gContentFilters &= ~kCeLastingFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"The OK button has this one outcome."));
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"How likely it is, against the answer's other outcomes."));
+    for (int email = 0; email < 2; ++email) RuntimeFit("Custom Event", CeWriterTemplate, ID_WE_NOTE, CeHowNote(email != 0));
     RuntimeFit("Choose Time Skip Amount", TimeSkipTemplate, ID_TS_NOTE,
                L"The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally "
                L"after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It costs "
@@ -1592,6 +1615,10 @@ def test_an_event_written_in_the_game_is_saved_exactly_as_the_patcher_compiles_i
     data, _ = ce.compile_events(written)
     assert (tmp_path / "after three.dat").read_bytes() == data
     assert (tmp_path / "Written Events.dat").read_bytes() == data
+    mail = "\nEvent: By e-mail\nVersion: 3\nKind: email\nSubject: Hello {there}\nFrom: Zoë\nText: Dear {name}.\n"
+    with_mail = ce.parse(WRITTEN_TEXT + mail, "w.txt")
+    assert with_mail[3].problems == []
+    assert (tmp_path / "with an e-mail.dat").read_bytes() == ce.compile_events(with_mail)[0]
     assert (tmp_path / "Written Events.dat.before delete 1.bak").is_file()
     assert (tmp_path / "Patcher Data" / "Written Custom Events.dat").read_bytes() == data   # the old file kept
     assert (tmp_path / "Patcher Data" / "Custom Events" / "Written Events.dat").read_bytes() == data
