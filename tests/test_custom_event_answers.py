@@ -6,7 +6,8 @@ portrait and the text.
 * a page of more than four answers that leaves the text too little room gives up the portrait, then puts the answers'
   words into the text and A, B, C... on the buttons; the person is still the event's;
 * a page of up to four answers is laid out as before, never lettered, and gives up the portrait only when its answers
-  would sit on the text."""
+  would sit on the text;
+* the keys 1 to 7 pick an answer, and Enter and Esc press OK, only while those buttons show."""
 from __future__ import annotations
 
 import itertools
@@ -164,3 +165,34 @@ def test_the_scroll_arrows_have_their_own_ids(dll):
     e = start(dll, event("Seven", [7], text=LONG_TEXT))
     down = play(e, 0, 21, 21, 20, 7)                                    # down, down, up, then answer 6 (id 7)
     assert [f["first"] for f in down[:4]] == [0, 3, 6, 3] and down[4]["text"].startswith("Picked 6.")
+
+
+ENTER, ESCAPE, PAD_ENTER, KEY_1, PAD_1 = 40, 41, 88, 30, 89                 # SDL scan codes
+
+
+@pytest.mark.parametrize("mail", (False, True), ids=("popup", "email"))
+@pytest.mark.parametrize("first", (KEY_1, PAD_1), ids=("row", "pad"))
+def test_the_number_keys_pick_an_answer(dll, first, mail):
+    e = start(dll, event("Seven", [7]), event("Two", [2, 7]))
+    for k in range(7):
+        frames = play(e, 0, ("key", first + k, 0), ("key", ENTER, 0), mail=mail)
+        assert len(frames) == 2 and frames[1]["text"].startswith(f"Picked {k + 1}."), k
+    # a page of two answers: 3 to 7 do nothing; the next page's answers have their own keys
+    frames = play(e, 1, ("key", first + 2, 0), ("key", first + 6, 0), ("key", first + 1, 0), ("key", first + 6, 0),
+                  mail=mail)
+    assert [f["choices"] for f in frames[:4]] == [2, 2, 2, 7] and frames[4]["text"].startswith("Picked 7.")
+
+
+@pytest.mark.parametrize("key", (ENTER, ESCAPE, PAD_ENTER))
+def test_enter_and_esc_press_ok_and_never_answer(dll, key):
+    e = start(dll, event("Seven", [7]))
+    frames = play(e, 0, ("key", key, 0), 2, ("key", KEY_1, 0), ("key", key, 0))
+    assert [f["choices"] for f in frames] == [7, 7, 0, 0]                 # a question stays; 1 does nothing on OK
+    assert frames[2]["ok"] and frames[2]["text"].startswith("Picked 1.")   # and the key closed it
+
+
+def test_a_held_key_and_other_keys_do_nothing(dll):
+    e = start(dll, event("Seven", [7]))
+    frames = play(e, 0, ("key", KEY_1, 1), ("key", 44, 0), ("key", KEY_1 + 7, 0), ("key", PAD_1 + 7, 0), 2,
+                  ("key", ENTER, 1), 1)
+    assert [f["choices"] for f in frames] == [7] * 5 + [0, 0]

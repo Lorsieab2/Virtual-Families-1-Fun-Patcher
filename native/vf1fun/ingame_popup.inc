@@ -35,6 +35,8 @@
 //   * a text taller than its box scrolls: the family tree's own arrow buttons (arrowup.png / arrowdown.png, ids 20 / 21)
 //     beside it, and the mouse wheel (an SDL event watch while the popup is up). Nothing is ever cut: every line is
 //     reachable. A word wider than the box is broken between characters (the game's wrapper would loop for ever);
+//   * keys: 1 to 7 pick an answer while answers show, Enter and Esc press OK while OK shows (the same event watch; taken
+//     at the next draw);
 //   * up to seven answers, one column, as the game places its two (1.5 button heights apart); answers 3 to 7 are
 //     buttons made exactly as the constructor makes its own (ids 4 to 8). A page of more than four answers that leaves
 //     the text's box too short is laid out again without the portrait, and if that is not enough, its buttons say A,
@@ -177,6 +179,7 @@ static struct {
     int pendingAnswer;                       // -1 none
     int pendingScroll;                       // lines (arrows)
     volatile LONG wheel;                     // notches (SDL), up positive
+    volatile LONG key;                       // the button id a pressed key stands for (0: none), for the next draw
     bool closeNow;
     int borrowedId;
     int shrink;                              // px the room is cut by: the panel came out past the screen's bottom
@@ -610,6 +613,8 @@ static void IgDrawTitle() {
 
 static void __fastcall IgDialogDraw(void *dlg, void *) {
     if (dlg != gIg.dlg) { IgDialogBody(dlg); return; }
+    int key = (int)InterlockedExchange(&gIg.key, 0);
+    if (key) IgDialogMessage(dlg, 0, MessageButtonClicked, key);   // as a click on that button, if it shows now
     if (gIg.pendingAnswer >= 0) {
         int k = gIg.pendingAnswer;
         IgTakeButtonsOff();
@@ -668,13 +673,26 @@ static void __fastcall IgDialogOver(void *dlg, void *) {
     }
 }
 
-// ---- the mouse wheel (SDL2's event watch while a popup is up: the game never reads the wheel)
+// ---- the mouse wheel and the keys (SDL2's event watch while a popup is up: the game reads neither in a dialog)
+
+// The button a pressed key stands for, by its place on the keyboard (SDL scan codes, the number pad's too): 1 to 7 the
+// answers, Enter and Esc OK; 0 any other key.
+static int IgKeyButton(int scan) {
+    if (scan >= 30 && scan < 30 + IG_MAX_CHOICES) return IG_ID_CHOICE + scan - 30;
+    if (scan >= 89 && scan < 89 + IG_MAX_CHOICES) return IG_ID_CHOICE + scan - 89;
+    return scan == 40 || scan == 88 || scan == 41 ? IG_ID_OK : 0;
+}
+
 typedef int (__cdecl *IgWatchFn)(void *userdata, void *event);
 typedef void (__cdecl *IgAddWatchFn)(IgWatchFn filter, void *userdata);
 static int __cdecl IgWheelWatch(void *, void *event) {
     const unsigned char *e = (const unsigned char *)event;
     if (gIg.active && e && *(const unsigned *)e == 0x403u)   // SDL_MOUSEWHEEL; y at +20
         InterlockedExchangeAdd(&gIg.wheel, *(const int *)(e + 20));
+    if (gIg.active && e && *(const unsigned *)e == 0x300u && !e[13]) {   // SDL_KEYDOWN, not a held key's repeat (+13)
+        int button = IgKeyButton(*(const int *)(e + 16));
+        if (button) InterlockedExchange(&gIg.key, button);
+    }
     return 1;
 }
 
@@ -845,6 +863,7 @@ static bool IgRun(void *scene, const char *title, const IgContent *first, int pe
     gIg.pendingAnswer = -1;
     gIg.pendingScroll = 0;
     gIg.wheel = 0;
+    gIg.key = 0;
     gIg.placeholder[0] = 0;
     gIg.entry.id = gIg.borrowedId;
     gIg.entry.unused = 0;
