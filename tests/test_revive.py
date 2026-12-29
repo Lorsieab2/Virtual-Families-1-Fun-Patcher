@@ -129,6 +129,39 @@ def test_on_installs_the_two_calls_and_the_two_vtable_slots(built):
     assert dll
 
 
+def test_it_installs_with_up_to_28_childrens_entry_hook(built):
+    """vf1kids.dll, loaded first, puts a jmp at ReportDeath's entry: the pin of that function used to refuse the whole
+    install, so with Up to 28 Children on nobody could be revived."""
+    import re
+    kids = (ROOT / "native" / "vf1kids" / "vf1kids_sites.h").read_text(encoding="utf-8")
+    where = {n: int(v, 16) for n, v in re.findall(r"#define (KIDS_\w+) (0x[0-9A-F]+)u", kids)}
+    table = kids.split("static const KidsHook KIDS_HOOKS[] = {", 1)[1].split("};", 1)[0]
+    hooks = [where[n] for n in re.findall(r"\{ (KIDS_\w+),", table)]
+    pins = {va: n for _name, va, n, _note in R.PINS}
+    pinned = [h for h in hooks if any(va < h + 5 and h < va + n for va, n in pins.items())]
+    assert pinned == [0x481CF0] and pinned[0] in pins, "each at its pin's first byte"
+    stock = []
+
+    def before(w):
+        # the companion's handler: the stock entry's first instructions, then on into the function
+        steal = w.e.read(0x481CF0, 5)
+        stub = w.e.fake_code(steal + b"\xE9" + b"\0" * 4)
+        w.e.write(stub + 6, struct.pack("<i", 0x481CF5 - (stub + 10)))
+        from unicorn import UC_HOOK_CODE
+        w.e.uc.hook_add(UC_HOOK_CODE, lambda *a: stock.append(1), begin=stub, end=stub)
+        w.e.write(0x481CF0, b"\xE9" + struct.pack("<i", stub - (0x481CF0 + 5)))
+    w = world(built, before_install=before)
+    assert w.installed == 1
+    w.start_family(0, "Ann", 1, 26)
+    w.add_child(2, "Cal", 0)
+    w.die(2)
+    assert stock and w.count() == 1 and w.revive(0)[0] >= 0
+
+    def inside(w):                                            # a jmp to other code of the executable's is no companion's
+        w.e.write(0x481CF0, b"\xE9" + struct.pack("<i", 0x401000 - (0x481CF0 + 5)))
+    assert world(built, before_install=inside).installed == 0
+
+
 def test_a_companion_wrapper_at_the_death_call_is_chained(built):
     seen = []
 
@@ -594,6 +627,43 @@ def test_clicking_them_opens_the_games_own_person_window(built):
     assert w.tree_click(w.scene_field(0x68) + 30, w.scene_field(0x6C) + 3 * step + 60) == []
 
 
+def test_every_revived_former_spouse_is_drawn_and_clickable(built):
+    """Ann, widowed twice, married a third time: both late husbands are back, each one parent step lower."""
+    w = remarried(built)
+    w.die(4)
+    w.set_villager(5, "Gus", 0, years=31, head=13, body=14)
+    w.marry(0, 5)
+    bob, eli = w.revive(0), w.revive(1)
+    assert bob[1] == eli[1] == 7
+    d = w.draw_tree_row()
+    step = w.scene_step()
+    texts = d["texts"]
+    assert [t["text"] for t in texts] == [b"Ann", b"Gus", b"Bob", b"Eli"]
+    assert [t["y"] - texts[1]["y"] for t in texts[1:]] == [0, step, 2 * step]
+    assert [(p["head"], p["body"]) for p in d["portraits"]] == [(3, 4), (13, 14), (7, 8), (9, 10)]
+    assert d["edi_after"] == w.record()
+    x, y = w.scene_field(0x68) + 30, w.scene_field(0x6C) + 30
+    assert w.tree_click(x, y + step)[0][0] == b"Gus"
+    assert w.tree_click(x, y + 2 * step) == [(b"Bob", 0, 7, 8, bob[0])]
+    assert w.tree_click(x, y + 3 * step) == [(b"Eli", 0, 9, 10, eli[0])]
+    assert w.tree_click(x, y + 4 * step + 30) == []
+
+
+def test_another_person_in_their_slot_is_not_drawn_under_the_spouse(built):
+    """Bob came back, then his slot became someone else's: never drawn, nor opened, as Ann's late husband."""
+    w = remarried(built)
+    slot, _how = w.revive(0)
+    w.die(slot)
+    w.set_villager(slot, "Hal", 0, years=8, head=7, body=8)
+    assert [t["text"] for t in w.draw_tree_row()["texts"]] == [b"Ann", b"Eli"]
+    w = remarried(built)                                      # and when nothing told of his going
+    slot, _how = w.revive(0)
+    w.set_villager(slot, "Hal", 0, years=8, head=17, body=18)
+    assert [t["text"] for t in w.draw_tree_row()["texts"]] == [b"Ann", b"Eli"]
+    step = w.scene_step()
+    assert w.tree_click(w.scene_field(0x68) + 30, w.scene_field(0x6C) + 2 * step + 30) == []
+
+
 def test_a_spouse_whose_place_is_still_free_comes_back_as_the_spouse(built):
     w = world(built)
     w.start_family(0, "Ann", 1, 26)
@@ -788,6 +858,30 @@ def test_a_revived_spouse_with_no_career_is_not_sent_to_college_at_19(built):
     assert w.e.read(w.villager(slot) + L.VILLAGER_LEFT_HOME, 1) == b"\0"
     assert w.e.r32(w.villager(slot) + 0x2B6C) == INVALID                  # still no career: nothing else changes
     assert s32(w.e.r32(w.villager(slot) + L.VILLAGER_AGE)) >= 380
+
+
+def test_a_revived_spouse_given_another_name_is_still_grown_up(built):
+    """A new name in the Details screen, a load, a new look, then another name: the same person all along."""
+    w = world(built)
+    w.start_family(0, "Ann", 1, 26)
+    w.set_villager(1, "Bob", 0, years=27, head=7, body=8, career=INVALID)
+    w.marry(0, 1)
+    w.die(1)
+    w.set_villager(4, "Eli", 0, years=30, head=9, body=10)
+    w.marry(0, 4)
+    slot, how = w.revive(0)
+    assert how == 7 and w.at_19(slot) == "stays"
+    name = w.villager(slot) + L.VILLAGER_NAME
+    w.e.write(name, b"Robert\0")
+    assert w.at_19(slot) == "stays"
+    assert [t["text"] for t in w.draw_tree_row()["texts"]] == [b"Ann", b"Eli", b"Robert"]
+    w.e.write(name, b"Bobby\0")
+    w.save_game()
+    w.forget()
+    w.e.w32(w.villager(slot) + L.VILLAGER_HEAD, 21)           # Change Appearance
+    assert w.at_19(slot) == "stays"
+    w.e.write(name, b"Rob\0")
+    assert w.at_19(slot) == "stays"
 
 
 def test_a_revived_18_year_old_with_no_career_follows_the_games_own_rules(built):
