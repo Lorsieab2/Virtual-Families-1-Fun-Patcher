@@ -226,6 +226,25 @@ def test_two_whole_names_decide_nothing(tmp_path):
     assert found.cuts == [] and "could be Maximilian Fiddle / Maximilian Fitzroy" in found.notes[0]
 
 
+def named_as_father(who: str) -> str:
+    """Gus's Birth record: ``who`` only as his father, whose sex no line gives."""
+    return (f"[2026-11-06 10:00:00] Birth 9\r\n  Child: Gus\r\n    Sex: Male\r\n    Head: 21\r\n    Body: 22\r\n"
+            f"  Mother: Fay\r\n    Head: 15\r\n    Body: 16\r\n  Father: {who}\r\n    Head: 11\r\n    Body: 12\r\n"
+            "  Born as: Single birth\r\n  Generation: 2\r\n\r\n")
+
+
+def test_a_whole_name_logged_without_a_sex_fits_one_living_member_only(tmp_path):
+    """A brother and sister of one cut name, head and body: a whole name the log gives no sex for is given to neither;
+    with its sex logged it is that one's."""
+    both = family(cid=CUT, dee=(CUT, 1, 11, 12))
+    found = cn.find(make_folder(tmp_path / "a", both, named_as_father(FULL)), 1)
+    assert found.cuts == [] and found.log_notes[0].startswith(f"2 living family members are called {CUT} ")
+    found = cn.find(make_folder(tmp_path / "b", both, named_as_father(FULL) + birth(1, FULL, "Female", 11, 12)), 1)
+    assert [(c.member.sex, c.full) for c in found.cuts] == [(1, FULL)]
+    found = cn.find(make_folder(tmp_path / "c", family(cid=CUT), named_as_father(FULL)), 1)
+    assert [(c.member.sex, c.full) for c in found.cuts] == [(0, FULL)]
+
+
 def test_refused_while_the_game_runs_and_nothing_changes(cut_folder):
     before = files(cut_folder)
     with pytest.raises(lt.GameRunning):
