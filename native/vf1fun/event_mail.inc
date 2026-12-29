@@ -137,6 +137,7 @@ static bool __fastcall EvMailOpen(void *events, void *, void *scene) {
         MoneyAdjust(Money, (float)m.cost, false);
         LogPick(PURCHASE_REFUNDED, base == EV_MAIL_MORE ? kPickMoreBase + m.index : m.index, m.cost,
                 LOG_EN(L"It could not happen when its e-mail was opened."), force);
+        LeaveFullscreen windowed;
         MeGiveBack(m.cost);
     }
     return done;

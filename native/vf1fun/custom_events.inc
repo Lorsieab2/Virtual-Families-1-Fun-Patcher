@@ -1321,6 +1321,7 @@ static void CeGiveBackEmail(HWND owner, const wchar_t *title, int cost, const wc
         swprintf(s, 300, TR(L"Your e-mail event could not happen, so it was not played. Your $%d was given back."), cost);
     else
         wcscpy_s(s, 300, TR(L"Your e-mail event could not happen, so it was not played. Nothing was charged."));
+    LeaveFullscreen windowed;                            // opened on the computer, the game can be full screen
     Message(owner, s);
 }
 

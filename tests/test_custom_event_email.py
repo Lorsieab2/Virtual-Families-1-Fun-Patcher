@@ -224,6 +224,25 @@ def test_an_event_that_is_gone_gives_its_money_back(emu):
     assert emu.dll_call("T_Waiting") == 0
 
 
+@pytest.mark.parametrize("kind", [3, 2])                              # a custom event, one of More Events'
+def test_the_refund_box_leaves_full_screen(emu, kind):
+    """A box over a full-screen game can stay hidden behind it: the game is in a window while it is open."""
+    screen, during = [0x1001], []
+    emu.sdl_module = 0x7E000000
+
+    def switch(e):
+        screen[0] = e.arg(1)
+        return 0, 0
+    emu.dyn_procs.update({"SDL_GetKeyboardFocus": lambda e: (0x7700, 0), "SDL_GL_GetCurrentWindow": lambda e: (0, 0),
+                          "SDL_GetWindowFlags": lambda e: (screen[0], 0), "SDL_SetWindowFullscreen": switch})
+    box = emu.imports["MessageBoxW"]
+    emu.imports["MessageBoxW"] = lambda e: (during.append(screen[0]), box(e))[1]
+    emu.dll_call("T_SetMail", 0, kind, 0x10000 | ord("X") << 8 | 9, 2000)       # an event that is not there
+    assert emu.dll_call("T_Open") == 0 and emu.money == 12000
+    assert len(emu.boxes) == 1 and "Your $2000 was given back." in emu.boxes[0]
+    assert during == [0] and screen == [0x1001]
+
+
 def test_a_file_that_now_says_popup_still_opens_as_the_mail_that_waited(emu):
     emu.dll_call("T_Buy", 1, -1)
     emu.files_on_disk[COMPILED] = ce.compile_events(ce.parse("Event: Plain Mail\nText: Hello.\n", "t"))[0]
