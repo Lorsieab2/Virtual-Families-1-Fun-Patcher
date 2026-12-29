@@ -139,11 +139,12 @@ def preview(game_dir: Path, face: str, font_file: Path | None = None, text: str 
     """[(label, picture)] for the game's four fonts drawn with the chosen font, as vf1font.dll will draw them."""
     if font_file is not None:
         gdi.add_private_font(font_file)
+    drawn, _found = face_to_store(face, font_file)          # the name the game gets, so the same font and size
     fonts = gf.Fonts(Path(game_dir))
     out = []
     for name in gf.GAME_FONTS:
         if name in fonts.found:
-            f = fonts.font(name).with_unicode_font(face)
+            f = fonts.font(name).with_unicode_font(drawn)
             out.append((T("unicode_font.preview_label", "{font}: {face} at {size} px", font=name, face=face,
                           size=f.override[1]), f.render(text)))
     return out
@@ -315,7 +316,7 @@ class UnicodeFontWindow:
         self.canvas.delete("all")
         self._photos = []
         folder = self.folder()
-        if folder is None or not (folder / gf.EXE_NAME).is_file():
+        if folder is None or gf.game_exe(folder) is None:
             return
         try:
             rows = preview(folder, self.face, self.font_file)
