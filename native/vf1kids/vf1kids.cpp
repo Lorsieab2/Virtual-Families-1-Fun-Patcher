@@ -27,6 +27,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <intrin.h>
 
 #include "vf1kids_sites.h"
 #include "../common/save_route.h"
@@ -325,9 +326,13 @@ extern "C" __declspec(dllexport) int __cdecl VvfpFamilyMemberSexChanged(int game
 }
 
 // ================================================================ hooks: the Family Tree
+static const unsigned kDetailsChildrenReturn = 0x44B72Bu;    // after the Details screen's call
 static int __fastcall EmptyOffspringSlots(void *, void *) {
     Sweep();
     int born = StockChildren() + (int)ExtraCount;
+    // The Details screen's Children row is the one caller that wants the children, not the room: it writes 6 minus this
+    // (0x44B726 call / mov ecx, 6 / sub ecx, eax), which with 28 allowed showed "-20" for two children.
+    if ((unsigned)_ReturnAddress() == kDetailsChildrenReturn) return 6 - born;
     int room = (int)KIDS_MAX_CHILDREN - born;
     if (room < 0) room = 0;
     int free = FreeSlots();

@@ -840,6 +840,15 @@ def test_buying_charges_only_on_ok_with_the_money(harness_exe):
     assert "buy: ok" in _run(harness_exe, "buy")
 
 
+def test_every_window_that_draws_a_sheet_starts_gdi_plus():
+    """Change Appearance for All drew its first outfit with GDI+ not started, and the game closed at once (seen in the
+    running game): the one loader of the sheets starts it, whichever window asks first."""
+    source = (ROOT / "native" / "vf1fun" / "details_upgrades.inc").read_text(encoding="utf-8")
+    loader = source[source.index("static Bitmap *Sheet(int k) {"):]
+    loader = loader[:loader.index("\n}")]
+    assert loader.index("appearance::Start();") < loader.index("new Bitmap(path)")
+
+
 @SKIP_WITHOUT_TOOLCHAIN
 def test_a_villager_upgrade_called_off_or_too_dear_is_logged(harness_exe):
     """Cancel on the price question, not enough money, and Change Appearance's Cancel and X: each one Family History

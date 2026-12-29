@@ -195,6 +195,8 @@ def test_a_patched_function_is_refused(built):
 MUTATIONS = [
     ("free-slot cap dropped", "    return room < free ? room : free;\n}", "    (void)free;\n    return room;\n}",
      "scenario_free_slots_cap"),
+    ("the Details screen's Children row gets the room", "    if ((unsigned)_ReturnAddress() == kDetailsChildrenReturn) return 6 - born;",
+     "", "scenario_details_children_row"),
     ("28 becomes 29", "    int room = (int)KIDS_MAX_CHILDREN - born;", "    int room = (int)KIDS_MAX_CHILDREN + 1 - born;",
      "scenario_limit_counts_lifetime_births"),
     ("no reused-slot invalidation",
