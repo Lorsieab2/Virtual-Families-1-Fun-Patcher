@@ -450,7 +450,8 @@ beside Done on a family member's Details screen opens Villager Upgrades, as
 in Virtual Villagers. Each row asks "Do you want to buy ... for $N?" first.
 Change Appearance ($5,000) then opens a preview: pick a head and an outfit,
 the head look (Auto, Young or Old, or Random for Young or Old), Random head,
-Random body, the skin tone with Reset to birth tone (needs Skin Tones),
+Random body, Head by hair color (Black, Brown, Red / Ginger, Blonde, Other: a
+head with that hair), the skin tone with Reset to birth tone (needs Skin Tones),
 Gender presentation and Change sex... (need Change Sex and Gender
 Presentation), Undo changes and Reset to original (needs Original Looks).
 OK charges once, only if the head, outfit or head look changed; the skin tone

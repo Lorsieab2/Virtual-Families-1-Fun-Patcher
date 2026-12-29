@@ -548,8 +548,9 @@ Six settings change the base game on their own (plus the optional ones below):
   Details screen opens Villager Upgrades for the family member shown, with VV1's rows and prices in money: Grant
   Youth ($50,000: 35 years younger, at least 5, a grown-up at least 18, never older), Grant Running ($40,000: the
   Running like, its dislike removed), Set Age to 18 ($50,000) and Change Appearance ($5,000: a picker with a live
-  preview from the game's own sheets and the head look Auto / Young / Old; charged once, only on an OK that changes
-  something). Under them, for the whole family (the owner, 2026-12-13: VV's Tech screen rows), Grant Running to All
+  preview from the game's own sheets, the head look Auto / Young / Old and VV's Head by hair color buttons (Black,
+  Brown, Red / Ginger, Blonde, Other: a head of the drawn sex with that hair, from the game's 50 heads of each sex
+  sorted by their hair in `details_upgrades.inc` kDuHair); charged once, only on an OK that changes something). Under them, for the whole family (the owner, 2026-12-13: VV's Tech screen rows), Grant Running to All
   Family Members ($1,000,000: VV2's ApplyVV2RunningToAll, every living family member's Running dislike removed and
   the like given where a like place is free) and All Family Members are Exactly 18 ($1,000,000: VV2's ApplyVV2AgeToAll,
   the age moved to 18), paid once and only when someone changed, with VV2's result words; and Change Appearance for
