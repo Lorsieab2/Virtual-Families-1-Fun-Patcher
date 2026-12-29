@@ -515,6 +515,53 @@ def _written_harness(tmp_path, harness=WRITTEN_HARNESS) -> Path:
     return exe
 
 
+# Queue event keeps an e-mail's fingerprint, and the next start looks for the same one among the events read back.
+FINGERPRINT_HARNESS = r'''
+#include "@SOURCE@"
+static int Print(const wchar_t *title, const wchar_t *text) {
+    CeDraft d;
+    CeDraftFrom(d, 0);
+    CeEvent e;
+    if (!CeEventFromDraft(d, title, text, e)) return 0;
+    CeDraftFree(d);
+    if (!CeCommitWritten(0, &e)) return 0;
+    return CeFingerprint(gCustomEvents[0]);
+}
+int wmain(int argc, wchar_t **argv) {
+    swprintf(SettingsPath, MAX_PATH, L"%ls\\settings.ini", argv[1]);
+    swprintf(gCeWrittenFile, MAX_PATH, L"%ls\\Written Events.dat", argv[1]);
+    LoadCustomEvents();
+    static const wchar_t *const kWords[] = {
+        L"Plain words", L"One\ttab", L"Two\t\t tabs  and   spaces", L"A line\r\nand\nanother\rone", L"back\\\\slash \\t",
+        L"\xE000 private \xF8FF", L"half \xD83D", L"\xDE00 half", L"\xD83D\xDE00 whole", L"\xD83D\xD83D\xDE00\xDE00",
+        L"\xD83D\r\xDE00", L"\xD83D\t\xDE00", L" ends \t", L"\x00A0\x2028\xFEFF\xFFFF\x0B\x0C\x01" };
+    for (int i = 0; i < sizeof kWords / sizeof *kWords; ++i)
+        for (int where = 0; where < 2; ++where) {
+            const int before = Print(where ? L"T" : kWords[i], where ? kWords[i] : L"x");
+            gCustomEventsLoaded = false;
+            gCustomEventCount = gCompiledEventCount = 0;
+            LoadCustomEvents();                                      // the next start of the game
+            printf("%d %d %s\n", i, where, before && gCustomEventCount == 1 && CeFindEvent(before) == 0 ? "found" : "LOST");
+            CeCommitWritten(0, 0);
+        }
+    printf("%u\n", (unsigned)Print(L"Plain", L"Two\r\nlines"));
+    return 0;
+}
+'''
+
+
+def test_a_written_event_is_found_again_after_a_restart(tmp_path):
+    """Whatever the title or the text holds: a tab, line breaks, halves of a surrogate pair, private letters."""
+    exe = _written_harness(tmp_path, FINGERPRINT_HARNESS)
+    done = subprocess.run([str(exe), str(tmp_path)], capture_output=True, text=True, timeout=60)
+    *lines, plain = done.stdout.splitlines()
+    assert len(lines) == 28 and [line for line in lines if not line.endswith("found")] == []
+    h = 2166136261                                         # ordinary words: the number the waiting e-mails already have
+    for c in (*map(ord, "Plain"), 0xFFFF, *map(ord, "Two\nlines")):
+        h = (h ^ c) * 16777619 & 0xFFFFFFFF
+    assert int(plain) == h
+
+
 # A result and the page it leads to, each `argv[1]` times `argv[2]`, as the popup is given them: the bytes of its text,
 # its line breaks, and (a text of line breaks only) its lines.
 POPUP_TEXT_HARNESS = r'''

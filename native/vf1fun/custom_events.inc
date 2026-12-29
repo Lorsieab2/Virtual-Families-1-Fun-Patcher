@@ -1261,15 +1261,31 @@ static void PlayCustomEvent(void *scene, int index) {
 // computer as a picked Email Event does (event_mail.inc) and opens in the game's e-mail look when a family member is
 // dropped there. It is found again by its title and first page's words, so a save keeps no copy of it.
 
-// Which event it is: its title and its first page's words, never 0 (a line break is the same as typed or as read back).
+// Words added to a fingerprint as they are once written to a file and read back (CeBytesText, CeText): a tab is a
+// space, a line break has no CR, and half of a surrogate pair is U+FFFD.
+static void CeHashWords(unsigned &h, const wchar_t *s) {
+    bool paired = false;                       // the last half was the first of a pair
+    for (; s && *s; ++s) {
+        if (*s == L'\r') continue;
+        unsigned c = *s == L'\t' ? L' ' : *s;
+        if (paired) {
+            paired = false;
+        } else if (c >= 0xD800 && c <= 0xDFFF) {
+            const wchar_t *next = s + 1;
+            while (*next == L'\r') ++next;
+            paired = c < 0xDC00 && *next >= 0xDC00 && *next <= 0xDFFF;
+            if (!paired) c = 0xFFFD;
+        }
+        h ^= c; h *= 16777619u;
+    }
+}
+
+// Which event it is: its title and its first page's words, never 0, the same as typed or as read back.
 static int CeFingerprint(const CeEvent &ev) {
     unsigned h = 2166136261u;
-    for (const wchar_t *s = ev.title; s && *s; ++s) { h ^= (unsigned)*s; h *= 16777619u; }
+    CeHashWords(h, ev.title);
     h ^= 0xFFFFu; h *= 16777619u;
-    for (const wchar_t *s = ev.pageCount > 0 ? ev.pages[0].text : 0; s && *s; ++s) {
-        if (*s == L'\r') continue;
-        h ^= (unsigned)*s; h *= 16777619u;
-    }
+    CeHashWords(h, ev.pageCount > 0 ? ev.pages[0].text : 0);
     return h ? (int)h : 1;
 }
 
