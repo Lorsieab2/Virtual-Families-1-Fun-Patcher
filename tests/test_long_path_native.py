@@ -217,7 +217,8 @@ def test_every_call_works_past_max_path(long_calls, tmp_path):
                       f"read\t{file}", f"append\t{file}\t+", f"read\t{file}") == ["ok", "ok", "ok", "ok new", "ok",
                                                                                    "ok new+"]
     assert not lp.long_path(temp).exists() and lp.long_path(file).read_bytes() == b"new+"
-    assert long_calls(f"attributes\t{deep}", f"find\t{file}")[0] == "ok 16"
+    said = long_calls(f"attributes\t{deep}", f"find\t{file}")[0].split()
+    assert said[0] == "ok" and int(said[1]) & 16               # a folder; some disks add the archive bit
     attributes, size = long_calls(f"attributesex\t{file}")[0].split()[1:]
     assert not int(attributes) & 0x10 and size == "4"                     # a file (ARCHIVE or NORMAL), 4 bytes
     assert long_calls(f"setattributes\t{file}\t1", f"attributes\t{file}", f"setattributes\t{file}\t128") == \

@@ -2059,6 +2059,7 @@ static const wchar_t *FamilyFullText() {
 #include "pages.inc"
 #include "family.inc"
 #include "tree_names.inc"
+#include "money_box.inc"
 #include "family_page.inc"
 #include "villager_upgrades.inc"
 #include "story_page.inc"
@@ -2267,6 +2268,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     if (SettingOn(L"FullNamesOnDetailsScreen", true))   // after the text DLLs: with one installed, only the wider box
         InstallDetailsNames();
     InstallTreeNames();                      // the Family Tree's last names on a second line (owner, 2026-12-08)
+    InstallMoneyBox();                       // money too wide for its box: no cents (owner, 2026-12-28)
     if (SettingOn(L"Translations", false))   // last: after the text companions
         LoadTranslationsCompanion();
     // HD Graphics (the Upscaling tab; "Sharp Picture.ini" HDScale): vf1sharp.dll's HD renderer starts after every
