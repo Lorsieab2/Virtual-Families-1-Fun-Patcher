@@ -150,7 +150,7 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
                          "ROLES", "LOST_KIND", "LOST_WHAT", "LOST_NOTE",
                          "LOST_NOTE_ANSWERED"),
     "vf1_missing_joins.py": ("BACKFILLED", "BIRTH_NOTE", "ARRIVED_NOTE", "MARRIAGE_NOTE", "KINDS"),
-    "vf1_save_backup.py": ("BACKUPS_FOLDER", "BACKUP_PREFIX", "GAME_NAME", "PATCHER_SAVE_FOLDER", "IN_PROGRESS",
+    "vf1_save_backup.py": ("BACKUPS_FOLDER", "GAME_NAME", "PATCHER_SAVE_FOLDER", "IN_PROGRESS",
                            "INCOMPLETE", "BEFORE_RESTORE", "BEFORE_RENAME", "BEFORE_SPEED_CHANGE", "BEFORE_COPY",
                            "BEFORE_MOVE", "BEFORE_LAST_NAMES",
                            "BEFORE_SKIN_TONES", "BEFORE_REPAIR", "BEFORE_SHORT_NAMES", "DELETING", "ENGINE_LOG", "PATCHER_SLOT_ROOT",
