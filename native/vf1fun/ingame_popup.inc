@@ -183,6 +183,7 @@ static struct {
     bool closeNow;
     int borrowedId;
     int shrink;                              // px the room is cut by: the panel came out past the screen's bottom
+    int grow;                                // px more than measured: the first page's text did not fit (IgBuildFit)
     struct { int id, unused; const char *text, *override; } entry;   // the borrowed id's entry (the table's layout)
     char placeholder[2048];
 } gIg;
@@ -287,6 +288,7 @@ static int __fastcall IgEvTextId(void *, void *) {
         int h = top + IgTitleExtra() + gIg.hints[k].lines * gIg.lineHeight + IgHintBottom(gIg.hints[k], bh, okh);
         if (h > need) need = h;
     }
+    need += gIg.grow;
     int cap = screen - 24;
     if (need > cap) need = cap;
     need -= gIg.shrink;                      // the second build (IgRun): the game measures its lines a little taller
@@ -829,6 +831,42 @@ static bool IgAnswersFit() {
     return true;
 }
 
+// How many px the first page's text needs beyond its box, laid out as IgLayout does (0 or less: it fits, no arrows).
+static int IgTextShort() {
+    int bh = IgButtonHeight(IgAnswerButton(0)), okh = IgButtonHeight(*(void **)(gIgDialog + 0x868));
+    if (bh <= 0) bh = 37;
+    const IgHint &hint = gIg.hints[0];
+    int slots[IG_MAX_CHOICES];
+    for (int k = 0; k < hint.choices; ++k) slots[k] = IgAnswerSlot(hint.labelLines[k], gIg.labelHeight, bh);
+    const int below = IgPanelTop() + IgPanelHeight() - gIg.textTop;
+    int box = below - IgAnswersRoom(slots, hint.choices, bh, okh);
+    if (hint.choices > 0 && box < IgMinBox()) {             // the answers come closer
+        box = below - IgAnswersRoomGap(slots, hint.choices, bh, okh, 4);
+        if (box > IgMinBox()) box = IgMinBox();
+    }
+    return hint.lines * gIg.lineHeight - box;
+}
+
+// The dialog built and taken over. The panel grows in steps (its art's rows) and can come out a little lower than its
+// text needs: it is then built taller, as far as the screen lets it, before the text is given the arrows.
+static bool IgBuildFit() {
+    gIg.grow = 0;
+    if (!IgBuild()) return false;
+    IgTakeOver();
+    for (int more = 0; more < 4; ++more) {
+        const int lacks = IgTextShort();
+        if (lacks <= 0 || IgPanelHeight() >= IgWindowHeight(IgWindow()) - 64) break;       // it fits, or no step is left
+        __try {
+            IgDialogDtor(gIgDialog);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        gIg.grow += lacks > gIg.lineHeight ? lacks : gIg.lineHeight;
+        if (!IgBuild()) return false;
+        IgTakeOver();
+    }
+    return true;
+}
+
 // Shows `first` in the game's popup over `scene` (titled `title`, the person's portrait unless an e-mail), and runs it
 // to its end: `answer` makes each answer's outcome. False when it could not be shown (nothing happened, the caller
 // gives the money back or lets the game's own event come). `many` gives the event's later pages of more than
@@ -869,16 +907,14 @@ static bool IgRun(void *scene, const char *title, const IgContent *first, int pe
     gIg.entry.unused = 0;
     gIg.entry.text = gIg.placeholder;
     gIg.entry.override = 0;
-    bool shown = IgBuild();
-    if (shown) IgTakeOver();
+    bool shown = IgBuildFit();
     if (shown && !email && person >= 0 && !IgAnswersFit()) {   // again, without the portrait
         __try {
             IgDialogDtor(gIgDialog);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
         gIg.person = -1;
-        shown = IgBuild();
-        if (shown) IgTakeOver();
+        shown = IgBuildFit();
     }
     if (shown) {
         unsigned char *d = gIgDialog;

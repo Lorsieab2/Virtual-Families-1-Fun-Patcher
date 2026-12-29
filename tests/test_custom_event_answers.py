@@ -148,6 +148,37 @@ def test_a_later_page_of_many_answers_has_its_room(dll):
                                                                                            "box")]
 
 
+TALLEST = 558                                         # px: the last step of the panel's art on a 600 px screen
+
+
+def test_a_text_that_does_not_fit_gets_a_taller_panel_before_the_arrows(dll):
+    """The panel's art grows in steps, and could come out a line too short for the words it was measured for."""
+    line = "A line of a letter goes here and fills the box. "
+    sizes = (1, 2, 3, 4, 5, 6, 8, 10, 14)
+    # a few words: the panel is as tall as it always was, for 0 to 7 answers
+    stock = {(False, 0): [238, 238, 302, 366, 366, 430, 494, 558], (True, 0): [238, 238, 302, 366, 430, 494, 558, 558],
+             (False, 120): [366, 366, 430, 430, 494, 558, 494, 558]}
+    for (mail, portrait), heights in stock.items():
+        e = start(dll, *[event(f"E{n} {k}", [n], text=line * k if k else "Hi.") for n in range(8) for k in (0, *sizes)],
+                  portrait=portrait)
+        for n in range(8):
+            pages = [play(e, n * (len(sizes) + 1) + k, mail=mail)[0] for k in range(len(sizes) + 1)]
+            assert pages[0]["bottom"] - pages[0]["top"] == heights[n] and not pages[0]["arrows"], (mail, portrait, n)
+            for f in pages:
+                check(f)
+                assert not f["arrows"] or f["bottom"] - f["top"] == TALLEST, (mail, portrait, n, f)
+
+
+def test_the_example_e_mail_is_read_without_arrows(dll):
+    text = (ROOT / "release" / "Custom Events" / "Example Custom Event (example, off).txt").read_text(encoding="utf-8")
+    e = start(dll, text[text.index("Event: The Mystery Parcel"):].replace("Enabled: no", "Enabled: yes"))
+    first, later = play(e, 0, 4, mail=True)                              # Send it back
+    assert first["choices"] == 3 and first["lines"] == 5 and later["choices"] == 2
+    for f in (first, later):
+        check(f)
+        assert not f["arrows"] and f["lines"] <= f["visible"]
+
+
 def test_letters_when_even_close_together_the_words_leave_no_room(dll):
     """Seven answers of three lines each: their words follow the text, and scroll with it."""
     e = start(dll, event("Letters", [7], True), event("Later", [1, 7], True))
