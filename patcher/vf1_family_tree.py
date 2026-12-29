@@ -1818,14 +1818,43 @@ def carry_born_babies(edits: Edits, village: gen.Village) -> bool:
 PARKED = "parked|"
 
 
-def _rekeyed(value, old: str, new: str):
+# A family member's key as another key holds it: "name|head|body", then a namesake's "|<seat>" and "|<rank>".
+_MEMBER_KEY = r"(?:-|.+?\|(?:-?\d+|None)\|(?:-?\d+|None)(?:\|(?:g\d+\.\w+(?:#\w+)?|house\.\d+|\?)(?:\|\d+)?)?)"
+# A family's key (family_key), or a name made with one: its "continued on page" words (onward_key), or one piece of
+# its lines (lines()), whose own name may hold a child's or a parent's key ("leg <key>", "from <key> 0").
+_FAMILY_KEY = re.compile(rf"((?:line:|word:)?(?:onward:)?)({_MEMBER_KEY})(\|\|)({_MEMBER_KEY})"
+                         rf"(?:(\|(?:onward )?(?:from|to|leg|bar) )({_MEMBER_KEY})((?: \d+)?)|(\|[a-z][^|]*))?")
+_FAMILY_MEMBERS = (2, 4, 6)     # the groups that are a member's key
+
+
+def _family_members(key) -> list[str]:
+    """The keys of the family members a family's key (or a name made with one) holds; none for any other key."""
+    m = _FAMILY_KEY.fullmatch(key) if isinstance(key, str) and "||" in key else None
+    return [m.group(n) for n in _FAMILY_MEMBERS if m.group(n) not in (None, "-")] if m else []
+
+
+def _family_rekeyed(key: str, old: str, new: str) -> str:
+    """A family's key (or a name made with one) with the member `old` in it made `new`."""
+    if old not in _family_members(key):
+        return key
+    m = _FAMILY_KEY.fullmatch(key)
+    return "".join(new if n in _FAMILY_MEMBERS and part == old else part or "" for n, part in enumerate(m.groups(), 1))
+
+
+def _rekeyed(value, old: str, new: str, families: bool = False):
     """`value` (an edits file's data) with the family member's key `old` -- a dictionary key, a list item, or a
-    deleted member ("villager:<key>") -- made `new`.  Keys that only contain it (a family's) are left as they are."""
+    deleted member ("villager:<key>") -- made `new`.  Keys that only contain it (a family's: its colour, its lines)
+    follow with `families`, never over one already there; else they are left as they are."""
+    def renamed(key, taken=()):
+        if key == old:
+            return new
+        family = _family_rekeyed(key, old, new) if families else key
+        return key if family in taken else family
     if isinstance(value, dict):
-        return {(new if k == old else k): _rekeyed(v, old, new) for k, v in value.items()}
+        return {renamed(k, value): _rekeyed(v, old, new, families) for k, v in value.items()}
     if isinstance(value, list):
-        return [new if v == old else f"villager:{new}" if v == f"villager:{old}" else _rekeyed(v, old, new)
-                for v in value]
+        return [f"villager:{new}" if v == f"villager:{old}" else renamed(v) if isinstance(v, str)
+                else _rekeyed(v, old, new, families) for v in value]
     return value
 
 
@@ -1854,19 +1883,37 @@ def settle_namesakes(village: gen.Village, edits: "Edits") -> bool:
       * Namesakes sharing a marker are told apart by their place by age; their edits are kept only while the
         group is exactly as it was (`edits.namesakes`, the markers oldest first), else parked.
       * A member whose namesakes are gone takes back their own marker's edits under the plain key (when the
-        plain key holds nothing of anyone's).
+        plain key holds nothing of anyone's).  While a namesake no longer living is still on the tree the plain key
+        is that one's: the living one keeps their marker.
       * The plain key's edits of a member with no namesake are recorded as theirs (`edits.key_owners`), so
         when a namesake appears they stay that member's (under their marker); unrecorded, they are parked.
+      * Their family's colour and lines (keys that hold theirs: family_key) follow them, unless someone no longer
+        living has the same name and look: whose family it was cannot be told, and it is left as it is.
+      * Someone only the Family History log knows, whose looks it now gives (Person.logged_look), keeps the edits made
+        while they had none ("name|None|None").
     True when the edits changed."""
     data = edits.to_data()
     data.pop("namesakes", None)                 # this function's own records: not villager keys
     data.pop("key_owners", None)
     used = _keys_used(data, set())
+    in_families = {member for key in used for member in _family_members(key)}
     kept = dict(edits.namesakes)
     owners = dict(edits.key_owners)
     moves: list[tuple[str, str]] = []
 
+    def plain_of(p: gen.Person) -> str:
+        return f"{p.name}|{p.head}|{p.body}"
+    departed = {plain_of(p) for p in village.people.values() if not p.alive and not p.upcoming}
+    logged = [p for p in village.people.values() if p.logged_look]
+    for p in logged:
+        lookless = f"{p.name}|None|None"
+        if (lookless in used | in_families and plain_of(p) not in used and lookless not in departed
+                and sum(q.name == p.name for q in logged) == 1):
+            moves.append((lookless, plain_of(p)))
+
     def park(key: str) -> None:
+        if key not in used:                     # only a family's key holds it: left as it is
+            return
         target, n = PARKED + key, 2
         while target in used or any(t == target for _k, t in moves):
             target, n = f"{PARKED}{key}#{n}", n + 1
@@ -1898,8 +1945,10 @@ def settle_namesakes(village: gen.Village, edits: "Edits") -> bool:
         mine = {entry_key(village, p) for p in members}
         owner = owners.pop(plain, None)
         heir = [p for p in members if owner and p.marker == owner]
-        for key in sorted(used):
+        for key in sorted(used | in_families):
             what = kind(key, plain)
+            if what == "plain" and plain in kept and plain in departed:
+                continue                # the living had their markers already: the edits of the one who is gone
             if what == "plain" and len(heir) == 1 and entry_key(village, heir[0]) not in used:
                 moves.append((key, entry_key(village, heir[0])))    # the one who had it alone keeps it
             elif what in ("plain", "rank") or (what == "tied" and not same_group):
@@ -1911,24 +1960,35 @@ def settle_namesakes(village: gen.Village, edits: "Edits") -> bool:
         alone = [p for p in village.people.values()
                  if p.alive and not p.upcoming and f"{p.name}|{p.head}|{p.body}" == plain]
         own = f"{plain}|{alone[0].marker}" if len(alone) == 1 else None
-        for key in sorted(used):
+        stays = own is not None and plain in departed
+        if stays:
+            alone[0].namesake_rank, alone[0].edit_suffix = 1, f"|{alone[0].marker}"
+        for key in sorted(used | in_families):
             what = kind(key, plain)
+            if stays and key == own:
+                continue
             if what == "marker" and key == own and plain not in used:
                 moves.append((key, plain))      # their own edits, back under the plain key
             elif what in ("marker", "tied"):
                 park(key)
-        del kept[plain]
+        if stays:
+            kept[plain] = [alone[0].marker]
+        else:
+            del kept[plain]
     # Whose the plain key's edits are while they have no namesake: given to them alone when a namesake
     # appears (a file first read while a group already lives has no such record: its plain key is parked).
     for p in village.people.values():
         plain = f"{p.name}|{p.head}|{p.body}"
         if (p.alive and not p.upcoming and not getattr(p, "namesake_rank", 0) and p.marker and plain not in groups
-                and (plain in used or any(new == plain for _old, new in moves))):
+                and (plain in used or plain in in_families and plain not in departed
+                     or any(new == plain for _old, new in moves))):
             owners[plain] = p.marker
-    if not moves and kept == edits.namesakes and owners == edits.key_owners:
-        return False
+    before = data
     for old, new in moves:
-        data = _rekeyed(data, old, new)
+        plain = "|".join(old.split("|")[:3])
+        data = _rekeyed(data, old, new, families=not new.startswith(PARKED) and plain not in departed)
+    if data == before and kept == edits.namesakes and owners == edits.key_owners:
+        return False
     fresh = Edits.from_data(data)
     fresh.namesakes, fresh.key_owners = kept, owners
     edits.__dict__.update(fresh.__dict__)
