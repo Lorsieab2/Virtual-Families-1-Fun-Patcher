@@ -241,7 +241,7 @@ def test_the_outcome_window_offers_the_presentation_as_vvs_editor_does():
     assert 'TR(L"Allergies"), 6' in fill and 'TR(L"An upset stomach"), 2' in fill
     show = _body("static void CeShowKind(HWND dlg) {")
     assert "code == CE_SICK || code == CE_PRESENTATION" in show and "CeFillChoice(dlg, code);" in show
-    assert 'code == CE_PRESENTATION ? TR(L"Style:") : TR(L"Sickness:")' in show
+    assert 'code == CE_PRESENTATION ? TR(L"Style:")' in show and ': TR(L"Sickness:")' in show
     assert 'ID_WO_CHOICE_LABEL, TR_N(L"Sickness:")' in _body("static Template &CeOutcomeTemplate() {")
     assert "if (code == CE_PRESENTATION) x.a = choice;" in _body("static bool CeEffectFromBoxes(")
     hint = _joined(_body("static const wchar_t *CeKindHint(int code) {").split("case CE_PRESENTATION:", 1)[1])

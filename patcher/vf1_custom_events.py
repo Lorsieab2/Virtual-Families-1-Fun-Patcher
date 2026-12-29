@@ -5,18 +5,19 @@ CUSTOM EVENTS.  A player writes events in plain text files in the patcher's "Cus
 Use.txt).  The patcher checks them and compiles every enabled one into "Virtual Families 1 Patcher Files\\Custom
 Events.dat" in the modded game; vf1fun.dll lists them on the Upgrades menu ("Custom Events...") and plays the one
 picked as soon as the Upgrades menu is closed, in a popup whose text scrolls (it is never cut).  As in the Virtual Villagers
-Fun Patcher's Custom Island Events, a custom event happens only when the player picks it: it is never part of the
-game's own random draw, so the 71 stock Random Events keep exactly their own odds (only the Event Frequency slider
-changes how often those come).
+Fun Patcher's Custom Island Events, an event written in the game happens only when the player picks it; one from the
+folder also comes by itself, in More Events' draw, while "My custom events also come by themselves" is on. The 71 stock
+Random Events keep their own odds among themselves.
 
 Every effect is one the game's own Random Events (or the patcher's proven cheats) already make: money (Tax Audit,
 Photo Contest ...), food (School Fund-raiser, Tiny White Box, The Trainer's "set to 0"), happiness, health, energy
 and fed (the Villager Cheats' own fields, kept within 0..100; health never below 1, so no event kills), a sickness
 (Allergy Season's allergies, the Power Failure's upset stomach), a cure (the Villager Cheats' cure), a career
 promotion (Professional Career Training), house mess (The Blowing Trash), weeds (The Free Lawn Service) and cleaning
-(Housekeeping and Landscaping Services).  Nothing else can be set.  "Risky" effects (lowering health, setting food
-to 0) are allowed, as the Virtual Villagers owner asked for Custom Island Events, behind a "Do this at your own
-risk" question in the game (Cancel is the default).
+(Housekeeping and Landscaping Services); with Version: 3 also a like or dislike, the age, the first name, a hairstyle,
+a child, a collectible and a tray item, each as the patcher's own menus make it. Nothing else can be set. "Risky"
+effects (lowering health, setting food to 0) are allowed, as the Virtual Villagers owner asked for Custom Island
+Events, behind a "Do this at your own risk" question in the game (Cancel is the default).
 
 THE FORMAT (the example file explains it to players too).  One file holds any number of events.  A line that starts
 with "#" is a note and is skipped.  A line that starts (indented or not) with one of the keywords below and ":" is a
@@ -55,6 +56,16 @@ keyword line; every other line continues the text of the Text: or Result: above 
     Presentation: other | own      the person dresses in the other sex's style, or their own again (Change Sex
                                    and Gender Presentation's choice; the recorded sex stays); F27
     Sex change: yes                the person's sex changes, as Change sex does (the sex the game keeps); F27
+    Like: running person           (3) one of the game's own likes for the event's person, the same dislike gone (Dislike:
+                                   the other way round); no free place: nothing changes
+    Age: -5 person | set 18 person (3) years added or taken (-35..+35), or an age (5..75); a grown-up stays 18 or older,
+                                   a child 5 or older
+    Rename: Maya person | random person   (3) a new first name (at most 18 characters); a last name stays
+    Hairstyle: random person       (3) another hairstyle, at random; F27
+    Adopt: girl 5 house            (3) a child (girl, boy or any; 2..13 years) is adopted; Child: the same, a child of the
+                                   couple.  When the family or the house is full, none comes and the line says so
+    Collectible: yes               (3) a collectible in the yard
+    Tray item: yes                 (3) an item in the tray
     If: presentation available     (after Outcome:) the outcome can come only while Change Sex and Gender
                                    Presentation is in the game; another outcome of its choice must have no If:
 
@@ -184,6 +195,9 @@ EFFECT_CODES = {
     "presentation": 20,
     # after More Events' hair (21): custom_events.inc CE_SEX_CHANGE, the Virtual Villagers patcher's own number
     "sex_change": 22,
+    # Version: 3 only (27 is the Virtual Families 2 patcher's sex change); custom_events.inc CE_LIKE .. CE_GIVE_TRAY_ITEM
+    "like": 23, "dislike": 24, "age": 25, "rename": 26, "hairstyle": 28, "adopt": 29, "child": 30,
+    "give_collectible": 31, "give_tray_item": 32,
 }
 TARGET_PERSON, TARGET_EVERYONE = 0, 1
 SYMPTOMS = {"upset stomach": 2, "allergies": 6}   # the Power Failure's and Allergy Season's SetSymptom numbers
@@ -193,7 +207,8 @@ PRESENTATIONS = {"other": 1, "own": 0, "on": 1, "off": 0}
 # or a sex change F27, "Lasting changes to a villager" (the Virtual Villagers patcher tags its appearance outcomes
 # so), and so does More Events' new hairstyle ("hair", vf1_more_events.MORE_CODES; a player's file never has it): VV's "The Changing Hair
 # Color" (anrel30) is F27 on its hair outcomes (the main PC, 2026-12-15).
-EFFECT_FILTERS = {"sick": ("F08",), "presentation": ("F27",), "sex_change": ("F27",), "hair": ("F27",)}
+EFFECT_FILTERS = {"sick": ("F08",), "presentation": ("F27",), "sex_change": ("F27",), "hair": ("F27",),
+                  "hairstyle": ("F27",)}
 # An outcome's If: in a player's file (More Events have these and their own: vf1_more_events.CONDITIONS), with the
 # number custom_events.inc reads (CE_IF_PRESENTATION; more_events.inc ME_IF_PRESENTATION is the same).
 CONDITIONS = {"presentation available": 5}
@@ -213,6 +228,12 @@ MAX_WEIGHT = 1000
 MAX_MESS = 15
 MAX_HEADER = 60                # an e-mail's Subject: and From:
 MAX_DRAW_WEIGHT = 10_000
+MAX_AGE_CHANGE = 35            # Age: years added or taken; the game's side keeps a grown-up 18 or more, a child 5 or more
+AGE_SET = (5, 75)              # Age: set
+CHILD_AGES = (2, 13)           # Adopt: and Child:, as the family page's own
+MAX_NAME = 18                  # Rename: the letters the game's own name box takes
+# Adopt: and Child: (Effect.b), as the game's sexes, and either.
+CHILD_SEXES = {"boy": 0, "girl": 1, "any": 2}
 
 # How an event comes, with the number of the compiled file (custom_events.inc CE_KIND_POPUP, CE_KIND_EMAIL).
 KINDS = {"popup": 1, "email": 2}
@@ -222,7 +243,9 @@ KEYWORDS = ("event", "enabled", "example", "content", "text", "page", "choice", 
             "clean house", "clean yard", "presentation", "sex change", "if", "version")
 # Keywords only in an event with Version: 3 (every other event reads such a line as it always did).
 HEADER_KEYWORDS_3 = ("kind", "subject", "from", "draw weight", "natural")
-EFFECT_KEYWORDS_3: tuple[str, ...] = ()
+EFFECT_KEYWORDS_3 = ("like", "dislike", "age", "rename", "hairstyle", "adopt", "child", "collectible", "tray item")
+_EFFECT_KINDS_3 = frozenset(("like", "dislike", "age", "rename", "hairstyle", "adopt", "child", "give_collectible",
+                             "give_tray_item"))
 KEYWORDS_3 = HEADER_KEYWORDS_3 + EFFECT_KEYWORDS_3
 _KEY_LINE = re.compile(r"^([A-Za-z][A-Za-z ]*?)\s*:\s?(.*)$")
 
@@ -233,10 +256,16 @@ class Effect:
     a: int = 0
     b: int = 0
     target: int = TARGET_PERSON
+    name: str = ""              # Rename: the new first name; "" a random one
 
     @property
     def risky(self) -> bool:
         return (self.kind == "health" and self.a < 0) or (self.kind == "food_set" and self.a == 0)
+
+    @property
+    def changes_family(self) -> bool:
+        """It changes a family member or the family for good, so the game asks "at your own risk" first too."""
+        return self.kind in ("sex_change", "age", "rename", "adopt", "child")
 
 
 @dataclass
@@ -291,6 +320,10 @@ class CustomEvent:
     def risky(self) -> bool:
         return any(e.risky for p in self.pages for c in p.choices for o in c.outcomes for e in o.effects)
 
+    @property
+    def changes_family(self) -> bool:
+        return any(e.changes_family for p in self.pages for c in p.choices for o in c.outcomes for e in o.effects)
+
     def tags(self) -> set[str]:
         """Every filter the event can touch (its own, its outcomes', and its effects')."""
         out = set(self.content)
@@ -325,8 +358,62 @@ def _target(words: str) -> int | None:
     return None
 
 
+def like_words() -> tuple[str, ...]:
+    """The game's own words for what a family member likes or dislikes (one list for both), in its order."""
+    from vf1_game_mechanics_family import LIKE_WORDS
+    return LIKE_WORDS
+
+
+def _for_the_person(words: str) -> str:
+    """`words` without "person" at its end: these effects are for the event's person only."""
+    return re.sub(r"\s+(the\s+)?person$", "", words.strip(), flags=re.IGNORECASE)
+
+
+def _effect_3(key: str, value: str) -> tuple[Effect | None, str]:
+    """One of EFFECT_KEYWORDS_3's lines, or (None, the reason)."""
+    name, v = key.capitalize(), _for_the_person(" ".join(value.split()))
+    low = v.lower()
+    if key in ("like", "dislike"):
+        found = next((i for i, word in enumerate(like_words()) if word.lower() == low), None)
+        if found is None:
+            return None, f"{name}: write one of the game's own words, such as running or snakes, then person"
+        return Effect(key, found), ""
+    if key == "age":
+        if low.startswith("set"):
+            n = _number(low[3:])
+            if n is None or not AGE_SET[0] <= n <= AGE_SET[1]:
+                return None, f"Age: set needs a number of years from {AGE_SET[0]} to {AGE_SET[1]}"
+            return Effect("age", n, 1), ""
+        n = _number(low)
+        if n is None or n == 0 or not -MAX_AGE_CHANGE <= n <= MAX_AGE_CHANGE:
+            return None, f"Age: needs years from -{MAX_AGE_CHANGE} to +{MAX_AGE_CHANGE} (not 0), or set and an age"
+        return Effect("age", n), ""
+    if key == "rename":
+        if low == "random":
+            return Effect("rename"), ""
+        if not v or low in ("person", "the person"):
+            return None, "Rename: write the new first name or random, then person"
+        if len(v) > MAX_NAME:
+            return None, f"Rename: the name is longer than {MAX_NAME} characters"
+        return Effect("rename", name=v), ""
+    if key == "hairstyle":
+        if low != "random":
+            return None, "Hairstyle: write random person"
+        return Effect("hairstyle"), ""
+    if key in ("adopt", "child"):
+        m = re.fullmatch(r"(boy|girl|any)\s+(\d+)(\s+house)?", low)
+        if not m or not CHILD_AGES[0] <= int(m.group(2)) <= CHILD_AGES[1]:
+            return None, f"{name}: write girl, boy or any, then an age from {CHILD_AGES[0]} to {CHILD_AGES[1]}, then house"
+        return Effect(key, int(m.group(2)), CHILD_SEXES[m.group(1)]), ""
+    if low not in ("yes", ""):
+        return None, f"{name}: write yes"
+    return Effect("give_" + key.replace(" ", "_")), ""
+
+
 def _effect(key: str, value: str) -> tuple[Effect | None, str]:
     """One effect line, or (None, the reason)."""
+    if key in EFFECT_KEYWORDS_3:
+        return _effect_3(key, value)
     v = value.strip()
     low = v.lower()
     if key in ("money", "food"):
@@ -661,10 +748,11 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
 
 def needed_version(ev: CustomEvent) -> int:
     """The lowest version that holds the event: 3 with an e-mail, a draw weight, Natural: no, a page of more than 4
-    choices or a Sex change:, 2 with a Presentation: or an If: (the lines an older reader does not know), else 1."""
+    choices, a Sex change: or one of EFFECT_KEYWORDS_3, 2 with a Presentation: or an If: (the lines an older reader
+    does not know), else 1."""
     outcomes = [o for p in ev.pages for c in p.choices for o in c.outcomes]
     kinds = {x.kind for o in outcomes for x in o.effects}
-    if ("sex_change" in kinds or ev.kind == "email" or ev.draw_weight != 1 or not ev.natural
+    if ("sex_change" in kinds or kinds & _EFFECT_KINDS_3 or ev.kind == "email" or ev.draw_weight != 1 or not ev.natural
             or any(len(p.choices) > MAX_CHOICES_BEFORE_3 for p in ev.pages)):
         return 3
     return 2 if "presentation" in kinds or any(o.conditions for o in outcomes) else 1
@@ -861,7 +949,8 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
         C <label> <outcome count>                                the page's choices ("" = one OK button)
         O <weight> <next page or -1> <effect count> <result> [<if>]   a choice's outcomes (<if>: CONDITIONS, only
                                                                      when it has one)
-        X <code> <a> <b> <target>                                an outcome's effects
+        X <code> <a> <b> <target> [<name>]                       an outcome's effects (<name>: a Rename's, only when
+                                                                 it is not random)
     """
     report: list[str] = []
     lines = [FORMAT_LINE]
@@ -911,9 +1000,10 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
                         fields.append(str(CONDITIONS[o.conditions[0]]))
                     lines.append("\t".join(fields))
                     for x in o.effects:
-                        lines.append("\t".join(("X", str(EFFECT_CODES[x.kind]), str(x.a), str(x.b), str(x.target))))
+                        lines.append("\t".join(("X", str(EFFECT_CODES[x.kind]), str(x.a), str(x.b), str(x.target))
+                                               + ((_esc(x.name),) if x.name else ())))
         count += 1
-        if e.risky:
+        if e.risky or e.changes_family:
             report.append(tr("custom_events.ready_risky", "{event}: ready (asks 'at your own risk' first)",
                              event=label))
         else:

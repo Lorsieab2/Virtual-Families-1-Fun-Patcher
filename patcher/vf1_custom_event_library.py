@@ -75,12 +75,16 @@ HELP_TEXT = W(
     "Text\n"
     "Use the Insert menu for the name that changes: {name} is the first name of the event's family member. An "
     "empty line starts a new paragraph; the lines of one paragraph are joined into one.\n\n"
+    "Popup or email\n"
+    "The Event tab makes the event a popup or an email that waits on the computer, with its subject and sender. "
+    "There you also choose whether it comes by itself, and how often.\n\n"
     "Changes\n"
     "Money, food, happiness, health, energy and fed, a sickness or a cure, a promotion, mess in the house, weeds in "
-    "the yard, and cleaning: only what the game's own events do. A change is made to the event's family member or "
-    "to everyone. A gender presentation and a sex change are made to the event's family member, and need Change Sex "
-    "and Gender Presentation. Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" "
-    "first. Health never goes below 1, so no event kills.\n\n"
+    "the yard, and cleaning, as the game's own events do. Also a like or a dislike, the age, the first name and the "
+    "hairstyle of the event's family member, a new child, a collectible and a tray item. A change is made to "
+    "the event's family member or to everyone. A gender presentation and a sex change are made to the "
+    "event's family member, and need Change Sex and Gender Presentation. Lowering health, setting the food to 0, and changing a family member or the family for "
+    "good are risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\n"
     "Content filters\n"
     "Tick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When "
     "the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only "
@@ -103,7 +107,7 @@ HELP_TEXT = W(
     "Import share an event as a file. Closing with changes not saved asks whether to save them first.\n\n"
     "Left out\n"
     "The Virtual Villagers patcher's library has more that {game} cannot do, so it is left out here: changes "
-    "that kill someone, bring new people, start a puzzle, or change skills, titles or faith; the Roles tab (an "
+    "that kill someone or send them away, start a puzzle, or change skills, titles or faith; the Roles tab (an "
     "event here has one family member, {name}, or everyone); and the Lists tab and game words.")
 
 
@@ -148,7 +152,8 @@ EVENT_FILES = W("custom_event_library.event_files", "Custom Events")            
 
 # Changes, in the order the Add menu offers them, with their plain names (vf1_custom_events' effects, every one).
 EFFECT_ORDER = ("money", "food", "food_set", "happiness", "health", "energy", "fed", "sick", "cure", "promote",
-                "house_mess", "weeds", "clean_house", "clean_yard", "presentation", "sex_change")
+                "house_mess", "weeds", "clean_house", "clean_yard", "presentation", "sex_change", "like",
+                "dislike", "age", "rename", "hairstyle", "adopt", "child", "give_collectible", "give_tray_item")
 EFFECT_NAMES = {
     "money": W("custom_event_library.effect_name.money", "Add or take money"),
     "food": W("custom_event_library.effect_name.food", "Add or take food"),
@@ -168,11 +173,23 @@ EFFECT_NAMES = {
     # the Virtual Villagers patcher's name for it (vv_cie_library_window.EFFECT_NAMES), for a family member
     "sex_change": W("custom_event_library.effect_name.sex_change",
                     "A family member's sex changes (the game's own sex field)"),
+    "like": W("custom_event_library.effect_name.like", "Give a like"),
+    "dislike": W("custom_event_library.effect_name.dislike", "Give a dislike"),
+    "age": W("custom_event_library.effect_name.age", "Change age (years)"),
+    "rename": W("custom_event_library.effect_name.rename", "Rename"),
+    "hairstyle": W("custom_event_library.effect_name.hairstyle", "New hairstyle"),
+    "adopt": W("custom_event_library.effect_name.adopt", "Adopt a child"),
+    "child": W("custom_event_library.effect_name.child", "A child of the couple"),
+    "give_collectible": W("custom_event_library.effect_name.collectible", "A collectible"),
+    "give_tray_item": W("custom_event_library.effect_name.tray_item", "A tray item"),
 }
 EFFECT_KEYWORD = {"money": "Money", "food": "Food", "food_set": "Food", "happiness": "Happiness", "health": "Health",
                   "energy": "Energy", "fed": "Fed", "sick": "Sick", "cure": "Cure", "promote": "Promote",
                   "house_mess": "House mess", "weeds": "Weeds", "clean_house": "Clean house",
-                  "clean_yard": "Clean yard", "presentation": "Presentation", "sex_change": "Sex change"}
+                  "clean_yard": "Clean yard", "presentation": "Presentation", "sex_change": "Sex change",
+                  "like": "Like", "dislike": "Dislike", "age": "Age", "rename": "Rename", "hairstyle": "Hairstyle",
+                  "adopt": "Adopt", "child": "Child", "give_collectible": "Collectible",
+                  "give_tray_item": "Tray item"}
 STATS = ("happiness", "health", "energy", "fed")
 WHO_KINDS = STATS + ("sick", "cure", "promote")
 RISKY = {
@@ -182,6 +199,13 @@ RISKY = {
     "food_set": W("custom_event_library.risky.food_set",
                   "At your own risk: setting the food to 0 makes the game ask \"at your own risk\" first."),
 }
+CHANGES_FAMILY = W("custom_event_library.risky.family",
+                   "At your own risk: this event can change a family member or the family for good, so the game asks "
+                   "\"at your own risk\" first.")
+CHILD_SEX_NAMES = {0: W("custom_event_library.child.boy", "A boy"), 1: W("custom_event_library.child.girl", "A girl"),
+                   2: W("custom_event_library.child.any", "A boy or a girl")}
+AGE_WAYS = {0: W("custom_event_library.age.change", "Add or take years"),
+            1: W("custom_event_library.age.set", "Set the age")}
 # The stats by name, as describe_effect says them ("Happiness +10 for everyone").
 STAT_NAMES = {
     "happiness": W("custom_event_library.stat.happiness", "Happiness"),
@@ -266,11 +290,38 @@ def describe_effect(x: ce.Effect) -> str:
     if k == "sex_change":
         return T("custom_event_library.effect.sex_change",
                  "The event's family member's sex changes (a pregnancy goes on)")
+    if k in ("like", "dislike"):
+        words = ce.like_words()
+        word = words[x.a] if 0 <= x.a < len(words) else "?"
+        return T("custom_event_library.effect.like", "The event's family member now likes {word}", word=word) \
+            if k == "like" else \
+            T("custom_event_library.effect.dislike", "The event's family member now dislikes {word}", word=word)
+    if k == "age":
+        return T("custom_event_library.effect.age_set", "The event's family member is now {years} years old",
+                 years=x.a) if x.b else \
+            T("custom_event_library.effect.age", "The event's family member's age changes by {years} years",
+              years=f"{x.a:+d}")
+    if k == "rename":
+        return T("custom_event_library.effect.rename", "The event's family member is renamed {name}", name=x.name) \
+            if x.name else T("custom_event_library.effect.rename_random",
+                             "The event's family member gets a new random name")
+    if k == "hairstyle":
+        return T("custom_event_library.effect.hairstyle", "The event's family member gets a new random hairstyle")
+    if k == "adopt":
+        return T("custom_event_library.effect.adopt", "{child}, {years} years old, is adopted",
+                 child=T(CHILD_SEX_NAMES[x.b]), years=x.a)
+    if k == "child":
+        return T("custom_event_library.effect.child", "{child} of the couple, {years} years old, joins the family",
+                 child=T(CHILD_SEX_NAMES[x.b]), years=x.a)
+    if k == "give_collectible":
+        return T("custom_event_library.effect.collectible", "A collectible appears in the yard")
+    if k == "give_tray_item":
+        return T("custom_event_library.effect.tray_item", "An item is put in the tray")
     return k
 
 
 def risk_words(x: ce.Effect) -> str:
-    return T(RISKY[x.kind]) if x.risky else ""
+    return T(RISKY[x.kind]) if x.risky else T(CHANGES_FAMILY) if x.changes_family else ""
 
 
 def new_effect(kind: str) -> ce.Effect:
@@ -289,6 +340,10 @@ def new_effect(kind: str) -> ce.Effect:
         return ce.Effect(kind, 5)
     if kind == "presentation":
         return ce.Effect("presentation", 1)
+    if kind == "age":
+        return ce.Effect("age", 5)
+    if kind in ("adopt", "child"):
+        return ce.Effect(kind, 5, ce.CHILD_SEXES["any"])
     return ce.Effect(kind)
 
 
@@ -450,7 +505,7 @@ def file_version(ev: ce.CustomEvent) -> int:
 
 def _outcome_shape(o: ce.Outcome) -> tuple:
     return (o.weight, canonical(o.result), o.next.strip(), tuple(o.content), tuple(o.conditions),
-            tuple((x.kind, x.a, x.b, x.target) for x in o.effects))
+            tuple((x.kind, x.a, x.b, x.target, x.name) for x in o.effects))
 
 
 EMPTY_OUTCOME = _outcome_shape(ce.Outcome())
@@ -541,6 +596,17 @@ def effect_line(x: ce.Effect) -> str:
         return f"{key}: {x.a}"
     if x.kind == "presentation":
         return f"{key}: {PRESENTATION_WORDS.get(x.a, 'other')}"
+    if x.kind in ("like", "dislike"):
+        words = ce.like_words()
+        return f"{key}: {words[x.a] if 0 <= x.a < len(words) else x.a} person"
+    if x.kind == "age":
+        return f"{key}: set {x.a} person" if x.b else f"{key}: {x.a:+d} person"
+    if x.kind == "rename":
+        return f"{key}: {x.name.strip() or 'random'} person"
+    if x.kind == "hairstyle":
+        return f"{key}: random person"
+    if x.kind in ("adopt", "child"):
+        return f"{key}: {next(k for k, v in ce.CHILD_SEXES.items() if v == x.b)} {x.a} house"
     return f"{key}: yes"
 
 
@@ -2118,7 +2184,7 @@ class Library:
                                            "What happens to the family when this outcome is picked, in order (at most "
                                            "{count}).", count=ce.MAX_EFFECTS))
         for x in o.effects:
-            self.effect_list.insert("end", describe_effect(x) + (T(AT_OWN_RISK) if x.risky else ""))
+            self.effect_list.insert("end", describe_effect(x) + (T(AT_OWN_RISK) if risk_words(x) else ""))
         if self.effect_index is not None and self.effect_index < len(o.effects):
             self.effect_list.selection_set(self.effect_index)
         else:
@@ -2171,7 +2237,7 @@ class Library:
             return
         x = o.effects[self.effect_index]
         self.effect_list.delete(self.effect_index)
-        self.effect_list.insert(self.effect_index, describe_effect(x) + (T(AT_OWN_RISK) if x.risky else ""))
+        self.effect_list.insert(self.effect_index, describe_effect(x) + (T(AT_OWN_RISK) if risk_words(x) else ""))
         self.effect_list.selection_set(self.effect_index)
         self.effect_warning.configure(text=risk_words(x))
         self.changed()
@@ -2211,6 +2277,10 @@ class Library:
             self._effect_changed()
 
         box.bind("<<ComboboxSelected>>", changed)
+
+    def _effect_note(self, row: int, words: str) -> None:
+        ttk.Label(self.effect_form, justify="left", wraplength=460, text=words).grid(row=row, column=0, columnspan=2,
+                                                                                     sticky="w")
 
     def _effect_form(self) -> None:
         for child in self.effect_form.winfo_children():
@@ -2267,6 +2337,52 @@ class Library:
                 "As Change sex: the same head and body numbers, and a pregnancy goes on. For the event's family "
                 "member. Needs Change Sex and Gender Presentation; without it the change is not made, and the "
                 "outcome says so. Content filter F27.")).grid(row=1, column=0, columnspan=2, sticky="w")
+        elif x.kind in ("like", "dislike"):
+            self._choice_field(1, T("custom_event_library.form.like", "Like:") if x.kind == "like" else
+                               T("custom_event_library.form.dislike", "Dislike:"),
+                               dict(enumerate(ce.like_words())), x.a, set_attr("a"))
+            self._effect_note(2, T(
+                "custom_event_library.form.like_note",
+                "The game's own words. The same dislike goes away. With no free place among their likes, nothing "
+                "changes.") if x.kind == "like" else T(
+                "custom_event_library.form.dislike_note",
+                "The game's own words. The same like goes away. With no free place among their dislikes, nothing "
+                "changes."))
+        elif x.kind == "age":
+            self._choice_field(1, T("custom_event_library.form.age_way", "How:"),
+                               {k: T(v) for k, v in AGE_WAYS.items()}, x.b, set_attr("b"))
+            self._number_field(2, T("custom_event_library.form.years", "Years:"), x.a, set_attr("a"))
+            self._effect_note(3, T(
+                "custom_event_library.form.age_note",
+                "From -{most} to +{most} years, not 0, or an age from {low} to {high}. A grown-up stays 18 or older and "
+                "a child 5 or older. A pregnancy goes on.", most=ce.MAX_AGE_CHANGE, low=ce.AGE_SET[0],
+                high=ce.AGE_SET[1]))
+        elif x.kind == "rename":
+            ttk.Label(self.effect_form, text=T("custom_event_library.form.name", "Name:")).grid(
+                row=1, column=0, sticky="w", pady=2)
+            name = tk.StringVar(master=self.window, value=x.name)
+            ttk.Entry(self.effect_form, textvariable=name, width=24).grid(row=1, column=1, sticky="w", padx=(4, 0))
+
+            def renamed(*_args) -> None:
+                x.name = " ".join(name.get().split())
+                self._effect_changed()
+
+            name.trace_add("write", renamed)
+            self._effect_note(2, T(
+                "custom_event_library.form.rename_note",
+                "The new first name, up to {most} characters; empty: a random one of the game's names. A last name "
+                "stays. The Family Tree and their children's records follow.", most=ce.MAX_NAME))
+        elif x.kind == "hairstyle":
+            self._effect_note(1, T("custom_event_library.form.hairstyle_note",
+                                   "Any other hairstyle of their own sex, at random. Content filter F27."))
+        elif x.kind in ("adopt", "child"):
+            self._choice_field(1, T("custom_event_library.form.child", "Child:"),
+                               {k: T(v) for k, v in CHILD_SEX_NAMES.items()}, x.b, set_attr("b"))
+            self._number_field(2, T("custom_event_library.form.child_age", "Age:"), x.a, set_attr("a"))
+            self._effect_note(3, T(
+                "custom_event_library.form.child_note",
+                "From {low} to {high} years old. When the family or the house is full, no child comes and the outcome "
+                "says so.", low=ce.CHILD_AGES[0], high=ce.CHILD_AGES[1]))
         else:
             ttk.Label(self.effect_form, text=T("custom_event_library.form.nothing", "Nothing to set.")
                       if x.kind not in WHO_KINDS else "").grid(row=1, column=0, columnspan=2, sticky="w")

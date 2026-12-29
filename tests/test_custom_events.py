@@ -151,10 +151,12 @@ def test_the_example_file_is_an_example_and_off():
     text = files[0].read_text(encoding="utf-8")
     assert text.startswith("# EXAMPLE FILE")
     events = ce.load_folder(EXAMPLE_DIR)
-    assert len(events) == 1 and events[0].ok and events[0].example and not events[0].enabled
+    assert len(events) == 2 and all(e.ok and e.example and not e.enabled for e in events)
+    assert events[1].kind == "email" and [len(p.choices) for p in events[1].pages] == [3, 2]
     data, report = ce.compile_events(events)
     assert data.decode().strip() == ce.FORMAT_LINE and report == [
-        "Example Custom Event (example, off).txt: Example Event: off (Enabled: no)"]
+        "Example Custom Event (example, off).txt: Example Event: off (Enabled: no)",
+        "Example Custom Event (example, off).txt: The Mystery Parcel: off (Enabled: no)"]
     assert ce.default_folder() == EXAMPLE_DIR
 
 
@@ -258,7 +260,7 @@ def test_stock_filters_empty_the_list_once_and_never_add_to_it():
 def test_the_effect_numbers_and_the_symptoms_agree_with_the_dll():
     enum = re.search(r"enum \{ CE_MONEY = 1, ([^}]*)\}", INC).group(1)
     names = ["CE_MONEY"] + [n.strip() for n in enum.split(",") if n.strip()]
-    player = {k: v for k, v in ce.EFFECT_CODES.items() if k not in ("presentation", "sex_change")}   # after 15..19
+    player = {k: v for k, v in ce.EFFECT_CODES.items() if v <= 14}   # the rest have their own enums
     assert [n[3:].lower() for n in names] == list(player)
     assert list(player.values()) == list(range(1, len(names) + 1))
     assert "enum { CE_PRESENTATION = CE_WEATHER + 1 };" in INC and ce.EFFECT_CODES["presentation"] == 20
@@ -275,10 +277,10 @@ def test_the_upgrades_menu_plays_a_picked_event_after_the_store_closes():
     assert 'EnableWindow(GetDlgItem(dlg, ID_UP_CUSTOM), SettingOn(L"CustomEvents", true));' in CPP
     assert "static int CustomEventCost() { return PickAnEventCost(); }" in INC      # free cheats, Prices slider
     # at your own risk (VV's caption and advice line), Cancel by default, on top
-    risk = INC.split("static bool CeRiskOk(HWND owner) {", 1)[1].split("\n}\n", 1)[0]
+    risk = INC.split("static bool CeRiskOk(HWND owner, bool body, bool family) {", 1)[1].split("\n}\n", 1)[0]
     assert "MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST) == IDOK" in risk
     assert 'TR(L"Custom Event: do at your own risk")' in risk
-    assert 'L"%ls\\r\\n\\r\\n%ls"' in risk and "Continue at your own risk!" in risk
+    assert 'L"%ls%ls%ls\\r\\n\\r\\n%ls"' in risk and "Continue at your own risk!" in risk
     # the event itself is the game's own popup (ingame_popup.inc), whose text scrolls; never a window of the DLL's
     assert "IgRun(scene, gCeTitle, &gCeFirst, email ? -1 : person, email, CeAnswer, CeManyAnswers)" in INC
     assert handler.count("LeaveFullscreen") == 1                          # the Upgrades menu's own windows only
@@ -302,7 +304,7 @@ def test_buying_follows_the_area_1_order():
     assert show.index("CurrentMoney() < price") < show.index("NotEnoughMoney(owner, price)") \
         < show.index("CeWriterTemplate()") < show.index("CeBuy(")
     buy = INC.split("static bool CeBuy(HWND owner, int index, int who) {", 1)[1].split("\n}\n", 1)[0]
-    assert buy.index("CeKeptOutBy(ev)") < buy.index("CeRiskOk(owner)") < buy.index("AskOkCancel(owner, s, ")
+    assert buy.index("CeKeptOutBy(ev)") < buy.index("CeRiskOk(owner, body, family)") < buy.index("AskOkCancel(owner, s, ")
     assert 'TR(L"Do you want to buy Custom Event for $%d?")' in buy
     assert 'L"%ls\\r\\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));' in buy     # VV's one CR LF
     assert 'TR(L"Custom Event"))' in buy

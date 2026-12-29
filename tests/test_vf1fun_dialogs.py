@@ -25,10 +25,32 @@ import pytest
 
 from conftest import ROOT
 
+from vf1_game_mechanics_family import LIKE_WORDS
+
 SOURCE = ROOT / "native" / "vf1fun" / "vf1fun.cpp"
 VCVARS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat")
 
 HARNESS = r'''
+// the game's likes and dislikes lists (strings 0x45B, 0x45C), as vf1tr.dll gives their English: no game runs here
+// (the DLL's own system headers first, so the two names below change only its code)
+#define WIN32_LEAN_AND_MEAN
+#define ISOLATION_AWARE_ENABLED 1
+#include <windows.h>
+#include <commctrl.h>
+#include <stdio.h>
+#include <string.h>
+#include <shlobj.h>
+static const char *__cdecl HarnessEnglish(int id) { return id == 0x45B || id == 0x45C ? "@LIKES@" : 0; }
+static HMODULE WINAPI HarnessModule(const wchar_t *name) {
+    HMODULE m = GetModuleHandleW(name);
+    return !m && name && !wcscmp(name, L"vf1tr.dll") ? (HMODULE)1 : m;
+}
+static FARPROC WINAPI HarnessProc(HMODULE m, const char *name) {
+    if (m == (HMODULE)1) return strcmp(name, "VF1Tr_English") ? 0 : (FARPROC)HarnessEnglish;
+    return GetProcAddress(m, name);
+}
+#define GetModuleHandleW HarnessModule
+#define GetProcAddress HarnessProc
 #include "@SOURCE@"
 #include <io.h>
 #include <fcntl.h>
@@ -563,7 +585,49 @@ static int DriveWriter(int index, const wchar_t *title, const wchar_t *text, int
     return (int)DialogBoxIndirectParamW(Module, CeWriterTemplate().Get(), 0, CeWriterProc, 0) - 1;
 }
 
+// The Outcome window itself: for every effect of its list, no box that shows lies on another, and Add Effect puts the
+// effect of the boxes in the list.
+static void OutcomeKinds() {
+    CeOutcome o;
+    CeOutcomeNew(o);
+    gTrEnglish = true;                                   // the likes' English words: the game's own list is not here
+    HWND dlg = CreateDialogIndirectParamW(Module, CeOutcomeTemplate().Get(), 0, CeOutcomeProc, (LPARAM)&o);
+    CHECK(dlg != 0, "no Outcome window");
+    if (!dlg) return;
+    const int kinds = (int)SendDlgItemMessageW(dlg, ID_WO_KIND, CB_GETCOUNT, 0, 0);
+    CHECK(kinds == 14 + 2 + 9, "%d effects offered", kinds);
+    static const int kBoxes[] = { ID_WO_KIND, ID_WO_FROM, ID_WO_TO, ID_WO_TO_LABEL, ID_WO_NAME, ID_WO_AMOUNT_LABEL,
+                                  ID_WO_WHO, ID_WO_SICK, ID_WO_CHOICE_LABEL, ID_WO_HINT };
+    for (int row = 0; row < kinds; ++row) {
+        SendDlgItemMessageW(dlg, ID_WO_KIND, CB_SETCURSEL, row, 0);
+        SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(ID_WO_KIND, CBN_SELCHANGE), 0);
+        const int code = CeComboValue(dlg, ID_WO_KIND);
+        CHECK(((GetWindowLongW(GetDlgItem(dlg, ID_WO_NAME), GWL_STYLE) & WS_VISIBLE) != 0) == (code == CE_RENAME),
+              "effect %d and the name box", code);
+        for (int a : kBoxes) for (int b : kBoxes) {
+            if (a >= b) continue;
+            HWND wa = GetDlgItem(dlg, a), wb = GetDlgItem(dlg, b);
+            if (!(GetWindowLongW(wa, GWL_STYLE) & GetWindowLongW(wb, GWL_STYLE) & WS_VISIBLE)) continue;
+            RECT ra, rb, both;
+            GetWindowRect(wa, &ra); GetWindowRect(wb, &rb);
+            CHECK(!IntersectRect(&both, &ra, &rb), "effect %d: box %d lies on box %d", code, a, b);
+        }
+        if (!CeIsNewEffect(code)) continue;
+        SetDlgItemTextW(dlg, ID_WO_FROM, L"5");
+        SetDlgItemTextW(dlg, ID_WO_NAME, L" Maya ");
+        const int before = o.effectCount;
+        SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(ID_WO_ADD, BN_CLICKED), 0);
+        CHECK(o.effectCount == before + 1 && o.effects[before].code == code, "effect %d was not added", code);
+        CHECK(code != CE_RENAME || !wcscmp(o.effects[before].name, L"Maya"), "the name");
+        CHECK(CeNewEffectValid(o.effects[before]), "effect %d as added cannot be read back", code);
+    }
+    DestroyWindow(dlg);
+    gTrEnglish = false;
+    CeOutcomeFree(o);
+}
+
 static int Writer(const char *folder) {
+    OutcomeKinds();
     wchar_t dir[MAX_PATH], written[MAX_PATH], kept[MAX_PATH];
     MultiByteToWideChar(CP_ACP, 0, folder, -1, dir, MAX_PATH);
     swprintf(SettingsPath, MAX_PATH, L"%ls\\settings.ini", dir);   // Custom Events.dat beside it: the compiled one
@@ -602,6 +666,15 @@ static int Writer(const char *folder) {
         // the sex change: nothing to pick, for the event's person whatever the Who box says; F27 refuses it
         { CE_SEX_CHANGE, L"", L"", 0, 6, 0, true }, { CE_SEX_CHANGE, L"5", L"", 1, 1, 0, true },
         { CE_SEX_CHANGE, L"", L"", 0, 6, 1u << 26, false }, { CE_HAIR, L"", L"", 0, 0, 0, false },
+        // a like and a dislike by their place, years more or an age, a child's age and sex
+        { CE_LIKE, L"", L"", 0, 0, 0, true }, { CE_LIKE, L"", L"", 0, 9999, 0, false }, { CE_DISLIKE, L"", L"", 1, 3, 0, true },
+        { CE_AGE, L"-35", L"", 0, 0, 0, true }, { CE_AGE, L"0", L"", 0, 0, 0, false }, { CE_AGE, L"36", L"", 0, 0, 0, false },
+        { CE_AGE, L"", L"", 0, 0, 0, false }, { CE_AGE, L"4", L"", 0, 1, 0, false }, { CE_AGE, L"75", L"", 0, 1, 0, true },
+        { CE_AGE, L"76", L"", 0, 1, 0, false }, { CE_RENAME, L"", L"", 0, 0, 0, true },
+        { CE_ADOPT, L"2", L"", 0, 2, 0, true }, { CE_ADOPT, L"1", L"", 0, 2, 0, false }, { CE_CHILD, L"14", L"", 0, 0, 0, false },
+        { CE_CHILD, L"13", L"", 0, 1, 0, true }, { CE_NEW_HAIR, L"", L"", 0, 0, 0, true },
+        { CE_NEW_HAIR, L"", L"", 0, 0, 1u << 26, false }, { CE_GIVE_COLLECTIBLE, L"", L"", 0, 0, 0, true },
+        { CE_GIVE_TRAY_ITEM, L"", L"", 0, 0, 0, true }, { CE_RENAME + 1, L"", L"", 0, 0, 0, false },
     };
     int k = 0;
     for (const Box &b : kBoxes) {
@@ -609,7 +682,7 @@ static int Writer(const char *folder) {
         bool ok = CeEffectFromBoxes(b.code, b.from, b.to, b.who, b.sick, b.filters, &x, &why);
         CHECK(ok == b.ok, "box %d (effect %d '%ls' to '%ls'): %d", k, b.code, b.from, b.to, ok);
         CHECK(ok == (why == 0), "box %d: a reason only when refused", k);
-        CHECK(ok || (why && (wcsstr(why, L" to ") || wcsstr(why, L"F08") || wcsstr(why, L"Pick") ||
+        CHECK(ok || (why && (wcsstr(why, L" to ") || wcsstr(why, L"F08") || wcsstr(why, L"F27") || wcsstr(why, L"Pick") ||
                              wcsstr(why, L"not an effect"))), "box %d: the reason names no range", k);
         ++k;
     }
@@ -1029,6 +1102,7 @@ static void CheckPage(const char *name, Template &t) {
                     if (!Overlap(px[i], px[j])) continue;
                     if ((IsGroup(c[i]) && Holds(px[i], px[j])) || (IsGroup(c[j]) && Holds(px[j], px[i]))) continue;
                     if (IsIcon(c[i]) && IsIcon(c[j])) continue;   // a row's badge on its picture
+                    if (c[i].id == ID_WO_NAME || c[j].id == ID_WO_NAME) continue;   // one or the other: OutcomeKinds
                     CHECK(false, "%s at %d DPI: control id %d (\"%s\") %d,%d-%d,%d overlaps control id %d (\"%s\") %d,%d-%d,%d",
                           p.name, dpi, (short)c[i].id, Utf8(c[i].text), px[i].l, px[i].t, px[i].r, px[i].b,
                           (short)c[j].id, Utf8(c[j].text), px[j].l, px[j].t, px[j].r, px[j].b);
@@ -1155,12 +1229,18 @@ static void RuntimeTexts() {
     for (int code = CE_MONEY; code <= CE_PRESENTATION; ++code)
         RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(code));
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SEX_CHANGE));
+    for (int code = CE_LIKE; code <= CE_GIVE_TRAY_ITEM; ++code)
+        if (CeIsNewEffect(code)) RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(code));
+    static const wchar_t *const kLabels[] = { L"Sickness:", L"Style:", L"Like:", L"Dislike:", L"How:", L"Child:" };
+    for (const wchar_t *label : kLabels) RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_CHOICE_LABEL, Tr(label));
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_AMOUNT_LABEL, TR(L"Name:"));
     gContentFilters |= kCeSickFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SICK));
     gContentFilters &= ~kCeSickFilter;
     gContentFilters |= kCeLastingFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_PRESENTATION));
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SEX_CHANGE));
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_NEW_HAIR));
     gContentFilters &= ~kCeLastingFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"The OK button has this one outcome."));
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"How likely it is, against the answer's other outcomes."));
@@ -1375,7 +1455,7 @@ SKIP_WITHOUT_TOOLCHAIN = pytest.mark.skipif(
 def harness_exe(tmp_path_factory):
     tmp_path = tmp_path_factory.mktemp("fun_dialogs")
     src = tmp_path / "dialogs_harness.cpp"
-    src.write_text(HARNESS.replace("@SOURCE@", SOURCE.as_posix()), encoding="utf-8")
+    src.write_text(HARNESS.replace("@SOURCE@", SOURCE.as_posix()).replace("@LIKES@", ", ".join(LIKE_WORDS)), encoding="utf-8")
     exe = tmp_path / "dialogs_harness.exe"
     script = tmp_path / "build_harness.bat"
     rc = SOURCE.parent / "vf1fun.rc"                                  # the upgrade-row icons, as native/build.bat
