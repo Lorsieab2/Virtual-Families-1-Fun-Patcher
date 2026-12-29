@@ -55,7 +55,7 @@ keyword line; every other line continues the text of the Text: or Result: above 
     Clean yard: yes
     Presentation: other | own      the person dresses in the other sex's style, or their own again (Change Sex
                                    and Gender Presentation's choice; the recorded sex stays); F27
-    Sex change: yes                the person's sex changes, as Change sex does (the sex the game keeps); F27
+    Sex change: yes                (3) the person's sex changes, as Change sex does (the sex the game keeps); F27
     Like: running person           (3) one of the game's own likes for the event's person, the same dislike gone (Dislike:
                                    the other way round); no free place: nothing changes
     Age: -5 person | set 18 person (3) years added or taken (-35..+35), or an age (5..75); a grown-up stays 18 or older,
@@ -240,10 +240,11 @@ KINDS = {"popup": 1, "email": 2}
 _KIND_WORDS = {"popup": "popup", "email": "email", "e-mail": "email"}
 KEYWORDS = ("event", "enabled", "example", "content", "text", "page", "choice", "outcome", "result", "next", "money",
             "food", "happiness", "health", "energy", "fed", "sick", "cure", "promote", "house mess", "weeds",
-            "clean house", "clean yard", "presentation", "sex change", "if", "version")
+            "clean house", "clean yard", "presentation", "if", "version")
 # Keywords only in an event with Version: 3 (every other event reads such a line as it always did).
 HEADER_KEYWORDS_3 = ("kind", "subject", "from", "draw weight", "natural")
-EFFECT_KEYWORDS_3 = ("like", "dislike", "age", "rename", "hairstyle", "adopt", "child", "collectible", "tray item")
+EFFECT_KEYWORDS_3 = ("sex change", "like", "dislike", "age", "rename", "hairstyle", "adopt", "child", "collectible",
+                     "tray item")
 _EFFECT_KINDS_3 = frozenset(("like", "dislike", "age", "rename", "hairstyle", "adopt", "child", "give_collectible",
                              "give_tray_item"))
 KEYWORDS_3 = HEADER_KEYWORDS_3 + EFFECT_KEYWORDS_3
@@ -370,7 +371,7 @@ def _for_the_person(words: str) -> str:
 
 
 def _effect_3(key: str, value: str) -> tuple[Effect | None, str]:
-    """One of EFFECT_KEYWORDS_3's lines, or (None, the reason)."""
+    """One of EFFECT_KEYWORDS_3's lines but Sex change:, or (None, the reason)."""
     name, v = key.capitalize(), _for_the_person(" ".join(value.split()))
     low = v.lower()
     if key in ("like", "dislike"):
@@ -412,10 +413,14 @@ def _effect_3(key: str, value: str) -> tuple[Effect | None, str]:
 
 def _effect(key: str, value: str) -> tuple[Effect | None, str]:
     """One effect line, or (None, the reason)."""
-    if key in EFFECT_KEYWORDS_3:
-        return _effect_3(key, value)
     v = value.strip()
     low = v.lower()
+    if key == "sex change":
+        if low not in ("yes", "", "person", "the person"):
+            return None, "Sex change: write yes (it is for the event's person)"
+        return Effect("sex_change"), ""
+    if key in EFFECT_KEYWORDS_3:
+        return _effect_3(key, value)
     if key in ("money", "food"):
         limit = MAX_MONEY if key == "money" else MAX_FOOD
         if key == "food" and low.startswith("set"):
@@ -474,10 +479,6 @@ def _effect(key: str, value: str) -> tuple[Effect | None, str]:
         if not words or words[0] not in PRESENTATIONS or _target(" ".join(words[1:])) != TARGET_PERSON:
             return None, "Presentation: write other or own (the event's person)"
         return Effect("presentation", PRESENTATIONS[words[0]]), ""
-    if key == "sex change":
-        if low not in ("yes", "", "person", "the person"):
-            return None, "Sex change: write yes (it is for the event's person)"
-        return Effect("sex_change"), ""
     return None, f"unknown effect {key}"
 
 
@@ -740,16 +741,15 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
             ev.problems.append(f"line {crowded.line}: "
                                + _needs_3(f"a page with more than {MAX_CHOICES_BEFORE_3} choices"))
         else:
-            what = "Sex change:" if needed == 3 else "Presentation: or If:"
-            ev.problems.append(f"line {ev.line}: an event with {what} starts with Version: "
+            ev.problems.append(f"line {ev.line}: an event with Presentation: or If: starts with Version: "
                                f"{needed} (older patchers then leave it out instead of misreading it)")
     return events
 
 
 def needed_version(ev: CustomEvent) -> int:
     """The lowest version that holds the event: 3 with an e-mail, a draw weight, Natural: no, a page of more than 4
-    choices, a Sex change: or one of EFFECT_KEYWORDS_3, 2 with a Presentation: or an If: (the lines an older reader
-    does not know), else 1."""
+    choices or one of EFFECT_KEYWORDS_3, 2 with a Presentation: or an If: (the lines an older reader does not know),
+    else 1."""
     outcomes = [o for p in ev.pages for c in p.choices for o in c.outcomes]
     kinds = {x.kind for o in outcomes for x in o.effects}
     if ("sex_change" in kinds or kinds & _EFFECT_KINDS_3 or ev.kind == "email" or ev.draw_weight != 1 or not ev.natural

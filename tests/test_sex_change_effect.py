@@ -55,9 +55,20 @@ def test_anything_but_yes_is_refused(value):
 
 @pytest.mark.parametrize("version", ["", "Version: 1\n", "Version: 2\n"])
 def test_an_event_with_it_says_version_3(version):
+    line = 3 + bool(version)
     assert one(f"Event: X\n{version}Text: y\nSex change: yes\n").problems == [
-        "line 1: an event with Sex change: starts with Version: 3 (older patchers then leave it out instead of "
-        "misreading it)"]
+        f"line {line}: Sex change: needs Version: 3 (older patchers then leave it out instead of misreading it)"]
+
+
+@pytest.mark.parametrize("version", ["", "Version: 1\n", "Version: 2\n"])
+def test_an_older_events_indented_line_stays_text(version):
+    """"  Sex change: ..." in a text or a result, written before there was such an effect."""
+    ev = one(f"Event: X\n{version}Text: The vet's list:\n  Sex change: no longer offered\n"
+             "Choice: Go\n    Result: She reads:\n    Sex change: yes\n    Money: +5\n")
+    assert ev.ok, ev.problems
+    assert ev.pages[0].text == "The vet's list: Sex change: no longer offered"
+    outcome = ev.pages[0].choices[0].outcomes[0]
+    assert outcome.result == "She reads: Sex change: yes" and [x.kind for x in outcome.effects] == ["money"]
 
 
 def test_other_events_keep_their_version():
