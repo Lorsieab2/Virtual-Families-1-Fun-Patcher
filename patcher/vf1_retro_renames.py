@@ -100,13 +100,13 @@ def _saved_at(save) -> datetime:
     return save.header.real_time(save.time.saved_at).astimezone().replace(tzinfo=None)
 
 
-def _read(path: Path, label: str, order: int, root: Path, stored: dict | None = None) -> Copy | None:
+def _read(path: Path, label: str, order: int) -> Copy | None:
     try:
         data = lp.long_path(path).read_bytes()
         save = save_format.parse_save(data)
     except (OSError, save_format.SaveFormatError, struct.error, ValueError, IndexError):
         return None
-    return Copy(path, label, _saved_at(save), order, save, data, root, stored)
+    return Copy(path, label, _saved_at(save), order, save, data)
 
 
 def _backups(folder: Path) -> list[Path]:
@@ -126,9 +126,10 @@ def copies(folder: Path, slot: int, backups: bool = True) -> tuple[Copy | None, 
     the logs, as the Virtual Villagers patcher's does)."""
     folder = Path(folder)
     prefix = save_format.SAVE_PREFIX
-    now = _read(folder / f"{prefix}{slot}.ldw", f"{prefix}{slot}.ldw", 0, folder)
+    now = _read(folder / f"{prefix}{slot}.ldw", f"{prefix}{slot}.ldw", 0)
     if now is None:
         return None, []
+    now.root = folder
     found: list[Copy] = []
     seen = {now.data}
     order = 1
@@ -143,12 +144,12 @@ def copies(folder: Path, slot: int, backups: bool = True) -> tuple[Copy | None, 
             stored = {}
         for number in numbers:
             name = f"{prefix}{number}.ldw"
-            c = _read(stored.get(Path(name), where / name), f"{label}{name}", order, where,
-                      stored if label else None)
+            c = _read(stored.get(Path(name), where / name), f"{label}{name}", order)
             order += 1
             if c is None or c.data in seen:
                 continue
             seen.add(c.data)
+            c.root, c.stored = where, stored if label else None
             if c.when < now.when:
                 found.append(c)
     return now, found
