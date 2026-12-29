@@ -294,7 +294,7 @@ static void EvMailOwe(int why, const EvMail *mail, int count, const char *path, 
     gMailOwed.slot = slot;
     gMailOwed.count = count < EV_MAIL_MAX ? count : EV_MAIL_MAX;
     for (int i = 0; i < gMailOwed.count; ++i) gMailOwed.mail[i] = mail[i];
-    strcpy(gMailOwed.path, path);
+    strcpy_s(gMailOwed.path, path);
 }
 
 // True when the file can be replaced or renamed: one that cannot would be paid again at every load.

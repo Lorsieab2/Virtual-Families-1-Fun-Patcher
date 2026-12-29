@@ -1094,6 +1094,27 @@ def test_a_pending_record_never_doubles_a_short_form_its_file_has(dll, vanilla_d
     assert other != stored and [e.full for e in names_in(w, 2)] == [kept.full, "Pendleton Wilhelmina Alexandrina"]
 
 
+@pytest.mark.parametrize("where", ["villager", "hidden villager", "tree parent", "tree child", "slot menu"])
+def test_a_short_form_is_never_a_name_somebody_already_has(world, where):
+    """"Alexandrina Max..." typed as a name fits its field, so no record tells of it: a long name that would shorten to
+    it gets another short form, and the typed name still shows as typed."""
+    w = world
+    typed = b"Alexandrina Max..."
+    villager = 0x5B8898 + 0x14640 + 29 * 0x145FC
+    tree = 0x5AB908
+    at = {"villager": villager + 0x2A44, "hidden villager": villager + 0x2A44, "tree parent": tree + 4 + 0x6C8 + 0xDC,
+          "tree child": tree + 4 + 0x6C8 + 0x1B8 + 5 * 0xD8, "slot menu": w.gs + 0x1B192 + 4 * 0x15}[where]
+    if where.startswith("tree"):
+        w.e.w32(tree, 2)
+    if where == "villager":
+        w.e.write(villager + 0x13574, b"\1")
+    w.e.write(at, typed + b"\0")
+    stored = adopt(w, FULL)
+    assert stored == b"Alexandrina Ma2..."
+    assert vf1_text.decode(full_of(w, stored)) == FULL and full_of(w, typed) == typed
+    assert adopt(w, FULL) == stored, "the same name again: the same short form"
+
+
 def test_a_write_that_failed_is_retried_at_a_draw_not_more_than_every_two_seconds(world):
     w = world
     w.write_fails = True

@@ -2980,7 +2980,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/event_mail.inc:337"
+    "native/vf1fun/event_mail.inc:331"
    ]
   },
   {
@@ -2990,7 +2990,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/event_mail.inc:341"
+    "native/vf1fun/event_mail.inc:335"
    ]
   },
   {
@@ -3000,7 +3000,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/event_mail.inc:370"
+    "native/vf1fun/event_mail.inc:351"
    ]
   },
   {
@@ -3010,7 +3010,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/event_mail.inc:374"
+    "native/vf1fun/event_mail.inc:355"
    ]
   },
   {
@@ -3545,7 +3545,7 @@
    "english": "There is no family yet.",
    "room": 80,
    "drawn_by_game": false,
-   "format": true,
+   "format": false,
    "where": [
     "native/vf1fun/family.inc:343",
     "native/vf1fun/family.inc:370",

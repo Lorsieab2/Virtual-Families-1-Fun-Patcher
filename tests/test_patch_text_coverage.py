@@ -91,7 +91,9 @@ def test_the_json_is_up_to_date():
 def test_the_printf_formats_are_the_tr_lines_handed_to_swprintf_as_the_format():
     """A TR(L"...") that is swprintf's format argument is a format; one passed as an argument is not."""
     rows = {r["english"]: r for r in json.loads(pt.OUTPUT.read_text(encoding="utf-8"))["strings"]}
-    assert rows["Store prices: %dx"]["format"] and rows["There is no family yet."]["format"]
+    assert rows["Store prices: %dx"]["format"] and rows["Food now: %d"]["format"]
+    # a line also shown as it is (family.inc, services.inc) must be no format anywhere, or its '%' would show as "%%"
+    assert not rows["There is no family yet."]["format"]
     assert not rows["  (owned)"]["format"]                                  # swprintf(..., L"%s\t$%d%s", ..., TR(...))
     assert not rows["Interest rate %"]["format"]
     h = pt.FORMATS_H.read_text(encoding="utf-8")

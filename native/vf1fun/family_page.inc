@@ -12,7 +12,7 @@ static void RefreshFamily(HWND dlg) {
     if (GameOver())
         swprintf(s, 200, TR(L"Your family has been lost. You can adopt a new person."));
     else if (!CurrentFamily())
-        swprintf(s, 200, TR(L"There is no family yet."));
+        wcsncpy_s(s, 200, TR(L"There is no family yet."), _TRUNCATE);   // also shown as it is elsewhere: no printf format
     else
         swprintf(s, 200, TR(L"Family: %ls%ls%ls        Children: %d of %d%s"), a >= 0 ? NameW(VillagerName(a), 0x19) : TR(L"(gone)"),
                  b >= 0 ? TR(L" and ") : L"", b >= 0 ? NameW(VillagerName(b), 0x19) : L"",
