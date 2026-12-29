@@ -393,6 +393,21 @@ def test_paste_at_the_byte_limit_and_one_past(uni):
     assert g.guard_ok(box)
 
 
+def test_paste_of_a_text_that_composing_lengthens(uni):
+    """q and U+0344 become three characters: 12,288 of them for 8,192 pasted, more than the clipboard's own room."""
+    g = uni
+    box = g.box(1200, b"ab")
+    g.paste(box, "q\u0344" * 4096)
+    one = "q\u0308\u0301".encode()
+    assert g.text(box) == b"ab" + one * (1198 // len(one))
+    assert g.guard_ok(box)
+
+
+def test_the_combined_paste_buffer_holds_the_longest_composed_text():
+    assert "static wchar_t ClipNfc[ClipMax * 3 + 1];" in INC
+    assert "had[VF1_NAME_BOX_BYTES + 8], all[VF1_NAME_BOX_BYTES + 8 + ClipMax * 3 + 1];" in INC
+
+
 def test_paste_never_splits_a_mark_from_its_letter(uni):
     g = uni
     box = g.box(1200, b"a" * 1199)

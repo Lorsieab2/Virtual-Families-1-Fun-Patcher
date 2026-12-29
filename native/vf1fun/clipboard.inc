@@ -180,7 +180,7 @@ static int PasteInto(unsigned char *box, const wchar_t *clip) {
     if (UnicodeTextOn()) {
         // the box's text and the pasted text as one name, cut at whole characters to the box's room
         // (the box's own text as one rule reads it: never a short form's whole name here)
-        static wchar_t had[VF1_NAME_BOX_BYTES + 8], all[VF1_NAME_BOX_BYTES + ClipMax + 2];
+        static wchar_t had[VF1_NAME_BOX_BYTES + 8], all[VF1_NAME_BOX_BYTES + 8 + ClipMax * 3 + 1];   // composing can lengthen
         static wchar_t keptText[VF1_NAME_BOX_BYTES + 8], newText[VF1_NAME_BOX_BYTES + 8];
         static char out[VF1_NAME_BOX_BYTES + 8], before[VF1_NAME_BOX_BYTES + 8];
         size_t hl = (size_t)DecodeStoredW(buf, len, had, VF1_NAME_BOX_BYTES + 6);   // the box's text, per sequence

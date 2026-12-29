@@ -410,6 +410,7 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   was kept. (Restart saves the emptied family at once, so
   the record never sits over a family that is still played.)
 - **Never through a link:** when `Save <N>` or its patcher folder is a junction or symbolic link, nothing is deleted.
+- **Set-aside files stay:** the looks' `.other-<k>.dat` and the statistics' `.previous-family-`/`.unreadable-` files.
 - **Evict Family** keeps the log: everything before the `Evict Family` record belongs to the family that left; the
   next family's records follow them, its first `Generation <k>` record (numbered on from the evicted family's)
   saying `Founder (after the eviction)`, `Generation: 1` and `Note: Generation 1 of the family after the eviction
@@ -418,6 +419,8 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   `Evict Family`, `Start Over`, `Generation` or `New Generation` record), never kept in memory: it belongs to its own
   slot (a new family begun in another slot in the same session is that slot's new family: its folder wiped, no
   `Start Over` record, not "after the eviction"), and it survives the game being closed before the next adoption.
+  Every file is read to its end; when one cannot be, nothing is deleted, and the new family's first record says
+  `Not removed: everything (the slot's Family History could not be read whole)`.
 - **Babies lost with their mother** (Death; the Virtual Villagers patcher's `cod_lost.inc` lost_line): a mother who
   dies while expecting keeps her pregnancy field (+2AF8h) set, because its only write of 0 is the delivery inside the
   physiology pass (0x48C2EE, below), and that pass runs for living family members only (docs/game-mechanics/spec.md

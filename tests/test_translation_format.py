@@ -449,7 +449,8 @@ def test_the_format_lines_come_from_the_programs_own_calls():
     patch = {e.english: e for e in ts.patch_entries()}
     assert patch["Food now: %d"].is_format is True
     assert patch["Money now: $%.0f        Interest rate now: %.1f%%"].is_format is True
-    assert patch["There is no family yet."].is_format is True                           # swprintf(s, 200, TR(...))
+    assert patch["Your family has been lost. You can adopt a new person."].is_format is True   # swprintf(s, 200, TR(...))
+    assert patch["There is no family yet."].is_format is False                          # copied, and shown as it is
     broker = next(e for t, e in patch.items() if t.startswith("Upgrade your broker"))
     assert broker.is_format is False
     assert ts.is_format_key(broker.key) is False and ts.is_format_key("other/x~12345678") is None

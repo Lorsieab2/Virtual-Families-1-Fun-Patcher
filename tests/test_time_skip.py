@@ -187,6 +187,8 @@ extern "C" __declspec(dllexport) int __cdecl T_MailLoad(void *state, int slot) {
     EventMailAfterLoad(state, slot);
     return gMailCount;
 }
+extern "C" __declspec(dllexport) void __cdecl T_MailTick() { EventMailTick(); }
+extern "C" __declspec(dllexport) void __cdecl T_MailSaveNow(void *state, int slot) { EventMailAfterSave(state, slot); }
 extern "C" __declspec(dllexport) int __cdecl T_Charged() { return gTimeSkip.charged; }
 extern "C" __declspec(dllexport) int __cdecl T_InSave() { return gTimeSkip.inSave; }
 extern "C" __declspec(dllexport) int __cdecl T_Click() { return TimeSkipClicked((HWND)0x77) ? 1 : 0; }
@@ -1098,6 +1100,65 @@ def test_a_deep_save_folder_keeps_the_event_mail(emu, disk):
     assert mail not in disk.disk and disk.disk[mail[:-4] + ".unreadable-1.dat"] == b"not an e-mail file"
     assert not emu.too_long, emu.too_long
     assert {"CreateDirectoryW", "CreateFileW", "MoveFileExW"} <= {call[0] for call in emu.long_calls}
+
+
+MAIL_FILE = "C:\\Saves\\VF1\\Virtual Families 1 Patcher Data\\Event Mail\\Virtual Families1.ldw.dat"
+KNOWN, UNKNOWN = (1, 1, 2000), (1, 999, 700)
+
+
+def mail_file(save: bytes, items) -> bytes:
+    """The Event Mail file event_mail.inc writes (EvMailEncode)."""
+    out = b"VF1EMAIL" + struct.pack("<II", 1, 36 + 12 * len(items) + 8) + struct.pack("<Q", fnv(save))
+    out += struct.pack("<III", 0, len(items), len(save)) + b"".join(struct.pack("<iii", *item) for item in items)
+    return out + struct.pack("<Q", fnv(out))
+
+
+@pytest.mark.parametrize("other, gives", [(True, 2700), (False, 700)], ids=["another-saves-file", "unknown-entry"])
+def test_an_email_refund_waits_for_the_family_in_play_and_a_save_that_holds_it(emu, disk, other, gives):
+    """The game loads slots 1-5 at startup to read their names, then the current one. The first load used to set the
+    file aside (or write it without the unknown entry) and give the money back in memory only, so the next load lost
+    the money and the e-mails. Now the money comes once the family is in play, and the file goes only at a save."""
+    emu.seam(0x424030, lambda e: (0, 4))
+    emu.seam(0x424500, lambda e: (0, 4))
+    mail_load = lambda: emu.call(emu.dll_export("T_MailLoad"), (emu.state, 1))
+    mail_save = lambda: emu.call(emu.dll_export("T_MailSaveNow"), (emu.state, 1))
+    data = mail_file(b"an older save" if other else disk.disk[SAVE_PATH], [KNOWN, UNKNOWN])
+    disk.disk[MAIL_FILE] = data
+    before = dict(disk.disk)
+    set_money(emu, 5000)
+    for _ in range(2):                                         # the startup scan, then the family itself
+        assert mail_load() == (0 if other else 1)
+        assert money(emu) == 5000 and disk.disk == before
+    mail_save()                                                # a save before the first frame does not hold the money
+    assert disk.disk == before
+    emu.call(emu.dll_export("T_MailTick"))
+    emu.call(emu.dll_export("T_MailTick"))
+    assert money(emu) == 5000 + gives and disk.disk == before
+    set_money(emu, 5000)                                       # closed without a save: the balance is the save's,
+    mail_load()                                                # and the money comes again
+    emu.call(emu.dll_export("T_MailTick"))
+    assert money(emu) == 5000 + gives
+    disk.disk[SAVE_PATH] = b"the save with the money"
+    mail_save()
+    if other:
+        assert MAIL_FILE not in disk.disk and disk.disk[MAIL_FILE[:-4] + ".unreadable-1.dat"] == data
+    else:
+        assert disk.disk[MAIL_FILE] == mail_file(disk.disk[SAVE_PATH], [KNOWN])
+    mail_load()
+    emu.call(emu.dll_export("T_MailTick"))
+    assert money(emu) == 5000 + gives                          # never twice
+
+
+def test_an_email_file_that_cannot_be_moved_gives_nothing_back(emu, disk):
+    """It would be paid again at every load: it is kept as it is, and nothing is given back."""
+    disk.disk[MAIL_FILE] = data = mail_file(b"an older save", [KNOWN])
+    create = emu.imports["CreateFileA"]
+    emu.imports["CreateFileA"] = lambda e: (0xFFFFFFFF, 28) if e.arg(1) == 0x10000 else create(e)   # DELETE refused
+    set_money(emu, 5000)
+    emu.call(emu.dll_export("T_MailLoad"), (emu.state, 1))
+    emu.call(emu.dll_export("T_MailTick"))
+    emu.call(emu.dll_export("T_MailSaveNow"), (emu.state, 1))
+    assert money(emu) == 5000 and disk.disk[MAIL_FILE] == data
 
 
 def test_a_skip_saved_before_its_first_step_charges_once_then(emu, disk):

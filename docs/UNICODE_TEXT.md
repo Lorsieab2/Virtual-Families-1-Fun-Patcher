@@ -455,7 +455,9 @@ state has no save path yet, the folder cannot be written) the record stays in me
 draw retries, at most once in 2 seconds, until a write of that book has succeeded (a record made with no slot known is
 kept in a pending book and moves to the slot's book, whose file is read first so nothing in it is lost, as soon as the
 slot is known). The whole names it holds are shown meanwhile. After every save of slot 1..5 (vf1fun.dll's theGameState::Save hook) vf1fun.dll calls `VF1Text_FlushNames`, which writes every such record at once, without the 2-second wait, so a name stored just before the player saves and quits is in the file (never at DLL detach, when the game's objects may be gone). The patcher's own writer (`vf1_names.write`, used by Rename Family, Copy Player Slot and the tools) keeps the same rule as the Virtual Villagers patcher's `vv_long_names.write` and the Virtual Families 2 patcher's `vf2_names.write`: the file's records stay first and unchanged, a new record of a short form the file already holds is left out (the first record of a short form wins), the whole file is flushed to the disk in a temporary file and moved over the old one (written in place when the move is refused), and a file that is there but cannot be read is left as it is (`tests/test_names_file_append_only.py`). A line is never removed: a short form no longer in the save is harmless (a new one
-is never made equal to it), and the older autosave copies `<N+20>` / `<N+40>` stay readable. A line that is not
+is never made equal to it), and the older autosave copies `<N+20>` / `<N+40>` stay readable. In the game a
+new short form is also never a name that the house, the Family Tree or the slot menu holds as it is (a name typed with
+"..." at its end, which no line tells of). A line that is not
 valid (no mark, too long for its room, a control character, more than 1,200 bytes) is left out;
 a file that cannot be read is read as empty, and the save shows its short forms.
 

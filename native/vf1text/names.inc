@@ -191,6 +191,7 @@ static void LoadBook(int slot) {
     bool version2 = hlen == hl && Same(buf, NamesHeader, hl);
     if (!version2 && !(hlen == sizeof NamesHeaderV1 - 1 && Same(buf, NamesHeaderV1, hlen))) { Free(buf); return; }
     at = end0 + 1;
+    bool dirty = book.dirty;                              // what is read here is in the file already
     while (at < size) {
         unsigned end = at;
         while (end < size && buf[end] != '\n') ++end;
@@ -239,6 +240,7 @@ static void LoadBook(int slot) {
         }
         at = end + 1;
     }
+    book.dirty = dirty;
     Free(buf);
 }
 
@@ -313,13 +315,17 @@ static void RetryWrites() {
             while (e) {
                 NameEntry *next = e->next;
                 e->next = 0;
-                if (Books[cur].last) Books[cur].last->next = e; else Books[cur].first = e;
-                Books[cur].last = e;
+                // made before that file could be read, its short form may be one the file has: the file's record stays
+                // the only one of it, as both readers of the file keep the first
+                if (!FindShort(e->shortForm, e->shortLen, cur)) {
+                    if (Books[cur].last) Books[cur].last->next = e; else Books[cur].first = e;
+                    Books[cur].last = e;
+                    Books[cur].dirty = true;
+                }
                 e = next;
             }
             Books[0].first = Books[0].last = 0;
             Books[0].dirty = false;
-            Books[cur].dirty = true;
         }
     }
     for (int b = 1; b <= 5; ++b) {
@@ -327,6 +333,44 @@ static void RetryWrites() {
         if (!Books[b].loaded) LoadBook(b);              // never write a file over entries it holds and we have not read
         if (Books[b].loaded) WriteBook(b);
     }
+}
+
+// ---- the names the game holds now
+// A name typed with the mark at its end that fits its field is stored as it is, and no record tells of it: a short
+// form equal to it would show the long name in its place. Looked at: every villager of the house (the hidden ones
+// too), everybody in the Family Tree, and the slot menu's five names. The other slots' own family members are only in
+// their saves, which are not read here (the patcher's tools leave those out too: vf1_names.names_as_stored).
+static bool SameField(const unsigned char *field, int room, const char *s, int n) {
+    int len = 0;
+    while (len < room && field[len]) ++len;
+    return len == n && Same((const char *)field, s, (unsigned)n);
+}
+
+static bool HeldName(const char *s, int n) {
+    const unsigned char *villagers = (const unsigned char *)(0x5B8898 + 0x14640);
+    for (int i = 0; i < 30; ++i)
+        if (SameField(villagers + i * 0x145FC + 0x2A44, 0x19, s, n)) return true;
+    const unsigned char *tree = (const unsigned char *)0x5AB908;
+    int generations = *(const int *)tree;
+    for (int g = 0; g < generations && g < 30; ++g) {
+        const unsigned char *record = tree + 4 + g * 0x6C8;
+        for (int p = 0; p < 8; ++p)                                       // two parents, then six children
+            if (SameField(record + (p < 2 ? 4 : 8) + p * 0xD8, 0x19, s, n)) return true;
+    }
+    const unsigned char *gs = *(const unsigned char **)GameStateInstance;
+    for (int k = 0; gs && k < 5; ++k)
+        if (SameField(gs + 0x1B192 + k * 0x15, 0x15, s, n)) return true;
+    return false;
+}
+
+static bool NameHeld(const char *s, int n) {
+    if (HeldName(s, n)) return true;
+    char *u = (char *)Alloc((unsigned)n * 4 + 4);         // a save written before the one text rule: as UTF-8
+    if (!u) return false;
+    int un = StoredToUtf8((const unsigned char *)s, n, u);
+    bool held = un != n && HeldName(u, un);
+    Free(u);
+    return held;
 }
 
 // ---- the short form (vf1_names.short_form)
@@ -374,7 +418,7 @@ static int ShortForStored(const char *full, int n, int room, int slot, char *out
         Copy(out + head, tail, (unsigned)tl);
         int sn = head + tl;
         out[sn] = 0;
-        if (!FindShort(out, sn, 0)) {
+        if (!FindShort(out, sn, 0) && !NameHeld(out, sn)) {
             int book = slot < 0 ? 0 : slot;                   // pending when no slot is known
             if (AddEntry(book, out, sn, room, full, n) && book) WriteBook(book);   // a failed write stays dirty: retried
             return sn;

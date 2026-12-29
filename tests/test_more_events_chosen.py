@@ -38,7 +38,7 @@ VCVARS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxilia
 VILLAGER0 = 0x5B8898 + 0x14640
 VILLAGER_SIZE = 0x145FC
 FAMILY_TREE = 0x5AB908
-IG_TEXT_BYTES, IG_LABEL_BYTES = 65536, 512           # ingame_popup.inc: the popup's text and each answer
+IG_TEXT_BYTES, IG_LABEL_BYTES = 262144, 512           # ingame_popup.inc: the popup's text and each answer
 
 # The name events (the plan's P41, P46, P47, P48, P49, P54, P60, P62 and P63, by their real Ids) and the sex of the
 # list each one's new name comes from: VV's own for the five it casts the same way (anrel09, anrel17 and anrel31

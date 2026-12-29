@@ -296,6 +296,10 @@ static void Capture(const unsigned char *v) {
             && I32(e, E_BIO + BIO_AGE) == I32(v, REV_VILLAGER_AGE))
             return;                                                // already taken (the death behaviour's call)
     }
+    // Somebody who had come back died again: their slot is nobody's of an earlier snapshot now.
+    for (unsigned i = 0; i < EntryCount; ++i)
+        if (I32(Entries[i], E_STATE) == STATE_REVIVED && I32(Entries[i], E_REVIVED_SLOT) == slot)
+            W32(Entries[i], E_REVIVED_SLOT, -1);
     unsigned char *e = NewEntry();
     W32(e, E_STATE, STATE_DEAD);
     W32(e, E_SOURCE, SOURCE_CAPTURED);
@@ -642,6 +646,13 @@ static int Classify(const char *path, const char *save, Sidecar *out) {
 
 static int ShutSlot = -1;
 
+static unsigned char *RevivedAs(unsigned char *e);   // "a revived grown-up with no career", below
+
+// At every load and save: each revived person as they are now, so a new name and a later change are each followed.
+static void SeeRevived() {
+    for (unsigned i = 0; i < EntryCount; ++i) RevivedAs(Entries[i]);
+}
+
 static void AfterLoad(void *state, int slot) {
     char path[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap];
     char backup[kSidecarPathCap], backupSave[MAX_PATH];
@@ -689,7 +700,10 @@ static void AfterLoad(void *state, int slot) {
 
 static bool __fastcall GameStateLoad(void *state, void *, int slot) {
     bool loaded = NextLoad(state, slot);
-    if (loaded && slot >= 1 && slot <= 5) AfterLoad(state, slot);
+    if (loaded && slot >= 1 && slot <= 5) {
+        AfterLoad(state, slot);
+        SeeRevived();
+    }
     return loaded;
 }
 
@@ -774,6 +788,7 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
     // this family's.
     if (Generations() < GenerationsSeen) ClearEntries();
     GenerationsSeen = Generations();
+    SeeRevived();
     char path[kSidecarPathCap], save[MAX_PATH], folder[kSidecarPathCap], link[kSidecarPathCap];
     char backup[kSidecarPathCap], backupSave[MAX_PATH], backupFolder[kSidecarPathCap];
     bool named = SidecarPath(state, slot, path, sizeof(path), save, folder, link)
@@ -842,15 +857,30 @@ static int ReviveAge(const unsigned char *e) {
 typedef int (__thiscall *HasCareerFn)(void *skills);
 static HasCareerFn NextHasCareerAt19;
 
+// The villager `e` came back as, while they are still the one in that slot; 0 when nobody is, or somebody else. They are
+// told by their name; under a new one (the Details screen, a new last name) by all the rest that makes them who they are
+// -- voice, name index, looks, parents, likes and dislikes -- as last seen, which another person never shares. What is
+// seen is kept in the snapshot (a revived one is never brought back from it again), so each change is followed.
+static unsigned char *RevivedAs(unsigned char *e) {
+    unsigned char *v = I32(e, E_STATE) == STATE_REVIVED ? Villager(I32(e, E_REVIVED_SLOT)) : 0;
+    unsigned char *bio = e + E_BIO;
+    if (!v || !v[REV_VILLAGER_PRESENT] || I32(v, REV_VILLAGER_GENDER) != I32(bio, BIO_SEX)) return 0;
+    const unsigned char *vb = v + REV_VILLAGER_BIO;
+    if (!NameEquals((const char *)(vb + BIO_NAME), (const char *)(bio + BIO_NAME))) {
+        if (!Same(vb + BIO_NAME_INDEX, bio + BIO_NAME_INDEX, 8)             // and the voice
+            || !Same(vb + BIO_HEAD, bio + BIO_HEAD, 8 + BIO_PARENTS_SIZE)   // the head, the body, the parents
+            || !Same(v + REV_VILLAGER_LIKES, e + E_LIKES, REV_VILLAGER_LIKES_SIZE))
+            return 0;
+    }
+    Copy(bio + BIO_NAME_INDEX, vb + BIO_NAME_INDEX, BIO_PARENTS + BIO_PARENTS_SIZE - BIO_NAME_INDEX);
+    Copy(e + E_LIKES, v + REV_VILLAGER_LIKES, REV_VILLAGER_LIKES_SIZE);
+    return v;
+}
+
 static bool RevivedGrownUp(const unsigned char *v, int slot) {
     if (!v || !v[REV_VILLAGER_PRESENT]) return false;
-    for (unsigned i = 0; i < EntryCount; ++i) {
-        const unsigned char *e = Entries[i];
-        if (I32(e, E_STATE) == STATE_REVIVED && I32(e, E_REVIVED_SLOT) == slot && DiedGrownUp(e)
-            && NameEquals((const char *)(v + REV_VILLAGER_NAME), (const char *)(e + E_BIO + BIO_NAME))
-            && I32(v, REV_VILLAGER_GENDER) == I32(e, E_BIO + BIO_SEX))
-            return true;
-    }
+    for (unsigned i = 0; i < EntryCount; ++i)
+        if (I32(Entries[i], E_REVIVED_SLOT) == slot && DiedGrownUp(Entries[i]) && RevivedAs(Entries[i]) == v) return true;
     return false;
 }
 
@@ -1051,24 +1081,24 @@ static int ReplaceInTree(const unsigned char *e, int slot, const char *stored) {
 // is -1. At the block's end (0x439E7D) the DLL runs that same block once more, for the current generation only, with
 // edi a record of its own whose parent 2 is the revived person and the y one parent step lower (the step from parent
 // 1 to parent 2 on this screen, [esi+74h] - [esi+6Ch] + 2), then puts the row's frame and edi back exactly and lets the
-// row go on. So they are drawn with the game's own art, font and layout; no tree entry, count or heir is touched.
+// row go on. So they are drawn with the game's own art, font and layout; no tree entry, count or heir is touched. Several of them are drawn one after the
+// other, each one parent step lower.
 static unsigned char ExtraRecord[REV_FAMILY_RECORD_SIZE];
 static unsigned char SavedRowFrame[0x54];
 static unsigned SavedRowEdi;
-static int gExtraDrawing;
+static int gExtraDrawing;        // how many of the extra people are drawn (or being drawn) in this row
 extern "C" int gGoBlock = 0;
 extern "C" unsigned gBlockBody = REV_TREE_BLOCK_BODY, gBlockNext = REV_TREE_BLOCK_NEXT;
 
-// The revived person drawn under the spouse, as an SPeepRecord (their own tree entry at death, with the name and
-// slot they have now), or 0.
-static const unsigned char *UnderSpouse(unsigned char *peep) {
+// Revived person number `nth` (from 0) drawn under the spouse, as an SPeepRecord (their own tree entry at death, with
+// the name and slot they have now), or 0: a parent widowed more than once may have several.
+static const unsigned char *UnderSpouse(unsigned char *peep, int nth) {
     for (unsigned i = 0; i < EntryCount; ++i) {
-        const unsigned char *e = Entries[i];
-        int slot = I32(e, E_REVIVED_SLOT);
-        const unsigned char *v = Villager(slot);
-        if (I32(e, E_STATE) != STATE_REVIVED || I32(e, E_HOW) != BACK_UNDER_SPOUSE || !v) continue;
-        if (!v[REV_VILLAGER_PRESENT] || v[REV_VILLAGER_LEFT_HOME] || I32(v, REV_VILLAGER_HEALTH) <= 0) continue;
-        if (I32(v, REV_VILLAGER_GENDER) != I32(e, E_BIO + BIO_SEX) || !CurrentGeneration(e)) continue;
+        unsigned char *e = Entries[i];
+        if (I32(e, E_HOW) != BACK_UNDER_SPOUSE) continue;
+        const unsigned char *v = RevivedAs(e);
+        if (!v || v[REV_VILLAGER_LEFT_HOME] || I32(v, REV_VILLAGER_HEALTH) <= 0 || !CurrentGeneration(e)) continue;
+        if (nth-- > 0) continue;
         Zero(peep, REV_PEEP_RECORD_SIZE);
         Copy(peep, e + E_PEEP, REV_PEEP_RECORD_SIZE);
         Copy(peep, v + REV_VILLAGER_NAME, REV_VILLAGER_NAME_LEN);
@@ -1076,7 +1106,7 @@ static const unsigned char *UnderSpouse(unsigned char *peep) {
         W32(peep, REV_PEEP_GENDER, I32(v, REV_VILLAGER_GENDER));
         W32(peep, REV_PEEP_HEAD, I32(v, REV_VILLAGER_HEAD));
         W32(peep, REV_PEEP_BODY, I32(v, REV_VILLAGER_BODY));
-        W32(peep, REV_PEEP_SLOT, slot);
+        W32(peep, REV_PEEP_SLOT, I32(e, E_REVIVED_SLOT));
         return peep;
     }
     return 0;
@@ -1088,20 +1118,21 @@ static int SpouseStep(const unsigned char *scene) { return I32(scene, 0x74) - I3
 extern "C" void __cdecl TreeRowExtra(unsigned *regs) {
     unsigned char *frame = (unsigned char *)regs[3];
     gGoBlock = 0;
-    if (gExtraDrawing) {                       // the extra person is drawn: the row as it was
+    if (gExtraDrawing) {                       // an extra person is drawn: the row as it was
         Copy(frame, SavedRowFrame, sizeof(SavedRowFrame));
         regs[0] = SavedRowEdi;
+    }
+    unsigned char *rec = CurrentFamily();
+    if (!rec || (unsigned char *)regs[0] != rec || !rec[REV_RECORD_PARENT2 + REV_PEEP_VALID] ||
+        !UnderSpouse(ExtraRecord + REV_RECORD_PARENT2, gExtraDrawing)) {
         gExtraDrawing = 0;
         return;
     }
-    unsigned char *rec = CurrentFamily();
-    if (!rec || (unsigned char *)regs[0] != rec || !rec[REV_RECORD_PARENT2 + REV_PEEP_VALID]) return;
-    if (!UnderSpouse(ExtraRecord + REV_RECORD_PARENT2)) return;
     Copy(SavedRowFrame, frame, sizeof(SavedRowFrame));
     SavedRowEdi = regs[0];
     regs[0] = (unsigned)ExtraRecord;
-    *(int *)(frame + 0x3C) += SpouseStep((const unsigned char *)regs[1]);
-    gExtraDrawing = 1;
+    ++gExtraDrawing;                           // each one parent step under the one before
+    *(int *)(frame + 0x3C) += gExtraDrawing * SpouseStep((const unsigned char *)regs[1]);
     gGoBlock = 1;
 }
 
@@ -1141,14 +1172,18 @@ static bool __fastcall TreeClick(void *scene, void *, int x, int y, int gen, int
     if (NextTreeClick(scene, x, y, gen, mx, my)) return true;
     unsigned char *rec = CurrentFamily();
     if (!rec || gen != Generations() - 1 || !rec[REV_RECORD_PARENT2 + REV_PEEP_VALID]) return false;   // gen: 0-based
-    if (!UnderSpouse(ClickPeep)) return false;
+    if (!UnderSpouse(ClickPeep, 0)) return false;
     const unsigned char *s = (const unsigned char *)scene;
     void *image = ((ImageGetFn)REV_IMG_GET)(((ImageManagerFn)REV_IMG_MANAGER)(), 0xC1);
     if (!image) return false;
     int w = ((ImageSizeFn)REV_IMG_WIDTH)(image), h = ((ImageSizeFn)REV_IMG_HEIGHT)(image);
     int left = I32(s, 0x68) + x, top = I32(s, 0x6C) + y + 2 * SpouseStep(s);
-    if (mx < left || mx > left + w || my < top || my > top + h) return false;
-    if (!((ImageHitFn)REV_IMG_HIT)(image, mx - left, my - top)) return false;
+    for (int nth = 0;; top += SpouseStep(s)) {
+        if (mx >= left && mx <= left + w && my >= top && my <= top + h &&
+            ((ImageHitFn)REV_IMG_HIT)(image, mx - left, my - top))
+            break;
+        if (!UnderSpouse(ClickPeep, ++nth)) return false;
+    }
     ((DialogCtorFn)REV_DLG_PERSON_CTOR)(PersonDialog, ClickPeep);
     ((DialogModalFn)REV_DLG_DO_MODAL)(PersonDialog, scene, 0);
     ((DialogDtorFn)REV_DLG_PERSON_DTOR)(PersonDialog);
@@ -1192,6 +1227,8 @@ static int Revive(unsigned i, int *how) {
     W32(e, E_STATE, STATE_REVIVED);
     W32(e, E_REVIVED_SLOT, slot);
     W32(e, E_HOW, *how);
+    Copy(e + E_BIO + BIO_NAME, stored, REV_VILLAGER_NAME_LEN);
+    RevivedAs(e);                                             // what the snapshot did not know, as the game made it
     ++VF1Revive_Status.revived;
     return slot;
 }
@@ -1286,6 +1323,10 @@ static unsigned ImageEnd() {
 static bool InExe(unsigned va) { return va >= 0x400000u && va < ImageEnd(); }
 static unsigned JumpTarget(unsigned at) { return at + 5 + *(const int *)(at + 1); }
 
+// A 5-byte jmp at a pin's start to code outside the executable: another companion hooked that function's entry
+// (vf1kids.dll, loaded first, ReportDeath's), and calls the stock one itself.
+static bool ForeignEntry(unsigned va) { return *(const unsigned char *)va == 0xE9 && !InExe(JumpTarget(va)); }
+
 static bool PinsMatch() {
     if ((unsigned)GetModuleHandleW(0) != 0x400000u) return false;
     unsigned end = ImageEnd();
@@ -1293,7 +1334,7 @@ static bool PinsMatch() {
         const RevivePin &p = REV_PINS[i];
         if (p.va < 0x401000u || p.va + p.len > end) return false;
         const unsigned char *live = (const unsigned char *)p.va;
-        for (unsigned k = 0; k < p.len; ++k)
+        for (unsigned k = ForeignEntry(p.va) ? 5u : 0u; k < p.len; ++k)
             if (!p.mask[k] && live[k] != p.bytes[k]) return false;
     }
     return true;
