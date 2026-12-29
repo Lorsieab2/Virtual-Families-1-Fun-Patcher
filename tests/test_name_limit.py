@@ -1056,6 +1056,44 @@ def test_a_record_made_with_no_slot_known_stays_pending_and_is_written_when_the_
     assert counter(w, "VF1Text_NamesFailed") == 0 and not names_in(w, 2)
 
 
+def test_names_read_from_a_file_are_not_written_back(dll, vanilla_dir):
+    """Showing a name, or a save, writes no Names file that holds everything already."""
+    w = make_world(dll, vanilla_dir)
+    data = vf1_names.render([vf1_names.Entry("Alexandrina Ma...", 18, FULL)])
+    for slot in (2, 3):
+        w.fs[w.names_file(slot)] = data
+    w.write_fails = True                                    # a folder that cannot be written: nothing is even tried
+    w.ticks += 5000
+    w.draw(b"Alexandrina Ma...")
+    w.e.call(w.e.dll_export("VF1Text_FlushNames"))
+    assert vf1_text.decode(full_of(w, b"Alexandrina Ma...")) == FULL
+    assert counter(w, "VF1Text_NamesWritten") == 0 and counter(w, "VF1Text_NamesFailed") == 0
+    w.write_fails = False
+    w.e.call(w.e.dll_export("VF1Text_FlushNames"))
+    assert counter(w, "VF1Text_NamesWritten") == 0 and w.fs[w.names_file(3)] == data
+
+
+def test_a_pending_record_never_doubles_a_short_form_its_file_has(dll, vanilla_dir):
+    """A name stored before the game state exists (no file can be read) may get a short form the slot's file has."""
+    w = make_world(dll, vanilla_dir)
+    instance = 0x50025C                                     # theGameState*
+    state = w.e.r32(instance)
+    w.e.w32(instance, 0)
+    stored = adopt(w, "Pendleton Wilhelmina Alexandrina")
+    assert stored.endswith(b"...")
+    w.e.w32(instance, state)
+    kept = vf1_names.Entry(vf1_text.decode(stored), 18, "Pendleton Wilhelmina Alexandra")
+    data = vf1_names.render([kept])
+    w.fs[w.names_file(2)] = data
+    w.ticks += 5000
+    w.draw(stored)
+    w.e.call(w.e.dll_export("VF1Text_FlushNames"))
+    assert w.fs[w.names_file(2)] == data, "one record of each short form"
+    assert vf1_text.decode(full_of(w, stored)) == kept.full
+    other = adopt(w, "Pendleton Wilhelmina Alexandrina")    # typed again: a short form of its own
+    assert other != stored and [e.full for e in names_in(w, 2)] == [kept.full, "Pendleton Wilhelmina Alexandrina"]
+
+
 def test_a_write_that_failed_is_retried_at_a_draw_not_more_than_every_two_seconds(world):
     w = world
     w.write_fails = True

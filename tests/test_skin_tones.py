@@ -303,6 +303,38 @@ def test_an_arrival_is_random_and_a_copy_of_someone_keeps_their_tone(built):
     assert w.tone(2)[0] == 2
 
 
+def test_next_generations_heir_keeps_the_childs_tone(built):
+    """The adoption scene's own code: the hidden adult copies (0x436390), then the accept (0x4368DD..0x436907), which
+    hides everybody but the heir before the heir is ever drawn."""
+    w = family(built)
+    w.load()
+    w.tone_give(2, 6, 9)
+    e, scene = w.e, w.e.alloc(0x80)
+    present, slots = 0x13574, iter(range(20, 30))
+
+    def clone_peep(emu):                                                  # ClonePeep: the bio of the copy is theirs
+        k = next(slots)
+        e.write(w.villager(k), e.read(emu.arg(0), 0x145FC))
+        e.w32(w.villager(k) + 0x13538, k)
+        return k, 4
+    e.seam_live(0x48B400, clone_peep)
+    e.call(0x436390, (), ecx=scene)                                       # CreateNextGenerationCandidates
+    count = e.r32(scene + 0x44)
+    sources = [e.r32(scene + 0x2C + 4 * k) for k in range(count)]
+    heir = e.r32(scene + 0x14 + 4 * sources.index(2))
+    assert heir not in (0, 1, 2, 3) and e.read(w.villager(heir) + present, 1) == b"\0"
+    assert w.tone(heir) is None                                           # not in the house yet
+    e.write(w.villager(heir) + present, b"\1")
+    e.w32(scene + 0x48, sources.index(2))
+    e.w32(scene + 8, heir)
+    w.run(0x4368DD, 0x4368EB, ebp=scene, esi=w.villager(heir), ecx=0x5AB908)
+    for slot in range(30):                                                # 0x4368EB..0x436910
+        if slot != heir:
+            e.write(w.villager(slot) + present, b"\0")
+    assert w.generations() == 2 and w.tone(2) is None
+    assert w.tone(heir) == (6, 9)
+
+
 # ----------------------------------------------------------------- the Preferred skin tone (the owner, 2026-11-28)
 def test_a_preferred_tone_goes_to_about_four_in_five_randomly_made_people_never_to_babies(built):
     """settings.ini [SkinTones] PreferredTone (the Virtual Villagers patcher's rule): 80 in 100 of the people given a

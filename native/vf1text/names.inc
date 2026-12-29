@@ -191,6 +191,7 @@ static void LoadBook(int slot) {
     bool version2 = hlen == hl && Same(buf, NamesHeader, hl);
     if (!version2 && !(hlen == sizeof NamesHeaderV1 - 1 && Same(buf, NamesHeaderV1, hlen))) { Free(buf); return; }
     at = end0 + 1;
+    bool dirty = book.dirty;                              // what is read here is in the file already
     while (at < size) {
         unsigned end = at;
         while (end < size && buf[end] != '\n') ++end;
@@ -239,6 +240,7 @@ static void LoadBook(int slot) {
         }
         at = end + 1;
     }
+    book.dirty = dirty;
     Free(buf);
 }
 
@@ -313,13 +315,17 @@ static void RetryWrites() {
             while (e) {
                 NameEntry *next = e->next;
                 e->next = 0;
-                if (Books[cur].last) Books[cur].last->next = e; else Books[cur].first = e;
-                Books[cur].last = e;
+                // made before that file could be read, its short form may be one the file has: the file's record stays
+                // the only one of it, as both readers of the file keep the first
+                if (!FindShort(e->shortForm, e->shortLen, cur)) {
+                    if (Books[cur].last) Books[cur].last->next = e; else Books[cur].first = e;
+                    Books[cur].last = e;
+                    Books[cur].dirty = true;
+                }
                 e = next;
             }
             Books[0].first = Books[0].last = 0;
             Books[0].dirty = false;
-            Books[cur].dirty = true;
         }
     }
     for (int b = 1; b <= 5; ++b) {
