@@ -869,3 +869,25 @@ def test_custom_events_window_lists_what_the_patcher_will_do(app):
     text = dialog.report_box.get("1.0", "end")
     assert "Example Custom Event (example, off).txt: Example Event: off (Enabled: no)" in text
     dialog.destroy()
+
+
+def test_the_preferred_skin_tone_survives_a_change_of_language(app, monkeypatch):
+    """The Translations window changes the window's words at once: the tone picked under its old name is still that
+    tone, and Skin Tones' Settings shows it in the new words."""
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    app.skin_tone_preference_var.set(gui.SKIN_TONE_PREFERENCES[gui.SKIN_TONE_PREFERENCE_VALUES.index(1)])
+    assert app.skin_tone_preference() == 1
+    english = gui.T
+    monkeypatch.setattr(gui, "T", lambda text, *a, **k: "fr " + str(text) if text in gui.SKIN_TONE_PREFERENCES
+                        else english(text, *a, **k))
+    assert app.skin_tone_preference() == 1
+    dialog = app.open_skin_tone_settings()
+    try:
+        assert app.skin_tone_preference_var.get().startswith("fr ") and app.skin_tone_preference() == 1
+        values = dialog.preference_box.cget("values")
+        assert all(str(v).startswith("fr ") for v in values)
+        app.skin_tone_preference_var.set(values[gui.SKIN_TONE_PREFERENCE_VALUES.index(4)])
+        assert app.skin_tone_preference() == 4
+    finally:
+        dialog.close()
