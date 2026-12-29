@@ -63,6 +63,7 @@ from pathlib import Path
 
 import vf1_genealogy as gen
 import vf1_long_paths as lp
+import vf1_save_layout
 from vf1_window_text import E, T, W
 
 NODE_W = 106
@@ -549,9 +550,11 @@ class Edits:
 
     @staticmethod
     def path(folder: Path, game: int, slot: int) -> Path:
-        # The save's own "Virtual Families 1 Patcher\Save N\Data\Family Tree\Virtual Families 1 Family Tree
-        # Edits - Save N.json" (the patcher's own folder for the save).  The caller makes the folder.
-        return data_folder(folder, slot) / f"Virtual Families 1 Family Tree Edits - Save {slot}.json"
+        # The save's own "Patcher\Save N\Tree Edits.json", or its longer place "Virtual Families 1 Patcher\Save N\
+        # Data\Family Tree\Virtual Families 1 Family Tree Edits - Save N.json" (vf1_save_layout).  The caller makes
+        # the folder.
+        import vf1_tree_memory                      # which imports this module
+        return vf1_tree_memory.edits_file(folder, slot)
 
     @classmethod
     def load(cls, path: Path) -> "Edits":
@@ -1541,13 +1544,15 @@ TREE_FORMAT = "Virtual Families 1 Patcher family tree"
 
 
 def data_folder(folder: Path, slot: int) -> Path:
-    """Virtual Families 1 Patcher\\Save <N>\\Data\\Family Tree: the edits and the .tree file."""
-    return gen.slot_root(folder, slot) / "Data" / TREES
+    """The folder a tree's exports start in: Patcher\\Save <N>\\Exports, or the longer "Virtual Families 1 Patcher\\
+    Save <N>\\Data\\Family Tree", where the edits and the .tree file are too."""
+    return vf1_save_layout.slot_folder(folder, slot, "Data", TREES)
 
 
 def reports_folder(folder: Path, slot: int) -> Path:
-    """Virtual Families 1 Patcher\\Save <N>\\Family Tree: the page, the pictures and the report."""
-    return gen.slot_root(folder, slot) / TREES
+    """Patcher\\Save <N>\\Family Tree, or the longer "Virtual Families 1 Patcher\\Save <N>\\Family Tree": the page, the
+    pictures and the report."""
+    return vf1_save_layout.slot_folder(folder, slot, TREES)
 
 
 # The tree's look as a whole, which the Family Tree Maker remembers when it closes and gives a tree
@@ -7773,7 +7778,7 @@ def picture_path(name: str, images: Path | None, library: dict | None = None) ->
         folder = (library or {}).get(int(name[2]))
         path = Path(folder) / name[4:] if folder is not None else None
     else:
-        path = Path(name)
+        path = vf1_save_layout.now_at(name)                      # a pasted one: where the patcher's move put it
     return path if path is not None and lp.long_path(path).is_file() else None
 
 
@@ -9464,6 +9469,8 @@ def write(folder: Path, game: int, slot: int, images: Path | None, game_title: s
     out = Path(out) if out is not None else reports_folder(folder, slot)
     lp.long_path(out).mkdir(parents=True, exist_ok=True)
     stem = f"Virtual Families 1 Family Tree - Save {slot}"
+    if out == vf1_save_layout.slot_folder(folder, slot, TREES) and vf1_save_layout.is_short(out.relative_to(folder)):
+        stem = "Tree"
     report_path = out / f"{stem}.txt"
     lp.long_path(report_path).write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
     page_path = out / f"{stem}.html"

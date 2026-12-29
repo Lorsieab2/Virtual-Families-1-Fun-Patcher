@@ -293,7 +293,7 @@ def test_rename_family_asks_then_renames_and_reports(app, save, monkeypatch):
     assert {s.slot: s.name for s in rf.read_slots(save)}[2] == "The Joneses"
     assert {s.slot: s.name for s in rf.read_slots(save)}[1] == "Smith"
     assert app.status_var.get() == "Rename Family: Jones is now The Joneses."
-    assert app.shown[-1][0] == "showinfo" and "(before rename)" in app.shown[-1][1][1]
+    assert app.shown[-1][0] == "showinfo" and "Before Rename" in app.shown[-1][1][1]
     assert '"Jones" is now "The Joneses" (Save 2, Virtual Families - Modded)' in app.shown[-1][1][1]
     assert dialog._vf1_slot_list.get(1) == "Save 2: The Joneses" and dialog._vf1_name_var.get() == ""
     assert sb.list_backups(save)[0].before_rename
@@ -403,7 +403,7 @@ def test_copy_player_slot_asks_then_copies_and_reports(app, save, monkeypatch):
     names = {s.slot: s.name for s in cs.read_slots(save)}
     assert names[4] == "Jones Two" and names[2] == "Jones" and names[1] == "Smith"
     assert app.status_var.get() == "Copy Player Slot: Jones was copied to Save 4 as Jones Two."
-    assert app.shown[-1][0] == "showinfo" and "(before copy)" in app.shown[-1][1][1]
+    assert app.shown[-1][0] == "showinfo" and "Before Copy" in app.shown[-1][1][1]
     assert dialog._vf1_source_list.get(0, "end")[-1] == "Save 4: Jones Two"
     assert dialog._vf1_target_list.get(0, "end")[3] == "Save 4: Jones Two"
     assert sb.list_backups(save)[0].before_copy
@@ -486,7 +486,7 @@ def test_copy_player_slot_replaces_a_family_only_after_yes(app, save, monkeypatc
     dialog._vf1_start()
     names = {s.slot: s.name for s in cs.read_slots(save)}
     assert names == {1: "Smith", 2: "Smith Two", 3: None, 4: None, 5: None}
-    aside = list((save / "Backups").glob("Replaced by copy * - Save 2 - Jones"))
+    aside = list((save / "Backups").glob("* Replaced Save 2"))
     assert len(aside) == 1 and (aside[0] / "Virtual Families2.ldw").is_file()
     assert sb.list_backups(save)[0].before_copy and len(sb.list_backups(save)) == 1
     assert app.shown[-1][0] == "showinfo" and "Jones's files were moved into" in app.shown[-1][1][1]
@@ -499,7 +499,7 @@ def test_the_copy_prompt_names_everything_and_no_is_the_default(app, save):
                     f"({save}) is backed up first. Copy it?")
     assert gui.copy_prompt_text("Smith", 1, 2, "Smith Two", save, True, "Jones") == (
         f"Save 2 holds the Jones family. It will be replaced by a copy of Smith (Save 1), named Smith Two. The whole "
-        f"save folder ({save}) is backed up first, and Jones's files are kept in Backups\\Replaced by copy <date>. "
+        f"save folder ({save}) is backed up first, and Jones's files are kept in Backups\\<date> Replaced Save 2. "
         "Replace it?")
     host = tk.Toplevel(app.root)              # a shown window, as the Copy Player Slot window is
     host.update()
@@ -585,14 +585,14 @@ def test_move_asks_to_replace_then_shows_every_file_and_moves_only_after_both_ye
     assert title == "Move Player Slot" and question == "Move it?"
     assert message.startswith("Smith will move from Save 1 to Save 2, keeping its name,")
     assert "Virtual Families1.ldw  ->  Virtual Families2.ldw" in lines
-    assert any(line.startswith("Kept in Backups\\Replaced by move <date>:  Virtual Families2.ldw") for line in lines)
+    assert any(line.startswith("Kept in Backups\\<date> Replaced Save 2:  Virtual Families2.ldw") for line in lines)
     assert snapshot(save) == before and not (save / "Backups").exists()
     assert app.status_var.get() == "Move Player Slot: nothing was moved."
     answers["preview"] = True
     dialog._vf1_start()
     slots = {s.slot: s for s in cs.read_slots(save)}
     assert slots[1].empty and slots[2].name == "Smith"
-    assert len(list((save / "Backups").glob(f"{ms.REPLACED} * - Save 2 - Jones"))) == 1
+    assert len(list((save / "Backups").glob(f"* {ms.REPLACED} 2"))) == 1
     assert sb.list_backups(save)[0].before_move
     assert app.status_var.get() == "Move Player Slot: Smith moved from Save 1 to Save 2."
     assert app.shown[-1][0] == "showinfo" and "Save 1 is empty" in app.shown[-1][1][1]
@@ -759,7 +759,7 @@ def test_game_speed_shows_each_speed_asks_then_sets_it(app, save, monkeypatch):
     assert len(asked) == 1 and "(Save 2)" in asked[0][1] and "from Normal to Paused" in asked[0][1]
     assert {s.slot: s.state.label for s in gsp.read_slots(save) if s.state}[2] == "Paused"
     assert app.status_var.get() == "Game Speed: Save 2 is now Paused."
-    assert app.shown[-1][0] == "showinfo" and "(before speed change)" in app.shown[-1][1][1]
+    assert app.shown[-1][0] == "showinfo" and "Before Speed" in app.shown[-1][1][1]
     assert dialog.winfo_exists() and dialog._vf1_slot_list.get(1).endswith("- Paused")
     assert sb.list_backups(save)[0].before_speed_change
     dialog.destroy()
@@ -885,13 +885,49 @@ def test_the_tools_tab_is_laid_out_as_the_virtual_villagers_patchers(app):
                      "Translations...", "Skin Tones...", "Unicode Font...", "Custom Event Library...",
                      "Backups...", "Check Saves & Logs...", "Repair Saves & Logs...",
                      "Add Earlier Deaths to Revive...", "Save Folder...", "Write Family Roster...", "Custom Stuff...",
-                     "How to Use..."]
+                     "Move Files to Save Folders...", "How to Use..."]
     assert "Refresh" not in text_of(tools)
     boxes = [w.cget("text") for w in walk(tools) if w.winfo_class() == "TLabelframe"]
     assert boxes == [gui.TOOLS_GAME_TITLE, "How to Use"]
 
 
 # ------------------------------------------------------------------ How to Use... and Add Earlier Deaths to Revive
+
+
+def test_move_files_to_save_folders_moves_the_ticked_folders(app, save):
+    """The patcher's files get their short names, backed up first; the finished window says how many."""
+    # the kids file is this fixture's stand-in, no real one
+    before = snapshot(save)
+    dialog = app.move_files()
+    assert "move_files" in app.help_keys and [f for f, _var in dialog._vf1_choices] == [save]
+    dialog._vf1_choices[0][1].set(False)
+    dialog._vf1_start()
+    assert "Tick at least one" in app.shown[-1][1][1] and snapshot(save) == before
+    dialog._vf1_choices[0][1].set(True)
+    dialog._vf1_start()
+    assert (save / layout.SHORT / "Save 1" / "Settings.ini").read_text() == "[Slot]\nA=1\n"
+    assert not (save / layout.DATA / "Slot 1.ini").exists()
+    backup, = sb.list_backups(save)
+    assert backup.before_short_names and backup.label.endswith("(before moving files)")
+    results = [w for w in app.root.winfo_children() if isinstance(w, tk.Toplevel)][-1]
+    (folder, text, good), = results._vf1_outcomes
+    assert folder == save and good and "moved to short names" in text and backup.path.name in text
+    results.destroy()
+
+
+def test_move_files_with_the_game_running_moves_nothing(app, save, monkeypatch):
+    before = snapshot(save)
+    monkeypatch.setattr(sb, "WindowsProcesses", Running)
+    outcomes = app._run_move_files([save])
+    assert snapshot(save) == before and not outcomes[0][2] and "is running" in outcomes[0][1]
+
+
+def test_patching_moves_the_files_and_the_finished_window_says_so(app, save, monkeypatch):
+    summary = {"modded_save_dir": str(save)}
+    app._move_files_after_patch(summary)
+    assert layout.in_use(save) and "moved to short names" in summary["save_files_note"]
+    app._move_files_after_patch(summary)
+    assert summary["save_files_note"] == "Every file has its short name already."
 
 
 def test_how_to_use_lists_every_topic_and_shows_the_one_chosen(app):

@@ -231,7 +231,7 @@ def test_back_up_restore_and_delete_a_backup_past_max_path(deep, monkeypatch):
     before = tree(deep)
     result = sb.back_up_save_folder(deep, processes=Processes(), now=NOW)
     backup = result.backup_folder
-    assert backup == deep / sb.BACKUPS_FOLDER / "Backup 2026-10-31 14-05-09"      # the ordinary form, as before
+    assert backup == deep / sb.BACKUPS_FOLDER / "2026-10-31 14-05-09"      # the ordinary form, as before
     # Every file's place in the backup is past 259 characters: each is kept under a short name in its Long Paths
     # folder (the Virtual Villagers patcher's rule; tests/test_backup_long_places.py), at its own place for the list
     # and the restore.
@@ -443,7 +443,7 @@ def test_no_returned_path_is_in_the_prefixed_form(where, request, monkeypatch):
 def test_short_paths_read_and_show_as_before(save, monkeypatch):
     no_long_paths(monkeypatch)                     # never bites a short path
     result = sb.back_up_save_folder(save, processes=Processes(), now=NOW)
-    assert result.backup_folder == save / sb.BACKUPS_FOLDER / "Backup 2026-10-31 14-05-09"
+    assert result.backup_folder == save / sb.BACKUPS_FOLDER / "2026-10-31 14-05-09"
     assert [info.path for info in sb.list_backups(save)] == [result.backup_folder]
     assert sorted(lp.iterdir(save)) == sorted(save.iterdir())
     assert cs.slot_files(save, 1) and all(not p.is_absolute() for p in cs.slot_files(save, 1))

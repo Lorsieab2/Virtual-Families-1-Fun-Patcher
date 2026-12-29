@@ -110,9 +110,9 @@ def test_each_saves_logs_statistics_data_and_family_tree(places):
 
 
 def test_back_up_saves_backups_and_the_tools_replaced_folders(places):
-    places.assert_copied({f"{GAME}/Backups/Backup 2026-12-01 12-00-00/Virtual Families1.ldw": b"a backup",
-                          f"{GAME}/Backups/Backup 2026-12-02 08-00-00 (before repair)/{DATA}/Slot 1.ini": b"x",
-                          f"{GAME}/Backups/Replaced by copy 2026-12-03 09-00-00 - Save 2 - Smith/"
+    places.assert_copied({f"{GAME}/Backups/2026-12-01 12-00-00/Virtual Families1.ldw": b"a backup",
+                          f"{GAME}/Backups/2026-12-02 08-00-00 Before Repair/{DATA}/Slot 1.ini": b"x",
+                          f"{GAME}/Backups/2026-12-03 09-00-00 Replaced Save 2/"
                           "Virtual Families2.ldw": b"replaced"})
 
 

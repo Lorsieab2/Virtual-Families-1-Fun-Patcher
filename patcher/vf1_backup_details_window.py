@@ -26,7 +26,7 @@ TITLE = W("backups.title", "Backups")
 WIDTH, HEIGHT = 900, 640
 MIN_WIDTH, MIN_HEIGHT = 600, 460
 INTRO = W("backups.intro", "Every backup of the save folder, newest first (Back Up Saves' and the ones each tool makes first, such as "
-         "\"(before restore)\" and \"(before rename)\"). Choose one to see, for each family save in it, the family's "
+         "\"Before Restore\" and \"Before Rename\"). Choose one to see, for each family save in it, the family's "
          "name, its family members, generation, money, food, game speed, the patcher logs kept with it, when it "
          "was last played and last saved, and the real hours played. A value that cannot be read says \"unknown\". "
          "This window only reads: nothing is changed.")

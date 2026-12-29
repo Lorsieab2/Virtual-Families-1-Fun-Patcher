@@ -33,7 +33,7 @@ def test_manifest_row():
     assert row["label"] == "Family Statistics" and row["category"] == "main" and row["default"] is True
     assert row["requires"] == ["FamilyHistory"]
     assert row["files"] == [{"source": "vf1stats.dll", "target": "Virtual Families 1 Patcher Files/vf1stats.dll"}]
-    assert "Virtual Families 1 Patcher\\Save N\\Statistics" in row["description"]
+    assert "Patcher\\Save N\\Statistics.txt" in row["description"]
     ids = [s["id"] for s in m["settings"]]
     assert ids.index("FamilyStatistics") == ids.index("FamilyHistory") + 1
 

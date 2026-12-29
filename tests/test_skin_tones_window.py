@@ -151,7 +151,7 @@ def test_apply_backs_up_and_writes_every_changed_row(app, save, monkeypatch):
     assert [e.tone for e in tones.people] == [9, 15, 7, 9, 8]
     assert sb.list_backups(save)[0].before_skin_tones
     assert app.status_var.get() == "Skin Tones: 3 skin tone(s) changed in Save 1."
-    assert [kind for kind, _a in app.shown] == ["showinfo"] and "(before skin tones)" in app.shown[0][1][1]
+    assert [kind for kind, _a in app.shown] == ["showinfo"] and "Before Tones" in app.shown[0][1][1]
     assert dialog.winfo_exists()                                    # it stays open, as Rename Family does
     assert rows(dialog)["Bengor"].get() == "S9 Dark"                # read again
     assert str(dialog._vf1_apply_button.cget("state")) == "disabled"

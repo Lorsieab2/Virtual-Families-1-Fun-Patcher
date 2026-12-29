@@ -33,6 +33,7 @@ import scroll_both
 import vf1_family_tree as ft
 import vf1_gdiplus
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 from vf1_scrollbars import (fill_or_keep_width, horizontal_bar, open_page_window, scroll_sideways, shifted,
                             window_page)
 from vf1_window_text import T, W
@@ -1163,10 +1164,10 @@ class CanvasTools:
                 self._place_new(ft.new_sticker(str(path), path, cx + 24 * k, cy + 24 * k))
             return "break"
         if picture is not None:
-            folder = ft.Edits.path(self.folder, self.game, self.slot).parent / "Pictures"
+            folder = layout.slot_folder(self.folder, self.slot, "Data", ft.TREES, "Pictures")
             try:
                 folder.mkdir(parents=True, exist_ok=True)
-                path = folder / f"Pasted {datetime.now():%Y-%m-%d %H-%M-%S-%f}.png"
+                path = folder / f"{datetime.now():%Y-%m-%d %H-%M-%S-%f}.png"
                 path.write_bytes(picture)
             except OSError as exc:
                 messagebox.showerror(T(WINDOW_TITLE), T("tree_tools.not_kept", "The picture could not be kept: {error}",

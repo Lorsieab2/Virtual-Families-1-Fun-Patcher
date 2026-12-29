@@ -583,7 +583,7 @@ def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None, own=
     add(where + (T("mechanics_family.seat", " In the save's Family Tree: {seat}.", seat=seat) if seat else ""))
     if short.name != v.name:
         add(T("mechanics_family.whole_name", "Whole name: {name}; the save keeps the short form \"{short}\" and the "
-              "patcher's Names file the whole name (Virtual Families 1 Patcher Data\\Names).", name=v.name,
+              "patcher's Names file the whole name (Patcher\\Save <N>\\Names.txt).", name=v.name,
               short=short.name))
     if sick:
         add(T("mechanics_family.sick", "{sick}. See Sickness for what each does.", sick=sick[0].upper() + sick[1:]),

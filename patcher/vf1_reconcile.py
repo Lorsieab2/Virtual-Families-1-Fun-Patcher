@@ -63,11 +63,11 @@ from pathlib import Path
 from typing import Callable
 
 import vf1_family_history as history
-import vf1_genealogy as gen
 import vf1_long_paths as lp
 import vf1_names
 import vf1_retro_renames as retro
 import vf1_save as save_format
+import vf1_save_layout as layout
 import vf1_text
 from vf1_window_text import E, T
 
@@ -313,14 +313,13 @@ def _history_files(folder: Path, slot: int) -> tuple[list[Path], list[Path], int
     first number missing). A file that is a link is left out of the log (history.files) but is no gap: the files after
     it are still read, so the gap is the first number with neither a file nor a link."""
     read = history.files(folder, slot)
-    base = history.history_folder(folder, slot)
     missing = 1
-    while lp.is_link(base / f"Family History {missing}.txt") or lp.long_path(
-            base / f"Family History {missing}.txt").is_file():
+    while history.is_link_number(folder, slot, missing) or lp.long_path(
+            history.history_path(folder, slot, missing)).is_file():
         missing += 1
     stranded = []
     for p in history.every_file(folder, slot):         # never through a link, as history.files
-        m = re.fullmatch(r"Family History (\d+)\.txt", p.name)
+        m = history.HISTORY_FILE.match(p.name)
         if m and int(m.group(1)) > missing and p not in read:
             stranded.append(p)
     return read, sorted(stranded, key=lambda p: int(re.search(r"\d+", p.name).group(0))), missing
@@ -635,8 +634,9 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
 # ---------------------------------------------------------------------------
 
 def report_path(folder: Path, slot: int) -> Path:
-    """<save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Reconciliation\\<REPORT_NAME>."""
-    return gen.slot_root(Path(folder), slot) / "Logs" / REPORT_FOLDER / REPORT_NAME.format(slot=slot)
+    """<save folder>\\Patcher\\Save <N>\\Logs\\Reconciliation.txt, or its longer place "Virtual Families 1 Patcher\\
+    Save <N>\\Logs\\Reconciliation\\<REPORT_NAME>" (vf1_save_layout.slot_place)."""
+    return layout.slot_place(folder, slot, "Logs", REPORT_FOLDER, REPORT_NAME.format(slot=slot))
 
 
 # Every report write, from its temporary file to its move into place, is made under this gate (the family pickers'

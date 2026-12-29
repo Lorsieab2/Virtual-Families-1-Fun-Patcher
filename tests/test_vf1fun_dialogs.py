@@ -1611,8 +1611,7 @@ def test_the_custom_events_windows_are_vvs_with_cancel_and_save_beside_the_saves
         assert 'IDCANCEL, TR_N(L"Cancel"));' in body, name
     body = events.split("static Template &PickEventTemplate() {", 1)[1].split("\n}\n", 1)[0]
     assert 'IDCANCEL, TR_N(L"Cancel"));' in body and "ES_READONLY" in body and "ID_PE_DESC" in body
-    assert 'wcscat_s(out, cap, L"\\\\Custom Events");' in inc
-    assert 'wcscat_s(out, cap, L"\\\\Written Events.dat");' in inc
+    assert 'wcscat_s(out, cap, L"\\\\Custom Events\\\\Written Events.dat");\n    PlaceFile(out, cap, make);' in inc
     assert "PatcherDataFolder(out, cap, make)" in inc and "static bool PatcherDataFolder(" in features
     assert "MoveFileExW(tempAt, pathAt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)" in inc   # long forms
     # the patcher's limits, the same numbers

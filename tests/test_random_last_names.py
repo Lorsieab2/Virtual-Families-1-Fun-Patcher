@@ -381,7 +381,7 @@ def test_random_last_names_preview_reroll_and_save_with_one_record(window):
     assert f"  Name: Ann {first['Ann']}\r\n" in text, "the log keeps matching the save"
     assert window._vf1_rows["rows"][0][0].name == f"Ann {first['Ann']}"
     backups = list((save / "Backups").iterdir())
-    assert len(backups) == 1 and backups[0].name.endswith("(before last names)")
+    assert len(backups) == 1 and backups[0].name.endswith("Before Names")
 
 
 def test_by_generation_sets_a_generation_and_the_next_ones_follow(window):

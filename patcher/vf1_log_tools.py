@@ -28,8 +28,8 @@ What is checked (the source of truth for each is the save, `Virtual Families<N>.
     * the game's own log, `ldwLog.txt` (every family shares it; Keep the Game's Own Log): readable, no NUL bytes.
 
 Repair Saves & Logs puts right only what can be put right safely, only what the player ticks, only while the game
-is closed, and only after the whole save folder is backed up with Back Up Saves' own copier ("Backup <date> (before
-repair)", listed by Restore Saves):
+is closed, and only after the whole save folder is backed up with Back Up Saves' own copier ("<date> Before
+Repair", listed by Restore Saves):
     * End cut-off records: a Family History file that ends in the middle of a line (the game stopped while writing
       it) gets its line ended, so the next record starts on a line of its own; a run of NUL bytes at its end (left
       by a crash) is taken off first. Nothing already written is changed.
@@ -148,7 +148,6 @@ SLOTS = (1, 2, 3, 4, 5)
 BACKUP_LABEL = save_backup.BEFORE_REPAIR
 RECORDS_PER_FILE = 2000                       # vf1logs.cpp kRecordsPerFile
 STATISTICS_HEADER = "VF FAMILY STATISTICS v1 game=1"   # docs/FAMILY_STATISTICS.md, the state file's first line
-LOGS = gen.PATCHER_FOLDER                    # "Virtual Families 1 Patcher" (each slot's own folder)
 
 # The ranges the game's own setters keep each value in (docs/vf1-save-format.md section 2.7, VERIFIED in the
 # vanilla exe): (offset in CVillagerState, what it is, lowest, highest). The six needs and moods have the same
@@ -353,6 +352,11 @@ def _rel(folder: Path, path: Path) -> str:
         return str(path)
 
 
+def _history_label(folder: Path, slot: int) -> str:
+    """The Family History log in the report: its folder, below the save folder."""
+    return _rel(folder, history.history_folder(folder, slot))
+
+
 def _names(values, limit: int = 12) -> str:
     values = list(values)
     more = T("log_tools.and_more", " and {count} more", count=len(values) - limit) if len(values) > limit else ""
@@ -538,7 +542,7 @@ def _looks(e) -> list[tuple[str, str, str]]:
 
 def _check_history(report: Report, folder: Path, slot: int) -> tuple[_Log | None, Repair | None]:
     paths = history.files(folder, slot)
-    label_root = f"{LOGS}\\Save {slot}\\Logs\\Family History"
+    label_root = _history_label(folder, slot)
     # A log, or a folder on its way, that is a link is never read (vf1_family_history.links): said as the reason,
     # not as a missing log.
     linked = history.links(folder, slot)
@@ -625,9 +629,9 @@ def family_part(entries: list) -> list:
     return entries[start:]
 
 
-def _check_history_against_save(report: Report, slot: int, log: _Log, save) -> None:
+def _check_history_against_save(report: Report, folder: Path, slot: int, log: _Log, save) -> None:
     label = T("log_tools.file_against_save", "{folder} (against the save)",
-              folder=f"{LOGS}\\Save {slot}\\Logs\\Family History")
+              folder=_history_label(folder, slot))
     part = family_part(log.entries)
     numbers: dict[tuple[str, int], int] = {}
     for e in log.entries:
@@ -818,7 +822,9 @@ def _check_sidecars(report: Report, folder: Path, slot: int, saves: dict[int, by
                                             "for this save; it is left as it is.", what=what,
                                             save=save_path(folder, number).name))
         for where in layout.kind_folders(folder, kind, slot):
-            aside = sorted(p.name for p in lp.glob(where, f"{save_format.SAVE_PREFIX}{slot}.ldw.unreadable-*.dat"))
+            aside = sorted(p.name for p in lp.glob(where, "*.unreadable-*.dat")
+                           if (layout.long_name(folder, p, kind) or "").casefold().startswith(
+                               f"{save_format.SAVE_PREFIX}{slot}.ldw.".casefold()))
             if aside:
                 report.add(_rel(folder, where), "NOTE", T(
                     "log_tools.set_aside_earlier", "{count} damaged file(s) set aside earlier are kept, never deleted: "
@@ -879,8 +885,8 @@ def _check_last_names(report: Report, folder: Path, slot: int) -> None:
 
 
 def _check_statistics(report: Report, folder: Path, slot: int) -> None:
-    root = gen.slot_root(folder, slot) / "Statistics"
-    state, table = root / "Family Statistics.dat", root / "Family Statistics.txt"
+    state, table = (layout.slot_place(folder, slot, "Statistics", f"Family Statistics{end}") for end in (".dat", ".txt"))
+    root = state.parent
     label = _rel(folder, state)
     try:
         raw = _read(state)
@@ -889,8 +895,8 @@ def _check_statistics(report: Report, folder: Path, slot: int) -> None:
         return
     if raw is None:
         if lp.long_path(table).is_file():
-            report.add(label, "NOTE", T("log_tools.statistics_missing", "is not there beside Family Statistics.txt; the "
-                                        "game writes it again at its next save."))
+            report.add(label, "NOTE", T("log_tools.statistics_missing", "is not there beside {file}; the "
+                                        "game writes it again at its next save.", file=table.name))
         return
     first = raw.split(b"\n", 1)[0].rstrip(b"\r").decode("utf-8", errors="replace")
     if first != STATISTICS_HEADER:
@@ -899,7 +905,7 @@ def _check_statistics(report: Report, folder: Path, slot: int) -> None:
                                     "statistics again."))
     else:
         report.add(label, "OK", T("log_tools.statistics_ok", "the state file's version line is right."))
-    left = sorted(p.name for p in lp.glob(root, "*.tmp"))
+    left = sorted(p.name for p in lp.glob(root, f"{state.stem}*.tmp"))
     if left:
         report.add(_rel(folder, root), "NOTE", T("log_tools.statistics_tmp", "{count} temporary file(s) left by a save "
                                                  "that was cut off: {names}; the game never reads them.",
@@ -907,7 +913,7 @@ def _check_statistics(report: Report, folder: Path, slot: int) -> None:
 
 
 def _check_slot_ini(report: Report, folder: Path, slot: int) -> None:
-    path = layout.older_place(folder, "", f"Slot {slot}.ini")        # never moves (vf1_save_layout)
+    path = layout.route(layout.older_place(folder, "", f"Slot {slot}.ini"))
     label = _rel(folder, path)
     try:
         raw = _read(path)
@@ -1013,7 +1019,7 @@ def _kind_history(ctx: Context) -> Repair | None:
     if ctx.log is not None and ctx.save is not None:
         book = vf1_names.Book(ctx.folder)
         whole = save_format.with_whole_names(ctx.save, lambda s: book.full(ctx.slot, s))
-        _check_history_against_save(ctx.report, ctx.slot, ctx.log, whole)
+        _check_history_against_save(ctx.report, ctx.folder, ctx.slot, ctx.log, whole)
     return cut
 
 
@@ -1049,7 +1055,7 @@ def _kind_cut_names(ctx: Context) -> Repair | None:
     whole name the Family History log keeps."""
     import vf1_cut_names as cut_names
     label = T("log_tools.file_cut_names", "{folder} (names the Details screen cut short)",
-              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+              folder=_history_label(ctx.folder, ctx.slot))
     if ctx.save is None:
         ctx.notes[cut_names.KIND_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
@@ -1298,7 +1304,7 @@ def _log_behind_a_link(ctx: Context, kind_id: str) -> bool:
 
 def _kind_missing_deaths(ctx: Context) -> Repair | None:
     label = T("log_tools.file_death_records", "{folder} (Death records)",
-              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+              folder=_history_label(ctx.folder, ctx.slot))
     if ctx.save is None:
         ctx.notes[MISSING_DEATHS_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
@@ -1349,7 +1355,7 @@ MISSING_JOINS_ADDS = W("log_tools.adds.missing_joins", "Add birth, arrival and m
 def _kind_missing_joins(ctx: Context) -> Repair | None:
     import vf1_missing_joins as joins
     label = T("log_tools.file_join_records", "{folder} (Birth, Arrived and Marriage records)",
-              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+              folder=_history_label(ctx.folder, ctx.slot))
     if ctx.save is None:
         ctx.notes[MISSING_JOINS_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
@@ -1464,7 +1470,7 @@ RENAMED_ADDS = W("log_tools.adds.logged_renames", "Add renamed records for famil
 def _kind_renamed(ctx: Context) -> Repair | None:
     import vf1_retro_renames as retro
     label = T("log_tools.file_renamed_records", "{folder} (Renamed records)",
-              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+              folder=_history_label(ctx.folder, ctx.slot))
     if ctx.save is None:
         ctx.notes[RENAMED_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
@@ -1907,7 +1913,7 @@ def lost_babies_files(raws: list[bytes], planned: list[LostBabies], number: int)
 
 def _kind_lost_babies(ctx: Context) -> Repair | None:
     label = T("log_tools.file_lost_babies", "{folder} (babies lost with their mother)",
-              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+              folder=_history_label(ctx.folder, ctx.slot))
     if ctx.save is None:
         ctx.notes[LOST_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None

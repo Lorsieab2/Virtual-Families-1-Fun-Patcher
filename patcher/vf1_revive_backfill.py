@@ -611,7 +611,7 @@ def plan_folder(folder: Path, slots=range(1, 6)) -> FolderResult:
 # ---------------------------------------------------------------------------------------------- writing
 def _replace(path: Path, data: bytes) -> None:
     lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    temp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:12]}.tmp")
     try:
         with open(lp.long_path(temp), "wb") as f:
             f.write(data)
@@ -631,14 +631,19 @@ def apply_folder(result: FolderResult, now: datetime | None = None, writer=_repl
     if not result.planned:
         return result
     stamp = (now or datetime.now()).strftime("%Y-%m-%d %H-%M-%S")
-    # several saves' copies in one folder: never moved (vf1_save_layout), so always in the older layout's Revive
-    backup = layout.older_place(result.folder, FOLDER, f"Before Backfill {stamp}")
+    # several saves' copies in one folder: "Patcher\Backfill <date>", or "Before Backfill <date>" in the older
+    # layout's Revive (vf1_save_layout.layout_place)
+    copies = layout.older_place("", FOLDER, f"Before Backfill {stamp}")
+
+    def copy_of(name: str) -> Path:
+        return result.folder / layout.layout_place(result.folder, copies / name)
+
     done: list[Planned] = []
     try:
         for p in result.planned:
             if p.old is not None:
-                lp.long_path(backup).mkdir(parents=True, exist_ok=True)
-                kept = backup / p.path.name
+                kept = copy_of(layout.key(p.path.relative_to(result.folder)).name)
+                lp.long_path(kept.parent).mkdir(parents=True, exist_ok=True)
                 shutil.copy2(lp.long_path(p.path), lp.long_path(kept))
                 if lp.long_path(kept).read_bytes() != p.old:
                     raise BackfillError(T("revive_backfill.copy_not_read_back", "the copy of {file} did not read back",
