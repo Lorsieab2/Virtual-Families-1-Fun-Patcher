@@ -264,7 +264,7 @@ def test_a_speed_change_adds_one_record_to_the_slots_log_and_never_starts_one(fo
     gs.set_speed(folder, 2, gs.PAUSED, Processes(), NOW)
     assert log.read_bytes().decode("utf-8") == (
         "Family: Smith (Save 2)\r\n[2026-10-25 09:00:00] Game speed changed 1\r\n  Old speed: Normal\r\n"
-        "  New speed: Paused\r\n  How: Game Speed window\r\n  Backup: Backup 2026-10-25 09-00-00 (before speed change)\r\n"
+        "  New speed: Paused\r\n  How: Game Speed window\r\n  Backup: 2026-10-25 09-00-00 Before Speed\r\n"
         f"  Generation: {generation}\r\n\r\n")
     gs.set_speed(folder, 1, gs.NORMAL_NAME, Processes(), NOW, unix_after(fixture(PAUSED_SAVE), 60))
     assert not (folder / "Virtual Families 1 Patcher" / "Save 1").exists(), "slot 1 has no log: none is started"
@@ -326,7 +326,7 @@ def test_on_a_copy_of_real_saves_both_ways(tmp_path):
 # ------------------------------------------------------------------ the game speed in backups (ported from VV)
 
 
-def old_backup(folder: Path, name: str = "Backup 2026-01-02 03-04-05") -> Path:
+def old_backup(folder: Path, name: str = "2026-01-02 03-04-05") -> Path:
     """A backup made before the patcher paused its backups: Save 1 Paused, Save 2 at Normal, with a Children file
     that names Save 2's bytes, and the older autosave copy (never touched)."""
     import vf1_genealogy as gen
@@ -394,7 +394,7 @@ def test_a_backups_save_is_set_to_normal_as_the_games_unpause_and_every_save_whe
 
 def test_set_backup_speed_refuses_a_folder_that_is_not_one_of_its_backups_and_a_missing_slot(folder, tmp_path):
     backup = old_backup(folder)
-    stranger = tmp_path / "elsewhere" / "Backup 2026-01-02 03-04-05"
+    stranger = tmp_path / "elsewhere" / "2026-01-02 03-04-05"
     shutil.copytree(backup, stranger)
     before = files(stranger)
     with pytest.raises(sb.BackupError, match="not one of the backups"):
@@ -441,7 +441,7 @@ def test_unpaused_backup_saves_finds_only_backups_saves_at_normal(folder):
     sb.copy_save_folder(folder, NOW)                        # a new backup: its saves are paused already
     found = gs.unpaused_backup_saves(folder)
     assert [p.name for p in found] == ["Virtual Families2.ldw"]
-    assert found[0].parent.name == "Backup 2026-01-02 03-04-05"
+    assert found[0].parent.name == "2026-01-02 03-04-05"
 
 
 def test_pause_saves_pauses_backups_saves_and_never_a_live_save(folder, tmp_path):

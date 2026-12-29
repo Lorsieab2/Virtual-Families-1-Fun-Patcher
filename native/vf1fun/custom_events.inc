@@ -195,6 +195,7 @@ static int CeFields(char *line, char **field, int *len, int max) {
 // The events written in the game: "Documents\LDW\<exe name>\Virtual Families 1 Patcher Data\Custom Events\Written
 // Events.dat" (features.inc PatcherDataFolder; the patcher's own folder is replaced by every full patch, so they are
 // never kept there), in the same VF1CE lines; the same place as Virtual Families 2's (the area 1 spec, 2026-12-11).
+// Once the save folder uses short names it is "Patcher\Events\Written.dat" (../common/save_route.h).
 // The folders are made only when one is saved. A test sets gCeWrittenFile (the file) or gCeDataFolder (the patcher
 // data folder) first, so it never reads or writes the player's Documents.
 static wchar_t gCeWrittenFile[MAX_PATH];
@@ -210,14 +211,9 @@ static bool CeDataFolder(wchar_t *out, int cap, bool make) {
 }
 static bool CeWrittenPath(wchar_t *out, int cap, bool make) {
     if (gCeWrittenFile[0]) { wcscpy_s(out, cap, gCeWrittenFile); return true; }
-    if (!CeDataFolder(out, cap, make) || wcslen(out) + 40 >= (size_t)cap) return false;
-    wcscat_s(out, cap, L"\\Custom Events");
-    if (make) {
-        wchar_t form[VF2_LONG_ROOM];
-        const wchar_t *folder = vf2_long_wpath(out, form);
-        if (folder) CreateDirectoryW(folder, 0);
-    }
-    wcscat_s(out, cap, L"\\Written Events.dat");
+    if (!CeDataFolder(out, cap, false) || wcslen(out) + 40 >= (size_t)cap) return false;
+    wcscat_s(out, cap, L"\\Custom Events\\Written Events.dat");
+    PlaceFile(out, cap, make);
     return true;
 }
 
@@ -230,6 +226,7 @@ static bool CeMoveWritten() {
     wchar_t oldForm[VF2_LONG_ROOM], nowForm[VF2_LONG_ROOM];
     if (!CeDataFolder(folder, kCePathCap, false) || wcslen(folder) + 40 >= (size_t)kCePathCap) return false;
     swprintf(old, kCePathCap, L"%ls\\Written Custom Events.dat", folder);
+    PlaceFile(old, kCePathCap, false);
     const wchar_t *oldAt = vf2_long_wpath(old, oldForm);
     DWORD was = oldAt ? GetFileAttributesW(oldAt) : INVALID_FILE_ATTRIBUTES;
     if (was == INVALID_FILE_ATTRIBUTES || (was & FILE_ATTRIBUTE_DIRECTORY)) return false;       // nothing to move
@@ -239,8 +236,8 @@ static bool CeMoveWritten() {
     if (!CeWrittenPath(now, kCePathCap, true) || !CopyFileW(oldAt, nowAt, TRUE)) return false;
     if (LogOn() && LogsRecord)
         LogsRecord(LOG_EN(L"Custom Events moved"), -1,
-                   LOG_EN(L"Moved: Written Custom Events.dat was copied to Custom Events\\Written Events.dat, in the "
-                          L"same Virtual Families 1 Patcher Data folder.\nThe old file is kept.\n"));
+                   LOG_EN(L"Moved: the events written before 2026-12-11 were copied to the file the written events are kept "
+                          L"in now.\nThe old file is kept.\n"));
     return true;
 }
 
@@ -2104,8 +2101,8 @@ static bool CeSaveWritten(const CeEvent *const *list, int count) {
         }
         if (!aside) {
             free(b.p);
-            gCeSaveWhy = TR(L"Written Events.dat was not read whole, and a copy of it could not be set aside (as "
-                            L"Written Events.dat.damaged), so nothing was saved and none of its events were lost.");
+            gCeSaveWhy = TR(L"The file of written events was not read whole, and a copy of it could not be set aside "
+                            L"(its name with .damaged), so nothing was saved and none of its events were lost.");
             return false;
         }
     }
@@ -2839,7 +2836,7 @@ static const wchar_t *CeDeleteNow(int index) {
             if (!kept) break;
         }
         if (!kept)
-            return TR(L"A copy of Written Events.dat could not be kept before the delete, so nothing was deleted.");
+            return TR(L"A copy of the file of written events could not be kept before the delete, so nothing was deleted.");
         const wchar_t *slash = wcsrchr(copy, L'\\');
         keptName = slash ? slash + 1 : copy;
     }
@@ -2905,7 +2902,7 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
                                   L"them there, then click Enable/Disable Patches) and the ones written in the game."),
                                   TR(L"Play This Event buys the picked event, as Queue event does. Edit... opens an event "
                                   L"written in the game in the Custom Event window. Delete removes one for good, after "
-                                  L"keeping a copy of the file as Written Events.dat.before delete.bak."),
+                                  L"keeping a copy of the file beside it (its name with .before delete)."),
                                   TR(L"Not offered lists each file that was not read whole and each event that is not "
                                   L"offered, with the reason.")),
                           TR(L"Custom Events: the library"));

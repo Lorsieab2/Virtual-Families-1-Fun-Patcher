@@ -465,7 +465,7 @@ def file_owner(relative) -> tuple[int, str] | None:
     """(slot, role) of a file in the save folder (relative path), slot 0 = shared by every slot;
     None for a file the game and the patcher never write. A patcher data file is its slot's in either place
     (vf1_save_layout): the older layout's folder or the slot's own "Save <S>\\Data" (only its own slot's there)."""
-    rel = Path(relative)
+    rel = layout.key(relative)                # by its long name, whatever layout it is in
     name = rel.name
     parts = rel.parts[:-1]
     if not parts:

@@ -459,7 +459,7 @@ def test_a_rename_only_a_backup_proves_is_not_used(tmp_path):
 def _renamed(tmp_path):
     import test_retro_renames as tr
     folder = tr.make_folder(tmp_path, tr.save({0: "Ann Smith", 1: "Bob"}))
-    tr.backup(folder, "Backup 2026-12-01 10-00-00 (before last names)", tr.save({0: "Ann", 1: "Bob"}, earlier=tr.DAY))
+    tr.backup(folder, "2026-12-01 10-00-00 Before Names", tr.save({0: "Ann", 1: "Bob"}, earlier=tr.DAY))
     return folder
 
 

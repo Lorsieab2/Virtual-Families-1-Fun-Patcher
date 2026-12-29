@@ -375,7 +375,7 @@ game; Ctrl+Alt+V, AltGr+V, Ctrl+Shift+V and Ctrl+B are left alone.
 > character. A long name scrolls in its box while you type it. The save itself is not changed: a name that fits
 > its field is kept there exactly as before; a longer one is kept there as its short form (its start and "...",
 > or "2...", "3..." when two would start alike) and the whole name is kept beside the save, in
-> `Virtual Families 1 Patcher Data\Names`. The game shows the whole name wherever it shows that name, fitted with
+> `Patcher\Save <N>\Names.txt`. The game shows the whole name wherever it shows that name, fitted with
 > an ellipsis (…) only where the game leaves room for a name's usual length; the Family History log, the Family
 > Tree Maker, Rename Family and Copy Player Slot use the whole name. Back Up Saves, Restore Saves and Copy Player
 > Slot carry the Names files with the saves. With both settings off the game still loads and plays such a save and
@@ -447,7 +447,7 @@ Tree's records, their death), through Copy Player Slot, Back Up / Restore Saves 
 leave out every name in the saves that ends with "..." (a name typed that way fits its field, so no line tells of it:
 `vf1_names.names_as_stored`).
 
-**The Names file**: `<saves>\Virtual Families 1 Patcher Data\Names\Virtual Families<N>.ldw.txt`, UTF-8 text (the file's names are text, never the game's mixed bytes; the DLL converts) in lines
+**The Names file**: `<saves>\Patcher\Save <N>\Names.txt`, UTF-8 text (the file's names are text, never the game's mixed bytes; the DLL converts) in lines
 `VF1 Names 2`, then `short<TAB>room<TAB>whole name<TAB>CRC` (room: the field's bytes it was made for; CRC: the CRC-32
 of everything before the last tab, 8 upper-case hex digits, as in the Virtual Villagers patcher). A record whose CRC
 fails (cut short, merged with another, changed) is skipped. A `VF1 Names 1` file (no CRC column) is still read, and the

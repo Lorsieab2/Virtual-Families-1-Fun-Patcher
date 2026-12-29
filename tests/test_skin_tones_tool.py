@@ -373,7 +373,7 @@ def test_the_folder_is_backed_up_first(f):
     assert seen == [original]                                           # the file was not yet changed
     backups = sb.list_backups(f.folder)
     assert len(backups) == 1 and backups[0].before_skin_tones
-    assert backups[0].path.name.endswith("(before skin tones)") and backups[0].label.endswith("(before skin tones)")
+    assert backups[0].path.name.endswith("Before Tones") and backups[0].label.endswith("(before skin tones)")
     stored = sb.backup_contents(result.backup.backup_folder)[Path(DATA, "Skin Tones", f.tones.name)]
     assert sb.lp.long_path(stored).read_bytes() == original                 # a long one in its Long Paths folder
 

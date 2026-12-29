@@ -34,6 +34,7 @@ from pathlib import Path
 import vf1_genealogy as gen
 import vf1_long_paths as lp
 import vf1_save
+import vf1_save_layout as layout
 
 FORMAT = "Virtual Families 1 Patcher family tree"
 MEMORY_VERSION = 1
@@ -41,7 +42,21 @@ TREE_FOLDER = "Family Tree"
 
 
 def tree_file(folder: Path, slot: int) -> Path:
-    return gen.slot_root(folder, slot) / "Data" / TREE_FOLDER / f"Virtual Families 1 Family Tree - Save {slot}.tree"
+    """The slot's tree file, where the router says it is (vf1_save_layout.slot_place)."""
+    return layout.slot_place(folder, slot, "Data", TREE_FOLDER, f"Virtual Families 1 Family Tree - Save {slot}.tree")
+
+
+def edits_file(folder: Path, slot: int) -> Path:
+    """The slot's edits file, the same way."""
+    return layout.slot_place(folder, slot, "Data", TREE_FOLDER,
+                             f"Virtual Families 1 Family Tree Edits - Save {slot}.json")
+
+
+def _kept(folder: Path, path: Path, stamp: str) -> Path:
+    """Where an earlier family's tree or edits file at ``path`` is kept: beside it, "Old Tree <date>.tree" in the short
+    layout, else its name and " (earlier family, kept <date>)"."""
+    return Path(folder) / layout.renamed(path.relative_to(folder), lambda long: long.with_name(
+        f"{long.stem} (earlier family, kept {stamp}){long.suffix}"))
 
 
 def read_tree_file(path: Path) -> dict:
@@ -188,11 +203,11 @@ def remember(folder: Path, slot: int, save: vf1_save.VF1Save, village: gen.Villa
     elif another:
         # Another family in this slot (a new family, or Start Over): a fresh memory; the old file is kept.
         stamp = datetime.now().strftime("%Y-%m-%d %H-%M-%S")
-        backup = path.with_name(f"{path.stem} (earlier family, kept {stamp}){path.suffix}")
+        backup = _kept(folder, path, stamp)
         lp.long_path(path).replace(lp.long_path(backup))
-        edits = path.parent / f"Virtual Families 1 Family Tree Edits - Save {slot}.json"
+        edits = edits_file(folder, slot)
         if lp.long_path(edits).is_file():
-            lp.long_path(edits).replace(lp.long_path(edits.with_name(f"{edits.stem} (earlier family, kept {stamp}){edits.suffix}")))
+            lp.long_path(edits).replace(lp.long_path(_kept(folder, edits, stamp)))
         notes.append(f"This save holds a new family, so the tree starts afresh; the earlier family's tree file is "
                      f"kept as {backup.name}.")
         data, memory = {}, {}

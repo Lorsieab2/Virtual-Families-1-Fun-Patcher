@@ -277,7 +277,7 @@ def test_a_damaged_or_foreign_file_is_left_as_it_is(folder):
 
 
 def test_the_backups_are_repaired_while_the_game_runs_and_the_live_saves_wait(folder):
-    backup = folder / "Backups" / "Backup 2026-11-20 10-00-00"
+    backup = folder / "Backups" / "2026-11-20 10-00-00"
     backup.mkdir(parents=True)
     (backup / "Virtual Families1.ldw").write_bytes((folder / "Virtual Families1.ldw").read_bytes())
     results = rb.backfill(folder, game_running=True, now=NOW)

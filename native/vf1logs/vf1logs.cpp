@@ -29,6 +29,7 @@
 
 #include "vf1logs_sites.h"
 #include "../common/long_path.h"   // every file call on a save's path, past MAX_PATH too (a deep save folder)
+#include "../common/save_route.h"  // where a file of the slot is: its longer place or its short name
 #include "../vf1stats/family_stats_live.h"   // what this DLL hands the statistics companion, vf1stats.dll, at a save
 #include "../vf1text/text_rule.inc"   // the per-sequence read rule: a name is written to the log as UTF-8
 #pragma warning(disable: 4505)        // text_rule.inc: only Utf8At, SingleCp and Utf8Put are used here
@@ -559,7 +560,9 @@ static bool HistoryFile(int slot, unsigned number, char *out, unsigned cap) {
     t.Init(out, cap);
     if (!SlotRoot(slot, t)) return false;
     t.S("\\Logs\\Family History\\Family History ").U(number).S(".txt");
-    return t.n + 8 < cap;
+    if (t.n + 8 >= cap) return false;
+    vf1_route_place(out, cap);
+    return true;
 }
 
 // "Family: <name> (Save <N>)" -- the header every file opens with (the Virtual Villagers logs'
@@ -1323,7 +1326,9 @@ static bool DailyPath(int slot, char *out, unsigned cap, bool temporary) {
     if (!SlotRoot(slot, t)) return false;
     t.S("\\Daily Changes\\Daily Changes.dat");
     if (temporary) t.S(".tmp");
-    return t.n + 8 < cap;
+    if (t.n + 8 >= cap) return false;
+    vf1_route_place(out, cap);
+    return true;
 }
 
 // The kept days, written whole beside the last (a temporary file moved over it: never half written).
@@ -1541,6 +1546,8 @@ static void DailySkipRecord(int slot, const char *kind, const wchar_t *lines) {
 //     "Statistics\Family Statistics.previous-family-<stamp>-<k>.dat" (and .txt) and
 //     "Statistics\Family Statistics.unreadable-<stamp>-<k>.dat" (vf1stats/family_stats.h FsMoveAside), each matched
 //     by its folder of the slot folder and its whole name only (AsideLooks, AsideStatistics); the live files go.
+// The short layout's folder, "Patcher\Save <slot>" (../common/save_route.h), is wiped with it (`shorter`): there the
+// files directly in it that the longer layouts keep outside the slot's folder stay too (vf1_route_wipe_keeps).
 // Everything else goes: the logs, the statistics, every data file (the .tree file and the tree's edits too) and the
 // tree's page and report (.html, .txt). A link or junction is never followed or deleted (as VV's). A folder that
 // still holds something kept stays (RemoveDirectory refuses it). What it did is counted, for the record that says so
@@ -1548,7 +1555,7 @@ static void DailySkipRecord(int slot, const char *kind, const wchar_t *lines) {
 // `looks`, `stats`: the set-aside looks and statistics files kept; `root`: the slot folder's path length, set by the
 // outermost DeleteTree; `refused`: nothing was wiped, the slot folder or a folder above it being a link, WipeFolder, or
 // the slot's history not read whole, WipeSlot).
-static struct { unsigned removed, pictures, failed, backups, deeper, looks, stats, root, refused; } Wiped;
+static struct { unsigned removed, pictures, failed, backups, deeper, looks, stats, root, refused, shorter; } Wiped;
 enum { REFUSED_LINK = 1, REFUSED_UNREAD = 2 };      // Wiped.refused
 
 static bool EndsWithText(const char *name, const char *tail) {
@@ -1603,14 +1610,21 @@ static bool AsideLooks(const char *path, unsigned len, const char *name) {
 // A statistics file FsMoveAside set aside: `name` in the folder `path` (`len` characters) is
 // "<slot folder>\Statistics\Family Statistics.previous-family-<stamp>-<0-999>.dat" (or .txt) or
 // "...\Family Statistics.unreadable-<stamp>-<0-999>.dat", any case.
+static bool IsAsideStatistics(const char *name, const char *head);
+
 static bool AsideStatistics(const char *path, unsigned len, const char *name) {
-    static const char folder[] = "\\Statistics", head[] = "Family Statistics.";
+    static const char folder[] = "\\Statistics";
     if (len != Wiped.root + sizeof(folder) - 1 || !SameIgnoringCase(path + Wiped.root, folder)) return false;
+    return IsAsideStatistics(name, "Family Statistics.");
+}
+
+static bool IsAsideStatistics(const char *name, const char *head) {
     if (!HeadIgnoringCase(name, head)) return false;
-    const char *s = name + sizeof(head) - 1;
+    const char *s = name + Length(head);
     const bool unreadable = HeadIgnoringCase(s, "unreadable-");
     if (unreadable) s += 11;
     else if (HeadIgnoringCase(s, "previous-family-")) s += 16;
+    else if (HeadIgnoringCase(s, "previous-")) s += 9;          // beside its short name
     else return false;
     unsigned m = NumberAt(s, 20);                      // the stamp, GetTickCount64
     if (!m || s[m] != '-') return false;
@@ -1618,6 +1632,18 @@ static bool AsideStatistics(const char *path, unsigned len, const char *name) {
     m = NumberAt(s, 3);
     if (!m) return false;
     return SameIgnoringCase(s + m, ".dat") || (!unreadable && SameIgnoringCase(s + m, ".txt"));
+}
+
+// The same for `name`, a file directly in the short layout's slot folder ("Patcher\Save <S>"): "<Kind>.other-<k>.dat".
+static bool AsideLooksShort(const char *name) {
+    static const char *const kinds[] = { "Original Looks", "Gender", "Head Look" };
+    for (unsigned k = 0; k < sizeof(kinds) / sizeof(kinds[0]); ++k) {
+        if (!HeadIgnoringCase(name, kinds[k]) || !HeadIgnoringCase(name + Length(kinds[k]), ".other-")) continue;
+        const char *s = name + Length(kinds[k]) + 7;
+        const unsigned m = NumberAt(s, 3);
+        return m && *s != '0' && SameIgnoringCase(s + m, ".dat");
+    }
+    return false;
 }
 
 static void DeleteTree(char *path, unsigned len, unsigned cap) {
@@ -1644,6 +1670,11 @@ static void DeleteTree(char *path, unsigned len, unsigned cap) {
             continue;
         }
         if (!dir && IsPicture(name)) { ++Wiped.pictures; continue; }
+        if (!dir && Wiped.shorter && len == Wiped.root) {
+            if (vf1_route_wipe_keeps(name)) continue;      // the settings and the kinds' files: no wipe reaches them
+            if (AsideLooksShort(name)) { ++Wiped.looks; continue; }
+            if (IsAsideStatistics(name, "Statistics.")) { ++Wiped.stats; continue; }
+        }
         if (!dir && AsideLooks(path, len, name)) { ++Wiped.looks; continue; }
         if (!dir && AsideStatistics(path, len, name)) { ++Wiped.stats; continue; }
         unsigned n = Length(name);
@@ -1713,38 +1744,47 @@ static char WipeRefusedAt[kLogsPathCap];
 // The wipe of the folder `path` (`len` characters, the save folder its first `keep`): DeleteTree, or, when the folder
 // or one above it is a link, nothing at all, with a line in vf1logs.log naming that folder (and Wiped.refused for the
 // record). False when refused.
-static bool WipeFolder(char *path, unsigned len, unsigned keep, unsigned cap) {
+static bool WipeRefused(const char *path, unsigned len, unsigned keep) {
     unsigned link = LinkOnTheWay(path, len, keep);
-    if (link) {
-        unsigned n = link < sizeof(WipeRefusedAt) ? link : (unsigned)sizeof(WipeRefusedAt) - 1;
-        Copy(WipeRefusedAt, path, n);
-        WipeRefusedAt[n] = 0;
-        Wiped.refused = REFUSED_LINK;
-        char line[sizeof(WipeRefusedAt) + 128];
-        Text t;
-        t.Init(line, sizeof(line));
-        t.S("Wipe refused (nothing deleted): this folder is a link (a junction or a symbolic link) to another place: ")
-            .S(WipeRefusedAt);
-        Log(line);
-        return false;
-    }
+    if (!link) return false;
+    unsigned n = link < sizeof(WipeRefusedAt) ? link : (unsigned)sizeof(WipeRefusedAt) - 1;
+    Copy(WipeRefusedAt, path, n);
+    WipeRefusedAt[n] = 0;
+    Wiped.refused = REFUSED_LINK;
+    char line[sizeof(WipeRefusedAt) + 128];
+    Text t;
+    t.Init(line, sizeof(line));
+    t.S("Wipe refused (nothing deleted): this folder is a link (a junction or a symbolic link) to another place: ")
+        .S(WipeRefusedAt);
+    Log(line);
+    return true;
+}
+
+static bool WipeFolder(char *path, unsigned len, unsigned keep, unsigned cap) {
+    if (WipeRefused(path, len, keep)) return false;
     DeleteTree(path, len, cap);
     return true;
 }
 
 // `readable` false: the slot's history could not be read whole, so an eviction in it may be missed: nothing is deleted.
 static void WipeSlot(int slot, bool readable = true) {
-    char path[kLogsPathCap];
-    Text t;
+    static char path[kLogsPathCap], shorter[kLogsPathCap];
+    char folder[MAX_PATH];
+    Text t, s;
     t.Init(path, sizeof(path));
+    s.Init(shorter, sizeof(shorter));
     Zero(&Wiped, sizeof(Wiped));
-    if (!SlotRoot(slot, t)) return;
+    if (!SlotRoot(slot, t) || !SaveFolder(folder, sizeof(folder))) return;
     // SlotRoot: <save folder>Virtual Families 1 Patcher\Save <1-5>
-    if (readable) {
-        WipeFolder(path, t.n, t.n - (unsigned)(sizeof(kSaves) - 1) - 1, sizeof(path));
-    } else {
+    const unsigned keep = Length(folder) - 1;
+    s.S(folder).S(VF1_ROUTE_SHORT).S("\\Save ").U((unsigned)slot);
+    if (!readable) {
         Wiped.refused = REFUSED_UNREAD;
         Log("Wipe refused (nothing deleted): the slot's Family History could not be read whole");
+    } else if (!WipeRefused(shorter, s.n, keep) && WipeFolder(path, t.n, keep, sizeof(path))) {
+        Wiped.root = 0;
+        Wiped.shorter = 1;
+        WipeFolder(shorter, s.n, keep, sizeof(shorter));
     }
     HistoryForget();
     if (slot == Daily.slot) DailyForget();        // its Daily Changes file went with the folder

@@ -29,6 +29,7 @@ from pathlib import Path
 
 import vf1_genealogy as gen
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 import vf1_sex_changes as sexes
 import vf1_text
 
@@ -122,12 +123,26 @@ class History:
     files: list[Path] = field(default_factory=list)
 
 
-HISTORY_FILE = re.compile(r"^Family History (\d+)\.txt$", re.IGNORECASE)
+HISTORY_FILE = re.compile(r"^(?:Family )?History (\d+)\.txt$", re.IGNORECASE)     # the long name, or the short one
+
+
+def history_path(folder: Path, slot: int, number: int) -> Path:
+    """The slot's Family History file ``number``, where the router says it is (vf1_save_layout.slot_place)."""
+    return layout.slot_place(folder, slot, "Logs", "Family History", f"Family History {number}.txt")
 
 
 def history_folder(folder: Path, slot: int) -> Path:
-    """<save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family History."""
-    return gen.slot_root(Path(folder), slot) / "Logs" / "Family History"
+    """The folder of the slot's first Family History file (vf1_save_layout: "Patcher\\Save <N>\\Logs", or the longer
+    "Virtual Families 1 Patcher\\Save <N>\\Logs\\Family History")."""
+    return history_path(folder, slot, 1).parent
+
+
+def history_folders(folder: Path, slot: int) -> list[Path]:
+    """Every folder the slot's Family History files may be in, the longer one first (one, until the save folder uses
+    the short names)."""
+    names = (("Logs", "Family History"), ("Logs",))
+    return [root.joinpath(*parts) for root, parts in zip(layout.slot_roots(folder, slot), names)
+            if not layout.is_short(root.relative_to(folder)) or layout.in_use(folder)]
 
 
 def link_to(folder: Path, path: Path) -> Path | None:
@@ -146,44 +161,60 @@ def links(folder: Path, slot: int) -> list[Path]:
     on the way from the save folder down to the Family History folder (that folder itself included), else each Family
     History file that is itself one. Nothing in the place a link names is read, and no record is written or added
     through one; the Run Log names each (vf1_patcher_gui._log_history_links)."""
-    base = history_folder(folder, slot)
-    link = link_to(folder, base)
-    if link is not None:
-        return [link]
-    try:
-        return sorted(p for p in lp.iterdir(base) if HISTORY_FILE.match(p.name) and lp.is_link(p))
-    except OSError:
-        return []
+    found: list[Path] = []
+    for base in history_folders(folder, slot):
+        link = link_to(folder, base)
+        if link is not None:
+            return [link]
+        try:
+            found += sorted(p for p in lp.iterdir(base) if HISTORY_FILE.match(p.name) and lp.is_link(p))
+        except OSError:
+            continue
+    return found
 
 
 def files(folder: Path, slot: int) -> list[Path]:
     """The slot's Family History files, oldest first (Family History 1.txt, 2.txt ... up to the first number missing),
     never one reached through a link (links): a link on the way to the folder leaves every file out, and a file that
     is one is left out, so no tool reads it or edits it."""
-    base = history_folder(folder, slot)
-    if link_to(folder, base) is not None:
+    bases = history_folders(folder, slot)
+    if any(link_to(folder, base) is not None for base in bases):
         return []
     out, k = [], 1
     while True:
-        path = base / f"Family History {k}.txt"
-        if not lp.is_link(path):
+        path = history_path(folder, slot, k)
+        if not is_link_number(folder, slot, k):
             if not lp.long_path(path).is_file():
                 return out
             out.append(path)
         k += 1
 
 
+def is_link_number(folder: Path, slot: int, number: int) -> bool:
+    """Whether the slot's Family History file ``number`` is itself a link, in any of its places."""
+    long, *shorter = history_folders(folder, slot)
+    return lp.is_link(long / f"Family History {number}.txt") or any(
+        lp.is_link(base / f"History {number}.txt") for base in shorter)
+
+
 def every_file(folder: Path, slot: int) -> list[Path]:
     """Every Family History file of the slot, numbers missing or not, by name; never one reached through a link
     (links), as files."""
-    base = history_folder(folder, slot)
-    if link_to(folder, base) is not None:
-        return []
-    try:
-        return sorted(p for p in lp.iterdir(base)
-                      if HISTORY_FILE.match(p.name) and not lp.is_link(p) and lp.long_path(p).is_file())
-    except OSError:
-        return []
+    out: dict[int, Path] = {}
+    for base in history_folders(folder, slot):
+        if link_to(folder, base) is not None:
+            return []
+        try:
+            entries = list(lp.iterdir(base))
+        except OSError:
+            continue
+        for p in entries:
+            match = HISTORY_FILE.match(p.name)
+            if match and not lp.is_link(p) and lp.long_path(p).is_file():
+                number = int(match.group(1))
+                routed = history_path(folder, slot, number)     # one number in both folders: the one that is read
+                out[number] = routed if number in out else p
+    return sorted(out.values())
 
 
 def appendable(folder: Path, slot: int) -> list[Path]:

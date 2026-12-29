@@ -72,7 +72,7 @@ def test_manifest_row():
     assert row["label"] == "Family History Log" and row["category"] == "main" and row["default"] is True
     assert "Experimental" not in row["description"]
     assert row["files"] == [{"source": "vf1logs.dll", "target": "Virtual Families 1 Patcher Files/vf1logs.dll"}]
-    assert "Virtual Families 1 Patcher\\Save N\\Logs\\Family History" in row["description"]
+    assert "Patcher\\Save N\\Logs" in row["description"]
     assert not any(s["id"] == "FamilyLogs" for s in m["settings"])
 
 
@@ -866,7 +866,9 @@ def test_the_wipe_asks_about_links_by_fps_rule_by_its_source():
     text = (SRC / "vf1logs.cpp").read_text(encoding="utf-8")
     wipe = text[text.index("static void WipeSlot("):]
     wipe = wipe[:wipe.index("\n}\n")]
-    assert "WipeFolder(path, t.n, t.n - (unsigned)(sizeof(kSaves) - 1) - 1, sizeof(path));" in wipe
+    # both of the slot's folders, neither when a link is on the way to either
+    assert "!WipeRefused(shorter, s.n, keep) && WipeFolder(path, t.n, keep, sizeof(path))" in wipe
+    assert "WipeFolder(shorter, s.n, keep, sizeof(shorter));" in wipe and "keep = Length(folder) - 1;" in wipe
     assert "DeleteTree(" not in wipe
     check = text[text.index("static bool IsLinkFolder("):text.index("static unsigned LinkOnTheWay(")]
     assert "GetFileAttributesW(wide)" in check and "FindFirstFileW(wide, &found)" in check
@@ -874,7 +876,7 @@ def test_the_wipe_asks_about_links_by_fps_rule_by_its_source():
     # the \\?\ (or \\?\UNC\) form: the one shared long form (native/common/long_path.h vf2_long_form)
     assert "if (!vf2_long_form(path, n, wide, VF2_LONG_ROOM)) return true;" in check
     assert '#include "../common/long_path.h"' in text
-    folder = text[text.index("static bool WipeFolder("):text.index("static void WipeSlot(")]
+    folder = text[text.index("static bool WipeRefused("):text.index("static void WipeSlot(")]
     assert folder.index("LinkOnTheWay(path, len, keep)") < folder.index("Log(line);") < folder.index("DeleteTree(")
     body = text[text.index("static void DeleteTree("):text.index("static void WipeSlot(")]
     assert "if (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;" in body

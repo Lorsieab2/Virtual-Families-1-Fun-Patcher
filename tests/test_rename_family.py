@@ -236,7 +236,7 @@ def test_a_process_list_that_cannot_be_read_refuses(save):
 def test_the_backup_comes_first_holds_the_old_name_and_is_listed(save):
     before = tree(save)
     result = rf.rename_family(save, 1, "New", Processes(), NOW)
-    assert result.backup.backup_folder.name == "Backup 2026-10-24 12-30-05 (before rename)"
+    assert result.backup.backup_folder.name == "2026-10-24 12-30-05 Before Rename"
     assert {r.as_posix(): sb.lp.long_path(p).read_bytes()               # a long one in its Long Paths folder
             for r, p in sb.backup_contents(result.backup.backup_folder).items()} == before
     listed = sb.list_backups(save)

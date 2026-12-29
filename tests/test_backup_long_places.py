@@ -2,8 +2,8 @@
 
 Ported from the Virtual Villagers Fun Patcher (src/vv_save_backup.py copy_save_folder, backup_contents and long_places;
 its tests/test_long_paths.py DeepSlotSaves): a file whose place in a backup would run past 259 characters is kept
-under "<n> <its name, at most 40 letters>" in the backup's "Long Paths (Fun Patcher)" folder, its own place named in
-that folder's "Long Paths Index.txt". Every reader of a backup finds it there: the list, Restore Saves (and a failed
+under "<n> <its name, at most 30 letters>" in the backup's "Patcher Long" folder, its own place named in
+that folder's "Index.txt". Every reader of a backup finds it there: the list, Restore Saves (and a failed
 restore's roll-back), the backup's game speed and details, Delete Player Slot and Repair's renames.
 
 Every test runs on Copy Player Slot's save folder fixture, moved deep, as on a machine without long paths turned on
@@ -33,7 +33,7 @@ windows_only = pytest.mark.skipif(sys.platform != "win32", reason="the \\\\?\\ f
 LATER = datetime(2026, 10, 31, 15, 0, 0)
 LOG1 = Path(rf.LOGS_ROOT, "Save 1", "Logs", "Family History", "Family History 1.txt")
 LOG2 = Path(rf.LOGS_ROOT, "Save 2", "Logs", "Family History", "Family History 1.txt")
-BACKUP_DIR = len("\\Backups\\Backup 2026-10-31 14-05-09\\")
+BACKUP_DIR = len("\\Backups\\2026-10-31 14-05-09\\")
 
 
 def at_depth(folder: Path, tmp_path: Path, length: int) -> Path:
@@ -51,9 +51,9 @@ def at_depth(folder: Path, tmp_path: Path, length: int) -> Path:
 
 @pytest.fixture
 def medium(save, tmp_path):
-    """150 characters deep: the slot saves fit at their own places in a backup, the logs and tree files do not -- and
+    """157 characters deep: the slot saves fit at their own places in a backup, the logs and tree files do not -- and
     each of those fits in the Long Paths folder."""
-    return at_depth(save, tmp_path, 150)
+    return at_depth(save, tmp_path, 157)
 
 
 @pytest.fixture
@@ -108,11 +108,11 @@ def test_a_long_file_is_kept_under_a_short_name_with_the_index(medium, monkeypat
     assert info.size == sum(len(v) for v in held(backup).values())
 
 
-def test_the_short_name_drops_the_games_name_and_keeps_40_letters():
+def test_the_short_name_drops_the_games_name_and_keeps_30_letters():
     assert sb._long_path_name(3, "Virtual Families 1 Family Tree - Save 1.tree") == "3 Family Tree - Save 1.tree"
     assert sb._long_path_name(1, "Virtual Families1.ldw") == "1 Virtual Families1.ldw"
-    assert sb._long_path_name(12, "Virtual Families - x " + "y" * 60) == "12 x " + "y" * 38
-    assert sb._long_path_name(2, "a" * 39 + " .txt") == "2 " + "a" * 39
+    assert sb._long_path_name(12, "Virtual Families - x " + "y" * 60) == "12 x " + "y" * 28
+    assert sb._long_path_name(2, "a" * 39 + " .txt") == "2 " + "a" * 30
 
 
 @windows_only
@@ -310,7 +310,7 @@ def test_a_forged_index_line_is_ignored(medium, monkeypatch):
 def test_an_older_backup_without_long_paths_lists_and_restores_as_before(save):
     """A backup made before the Long Paths folder (or of a short save folder) holds every file at its own place."""
     before = own(save)
-    old = save / sb.BACKUPS_FOLDER / "Backup 2026-09-01 10-00-00"
+    old = save / sb.BACKUPS_FOLDER / "2026-09-01 10-00-00"
     for relative, data in before.items():
         os.makedirs(L((old / relative).parent), exist_ok=True)
         L(old / relative).write_bytes(data)

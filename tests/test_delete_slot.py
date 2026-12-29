@@ -58,12 +58,12 @@ def full(save):
     (save / ROOT1 / "Family Tree" / "Virtual Families 1 Family Tree - Save 1.png").write_bytes(b"\x89PNG one")
     (save / ROOT1 / "Family Tree" / "Virtual Families 1 Family Tree - Save 1 - Page 2.png").write_bytes(b"\x89PNG two")
     backup = sb.copy_save_folder(save, NOW).backup_folder
-    aside = save / "Backups" / "Replaced by copy 2026-10-30 10-00-00 - Save 1 - Older"
+    aside = save / "Backups" / "2026-10-30 10-00-00 Replaced Save 1"
     (aside / DATA).mkdir(parents=True)
     (aside / "Virtual Families1.ldw").write_bytes(b"an older family")
     (aside / DATA / "Slot 1.ini").write_text("x")
     (aside / "photo.jpg").write_bytes(b"jpeg")
-    other = save / "Backups" / "Replaced by move 2026-10-30 10-00-00 - Save 2 - Someone"
+    other = save / "Backups" / "2026-10-30 10-00-00 Replaced Save 2"
     other.mkdir()
     (other / "Virtual Families2.ldw").write_bytes(b"someone")
     return save, backup
@@ -78,8 +78,8 @@ def test_the_question_names_the_backups_copies_and_a_moves_undo_copy(full):
     text = gui.delete_prompt_text(save, plan)
     assert text.startswith("Every file of Save 1 (Smith) goes to the Recycle Bin: its save, ")
     assert ("The same goes for this slot's copies inside 1 earlier backup(s) of the save folder, even a backup made "
-            "when the slot held an older family, and a move's \"(before move)\" backup and 1 folder(s) of files a "
-            "copy or a move set aside from this slot (Backups\Replaced by ...), a move's undo copy.") in text
+            "when the slot held an older family, and a move's \"Before Move\" backup and 1 folder(s) of files a "
+            "copy or a move set aside from this slot (Backups\\<date> Replaced Save ...), a move's undo copy.") in text
     assert gui.backups_words(0, 0) == ""
 
 
@@ -97,7 +97,7 @@ def test_every_file_of_the_slot_goes_but_pictures(full):
                         f"{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1 - Page 2.png",
                         inside[f"{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1.png"],
                         inside[f"{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1 - Page 2.png"],
-                        "Backups/Replaced by copy 2026-10-30 10-00-00 - Save 1 - Older/photo.jpg"}
+                        "Backups/2026-10-30 10-00-00 Replaced Save 1/photo.jpg"}
     expected_live = {
         "Virtual Families1.ldw", "Virtual Families21.ldw", "Virtual Families41.ldw", f"{DATA}/Slot 1.ini",
         f"{DATA}/Children/Virtual Families1.ldw.dat", f"{DATA}/Children/Virtual Families21.ldw.dat",
@@ -107,8 +107,8 @@ def test_every_file_of_the_slot_goes_but_pictures(full):
         f"{ROOT1}/Data/Family Tree/Virtual Families 1 Family Tree Edits - Save 1.json",
         f"{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1.html", f"{ROOT1}/Backups/old.txt"}
     assert files == expected_live | {inside[k] for k in expected_live} | {
-        "Backups/Replaced by copy 2026-10-30 10-00-00 - Save 1 - Older/Virtual Families1.ldw",
-        f"Backups/Replaced by copy 2026-10-30 10-00-00 - Save 1 - Older/{DATA}/Slot 1.ini"}
+        "Backups/2026-10-30 10-00-00 Replaced Save 1/Virtual Families1.ldw",
+        f"Backups/2026-10-30 10-00-00 Replaced Save 1/{DATA}/Slot 1.ini"}
     recycle = Bin(save)
     result = ds.delete_slot(save, 1, processes=Processes(), now=NOW, expected=plan.signature(), recycle=recycle)
     assert result.problem is None and len(result.recycled) == len(files) and result.backups_touched == 1

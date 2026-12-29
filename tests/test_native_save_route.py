@@ -69,12 +69,13 @@ WRITERS = [
     ("vf1text/names.inc", "WriteBook"),
 ]
 # Each DLL's own source, which includes the router (an .inc is part of the .cpp that includes it).
-INCLUDERS = ["vf1kids/vf1kids.cpp", "vf1revive/vf1revive.cpp", "vf1skin/vf1skin.cpp", "vf1fun/vf1fun.cpp",
+INCLUDERS = ["vf1logs/vf1logs.cpp", "vf1kids/vf1kids.cpp", "vf1revive/vf1revive.cpp", "vf1skin/vf1skin.cpp", "vf1fun/vf1fun.cpp",
              "vf1slots/vf1slots.cpp", "vf1last/vf1last.cpp", "vf1text/vf1text.cpp"]
-# What may still name the older layout's folder itself: what never moves (layout.NEVER_MOVED).
+# What may still name the older layout's folder itself: what has one long place only (layout.NEVER_MOVED), each then
+# given to the router (vf1_route_place_w).
 NAMES_THE_OLDER_FOLDER = {
-    "vf1fun/features.inc": "Slot <S>.ini (PatcherDataFolder), which never moves",
-    "vf1fun/custom_events.inc": "every save's Custom Events, which never move (and a message naming the folder)",
+    "vf1fun/features.inc": "Slot <S>.ini (PatcherDataFolder)",
+    "vf1fun/custom_events.inc": "every save's Custom Events",
 }
 
 
@@ -131,10 +132,22 @@ def test_no_native_source_builds_a_routed_path_itself():
     assert built == []
 
 
-def test_the_allowed_sources_still_name_the_older_folder():
-    for relative in NAMES_THE_OLDER_FOLDER:
-        assert any("Patcher Data" in line for _n, line in code_lines(text(relative))), relative
-    assert "vf1_route" not in text("vf1fun/features.inc")             # Slot <S>.ini never moves
+def test_a_file_with_one_long_place_is_given_to_the_router():
+    """The logs, the statistics, the looks, Number Names, Slot <S>.ini and the written events: each is read and written
+    at the router's place (its short name once the save folder uses them)."""
+    assert "vf1_route_place_w(path, (unsigned)cap);" in body("vf1fun/features.inc", "PlaceFile")
+    assert "PlaceFile(out, cap, true);" in body("vf1fun/features.inc", "SidecarPath")
+    assert "PlaceFile(out, cap, make);" in body("vf1fun/custom_events.inc", "CeWrittenPath")
+    assert "PlaceFile(old, kCePathCap, false);" in body("vf1fun/custom_events.inc", "CeMoveWritten")
+    for function in ("HistoryFile", "DailyPath"):
+        assert "vf1_route_place(out, cap);" in body("vf1logs/vf1logs.cpp", function)
+    for function in ("FsLogPath", "FsPath"):
+        assert "file_place(out, cap);" in body("vf1stats/family_stats.h", function)
+    assert "file_place(out, cap);" in body("vf1looks/looks_common.h", "DataPath")
+    assert "vf1_route_file(&route, out)" in body("vf1last/vf1last.cpp", "NumbersPath")
+    shared = text("common/file_place.h")
+    assert "#define file_place(path, cap) vf1_route_place(path, cap)" in shared
+    assert "#define file_make_parents(path) vf1_route_make_parents(path)" in shared
 
 
 @pytest.mark.parametrize("relative", INCLUDERS)
@@ -181,20 +194,19 @@ def test_an_earlier_familys_file_is_set_aside_in_the_older_layout():
     slots = body("vf1slots/vf1slots.cpp", "AfterSave")
     assert 'MoveAside(other, "earlier", gRoute.older, &error)' in slots and "vf1_route_make_older_folders(&gRoute)" in slots
     # both layouts' files (rule 5) are set aside, routed again after each (Codex, PR #319); written where first routed
-    assert "for (int k = 0; k < 2 && there && !ours; ++k)" in slots
+    assert "for (int k = 0; k < 3 && there && !ours; ++k)" in slots
     assert "if (!Paths(state, slot, data, folder, other))" in slots and "gRoute = first;" in slots
     # vf1kids, vf1revive, vf1skin: the other layout's copy their rotation never reached is set aside too
     for dll in ("vf1kids/vf1kids.cpp", "vf1revive/vf1revive.cpp", "vf1skin/vf1skin.cpp"):
         assert "&& SetAsideUnreached(state, slot, path);" in body(dll, "GameStateSave"), dll
-    # vf1last's Last Names file goes to the router's older place; the Number Names file (main's vf1numbers, one place
-    # only: the save's own folder, never routed) stays beside itself.
+    # vf1last's Last Names file goes to the router's older place; the Number Names file stays beside itself.
     last = body("vf1last/vf1last.cpp", "SetAsideAll")
     # both layouts' files (rule 5) are set aside: routed again after each, as the next read would be
-    assert "for (int k = 0; k < 2 && KindPaths(kind, slot, path, sizeof path, base, sizeof base) && Exists(path); ++k)" \
+    assert "for (int k = 0; k < 3 && KindPaths(kind, slot, path, sizeof path, base, sizeof base) && Exists(path); ++k)" \
         in last
     assert "if (!MoveAside(path, kind == KIND_LAST ? &Route : nullptr, nullptr, moved, sizeof moved, say)) return false;" \
         in last
-    assert "if (kind == KIND_NUMBERS) return NumbersPath(slot, path, cap)" in body("vf1last/vf1last.cpp", "KindPaths")
+    assert "if (kind == KIND_NUMBERS) return NumbersPath(slot, path, cap, base, baseCap);" in body("vf1last/vf1last.cpp", "KindPaths")
     assert "for (int kind = KIND_LAST; kind <= KIND_NUMBERS; ++kind)" in body("vf1last/vf1last.cpp", "NewFamily")
     aside = body("vf1last/vf1last.cpp", "MoveAside")
     assert "const char *base = as ? as : route ? route->older : path;" in aside and "Copy(aside, base, n - 4);" in aside

@@ -119,7 +119,7 @@ def test_a_name_answer_backs_up_first_then_renames_in_the_save_and_logs_then_is_
     assert aq.answered(renamed, 1) == {RENAME: GIVE_BACK}
     assert done.lines == [f"Answered: {next(q.english for q in asked if q.qid == RENAME)} -- {GIVE_BACK}"]
     assert done.renamed == {("Pennella", 26, 8, 1): "Penny"}
-    assert done.result.backup.backup_folder.name.endswith("(before last names)")
+    assert done.result.backup.backup_folder.name.endswith("Before Names")
     assert done.result.backup.backup_folder.is_dir()
     # The contradiction is gone: the save and the log agree now.
     assert RENAME not in [q.qid for q in rc.reconcile(renamed, 1).questions]
@@ -161,7 +161,7 @@ def test_repair_gives_the_name_back_and_lists_it_in_the_run_log(app, renamed):
     # picked by the order a folder listing gives (it differs between file systems).
     backups = [p for p in (renamed / sb.BACKUPS_FOLDER).iterdir()]
     assert len(backups) == 1, backups
-    assert backups[0].name.endswith("(before repair)"), backups
+    assert backups[0].name.endswith("Before Repair"), backups
     assert aq.answered(renamed, 1) == {RENAME: GIVE_BACK}
     log = app.log_text.get("1.0", "end")
     assert "names given back, as you answered" in log and "  Pennella -> Penny\n" in log
@@ -182,7 +182,7 @@ def test_repair_gives_a_name_back_in_the_logs_only_with_its_one_backup(app, gone
     checklist._vf1_start()
     assert "  Father: Bingo\r\n" in log_text(gone)
     backups = [p for p in (gone / sb.BACKUPS_FOLDER).iterdir()]
-    assert len(backups) == 1 and backups[0].name.endswith("(before repair)"), backups
+    assert len(backups) == 1 and backups[0].name.endswith("Before Repair"), backups
     assert f"the save folder was backed up first, into {backups[0]}):" in app.log_text.get("1.0", "end")
     assert f"  Backup: {backups[0].name}\r\n" in repaired_records(gone)[0]
     dialog.destroy()
@@ -205,7 +205,7 @@ def test_the_last_names_tool_alone_still_backs_up_before_last_names(renamed):
     import vf1_last_names as last_names
     member = next(m for m in last_names.family_members(renamed, 1) if m.name == "Pennella")
     result = last_names.give_last_names(renamed, 1, {member.key: "Penny"}, processes=Processes(), now=NOW)
-    assert result.backup.backup_folder.name.endswith("(before last names)")
+    assert result.backup.backup_folder.name.endswith("Before Names")
     assert [p.name for p in (renamed / sb.BACKUPS_FOLDER).iterdir()] == [result.backup.backup_folder.name]
 
 
@@ -566,7 +566,7 @@ def test_a_name_given_back_to_someone_not_living_renames_the_logs_only(gone, mon
     assert record.startswith("  Family member: Bingo\r\n    Old name: Bingur\r\n")
     assert f"  How: {aq.GIVE_BACK_LOGS_HOW}\r\n" in record
     assert done.renamed == {("Bingur", 5, 12, 0): "Bingo"} and done.logs_only == {("Bingur", 5, 12, 0): "Bingo"}
-    assert done.result.backup.backup_folder.name.endswith("(before last names)")
+    assert done.result.backup.backup_folder.name.endswith("Before Names")
     assert aq.answered(gone, 1) == {DEAD: DEAD_GIVE_BACK}
     assert aq.aliases(gone, 1) == {("Bingur", 5, 12): ("Bingo", 5, 12)}
 
@@ -688,7 +688,7 @@ def test_the_backup_is_made_before_a_parent_name_changes(orphans, monkeypatch):
     monkeypatch.setattr(sb, "copy_save_folder", backup)
     done = aq.answer(orphans, 1, rec.family, asked, {MOTHER: MOTHER_GIVE_BACK}, processes=Processes(), now=NOW)
     assert held == ["Vesta"], "the backup holds the save as it was"
-    assert done.result.backup.backup_folder.name.endswith("(before last names)")
+    assert done.result.backup.backup_folder.name.endswith("Before Names")
 
 
 def test_a_failure_part_way_puts_every_file_back(orphans, monkeypatch):

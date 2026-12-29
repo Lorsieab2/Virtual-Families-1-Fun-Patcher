@@ -21,7 +21,8 @@ from a reader the patcher already has -- no offset of its own:
                       owner, 2026-09-29: real-world hours since the village was founded, time the game was closed
                       included) as it stood when the save was written. Family Statistics has no such row, so it
                       is read from the save. Shown only when both times are known.
-  patcher logs        the files in the backup's "Virtual Families 1 Patcher\\Save <N>\\Logs" folder
+  patcher logs        the files in the backup's "Patcher\\Save <N>\\Logs" folder (an older one's: "Virtual
+                      Families 1 Patcher\\Save <N>\\Logs")
   the backup          vf1_save_backup.list_backups: its date and time, label, files and size
 
 A value that cannot be read is None and is shown as "unknown", never guessed; a save that cannot be read at all
@@ -42,6 +43,7 @@ import vf1_long_paths as lp
 import vf1_rename_family
 import vf1_save
 import vf1_save_backup
+import vf1_save_layout as layout
 from vf1_window_text import T, W
 
 # Everything here is only shown (the Backups window), never logged: its words are the window's (T).
@@ -108,19 +110,20 @@ def logs_in(folder: Path, slot: int, places: dict[Path, Path] | None = None) -> 
     """Each folder of the slot's patcher logs in ``folder`` and how many files it holds ("Family History": 2).
     ``places``: a backup's long files kept under short names in its Long Paths folder (vf1_save_backup.long_places),
     counted at their own places."""
-    root = vf1_genealogy.slot_root(Path(folder), slot) / "Logs"
     found: dict[str, int] = {}
     own = vf1_genealogy.slot_root(Path(), slot) / "Logs"
     for relative in places or {}:
-        parts = relative.parts
+        parts = layout.key(relative).parts
         if len(parts) > len(own.parts) and tuple(p.casefold() for p in parts[:len(own.parts)]) == \
                 tuple(p.casefold() for p in own.parts):
             name = parts[len(own.parts)]
             found[name] = found.get(name, 0) + 1
-    try:
-        entries = sorted(lp.iterdir(root), key=lambda p: p.name.casefold())
-    except OSError:
-        return dict(sorted(found.items(), key=lambda item: item[0].casefold()))
+    entries: list[Path] = []
+    for root in layout.slot_roots(folder, slot):
+        try:
+            entries += lp.iterdir(root / "Logs")
+        except OSError:
+            continue
     for entry in entries:
         try:
             if lp.is_link(entry):
@@ -130,7 +133,8 @@ def logs_in(folder: Path, slot: int, places: dict[Path, Path] | None = None) -> 
                 if count:
                     found[entry.name] = found.get(entry.name, 0) + count
             elif lp.long_path(entry).is_file():
-                found[entry.name] = found.get(entry.name, 0) + 1
+                name = layout.key(entry.relative_to(folder)).parts[len(own.parts)]    # "History 2.txt": Family History
+                found[name] = found.get(name, 0) + 1
         except OSError:
             continue
     return dict(sorted(found.items(), key=lambda item: item[0].casefold()))

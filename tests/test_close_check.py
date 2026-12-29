@@ -89,7 +89,7 @@ def test_repair_backs_up_first_and_says_what_it_did(folder):
         "the line ended, then the repair's own record"
     backups = sb.list_backups(folder)
     assert len(backups) == 1 and backups[0].before_repair
-    assert messages and messages[0][0] is False and "(before repair)" in messages[0][1]
+    assert messages and messages[0][0] is False and "Before Repair" in messages[0][1]
 
 
 def test_a_game_started_again_meanwhile_is_never_repaired(folder):

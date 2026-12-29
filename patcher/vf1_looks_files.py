@@ -27,6 +27,7 @@ from pathlib import Path
 
 import vf1_long_paths as lp
 import vf1_save as save_format
+import vf1_save_layout as layout
 import vf1_text as save_format_text
 
 KINDS = (("Original Looks", "VFP ORIGINAL LOOKS 1"), ("Gender Presentation", "VFP GENDER PRESENTATION 1"),
@@ -38,7 +39,7 @@ _NAME_BYTES = 25                                # what the DLLs read of a name (
 
 
 def path(folder: Path, slot: int, kind: str) -> Path:
-    return Path(folder) / SLOT_ROOT / f"Save {slot}" / "Data" / kind / f"{kind} - Save {slot}.dat"
+    return layout.slot_place(folder, slot, "Data", kind, f"{kind} - Save {slot}.dat")
 
 
 def _name(buf: bytes, at: int, width: int) -> bytes:

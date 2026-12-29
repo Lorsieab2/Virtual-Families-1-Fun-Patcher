@@ -191,7 +191,8 @@ def save_path(folder: Path, slot: int) -> Path:
 
 
 def slot_root(folder: Path, slot: int) -> Path:
-    """<save folder>\\Virtual Families 1 Patcher\\Save <N> (the patcher's own folder for the slot)."""
+    """<save folder>\\Virtual Families 1 Patcher\\Save <N> (the patcher's own folder for the slot, by its longer name:
+    a file in it is found with vf1_save_layout.slot_place)."""
     return Path(folder) / PATCHER_FOLDER / f"Save {slot}"
 
 
