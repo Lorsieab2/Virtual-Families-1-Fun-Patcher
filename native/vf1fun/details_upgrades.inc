@@ -631,6 +631,7 @@ static const int kSheetCell[SHEETS] = { DU_HEAD_H, DU_HEAD_H, DU_BODY_CELL };
 static Bitmap *gSheets[SHEETS];
 
 static Bitmap *Sheet(int k) {
+    appearance::Start();   // GDI+ itself: Change Appearance for All can be the first window to draw a sheet
     if (!gSheets[k]) {
         wchar_t path[MAX_PATH];
         GetModuleFileNameW(0, path, MAX_PATH);
