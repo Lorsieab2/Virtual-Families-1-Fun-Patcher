@@ -71,7 +71,7 @@ class Numbering:
 
 def _key(p: gen.Person) -> tuple | None:
     sex = SEX.get(p.sex or "")
-    if p.head is None or p.body is None or sex is None:
+    if p.head is None or p.body is None or sex is None or p.logged_look:
         return None
     return (p.name, p.head, p.body, sex)
 

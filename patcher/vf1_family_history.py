@@ -75,6 +75,9 @@ class Marriage:
     earlier_how: str | None              # "died", "divorced" or None
     backfilled: bool
     spouse_head: str = ""               # the look they married in with
+    spouse_body: str = ""
+    head_head: str = ""                 # the look of the one they married, then
+    head_body: str = ""
 
 
 @dataclass
@@ -106,6 +109,8 @@ class History:
     left: list[tuple] = field(default_factory=list)        # (name, sex, years, what happened, generation)
     heirs: list[tuple] = field(default_factory=list)       # (name, sex, years, how, generation)
     events: list[Event] = field(default_factory=list)
+    # Who a Death (a parent's) or Divorce record names: (name, sex, generation) -> each look there, (head, body)
+    last_looks: dict[tuple[str, str, int], list[tuple]] = field(default_factory=dict)
     renames: list[tuple[str, str]] = field(default_factory=list)
     # Appearance changed: (name, sex, old skin tone, new skin tone, generation)
     appearances: list[tuple[str, str, str, str, int]] = field(default_factory=list)
@@ -192,6 +197,14 @@ def _years(text: str | None) -> int | None:
     return int(text) if text and text.isdigit() else None
 
 
+def _look(head: str | None, body: str | None) -> tuple[int, int] | None:
+    """(head, body) from a record's own words; None when it has not both."""
+    try:
+        return int(head or ""), int(body or "")
+    except ValueError:
+        return None
+
+
 def entries(text: str) -> list[Entry]:
     """Every record of a file, in order."""
     out: list[Entry] = []
@@ -238,19 +251,27 @@ def _take(h: History, e: Entry) -> None:
                                     e.sub("Married").get("Sex", ""), _years(e.sub("Married").get("Age")), g,
                                     earlier.group(1) if earlier and earlier.group(1) else None,
                                     earlier.group(2) if earlier else None, e.backfilled,
-                                    e.sub("Married").get("Head", "")))
+                                    e.sub("Married").get("Head", ""), e.sub("Married").get("Body", ""),
+                                    e.sub("Family member").get("Head", ""), e.sub("Family member").get("Body", "")))
     elif e.kind == "Family Tree":                           # the backfill: the couple the save's tree held
         if e.get("Parent") and e.get("Parent (married in)"):
             h.marriages.append(Marriage(False, e.get("Parent"), e.sub("Parent").get("Sex", ""),
                                         e.get("Parent (married in)"), e.sub("Parent (married in)").get("Sex", ""),
                                         None, g, None, None, True,
-                                        e.sub("Parent (married in)").get("Head", "")))
+                                        e.sub("Parent (married in)").get("Head", ""),
+                                        e.sub("Parent (married in)").get("Body", ""),
+                                        e.sub("Parent").get("Head", ""), e.sub("Parent").get("Body", "")))
     elif e.kind == "Divorce":
         d = e.sub("Divorced")
         h.divorces.append((e.get("Divorced", ""), d.get("Sex", ""), _years(d.get("Age")), e.get("Family member", ""), g))
+        h.last_looks.setdefault((e.get("Divorced", ""), d.get("Sex", ""), g), []).append(
+            _look(d.get("Head"), d.get("Body")))
     elif e.kind == "Death":
         h.deaths.append((e.get("Name", ""), e.get("Sex", ""), _years(e.get("Age at death")), e.get("Family role", ""), g,
                          e.get("Cause of death", "")))
+        if e.get("Family role", "").startswith("Parent"):       # a child of the same name is somebody else
+            h.last_looks.setdefault((e.get("Name", ""), e.get("Sex", ""), g), []).append(
+                _look(e.get("Head"), e.get("Body")))
     elif e.kind == "Birth":
         father = e.get("Father")
         father = None if father in (None, "(unknown)") else father
@@ -364,7 +385,8 @@ def event_of(text: str) -> str:
 
 
 def apply(village: gen.Village, h: History) -> None:
-    """Fill in from the log what the save cannot show: spouses who left or died before any child, the order of
+    """Fill in from the log what the save cannot show: spouses who left or died before any child, a founder who died
+    before any child (the game puts the spouse in their place), the order of
     each head's marriages (Husband 1, Wife 2...), divorces, causes and ages at death, the parents named at each
     birth, twins and triplets, how each member joined or left (the Random Event that brought them in or took them
     away).  A name the log gives that matches nobody, or more than one member, is left alone (never a guess)."""
@@ -374,35 +396,66 @@ def apply(village: gen.Village, h: History) -> None:
     def one(name: str, sex: str | None = None, pred=lambda p: True, generation: int | None = None):
         return _one(people, name, sex, pred, generation, h.sex_changed)
 
-    def add_spouse(name: str, sex: str, g: int, partner: str) -> gen.Person:
+    def add_logged(name: str, sex: str, g: int, look: tuple | None) -> gen.Person:
+        """Someone only the log knows, as they looked last: in their one Death or Divorce record of that generation,
+        else in ``look`` (their marriage's)."""
+        last = h.last_looks.get((name, sex, g)) or []
+        look = (last[0] if len(last) == 1 else None) or look
+        pid = max(people, default=-1) + 1
+        q = people[pid] = gen.Person(pid, name, *(look or (None, None)), sex=sex or None, logged_look=look is not None)
+        q.sources.append(SOURCE)
+        return q
+
+    def add_spouse(name: str, sex: str, g: int, partner: str, look: tuple | None) -> gen.Person:
         nonlocal lost
         lost += 1
-        pid = max(people, default=-1) + 1
-        q = gen.Person(pid, name, None, None, sex=sex or None)
+        order = max((p.birth_record or 0 for p in people.values()), default=0) + 1
+        q = add_logged(name, sex, g, look)
         q.arrived, q.how, q.event = True, "Married in", "Married in"
         q.alive, q.gone = False, "left"
         q.seat = f"g{g}.p2#log{lost}"
-        q.birth_record = max((p.birth_record or 0 for p in people.values()), default=0) + 1
+        q.birth_record = order
         q.unknowns.append(f"Married {partner} (generation {g}); the save no longer holds them (it keeps no earlier "
-                          "spouse), so their looks are not known.")
-        q.sources.append(SOURCE)
-        people[pid] = q
+                          + ("spouse); their looks are the Family History log's." if q.logged_look
+                             else "spouse), so their looks are not known."))
         return q
 
-    def spouse_of(name: str, sex: str | None, g: int, partner: str, look: str = "") -> gen.Person:
+    def add_founder(w: Marriage) -> gen.Person | None:
+        """The parent 1 a marriage names, who died with no children: ReportDeath copies parent 2 over them (the save
+        shows somebody who married in there), so only the log still has them. Only with their own Death record as a
+        parent of that generation, and when nobody has their name; else nobody (never a guess)."""
+        g = w.generation
+        if not any(p.seat == f"g{g}.p1" and p.how == "Married in" for p in people.values()) \
+                or any(p.name == w.head for p in people.values()) \
+                or sum(1 for name, sex, _y, role, at, _c in h.deaths
+                       if (name, sex, role, at) == (w.head, w.head_sex, "Parent", g)) != 1:
+            return None
+        order = min((p.birth_record for p in people.values() if p.birth_record is not None), default=0) - 1
+        q = add_logged(w.head, w.head_sex, g, _look(w.head_head, w.head_body))
+        q.how = "Founder" if g == 1 else ""
+        q.alive, q.gone = False, "died"
+        q.seat = f"g{g}.p1#log"
+        q.birth_record = order
+        q.unknowns.append("The save no longer holds them: they died with no children, and the game's Family Tree put "
+                          "the one they married in their place.")
+        return q
+
+    def spouse_of(name: str, sex: str | None, g: int, partner: str, look: str = "", body: str = "") -> gen.Person:
         p = one(name, sex, lambda q: not q.upcoming, generation=g)
         if p is None and look:                  # a child of theirs has the same name: the one who married in, when the
             p = one(name, sex, lambda q: not q.upcoming and q.seat == f"g{g}.p2" and str(q.head) == look.strip(),
                     generation=g)               # record has their look (else it can be an earlier spouse's)
-        return p if p is not None else add_spouse(name, sex or "", g, partner)
+        return p if p is not None else add_spouse(name, sex or "", g, partner, _look(look, body))
 
     # Marriages: who married in, the earlier spouses the save no longer holds, and each head's order of marriages.
     order: dict[tuple[int, str], list] = {}
     for w in h.marriages:
-        spouse = spouse_of(w.spouse, w.spouse_sex, w.generation, w.head, w.spouse_head)
-        head = one(w.head, w.head_sex or None, lambda q: not q.upcoming, generation=w.generation)
+        spouse = spouse_of(w.spouse, w.spouse_sex, w.generation, w.head, w.spouse_head, w.spouse_body)
+        head = one(w.head, w.head_sex or None, lambda q: not q.upcoming, generation=w.generation) or add_founder(w)
         if head is not None and head.id != spouse.id:
             spouse.partner = head.id
+            if head.seat == f"g{w.generation}.p1#log" and spouse.seat == f"g{w.generation}.p1":
+                _drop(spouse, "Married in: the one they married")       # the log names who that was
         spouse.sources.append(f"Married {w.head} (generation {w.generation})"
                               + ("" if w.backfilled else ", Family History log") + ".")
         if w.again:

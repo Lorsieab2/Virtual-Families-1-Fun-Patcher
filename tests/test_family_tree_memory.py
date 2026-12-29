@@ -270,12 +270,48 @@ def test_a_spouse_who_died_before_any_child_is_kept_and_drawn_as_the_spouse(tmp_
     bob = by_name(v, "Bob")
     assert bob.gone == "died" and bob.cause == "Old age" and bob.years == 23 and bob.generation == 1
     assert bob.seat.startswith("g1.p2#log") and bob.partner == by_name(v, "Ann").id
+    assert (bob.head, bob.body) == (2, 2) and not any("looks are not known" in u for u in bob.unknowns)
     assert labels(v, "Bob") == ["Husband 1", "Deceased: Old age"]
     lay = ft.layout(v, ft.Edits())
     sc = ft.scene(lay, "VF1", {})
     couples = [i for i in sc.items if isinstance(i, ft.Line) and getattr(i, "name", "") == "couple"] or \
         [f for f in lay.families if {f.father, f.mother} == {bob.id, by_name(v, "Ann").id} and f.couple_y]
     assert couples, "the childless couple has its line"
+
+
+FOUNDER_DIED = "Family: Testfamily (Save 1)\r\n" + "".join([
+    rec("2026-10-20 10:05:00", "Marriage 1", *who("Family member", "Ann", "Female", 21), *who("Married", "Bob", "Male", 22, 2, 2),
+        "  Current spouse of Ann: Bob", "  Generation: 1"),
+    rec("2026-10-20 11:00:00", "Death 1", "  Name: Ann", "  Age at death: 30", "  Sex: Female", "  Cause of death: Old age",
+        "  Head: 1", "  Body: 9", "  Family role: Parent", "  Generation: 1", "  Current spouse of Bob: (none)")])
+
+
+def promoted(tmp_path):
+    """Bob in the founder's place, as ReportDeath leaves him (test_the_save_alone_says_who_married_into_...)."""
+    (tmp_path / "Virtual Families1.ldw").write_bytes(build_save(
+        {1: villager_record(**BOB)}, [family_record(peep("Bob", head=2, body=2, slot=1, index=0),
+                                                    bytes(peep("", used=0)), [])]))
+    return gen.load_village(tmp_path, gen.GAME, 1)
+
+
+def test_a_founder_who_died_before_the_tree_was_opened_is_the_logs(tmp_path):
+    import vf1_number_names as nn
+    history_folder(tmp_path, FOUNDER_DIED)
+    v = promoted(tmp_path)
+    ann, bob = by_name(v, "Ann"), by_name(v, "Bob")
+    assert (ann.head, ann.body, ann.sex) == (1, 9, "Female"), "as she looked last"
+    assert ann.gone == "died" and ann.cause == "Old age" and ann.years == 30 and ann.how == "Founder"
+    assert ann.generation == bob.generation == 1 and bob.partner == ann.id and ann.number < bob.number
+    assert labels(v, "Ann")[0] == "Founder" and labels(v, "Bob") == ["Husband 1"]
+    assert not any("no longer names" in u for u in bob.unknowns)
+    assert nn._key(ann) is None, "a rename by looks would miss her Marriage record: she keeps her name"
+
+
+def test_a_founder_is_made_from_the_log_only_when_their_own_death_is_recorded(tmp_path):
+    history_folder(tmp_path, FOUNDER_DIED.replace("Family role: Parent", "Family role: Child"))
+    v = promoted(tmp_path)
+    assert [p.name for p in v.people.values()] == ["Bob"]
+    assert "no longer names" in by_name(v, "Bob").unknowns[0]
 
 
 def test_a_same_sex_marriage_labels_each_spouse_by_their_own_sex(tmp_path):
