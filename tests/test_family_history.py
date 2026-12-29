@@ -273,6 +273,47 @@ def test_the_log_installs_with_random_events_scale_with_money_on(built):
     assert world(built, before_install=jump(0x41B1F0)).installed == 0       # not a companion's: refused as ever
 
 
+def test_the_log_installs_with_the_event_frequency_slider_moved(built):
+    """The slider writes its own wait over the game's 3,600 seconds.  Up to v1.23 the log then installed nothing."""
+    def slide(w):
+        for va in L.SLIDER_NUMBERS:
+            w.e.write(va, struct.pack("<I", 360))
+        w.code_before = w._code()
+    assert world(built, before_install=slide).installed == 1
+
+
+def test_nothing_the_main_dll_changes_stops_a_companion():
+    """A companion installs nothing when a byte it checks has changed.  So every game address vf1fun.dll names inside
+    such a check must be one the check leaves out (a call's target, a slider's number), or be named here with its
+    reason."""
+    known = {
+        0x41B14A: "Random Events Scale With Money's jump: vf1logs lets it through (PinsMatch)",
+        0x41B152: "where that jump goes back to; nothing is written there",
+    }
+    pins = []
+    for header in sorted((ROOT / "native").glob("*/*_sites.h")):
+        text = header.read_text(encoding="utf-8")
+        arrays = {m[1]: [int(x, 16) for x in re.findall(r"0x[0-9A-Fa-f]{2}\b", m[2])]
+                  for m in re.finditer(r"(\w+)\[\w*\]\s*=\s*\{([^{}]*)\}", text)}
+        pins += [(header.name, m[1], int(m[2], 16), int(m[3]), arrays[m[5]]) for m in re.finditer(
+            r'"(\w+)",\s*0x([0-9A-Fa-f]+)u?,\s*(\d+)u?,\s*(\w+),\s*(\w+)', text) if m[5] in arrays]
+    assert len(pins) > 60
+    clashes = []
+    for source in sorted((ROOT / "native" / "vf1fun").glob("*.*")):
+        if source.suffix not in (".inc", ".cpp", ".h"):
+            continue
+        for line in source.read_text(encoding="utf-8").splitlines():
+            for word in re.findall(r"0x(4[0-9A-Fa-f]{5})\b", line.split("//")[0]):
+                va = int(word, 16)
+                for header, name, start, size, mask in pins:
+                    at = va - start
+                    if not 0 < at < size or va in known:
+                        continue
+                    if not (all(mask[at:at + 4]) or all(mask[at + 1:at + 5])):      # a number, or a call's target
+                        clashes.append((header, name, hex(va), source.name))
+    assert not clashes, clashes
+
+
 @pytest.mark.parametrize("va", [0x48C2EE, 0x481D11, 0x4819E5, 0x424F93, 0x41B2C2, 0x419DE2, 0x41B0D1, 0x445002, 0x4857F8])
 def test_a_patched_pin_refuses_everything(built, va):
     def damage(w):
