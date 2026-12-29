@@ -45,7 +45,9 @@
 struct IgContent;
 typedef bool (*IgAnswerFn)(int k, IgContent *next);   // the answer's outcome: false = the event ends at once
 
-enum { IG_TEXT_BYTES = 65536, IG_LABEL_BYTES = 512, IG_TITLE_BYTES = 512, IG_MAX_CHOICES = 4, IG_MAX_LINES = 8192,
+// The text's room: a result and the next page's text together, each up to CE_MAX_TEXT (20,000) letters of 4 bytes
+// (160,002), and the rest for the names put in; a line for every one of those letters.
+enum { IG_TEXT_BYTES = 262144, IG_LABEL_BYTES = 512, IG_TITLE_BYTES = 512, IG_MAX_CHOICES = 4, IG_MAX_LINES = 40960,
        IG_MAX_HINTS = 40, IG_DLG_BYTES = 0x900 };
 enum { IG_ID_OK = 1, IG_ID_CHOICE = 2, IG_ID_UP = 6, IG_ID_DOWN = 7 };
 // An answer's label: as many lines as it needs (never cut); its room from the button's sides; the answer button's
@@ -205,7 +207,7 @@ static int IgBytes(const wchar_t *w, char *out, int cap) {
         cps[n++] = c;
     }
     int bytes = EncodeStored(cps, n, enc);
-    if (bytes > cap - 1) {                   // never in practice (64 KB); a cut never splits a character
+    if (bytes > cap - 1) {                   // never in practice (IG_TEXT_BYTES); a cut never splits a character
         bytes = cap - 1;
         while (bytes > 0 && (enc[bytes] & 0xC0) == 0x80) --bytes;
     }

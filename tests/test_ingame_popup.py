@@ -228,7 +228,7 @@ def test_up_to_four_answers_and_the_text_scrolls_never_cut():
     assert "IgMakeButton(IG_ID_CHOICE + k, IgAnswerImage)" in POPUP
     assert "IgMakeButton(IG_ID_UP, IgArrowUpImage)" in POPUP and "IgMakeButton(IG_ID_DOWN, IgArrowDownImage)" in POPUP
     assert '"SDL_AddEventWatch"' in POPUP and "0x403u" in POPUP                   # the mouse wheel
-    assert "IG_TEXT_BYTES = 65536" in POPUP and "IG_MAX_LINES = 8192" in POPUP
+    assert "IG_TEXT_BYTES = 262144" in POPUP and "IG_MAX_LINES = 40960" in POPUP
 
 
 def test_every_event_uses_the_in_game_popup():

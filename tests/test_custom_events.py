@@ -495,9 +495,9 @@ int wmain(int argc, wchar_t **argv) {
 '''
 
 
-def _written_harness(tmp_path) -> Path:
+def _written_harness(tmp_path, harness=WRITTEN_HARNESS) -> Path:
     src = tmp_path / "written.cpp"
-    src.write_text(WRITTEN_HARNESS.replace("@SOURCE@", (ROOT / "native" / "vf1fun" / "vf1fun.cpp").as_posix()),
+    src.write_text(harness.replace("@SOURCE@", (ROOT / "native" / "vf1fun" / "vf1fun.cpp").as_posix()),
                    encoding="utf-8")
     exe = tmp_path / "written.exe"
     script = tmp_path / "build_written.bat"
@@ -511,6 +511,43 @@ def _written_harness(tmp_path) -> Path:
                            env=dict(os.environ, PATH=f"{installer};{os.environ.get('PATH', '')}"))
     assert build.returncode == 0, build.stdout + build.stderr
     return exe
+
+
+# A result and the page it leads to, each `argv[1]` times `argv[2]`, as the popup is given them: the bytes of its text,
+# its line breaks, and (a text of line breaks only) its lines.
+POPUP_TEXT_HARNESS = r'''
+#include "@SOURCE@"
+static int OneEach(void *, const char *, int n) { return n > 4 ? 100 : 10; }
+int wmain(int argc, wchar_t **argv) {
+    static IgContent c;
+    static int starts[IG_MAX_LINES], lens[IG_MAX_LINES];
+    int n = _wtoi(argv[1]), w = (int)wcslen(argv[2]);
+    wchar_t *s = (wchar_t *)calloc((size_t)n * w + 1, sizeof(wchar_t));
+    for (int i = 0; i < n; ++i) memcpy(s + i * w, argv[2], w * sizeof(wchar_t));
+    if (CeLetters(s) > CE_MAX_TEXT) return 2;
+    CePopup p;
+    CeCompose(p, L"Title", s, s, -1, 0);
+    CeContent(p, &c);
+    int bytes = (int)strlen(c.text), breaks = 0;
+    for (int i = 0; i < bytes; ++i) breaks += c.text[i] == '\n';
+    printf("%d %d %d\n", bytes, breaks, breaks < bytes ? 0 : IgWrapText(c.text, 16, OneEach, 0, starts, lens, IG_MAX_LINES));
+    return 0;
+}
+'''
+
+
+@pytest.mark.skipif(os.name != "nt" or not VCVARS.is_file(), reason="needs the MSVC toolchain (vcvars32.bat)")
+def test_a_result_and_its_next_page_are_shown_whole_at_the_longest(tmp_path):
+    exe = _written_harness(tmp_path, POPUP_TEXT_HARNESS)
+
+    def shown(letter, n):
+        run = subprocess.run([str(exe), str(n), letter], capture_output=True, timeout=60)
+        assert run.returncode == 0, run.stderr
+        return [int(v) for v in run.stdout.split()]
+    assert shown("\u6c49", 12000)[0] == 72002                    # the review's case: Chinese, 3 bytes each
+    assert shown("\U00020000", ce.MAX_TEXT)[0] == 8 * ce.MAX_TEXT + 2
+    bytes_, breaks, lines = shown("\n", ce.MAX_TEXT)
+    assert bytes_ == breaks == 2 * ce.MAX_TEXT + 2 and lines == breaks + 1
 
 
 @pytest.fixture(scope="module")
