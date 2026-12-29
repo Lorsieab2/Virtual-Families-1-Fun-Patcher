@@ -264,3 +264,12 @@ def test_event_and_baby_numbers(exe):
     assert at(exe, 0x441327, 5) == bytes.fromhex("05100e0000")                # the drop: an hour left ...
     assert at(exe, 0x44133E, 5) == bytes.fromhex("05e40c0000")                # ... cut to 55 minutes
     assert at(exe, 0x48724B, 2) == bytes.fromhex("6a69")                      # the agreement roll of 105
+
+
+def test_the_careers_section_says_the_work_actions_energy_as_the_actions_do():
+    """Only one of the five Working on career actions has energy -2 twice in the actions table."""
+    twice = [k for k, cap, outs in gm.ACTION_LIST if cap == "Working on career" and outs[0].count("energy -2") == 2]
+    once = [k for k, cap, outs in gm.ACTION_LIST if cap == "Working on career" and outs[0].count("energy -2") == 1]
+    assert (twice, once) == ([51], [84, 85, 92, 93])
+    fact, = find(r"^Working on career plans", gm.CAREERS)
+    assert "energy -2 (one of the five work actions applies it twice), dirtiness +1 and hunger +1" in fact.text
