@@ -684,6 +684,8 @@ def _check(ev: CustomEvent, most_choices: int = MAX_CHOICES) -> None:
         for c in page.choices:
             for o in c.outcomes:
                 o.result = o.result.strip("\n")
+    if not 1 <= ev.draw_weight <= MAX_DRAW_WEIGHT:           # the library's box (a file's line is checked as it is read)
+        ev.problems.append(f"Draw weight: write a whole number from 1 to {MAX_DRAW_WEIGHT:,}")
     names = {p.name.lower(): i for i, p in enumerate(ev.pages)}
     if len(ev.pages) > MAX_PAGES:
         ev.problems.append(f"more than {MAX_PAGES} pages")

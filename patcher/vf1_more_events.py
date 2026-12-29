@@ -62,6 +62,9 @@ REPLACE_PERCENT_STEP = 5
 REPLACE_PERCENT_MAX = 100
 REPLACE_SECTION = "MoreEvents"
 REPLACE_KEY = "ReplacePercent"
+# Custom Events' "My custom events also come by themselves" (1 / 0): the player's own events join the same draw, each as
+# likely as its Draw weight: says. vf1fun.dll reads it at start (more_events.inc); missing is off.
+CUSTOM_NATURAL_KEY = "CustomNatural"
 
 
 def replace_percent(value) -> int:

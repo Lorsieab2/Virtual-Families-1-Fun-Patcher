@@ -1150,6 +1150,34 @@ static bool CePlay(void *scene, int index, int person, bool email, int cost) {
     return true;
 }
 
+// ---- a custom event that comes by itself (settings.ini [MoreEvents] CustomNatural; the draw is more_events.inc's
+// MeReplaceNatural): only the patcher's own files' events, never one written in the game, and never one with Natural: no.
+
+// Event `ev` can come by itself now about `person`: every answer of its first page has an outcome that can come.
+static bool CeCanComeNow(const CeEvent &ev, bool email, int person) {
+    if (ev.written || !ev.natural || CeIsEmail(ev) != email || person < 0) return false;
+    for (int c = 0; ev.pageCount > 0 && c < ev.pages[0].choiceCount; ++c) {
+        const CeChoice &choice = ev.pages[0].choices[c];
+        bool comes = false;
+        for (int o = 0; o < choice.outcomeCount && !comes; ++o) comes = CeConditionHolds(choice.outcomes[o].condition, person);
+        if (!comes) return false;
+    }
+    return ev.pageCount > 0;
+}
+
+// The weights of every custom event that can come by itself now, added up; or, with `at` below that sum, the place in
+// gCustomEvents of the one it falls on (*found).
+static unsigned CeNaturalWeights(bool email, int person, unsigned at = 0, int *found = 0) {
+    LoadCustomEvents();                                  // read once, the first time
+    unsigned sum = 0;
+    for (int i = 0; i < gCustomEventCount; ++i) {
+        if (!CeCanComeNow(gCustomEvents[i], email, person)) continue;
+        sum += (unsigned)gCustomEvents[i].drawWeight;
+        if (found && at < sum) { *found = i; return sum; }
+    }
+    return sum;
+}
+
 static void PlayCustomEvent(void *scene, int index) {
     if (index < 0 || index >= gCustomEventCount) return;
     const CeEvent &ev = gCustomEvents[index];

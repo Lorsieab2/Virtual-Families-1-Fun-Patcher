@@ -1567,6 +1567,15 @@ def with_more_events_replace_percent(data: bytes, percent: int | None) -> bytes:
                               MORE_EVENTS_REPLACE_COMMENT)
 
 
+def with_custom_events_natural(data: bytes, choice: str | None) -> bytes:
+    """settings.ini with "My custom events also come by themselves" written ("on" / "off"; None: kept as it is)."""
+    if choice is None:
+        return data
+    return render_ini_section(data, vf1_more_events.REPLACE_SECTION,
+                              {vf1_more_events.CUSTOM_NATURAL_KEY: 1 if choice == "on" else 0},
+                              MORE_EVENTS_REPLACE_COMMENT)
+
+
 def read_ini_section(data: bytes | None, section: str) -> dict[str, str]:
     """The keys of one section, as GetPrivateProfileString would see them (first wins)."""
     if not data:
@@ -1988,14 +1997,15 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_ini = ini_path.read_bytes() if ini_path.is_file() else None
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_more_events_replace_percent(
+            writes[SETTINGS_REL] = with_custom_events_natural(with_more_events_replace_percent(
                 with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
-                picture_fit), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
+                picture_fit), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None)),
+                getattr(args, "custom_events_natural", None))
             sharp_ini = sharp_picture_ini_payload(args, effective, output_dir, writes[SETTINGS_REL])
             if sharp_ini is not None:
                 writes[SHARP_PICTURE_INI_REL] = sharp_ini
@@ -2053,14 +2063,15 @@ def apply_manifest(args: argparse.Namespace) -> int:
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_more_events_replace_percent(
+            writes[SETTINGS_REL] = with_custom_events_natural(with_more_events_replace_percent(
                 with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
-                picture_fit), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
+                picture_fit), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None)),
+                getattr(args, "custom_events_natural", None))
             sharp_ini = sharp_picture_ini_payload(args, effective, output_dir, writes[SETTINGS_REL])
             if sharp_ini is not None:
                 writes[SHARP_PICTURE_INI_REL] = sharp_ini
@@ -2959,6 +2970,9 @@ def build_parser() -> argparse.ArgumentParser:
                                 "the graphics card with its art made 2x or 4x, written to \"Sharp Picture.ini\" with "
                                 "the art for that scale (needs Sharp Full Screen Picture's DLL in the build). Default: "
                                 "kept as it is.")
+    apply_cmd.add_argument("--custom-events-natural", choices=("on", "off"), default=None,
+                           help="Custom Events: whether your custom events also come by themselves, in More Events' "
+                                "draw (needs More Events). Default: kept as it is (off in a new folder).")
     apply_cmd.add_argument("--more-events-replace-percent", type=_replace_percent_argument, default=None,
                            metavar="PERCENT",
                            help="More Events: the chance, 0 to 100 in steps of 5, that a natural Random Event is one of "

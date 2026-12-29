@@ -1301,6 +1301,16 @@ class Library:
             entry.grid(row=row, column=1, columnspan=2, sticky="we", padx=(6, 0), pady=(4, 0))
             self.email_entries.append(entry)
             var.trace_add("write", lambda *_: self._header_changed())
+        self.draw_var = tk.StringVar(master=self.window)
+        ttk.Label(how, text=T("custom_event_library.event.draw_weight", "Draw weight (1 to {most}):",
+                              most=f"{ce.MAX_DRAW_WEIGHT:,}")).grid(row=3, column=0, sticky="w", pady=(4, 0))
+        ttk.Spinbox(how, from_=1, to=ce.MAX_DRAW_WEIGHT, textvariable=self.draw_var, width=8).grid(
+            row=3, column=1, sticky="w", padx=(6, 0), pady=(4, 0))
+        self.draw_var.trace_add("write", lambda *_: self._header_changed())
+        self.natural_var = tk.BooleanVar(master=self.window, value=True)
+        ttk.Checkbutton(how, text=T("custom_event_library.event.natural", "Can come by itself (with More Events)"),
+                        variable=self.natural_var, command=self._header_changed).grid(row=4, column=0, columnspan=3,
+                                                                                      sticky="w", pady=(4, 0))
         self.enabled_var = tk.BooleanVar(master=self.window, value=True)
         ttk.Checkbutton(page, text=T("custom_event_library.event.on", "On: the patcher puts this event in the game"),
                         variable=self.enabled_var, command=self._enabled_changed).grid(row=4, column=0, sticky="w",
@@ -1320,9 +1330,9 @@ class Library:
         self.file_label = ttk.Label(page, text="", justify="left", wraplength=500)
         self.file_label.grid(row=8, column=0, sticky="w", pady=(10, 0))
         ttk.Label(page, justify="left", wraplength=500, text=T(
-            "custom_event_library.event.only_when_picked",
-            "A custom event happens only when you pick it in the game; it is never part of the game's own random "
-            "events, so their chances stay the game's own.")).grid(row=9, column=0, sticky="w", pady=(12, 0))
+            "custom_event_library.event.by_itself",
+            "You can always pick this event in the game. It can also come by itself when \"My custom events also come by "
+            "themselves\" is on.")).grid(row=9, column=0, sticky="w", pady=(12, 0))
         page.columnconfigure(0, weight=1)
 
     def _tab_text(self) -> None:
@@ -1527,6 +1537,8 @@ class Library:
             self.kind_var.set(ev.kind)
             self.subject_var.set(ev.subject)
             self.from_var.set(ev.sender)
+            self.draw_var.set(str(ev.draw_weight))
+            self.natural_var.set(ev.natural)
             self._show_header()
             self.enabled_var.set(ev.enabled)
             self._select_filters(self.filter_list, ev.content)
@@ -1797,6 +1809,9 @@ class Library:
         email = self.ev.kind == "email"
         self.ev.subject = self.subject_var.get() if email else ""
         self.ev.sender = self.from_var.get() if email else ""
+        self.ev.natural = bool(self.natural_var.get())
+        typed = self.draw_var.get().strip().replace(",", "")
+        self.ev.draw_weight = int(typed) if typed.isascii() and typed.isdigit() and len(typed) < 10 else 0   # 0: refused
         self._show_header()
         self.changed()
 

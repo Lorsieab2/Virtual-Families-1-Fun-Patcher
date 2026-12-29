@@ -132,6 +132,7 @@ def main(argv=None) -> int:
         "skin_tone_random_inheritance": value("skin_tone_random"),
         "skin_tone_twins": value("skin_tone_twins"),
         "more_events_replace_percent": value("more_events_replace_percent"),
+        "custom_events_natural": value("custom_natural_var"),
         "content_filters": value("content_filters"),
         "sharp_picture_style": value("sharp_picture_style_var"),
         "sharp_picture_strength": value("sharp_picture_strength"),
@@ -166,6 +167,7 @@ def main(argv=None) -> int:
     lines += ["", "== Settings windows"]
     lines += [f"  slider {k} = {v}" for k, v in chosen["sliders"].items()]
     for key in ("skin_tone_preferred", "skin_tone_random_inheritance", "skin_tone_twins", "more_events_replace_percent",
+                "custom_events_natural",
                 "content_filters", "sharp_picture_style", "sharp_picture_strength", "upscaling_fit",
                 "check_logs_automatically"):
         lines.append(f"  {key} = {chosen[key]}")
