@@ -2496,6 +2496,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- HD Graphics Disabled, Sharp Full Screen Picture unticked, or no art for that scale: the run removes",
         f"  {HD_ART_REL.replace('/', chr(92))}\\2x and \\4x, then the HD Art folder when it is empty; changing the",
         "  scale removes the other scale's folder. HD Art is not in the run's backup: every run makes it again.",
+        "- HD Graphics draws on the graphics card and writes no game file. A big sheet of the game's own (the family's bodies)",
+        "  is copied to the card in bands of at most 2 MB, so it needs no single large piece of the game's 2 GB of memory. A",
+        "  picture there is no memory for is named in HD Graphics Log.txt and tried again at its next draw.",
     ]
     for setting in settings.values():
         for f in setting.files:
