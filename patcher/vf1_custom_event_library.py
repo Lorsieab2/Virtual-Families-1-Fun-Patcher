@@ -121,6 +121,8 @@ ENDS = W("custom_event_library.ends", "(the event ends)")
 NEW_TEXT = "Write what happens here."
 NEW_BUTTON = "A new button"
 OK_WORDS = W("custom_event_library.ok_button", "The OK button")
+KIND_NAMES = {"popup": W("custom_event_library.kind.popup", "Popup"),
+              "email": W("custom_event_library.kind.email", "Email")}
 PERSON = W("custom_event_library.person", "The event's family member")
 EVERYONE = W("custom_event_library.everyone", "Everyone")
 # The tabs (select_part goes to a tab by its constant).
@@ -1274,28 +1276,45 @@ class Library:
         self.title_var.trace_add("write", lambda *_: self._title_changed())
         self.title_count = ttk.Label(page, text="")
         self.title_count.grid(row=2, column=0, sticky="w")
+        how = ttk.Frame(page)
+        how.grid(row=3, column=0, sticky="w", pady=(10, 0))
+        ttk.Label(how, text=T("custom_event_library.event.how", "How it comes:")).grid(row=0, column=0, sticky="w")
+        self.kind_var = tk.StringVar(master=self.window, value="popup")
+        self.subject_var = tk.StringVar(master=self.window)
+        self.from_var = tk.StringVar(master=self.window)
+        for column, kind in enumerate(ce.KINDS, 1):
+            ttk.Radiobutton(how, text=T(KIND_NAMES[kind]), variable=self.kind_var, value=kind,
+                            command=self._header_changed).grid(row=0, column=column, sticky="w", padx=(6, 0))
+        self.email_entries = []
+        for row, (words, var) in enumerate(((T("custom_event_library.event.subject", "Subject:"), self.subject_var),
+                                            (T("custom_event_library.event.from", "From:"), self.from_var)), 1):
+            ttk.Label(how, text=words).grid(row=row, column=0, sticky="w", pady=(4, 0))
+            entry = ttk.Entry(how, textvariable=var, width=40)
+            entry.grid(row=row, column=1, columnspan=2, sticky="we", padx=(6, 0), pady=(4, 0))
+            self.email_entries.append(entry)
+            var.trace_add("write", lambda *_: self._header_changed())
         self.enabled_var = tk.BooleanVar(master=self.window, value=True)
         ttk.Checkbutton(page, text=T("custom_event_library.event.on", "On: the patcher puts this event in the game"),
-                        variable=self.enabled_var, command=self._enabled_changed).grid(row=3, column=0, sticky="w",
+                        variable=self.enabled_var, command=self._enabled_changed).grid(row=4, column=0, sticky="w",
                                                                                        pady=(10, 0))
         self.example_note = ttk.Label(page, text="", justify="left", wraplength=500)
-        self.example_note.grid(row=4, column=0, sticky="w")
+        self.example_note.grid(row=5, column=0, sticky="w")
         ttk.Label(page, text=T("custom_event_library.event.filters",
                                "Content filters this event touches (when the player ticks one in the patcher, the "
                                "event is left out):"), justify="left", wraplength=500).grid(
-            row=5, column=0, sticky="w", pady=(10, 2))
+            row=6, column=0, sticky="w", pady=(10, 2))
         holder, self.filter_list = scrolled_listbox(page, selectmode="multiple", height=8, width=60,
                                                     exportselection=False)
-        holder.grid(row=6, column=0, sticky="we")
+        holder.grid(row=7, column=0, sticky="we")
         for fid, words in ce.FILTERS.items():
             self.filter_list.insert("end", f"{fid}  {T(words)}")
         self.filter_list.bind("<<ListboxSelect>>", lambda _e: self._filters_changed())
         self.file_label = ttk.Label(page, text="", justify="left", wraplength=500)
-        self.file_label.grid(row=7, column=0, sticky="w", pady=(10, 0))
+        self.file_label.grid(row=8, column=0, sticky="w", pady=(10, 0))
         ttk.Label(page, justify="left", wraplength=500, text=T(
             "custom_event_library.event.only_when_picked",
             "A custom event happens only when you pick it in the game; it is never part of the game's own random "
-            "events, so their chances stay the game's own.")).grid(row=8, column=0, sticky="w", pady=(12, 0))
+            "events, so their chances stay the game's own.")).grid(row=9, column=0, sticky="w", pady=(12, 0))
         page.columnconfigure(0, weight=1)
 
     def _tab_text(self) -> None:
@@ -1497,6 +1516,10 @@ class Library:
         self._loading = True
         try:
             self.title_var.set(ev.title)
+            self.kind_var.set(ev.kind)
+            self.subject_var.set(ev.subject)
+            self.from_var.set(ev.sender)
+            self._show_header()
             self.enabled_var.set(ev.enabled)
             self._select_filters(self.filter_list, ev.content)
         finally:
@@ -1749,6 +1772,20 @@ class Library:
         if self._loading:
             return
         self.ev.title = self.title_var.get()
+        self.changed()
+
+    def _show_header(self) -> None:
+        for entry in self.email_entries:                # an e-mail's own; their words are kept with Popup picked
+            entry.configure(state="normal" if self.kind_var.get() == "email" else "disabled")
+
+    def _header_changed(self) -> None:
+        if self._loading:
+            return
+        self.ev.kind = self.kind_var.get()
+        email = self.ev.kind == "email"
+        self.ev.subject = self.subject_var.get() if email else ""
+        self.ev.sender = self.from_var.get() if email else ""
+        self._show_header()
         self.changed()
 
     def _enabled_changed(self) -> None:
