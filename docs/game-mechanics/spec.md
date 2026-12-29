@@ -612,7 +612,7 @@ changed runs in the image) and each was matched to the page; Up to 28 Children w
 |---|---|---|---|
 | Cheat Upgrades (on) | Time Controls speeds; saves at Normal (section 1); Time Warp (section 1); interest-rate cheat (section 8); same-sex candidates (section 10) | `t_warp.py`, `t_store.py`, `t_samesex.py`; speeds as before | VERIFIED-C (speeds), VERIFIED-E (rest) |
 | Clamp Max Money and Food (on) | money cap, food overflow (sections 8, 14) | `t_store.py` | VERIFIED-E |
-| Add visible mobile version purchases (on): Special Upgrades | Food Club, Health Plan, Brokerage Account (8), Maid, Gardener (13), Lucky Rock (15) | `t_store.py`, `t_foodclub.py`, `t_house.py` | VERIFIED-E |
+| Add visible mobile version purchases (on): Special Upgrades | Food Club, Health Plan, Brokerage Account (8), Maid, Gardener (13), Lucky Rock (15), Money and Food Doublers (8, 14) | `t_store.py`, `t_foodclub.py`, `t_house.py`, `test_purchase_records.py` | VERIFIED-E |
 | Older Villager Mortality Curve (on) | the birthday roll (section 4) | `t_oldage2.py`, `t_oldage3.py`, `t_getrandom.py` | VERIFIED-E |
 | Allow Older Pregnancies (on) | conception with a parent 50+, no failed-try wait at 50+, Next Generation at 60 (sections 6, 10) | `t_preg.py`, `t_family.py` | VERIFIED-E |
 | Private Adult Romantic Time (on) | no failed-try wait for a couple that cannot conceive (section 6) | `t_family.py` | VERIFIED-E |

@@ -46,6 +46,7 @@ static const Page kPages[] = {
     { "Custom Events: the library", CustomEventsTemplate }, { "Custom Event", CeWriterTemplate },
     { "Answer", CeAnswerTemplate }, { "Not in this game", CeNotHereTemplate }, { "Outcome", CeOutcomeTemplate }, { "Choose Time Skip Amount", TimeSkipTemplate },
     { "Villager Upgrades", DuTemplate }, { "Change Appearance", DuPickTemplate },
+    { "Change Appearance for All", DuAllTemplate },
 };
 
 struct Ctl { short x, y, cx, cy; WORD id, cls; };
@@ -354,13 +355,14 @@ static void OwnedEffectStub(const OwnedRow *r, bool on) {
     if (gOwnedCallCount < 64) { gOwnedCalls[gOwnedCallCount][0] = r ? (int)(r - kOwnedRows) : -1; gOwnedCalls[gOwnedCallCount++][1] = on; }
 }
 static int Owned() {
-    CHECK(kOwnedCount == 22, "%d rows, not 22", kOwnedCount);
+    CHECK(kOwnedCount == 24, "%d rows, not 24", kOwnedCount);
     for (int i = 0; i < 15; ++i)
         CHECK(kOwnedRows[i].kind == OU_HOME && kOwnedRows[i].item == 66 + i, "row %d is not Home Improvement %d", i, 66 + i);
     CHECK(kOwnedRows[15].kind == OU_ANTISPAM && kOwnedRows[15].item == 47, "row 15 is not the Anti-spam Software");
-    int VillageState::*specials[6] = { &VillageState::brokerage, &VillageState::foodClub, &VillageState::healthPlan,
-                                       &VillageState::luckyRock, &VillageState::maid, &VillageState::gardener };
-    for (int i = 0; i < 6; ++i)
+    int VillageState::*specials[8] = { &VillageState::brokerage, &VillageState::foodClub, &VillageState::healthPlan,
+                                       &VillageState::luckyRock, &VillageState::maid, &VillageState::gardener,
+                                       &VillageState::moneyDoubler, &VillageState::foodDoubler };
+    for (int i = 0; i < 8; ++i)
         CHECK(kOwnedRows[16 + i].kind == OU_SPECIAL && kOwnedRows[16 + i].field == specials[i], "special row %d", i);
     CHECK(OwnedHomeOffset(66) == 0x2C && OwnedHomeOffset(68) == 0x4C && OwnedHomeOffset(72) == 0x8C &&
           OwnedHomeOffset(80) == 0x10C, "the Home Improvement bytes are not gs+0x2C..0x10C");
@@ -369,9 +371,9 @@ static int Owned() {
     gs[0x4C] = 1; gs[0x1CC] = 1;                                   // Air Purifier, Anti-spam Software
     VillageState v = {}; v.priceMultiplier = 1; v.healthPlan = 1; v.bankRate = 11;
     gVillage = v;
-    bool have[22];
-    for (int i = 0; i < 22; ++i) have[i] = OwnedRead(kOwnedRows[i], gs);
-    for (int i = 0; i < 22; ++i) {
+    bool have[24];
+    for (int i = 0; i < 24; ++i) have[i] = OwnedRead(kOwnedRows[i], gs);
+    for (int i = 0; i < 24; ++i) {
         bool want = i == 2 || i == 15 || i == 16 || i == 18;   // Air Purifier, Anti-spam, Brokerage (11%), Health Plan
         CHECK(have[i] == want, "row %d reads %d", i, have[i]);
     }
@@ -380,9 +382,9 @@ static int Owned() {
     gVillage.bankRate = 11;
     gOwnedEffect = OwnedEffectStub;
     gOwnedTell = OwnedTellStub;
-    bool shown[22], want[22];
-    wchar_t names[22][128];
-    for (int i = 0; i < 22; ++i) { shown[i] = true; want[i] = have[i]; swprintf(names[i], 128, L"<row %d>", i); }
+    bool shown[24], want[24];
+    wchar_t names[24][128];
+    for (int i = 0; i < 24; ++i) { shown[i] = true; want[i] = have[i]; swprintf(names[i], 128, L"<row %d>", i); }
     want[0] = true;   // Flat Screen TV on
     want[2] = false;  // Air Purifier off
     want[15] = false; // Anti-spam off
@@ -432,14 +434,14 @@ static int Owned() {
     for (int k = 0; k < 7 && k < gOwnedCallCount; ++k)
         CHECK(gOwnedCalls[k][0] == calls[k][0] && gOwnedCalls[k][1] == calls[k][1], "game call %d: row %d on %d", k,
               gOwnedCalls[k][0], gOwnedCalls[k][1]);
-    for (int i = 0; i < 22; ++i) CHECK(OwnedRead(kOwnedRows[i], gs) == want[i], "row %d does not read as applied", i);
+    for (int i = 0; i < 24; ++i) CHECK(OwnedRead(kOwnedRows[i], gs) == want[i], "row %d does not read as applied", i);
     // The Brokerage Account from 1%: bought as often as it takes (3, 5, 7, 9, 11%)
-    for (int i = 0; i < 22; ++i) want[i] = OwnedRead(kOwnedRows[i], gs);
+    for (int i = 0; i < 24; ++i) want[i] = OwnedRead(kOwnedRows[i], gs);
     want[16] = true;
     CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub) && gVillage.bankRate == 11 && gVillage.brokerage == 1,
           "Brokerage on from 1%%: rate %d", gVillage.bankRate);
     // A row not shown (Special Upgrades off) is never changed; turning off A Box of Tools and Parts says so
-    for (int i = 0; i < 22; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = kOwnedRows[i].kind != OU_SPECIAL; }
+    for (int i = 0; i < 24; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = kOwnedRows[i].kind != OU_SPECIAL; }
     gs[OwnedHomeOffset(69)] = 1;
     want[3] = false; want[21] = true;                               // tools off, Gardener (hidden) on
     gOwnedCallCount = 0;
@@ -472,7 +474,7 @@ static int Owned() {
           "the Anti-spam row ignores Free and Guaranteed Cheats");
     CHECK(OwnedRowShown(kOwnedRows[0], false, false) && !OwnedRowShown(kOwnedRows[16], false, true) &&
           OwnedRowShown(kOwnedRows[16], true, false), "the Home Improvement / Special Upgrades rows' visibility");
-    for (int i = 0; i < 22; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = OwnedRowShown(kOwnedRows[i], true, false); }
+    for (int i = 0; i < 24; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = OwnedRowShown(kOwnedRows[i], true, false); }
     gs[0x1CC] = 0; want[15] = true; want[0] = !want[0];          // Anti-spam (hidden) on, and one shown change
     CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub) && gs[0x1CC] == 0 && !wcsstr(gOwnedAsked, L"<row 15>"),
           "the Anti-spam Software was turned on without Free and Guaranteed Cheats");
@@ -908,6 +910,8 @@ static Fit FitKind(const DlgItem &c) {
     return FIT_NONE;
 }
 static bool IsGroup(const DlgItem &c) { return c.cls == BUTTON && (c.style & 0xF) == BS_GROUPBOX; }
+// VV's upgrade row: its checkmark badge sits on the row's picture (vv1_origins_icons.rc dialog 202), two icons
+static bool IsIcon(const DlgItem &c) { return c.cls == STATIC && (c.style & SS_TYPEMASK) == SS_ICON; }
 
 struct Px { int l, t, r, b; };
 static bool Overlap(const Px &a, const Px &b) { return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; }
@@ -998,6 +1002,7 @@ static void CheckPage(const char *name, Template &t) {
                     ++gOverlapChecks;
                     if (!Overlap(px[i], px[j])) continue;
                     if ((IsGroup(c[i]) && Holds(px[i], px[j])) || (IsGroup(c[j]) && Holds(px[j], px[i]))) continue;
+                    if (IsIcon(c[i]) && IsIcon(c[j])) continue;   // a row's badge on its picture
                     CHECK(false, "%s at %d DPI: control id %d (\"%s\") %d,%d-%d,%d overlaps control id %d (\"%s\") %d,%d-%d,%d",
                           p.name, dpi, (short)c[i].id, Utf8(c[i].text), px[i].l, px[i].t, px[i].r, px[i].b,
                           (short)c[j].id, Utf8(c[j].text), px[j].l, px[j].t, px[j].r, px[j].b);
@@ -1140,10 +1145,12 @@ static void RuntimeTexts() {
                   L"after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It is "
                   L"free: Free and Guaranteed Cheats is on. Keep the game running (not paused) until it is done."));
     RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_WHO, kName);
-    for (int row = 0; row < DU_ROWS; ++row) RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_COST + row, L"$2,000,000");
+    for (int row = 0; row < DU_ROWS; ++row) RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_COST + row, L"$10,000,000");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_HEAD_NUM, L"Hairstyle 999");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_BODY_NUM, L"Outfit 999");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_PRICE, L"OK charges $2,000,000. Cancel changes nothing.");
+    RuntimeFit("Change Appearance for All", DuAllTemplate, du_all::ID_PRICE,
+               L"OK charges $4,500,000. Cancel changes nothing.");
     RuntimeFit("Patcher Achievements", AchievementsTemplate, ID_PA_LIST + 1, L"12 of 12 unlocked");
     RuntimeFit("Villager Cheats", VillagerCheatsTemplate, ID_VC_SEXNOW, L"Sex: Female");
     RuntimeFit("Story / Cheat Upgrades", StoryTemplate, ID_ST_PICK, TR(L"Pick an Event (free)..."));
@@ -1259,6 +1266,35 @@ static int Shots(const char *folder) {
     return 0;
 }
 
+// "icons": the Villager Upgrades window as the game opens it (its own procedure, vf1fun.rc linked in): every row shows
+// VV's picture for it, and its checkmark badge is there but hidden (VV shows it only on an owned doubler).
+static int Icons() {
+    Module = GetModuleHandleW(0);
+    HWND dlg = CreateDialogIndirectParamW(Module, DuTemplate().Get(), 0, DuProc, 0);
+    CHECK(dlg != 0, "Villager Upgrades: CreateDialogIndirectParamW failed (%lu)", GetLastError());
+    if (!dlg) return 1;
+    HICON check = (HICON)LoadImageW(Module, MAKEINTRESOURCEW(DU_ICON_CHECK), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED);
+    CHECK(check != 0, "the checkmark icon 109 is not in the build");
+    for (int row = 0; row < DU_ROWS; ++row) {
+        HICON want = (HICON)LoadImageW(Module, MAKEINTRESOURCEW(kDuRows[row].icon), IMAGE_ICON, 0, 0,
+                                       LR_DEFAULTSIZE | LR_SHARED);
+        HWND pic = GetDlgItem(dlg, ID_DU_ICON + row), badge = GetDlgItem(dlg, ID_DU_CHECK + row);
+        HICON shown = (HICON)SendMessageW(pic, STM_GETICON, 0, 0);
+        CHECK(want != 0 && shown == want, "row %d: picture %p, not icon %d (%p)", row, (void *)shown, kDuRows[row].icon,
+              (void *)want);
+        CHECK((HICON)SendMessageW(badge, STM_GETICON, 0, 0) == check, "row %d: the badge is not the checkmark", row);
+        bool picShown = (GetWindowLongW(pic, GWL_STYLE) & WS_VISIBLE) != 0;      // the window itself is not shown
+        bool badgeShown = (GetWindowLongW(badge, GWL_STYLE) & WS_VISIBLE) != 0;
+        CHECK(picShown && !badgeShown, "row %d: picture shown %d, badge shown %d", row, picShown, badgeShown);
+        RECT r; GetWindowRect(pic, &r);
+        CHECK(r.right - r.left == GetSystemMetrics(SM_CXICON) && r.bottom - r.top == GetSystemMetrics(SM_CYICON),
+              "row %d: the picture is %ldx%ld, not the system's icon size", row, r.right - r.left, r.bottom - r.top);
+        printf("row %d: icon %d shown, badge hidden\n", row, kDuRows[row].icon);
+    }
+    DestroyWindow(dlg);
+    return gFail ? 1 : 0;
+}
+
 // "writer": this program again ("writer-run"), started suspended, with the game's villager slots made at their address
 // before it runs (once it runs, its heaps may sit there); its exit code is this one's, its output goes to the same place.
 static int WriterInChild() {
@@ -1296,6 +1332,7 @@ int main(int argc, char **argv) {
     if (!strcmp(mode, "namebox")) return NameBox();
     if (!strcmp(mode, "story")) return Story();
     if (!strcmp(mode, "owned")) return Owned();
+    if (!strcmp(mode, "icons")) return Icons();
     return 2;
 }
 '''
@@ -1312,10 +1349,13 @@ def harness_exe(tmp_path_factory):
     src.write_text(HARNESS.replace("@SOURCE@", SOURCE.as_posix()), encoding="utf-8")
     exe = tmp_path / "dialogs_harness.exe"
     script = tmp_path / "build_harness.bat"
+    rc = SOURCE.parent / "vf1fun.rc"                                  # the upgrade-row icons, as native/build.bat
+    res = tmp_path / "vf1fun.res"
     script.write_text(
         "@echo off\r\n"
         f'call "{VCVARS}" >nul || exit /b 1\r\n'
-        f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W3 /utf-8 "{src}" /Fo"{tmp_path}\\\\" /Fe"{exe}" '
+        f'rc /nologo /i "{rc.parent}" /fo"{res}" "{rc}" || exit /b 1\r\n'
+        f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W3 /utf-8 "{src}" "{res}" /Fo"{tmp_path}\\\\" /Fe"{exe}" '
         # the harness away from the game's villager slots (0x5B8898...), which the writer case makes at their address
         "/link /BASE:0x10000000 /DYNAMICBASE:NO user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib /MANIFEST:EMBED "
         "\"/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' "
@@ -1344,12 +1384,22 @@ def test_every_page_shows_every_control_inside_it_at_100_125_and_150_percent(har
 
 
 @SKIP_WITHOUT_TOOLCHAIN
+def test_villager_upgrades_rows_show_vvs_pictures_and_a_hidden_checkmark(harness_exe):
+    """The owner (2026-12-13): VV's icon and checkmark beside each upgrade. The window as the game opens it: each row's
+    picture is VV's icon for it (vf1fun.rc), at the system's icon size as VV's ICON statement; the badge holds VV's
+    checkmark and is hidden, as VV hides it on every Villager Upgrades row."""
+    out = run_case(harness_exe, "icons")
+    for row, icon in enumerate((106, 108, 106, 106, 108, 106)):   # the whole family's: 108, 106
+        assert f"row {row}: icon {icon} shown, badge hidden" in out, out
+
+
+@SKIP_WITHOUT_TOOLCHAIN
 def test_no_control_overlaps_another_and_every_text_fits_at_100_125_and_150_percent(harness_exe):
     """The owner (2026-12-08): "Make sure the buttons arent jumbled!!" On every page vf1fun.dll shows, at 96, 120 and
     144 DPI: no two controls share a pixel (a control inside a group box that holds all of it excepted), no control
     is cut off by the window's edge, and every text the template gives a control fits it in the dialog's own font."""
     out = run_case(harness_exe, "overlap")
-    assert "overlap: 24 pages" in out, out
+    assert "overlap: 25 pages" in out, out
 
 
 def _has_segoe_ui_historic():
@@ -1425,10 +1475,10 @@ def test_story_page_links_to_the_existing_pages_and_writes_only_the_villager_che
 @SKIP_WITHOUT_TOOLCHAIN
 def test_owned_upgrades_reads_and_writes_the_games_own_records_and_no_writes_nothing(harness_exe):
     """Owned Upgrades (the owner, 2026-12-03): every one-time upgrade with a tick box that reads what the family owns
-    (the 15 Home Improvements' bytes gs+0x2C..0x10C, the Anti-spam Software's gs+0x1CC, the six Special Upgrades in
+    (the 15 Home Improvements' bytes gs+0x2C..0x10C, the Anti-spam Software's gs+0x1CC, the eight Special Upgrades in
     Slot N.ini); Yes writes exactly those records (the Brokerage Account bought or removed as the Special Upgrades page
     does), No writes nothing, and the question lists every change and what cannot be fully undone."""
-    assert "owned: 22 rows" in run_case(harness_exe, "owned")
+    assert "owned: 24 rows" in run_case(harness_exe, "owned")
 
 
 def test_owned_upgrades_is_a_button_on_the_story_page_and_its_text_is_translated():

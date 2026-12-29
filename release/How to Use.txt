@@ -49,8 +49,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    village, on their own page (the game's Trophies screen is
                    fixed). Not included: pets, behaviors, holidays and
                    furniture.
-  Special Upgrades Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid
-                   and a Gardener. Buying asks OK / Cancel first ("Do you
+  Special Upgrades Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid,
+                   a Gardener, and the Money and Food Doublers ($500,000
+                   each: salaries, or the food of grocery bags and the
+                   School Fund-raiser, doubled). Buying asks OK / Cancel first ("Do you
                    want to buy Food Club for $10,000?"), then says "Not
                    enough money." or "Food Club completed."; buying one
                    again removes it (no refund).
@@ -452,8 +454,13 @@ Random body, the skin tone with Reset to birth tone (needs Skin Tones),
 Gender presentation and Change sex... (need Change Sex and Gender
 Presentation), Undo changes and Reset to original (needs Original Looks).
 OK charges once, only if the head, outfit or head look changed; the skin tone
-and gender presentation are free. Cancel changes nothing. Not yet tested in a
-running game.
+and gender presentation are free. Cancel changes nothing. For the whole
+family: Grant Running to All Family Members and All Family Members are Exactly
+18 ($1,000,000 each), paid once and only if someone changed, and Change
+Appearance for All ($450,000): heads and outfits for the men and the women,
+everyone's heads by hair color or at random, random outfits, the head look and
+the skin tone. OK charges once, only if someone's head, outfit or head look
+changed; a skin tone alone is free. Not yet tested in a running game.
 
 Big Game Window (1024x768) (on by default): the game's window opens at
 1024x768 (the Virtual Villagers games' size) instead of 800x600, about the

@@ -19240,7 +19240,7 @@
   },
   {
    "name": "mechanics.patcher_menu.story_cheat_upgrades_page.1",
-   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the family owns. Apply asks first (Yes / No, No the default): each one turned off on its own (not refunded), then one question listing those turned on.",
+   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the eight Special Upgrades); ticked means owned, and the boxes open showing what the family owns. Apply asks first (Yes / No, No the default): each one turned off on its own (not refunded), then one question listing those turned on.",
    "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
@@ -19471,9 +19471,25 @@
    ]
   },
   {
+   "name": "mechanics.patcher_special.food_doubler",
+   "english": "the food of every grocery bag put in the kitchen and of the School Fund-raiser doubled, after the Food Gained slider; cheats and the Food Club are never doubled.",
+   "room": 483,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
    "name": "mechanics.patcher_special.interest_11_a_game",
    "english": "interest 11% a game day (24 hours of game time) instead of 10%; buying it again sets 1%, and each purchase after that adds 2 points, up to 11% (see Money and interest).",
    "room": 504,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.patcher_special.money_doubler",
+   "english": "every salary payment and the pay for each successful work session doubled, after the Salary Payouts slider; purchases, cheats and the money of Random Events (but not the career pay one brings) are never doubled.",
+   "room": 633,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -19488,8 +19504,8 @@
   },
   {
    "name": "mechanics.patcher_special.the_upgrades_menu_s",
-   "english": "the Upgrades menu's Special Upgrades page sells the six purchases below, each kept per family. Buying an owned one again removes it, with no refund, except the Brokerage Account (below).",
-   "room": 558,
+   "english": "the Upgrades menu's Special Upgrades page sells the eight purchases below, each kept per family. Buying an owned one again removes it, with no refund, except the Brokerage Account (below).",
+   "room": 564,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -29701,8 +29717,8 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.1",
-   "english": "Adds an Upgrades button beside Done on the Details screen (the game's own button), as the Virtual Villagers Fun Patcher has on its Villager Details screen. It opens Villager Upgrades for the family member shown, with the Virtual Villagers prices in money:",
-   "room": 765,
+   "english": "Adds an Upgrades button beside Done on the Details screen (the game's own button), as the Virtual Villagers Fun Patcher has on its Villager Details screen. It opens Villager Upgrades for the family member shown, each row with the Virtual Villagers picture beside it, with the Virtual Villagers prices in money:",
+   "room": 930,
    "where": [
     "patcher/manifest.json"
    ]
@@ -29717,7 +29733,7 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.3",
-   "english": "Its Gender presentation box and skin tone list are free; its Change sex... button is free and done at once, not by OK or Cancel). Each asks OK / Cancel first, and charges nothing when there is nothing to change or not enough money. The prices follow the Prices slider; Free and Guaranteed Cheats makes them free. Every upgrade is written to the Family History log.",
+   "english": "Its Gender presentation box and skin tone list are free; its Change sex... button is free and done at once, not by OK or Cancel). Each asks OK / Cancel first, and charges nothing when there is nothing to change or not enough money. The prices follow the Prices slider; Free and Guaranteed Cheats makes them free. Every upgrade is written to the Family History log. Under the rows, for the whole family:",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29725,7 +29741,15 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.4",
-   "english": "Under the rows, Choose Time Skip Amount moves the whole family forward 1 to 72 years at the Time Warp's price, as on Time Controls. **The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender presentation need Change Sex and Gender Presentation; Choose Time Skip Amount needs Time Controls.** The head look is kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1headlook.dll; unticking the setting removes it.",
+   "english": "Grant Running to All Family Members ($1,000,000: every living family member's Running dislike removed and the Running like given where there is a free place) and All Family Members are Exactly 18 ($1,000,000), as the Virtual Villagers Fun Patcher's Tech screen rows, paid once and only when someone changed; Change Appearance for All ($450,000: the Tech screen's window for men and women, with a head and an outfit for each, the whole family's heads by hair color or at random, random outfits, the head look and the skin tone; paid once, only if someone's head, outfit or head look changed;",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.DetailsUpgrades.description.5",
+   "english": "a skin tone alone is free); and Choose Time Skip Amount moves the whole family forward 1 to 72 years at the Time Warp's price, as on Time Controls. **The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender presentation need Change Sex and Gender Presentation; Choose Time Skip Amount needs Time Controls.** The head look is kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1headlook.dll; unticking the setting removes it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30726,7 +30750,7 @@
   },
   {
    "name": "setting.SpecialUpgrades.description.1",
-   "english": "Special Upgrades in the Upgrades menu: Brokerage Account, Food Club, Health Plan and Lucky Rock, as in the Virtual Families 2 patcher, plus a Maid and a Gardener who keep the house and yard clean. Also a Services page with Virtual Families 2's store services and upgrades at its prices: Time Warp ($2,000: the family lives 3 years at once, the money it brings capped at $750), Adoption Services ($4,000: spawn outside child in house, 3 years old, male or female at random), and for the family member picked:",
+   "english": "Special Upgrades in the Upgrades menu: Brokerage Account, Food Club, Health Plan and Lucky Rock, as in the Virtual Families 2 patcher, plus a Maid and a Gardener who keep the house and yard clean, and the Virtual Villagers Fun Patcher's two doublers in money: the Money Doubler ($500,000: every salary payment and the pay for each job done doubled) and the Food Doubler ($500,000: the food of every grocery bag put in the kitchen and of the School Fund-raiser doubled), with its pictures and its checkmark while owned; an owned one's button removes it, asking first, with no refund.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30734,6 +30758,14 @@
   },
   {
    "name": "setting.SpecialUpgrades.description.2",
+   "english": "Also a Services page with Virtual Families 2's store services and upgrades at its prices: Time Warp ($2,000: the family lives 3 years at once, the money it brings capped at $750), Adoption Services ($4,000: spawn outside child in house, 3 years old, male or female at random), and for the family member picked:",
+   "room": 930,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.SpecialUpgrades.description.3",
    "english": "Boarding School ($1,500, children), Systematic Desensitization ($2,500: every dislike removed), Psychotherapy ($1,750: happiness raised in Virtual Families 2's bands), Higher Learning Classes ($1,000: one new like), Advanced Career Training ($1,100 times the career level + 1, adults; a promotion; not sold to a Master) and Career Change ($1,200, adults: a new career at Beginner). A family that cannot afford one is refused and nothing changes.",
    "room": 1000,
    "where": [

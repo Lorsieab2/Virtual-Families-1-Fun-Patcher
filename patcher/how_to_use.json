@@ -73,7 +73,8 @@
     {
       "ids": ["SpecialUpgrades"],
       "guide": [
-        "Adds Special Upgrades to the new Upgrades button in the store: Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid and a Gardener.",
+        "Adds Special Upgrades to the new Upgrades button in the store: Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid, a Gardener, and the Money and Food Doublers.",
+        "The Money Doubler ($500,000) doubles every salary payment; the Food Doubler ($500,000) the food of grocery bags and the School Fund-raiser. Remove takes an owned one away, with no refund.",
         "Each Special Upgrade asks OK / Cancel first (\"Do you want to buy Food Club for $10,000?\"); without the money it says \"Not enough money.\" and nothing is bought.",
         "Also a Services page with the Virtual Families 2 store's services at its prices: Time Warp $2,000, Adoption Services $4,000, Boarding School $1,500,",
         "Systematic Desensitization $2,500, Psychotherapy $1,750, Higher Learning Classes $1,000, Advanced Career Training $1,100 x (career level + 1) and Career Change $1,200.",
@@ -389,10 +390,12 @@
     {
       "ids": ["DetailsUpgrades"],
       "guide": [
-        "Adds an Upgrades button beside Done on the Details screen, as Virtual Villagers has, for the family member shown.",
+        "Adds an Upgrades button beside Done on the Details screen, as Virtual Villagers has, for the family member shown. Each row has the Virtual Villagers picture beside it.",
         "Grant Youth ($50,000) makes them 35 years younger (at least 5; a grown-up at least 18). Grant Running ($40,000) makes them like running. Set Age to 18 costs $50,000.",
         "Change Appearance ($5,000) shows a preview to pick a head, an outfit and the head look (Auto, Young or Old). OK charges once, only if something changed; Cancel changes nothing.",
         "Its window also has Random (a Young or Old head look), Random head, Random body, Undo changes, Reset to original, Change sex..., Gender presentation and the skin tone with Reset to birth tone.",
+        "For the whole family: Grant Running to All Family Members and All Family Members are Exactly 18 ($1,000,000 each), paid once and only if someone changed.",
+        "Change Appearance for All ($450,000): heads and outfits for men and women, heads by hair color or random, the head look and skin tone. Paid once if someone changed; a skin tone alone is free.",
         "Choose Time Skip Amount (needs Time Controls) moves the whole family forward 1 to 72 years for the Time Warp's price, as on Time Controls. Once it starts, the window closes.",
         "Each asks OK / Cancel first and is written to the Family History log. On by default. Not yet tested in a running game, so back up your saves first."
       ]

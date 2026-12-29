@@ -46,7 +46,17 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Health Plan, Lucky Rock) plus a Maid and a Gardener who keep the house and
   yard clean. Each asks the Virtual Villagers Fun Patcher's question first ("Do you want to buy Food Club for
   $10,000? Press OK to confirm, or Cancel."), then says "Not enough money." or "Food Club completed."; buying one
-  again removes it (no refund), as in VF2.
+  again removes it (no refund), as in VF2. With them (the owner, 2026-12-13) the Virtual Villagers Fun Patcher's Tech
+  and Food Point Doublers in money: the **Money Doubler** ($500,000) doubles every salary payment and the pay for each
+  job done, and the **Food Doubler** ($500,000) the food of every grocery bag put in the kitchen and of the School
+  Fund-raiser (VV's scope: purchases, cheats, events and rewards are never doubled, except the career pay a Random Event gives,
+  which is a salary; after the Difficulty Sliders).
+  Each shows VV's picture (104, 105) beside the Buy button and VV's checkmark on it while owned; an owned one's button
+  reads Remove, which asks first ("Remove Money Doubler? It is not refunded, and you can buy it again later.") and
+  then says "Money Doubler was removed. No refund was issued.". Owned per save in `Slot N.ini` (`MoneyDoubler`, `FoodDoubler`; a save from before them owns neither),
+  and on the Owned Upgrades window. The four calls they use (`0x48BDD4`, `0x48F657`, `0x446E70`, `0x419C8A`) are
+  the Salary Payouts and Food Gained sliders' own, checked against the vanilla bytes and taken only once a Doubler is
+  owned.
 - **Services** (with Special Upgrades, on by default): Virtual Families 2's store
   services and upgrades at VF2's prices. Pick a family member and an item; the
   price is shown for that family member, and a family that cannot afford it is
@@ -101,7 +111,7 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   - **Owned Upgrades...**: a tick box for every one-time upgrade the family can
     own: the 15 Home Improvements, the Anti-spam Software and (with Add visible
     mobile version purchases) the Brokerage Account, Food Club, Health Plan,
-    Lucky Rock, Maid and Gardener. Ticked means owned; the boxes open showing
+    Lucky Rock, Maid, Gardener, Money Doubler and Food Doubler. Ticked means owned; the boxes open showing
     what the family owns now. Apply asks first (Yes / No, No the default): each
     upgrade turned off on its own, "Remove X? It is not refunded, and you can
     buy it again later.", and once it is gone "X was removed. No refund was
@@ -539,8 +549,24 @@ Six settings change the base game on their own (plus the optional ones below):
   Youth ($50,000: 35 years younger, at least 5, a grown-up at least 18, never older), Grant Running ($40,000: the
   Running like, its dislike removed), Set Age to 18 ($50,000) and Change Appearance ($5,000: a picker with a live
   preview from the game's own sheets and the head look Auto / Young / Old; charged once, only on an OK that changes
-  something). Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
-  free; every upgrade is written to the Family History log. The head look is kept in `Virtual Families 1 Patcher\Save
+  something). Under them, for the whole family (the owner, 2026-12-13: VV's Tech screen rows), Grant Running to All
+  Family Members ($1,000,000: VV2's ApplyVV2RunningToAll, every living family member's Running dislike removed and
+  the like given where a like place is free) and All Family Members are Exactly 18 ($1,000,000: VV2's ApplyVV2AgeToAll,
+  the age moved to 18), paid once and only when someone changed, with VV2's result words; and Change Appearance for
+  All ($450,000: VV2's dialog 214 without its masks: for men and for women a Body and a Head cycler, each with "No
+  change" first; the family-wide Heads, Off / Random (by sex) / All Black / Brown / Red / Ginger / Blonde / Other Hair,
+  by Change Appearance's hair groups, and Bodies, Off / Random; the Head look rows, Leave as is / Auto / Young / Old /
+  Random; the Skin tone list; Undo changes and Reset to original. VV's price question first; OK plans every living
+  family member's look, warns once about head genetics, and pays once, only when someone's head, outfit or head look
+  changed; a skin tone alone is free. It writes only through the looks writers Change Appearance uses (the record with
+  Original Looks' patcher change, the family tree and Last Names, Head Look's file, Skin Tones' file): no file of its
+  own. One record for each family member changed and one for the purchase); then Choose Time Skip
+  Amount. Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
+  free; every upgrade is written to the Family History log (a whole-family row: a record for each family member it
+  changed and one for the purchase). Each row has VV's picture beside it and VV's checkmark
+  badge, which VV shows only on an owned doubler, so it stays hidden here: the icons are VV's own, byte for byte
+  (`native/vf1fun/origins`, built in by `native/vf1fun/vf1fun.rc`; `data/origins_icons_source.json`). The head look
+  is kept in `Virtual Families 1 Patcher\Save
   N\Data\Head Look\Head Look - Save N.dat` by its own DLL, `vf1headlook.dll`, which splices the game's three
   compares of the age with 45 years (DrawVillager 0x48B5AE, the portrait 0x486CD2, the Random Event picture
   0x486DF3; pinned in `native/vf1headlook/vf1headlook_sites.h`, checked by `tests/test_details_upgrades.py`).
