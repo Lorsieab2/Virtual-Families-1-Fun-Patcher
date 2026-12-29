@@ -3253,7 +3253,7 @@ static bool CeRiskOk(HWND owner, bool body, bool family) {
     wchar_t s[900];
     _snwprintf_s(s, 900, _TRUNCATE, L"%ls%ls%ls\r\n\r\n%ls",
                  family ? TR(L"This event can change a family member or the family for good.") : L"",
-                 family && body ? L"\r\n" : L"",
+                 family ? L"\r\n" : L"",
                  body ? TR(L"This event can lower health or set the food to 0. Do this at your own risk?")
                       : TR(L"Do this at your own risk?"),
                  TR(L"Recommended to make a backup of the save. May cause issues with gameplay. "

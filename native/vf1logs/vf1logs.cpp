@@ -3193,6 +3193,9 @@ static bool ForeignEntry(unsigned va) {
     return *(const unsigned char *)va == 0xE9 && !InExe(JumpTarget(va));
 }
 
+// Inside the event dialog's handler, "Random Events Scale With Money" (vf1fun.dll, native/vf1fun/money_events.inc, loaded
+// first) replaces these 8 bytes with its jump. It only changes the event's amounts after its result text, and goes back
+// to the instruction after them, so the log's own reading of the dialog stands: that jump is let through, nothing else.
 static bool PinsMatch() {
     if ((unsigned)GetModuleHandleW(0) != 0x400000u) return false;
     unsigned end = ImageEnd();
@@ -3201,8 +3204,13 @@ static bool PinsMatch() {
         if (p.va < 0x401000u || p.va + p.len > end) return false;
         const unsigned char *live = (const unsigned char *)p.va;
         unsigned from = ForeignEntry(p.va) ? 5u : 0u;
-        for (unsigned k = from; k < p.len; ++k)
+        for (unsigned k = from; k < p.len; ++k) {
+            if (p.va + k == LOGS_MONEY_SCALE_SITE && k + LOGS_MONEY_SCALE_LEN <= p.len && ForeignEntry(LOGS_MONEY_SCALE_SITE)) {
+                k += LOGS_MONEY_SCALE_LEN - 1;
+                continue;
+            }
             if (!p.mask[k] && live[k] != p.bytes[k]) return false;
+        }
     }
     return true;
 }

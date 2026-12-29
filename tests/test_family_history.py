@@ -255,6 +255,24 @@ def test_setting_off_or_missing_is_stock(built):
         assert not w.fs.files
 
 
+def test_the_log_installs_with_random_events_scale_with_money_on(built):
+    """vf1fun.dll puts that patch's jump inside the event dialog's handler before this DLL loads.  Up to v1.23 the log
+    then installed nothing at all, and wrote no history."""
+    va, size = L.MONEY_SCALE_SITE
+    source = (ROOT / "native" / "vf1fun" / "money_events.inc").read_text(encoding="utf-8")
+    assert f"InstallJump(0x{va:X}, kMsClickStock, sizeof kMsClickStock" in source
+    stock = re.search(r"kMsClickStock\[\] = \{([^}]*)\}", source).group(1)
+    assert len(stock.split(",")) == size
+
+    def jump(to):
+        def patch(w):
+            w.e.write(va, b"\xE9" + struct.pack("<i", to - (va + 5)) + b"\x90" * (size - 5))
+            w.code_before = w._code()
+        return patch
+    assert world(built, before_install=jump(0x10001000)).installed == 1
+    assert world(built, before_install=jump(0x41B1F0)).installed == 0       # not a companion's: refused as ever
+
+
 @pytest.mark.parametrize("va", [0x48C2EE, 0x481D11, 0x4819E5, 0x424F93, 0x41B2C2, 0x419DE2, 0x41B0D1, 0x445002, 0x4857F8])
 def test_a_patched_pin_refuses_everything(built, va):
     def damage(w):

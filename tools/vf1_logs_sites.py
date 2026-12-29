@@ -296,6 +296,11 @@ class Exe:
             va += 1
 
 
+# The event dialog's handler, where "Random Events Scale With Money" jumps to vf1fun.dll and back (money_events.inc's
+# InstallJump(0x41B14A, kMsClickStock)): the log lets that jump through (vf1logs.cpp PinsMatch).
+MONEY_SCALE_SITE = (0x41B14A, 8)
+
+
 def mask_for(raw: bytes, va: int) -> bytes:
     m = bytearray(len(raw))
     for i in _md().disasm(raw, va):
@@ -458,6 +463,8 @@ def render_header(pins: dict) -> str:
     out.append("")
     for name, va in FUNCTIONS.items():
         out.append(f"#define LOGS_{name} 0x{va:X}u")
+    out.append(f"#define LOGS_MONEY_SCALE_SITE 0x{MONEY_SCALE_SITE[0]:X}u")
+    out.append(f"#define LOGS_MONEY_SCALE_LEN {MONEY_SCALE_SITE[1]}u")
     out.append("")
     for name, (va, raw, mask) in pins.items():
         out.append(f"static const unsigned char lpin_{name}[] = {{ {arr(raw)} }};")
