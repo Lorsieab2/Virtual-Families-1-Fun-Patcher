@@ -1200,8 +1200,8 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
         if problem:
             raise LastNamesError(f"{new}: {problem}")
         stored = vf1_names.short_form(new, ROOM, taken)
+        taken[stored] = new                     # a name kept as it is too: no other name's short form may equal it
         if stored != new:
-            taken[stored] = new
             out.names.append(vf1_names.Entry(stored, ROOM, new))
         renames[key] = stored
         out.renamed[key] = new
@@ -1378,8 +1378,8 @@ def plan_everyone(folder: Path, slot: int, renamed: dict[tuple, str]) -> Plan:
         if problem:
             raise LastNamesError(f"{new}: {problem}")
         stored = vf1_names.short_form(new, ROOM, taken)
+        taken[stored] = new                     # a name kept as it is too: no other name's short form may equal it
         if stored != new:
-            taken[stored] = new
             out.names.append(vf1_names.Entry(stored, ROOM, new))
         renames[key] = stored
         out.renamed[key] = new
@@ -1667,8 +1667,8 @@ def give_names_in_logs(folder: Path, slot: int, renames: dict[tuple, str],
     entries: dict[tuple, vf1_names.Entry] = {}
     for key, new in wanted.items():
         short = vf1_names.short_form(new, ROOM, taken)
+        taken[short] = new
         if short != new:
-            taken[short] = new
             entries[key] = vf1_names.Entry(short, ROOM, new)
         stored[key] = short
     changes = []
