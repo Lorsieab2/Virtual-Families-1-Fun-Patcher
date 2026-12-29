@@ -33,6 +33,8 @@ import vf1_patcher_gui as gui
 
 HD = ROOT / "native" / "vf1sharp" / "hd"
 RENDER = (HD / "hd_render_vf1.h").read_text(encoding="utf-8")
+SHADERS = HD / "hd_vf1_shaders.hlsl"
+BUILD_BAT = ROOT / "native" / "build_sharp.bat"
 SHARP = (ROOT / "native" / "vf1sharp" / "vf1sharp.c").read_text(encoding="utf-8")
 FUN = (ROOT / "native" / "vf1fun" / "vf1fun.cpp").read_text(encoding="utf-8")
 SKIN = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
@@ -437,3 +439,55 @@ def test_the_upscaling_tab_row_and_presets(tmp_path):
     assert "sharp_picture_hd=self.picture_hd()," in source
     tab = source.split("    def _build_picture_tab(self, tab: ttk.Frame) -> None:", 1)[1].split("\n    def ", 1)[0]
     assert "self._build_picture_hd(self.upscaling_hd_frame)" in tab
+
+
+# ---- the owner's pictures of 2026-12-28 --------------------------------------------------------------------------
+
+def test_a_toned_row_is_never_made_from_a_sheet_that_was_released():
+    """Black boxes, or no body, where the people are: a sheet released for the memory budget keeps its scale (tex_k),
+    so only its texture says it is loaded; a toned row made without it was empty, and kept."""
+    body = RENDER[RENDER.index("static IDirect3DTexture9 *hd_derive_row("):]
+    body = body[:body.index("\n}\n")]
+    wait = body.index("if ((sheet->tex == NULL || !HD_ART_LOADED(sheet)) && !hd_source_ready(sheet)) return NULL;")
+    still = body.index("if (sheet->tex == NULL || !HD_ART_LOADED(sheet) || sheet->tex_k != k) return NULL;")
+    assert wait < still < body.index("hd_upload_rows(") < body.index("hd_art_draw(")
+
+
+def test_an_enlarged_picture_is_filtered_inside_its_own_box_and_by_its_alpha():
+    """Thin lines through panels and gray outlines around icons: the card's own LINEAR filter also took the texels
+    beside the drawn part, and the (often black or white) color under clear pixels."""
+    draw = RENDER[RENDER.index("static void hd_draw_cmd("):]
+    draw = draw[:draw.index("\n}\n")]
+    soft = draw[draw.index("if (filter == D3DTEXF_LINEAR) {"):]
+    assert "s->tex_w, s->tex_h, D3DTEXF_POINT);" in soft[:soft.index("break;")]
+    source = SHADERS.read_text(encoding="utf-8")
+    fn = source[source.index("hd_soft"):]
+    assert "clamp(" in fn and ".a" in fn
+    names = ("ps_soft_tex", "ps_soft_sdl", "ps_soft_ex", "ps_soft_tint")
+    bat = BUILD_BAT.read_text(encoding="utf-8")
+    for name in names:
+        assert re.search(r"float4 %s\(" % name, source), name
+        assert name in bat and f"g_hd_{name}, &hd_{name})" in RENDER and f"SP_RELEASE(hd_{name});" in RENDER, name
+
+
+def test_the_card_is_asked_its_largest_picture_before_the_art_is_opened():
+    """Two of the game's fonts (SegoeUiBold24, SegoeUi33) stayed at their original art: "a tile is bigger than the card
+    takes ... this graphics card's largest picture: 2048", said before the card had been asked."""
+    assert RENDER.index("if (hd_scale > 1) hd_ask_max_tex();") < RENDER.index("!hd_art_open(hd_scale)")
+
+
+def test_a_big_picture_needs_no_single_large_piece_of_memory():
+    """People who were only a head: the sheet of bodies is 50 MB, and the game (2 GB of addresses, HD art and toned
+    people in it) had no free piece that long, so the dynamic texture could not be written and nothing was drawn."""
+    body = RENDER[RENDER.index("static IDirect3DTexture9 *hd_upload_bands("):]
+    body = body[:body.index("\n}\n")]
+    assert "hd_art_create(w, h, made)" in body and "hd_art_fill(t, w, made, pixels, pitch, y, n)" in body
+    assert "D3DUSAGE_DYNAMIC" not in body and "hd_upload_pixels" not in body
+    assert body.index("IDirect3DTexture9_Release(t);") < body.rindex("return t;")
+    pick = RENDER[RENDER.index("static IDirect3DTexture9 *hd_upload_picture("):]
+    pick = pick[:pick.index("\n}\n")]
+    assert "big ? hd_upload_bands(s->surface) : hd_upload_pixels(s->surface)" in pick
+    assert "if (t == NULL) t = big ?" in pick and "hd_log(" in pick, "the other way next, and never silent"
+    ready = RENDER[RENDER.index("static int hd_source_ready(hd_surf *s) {"):]
+    ready = ready[:ready.index("\n}\n")]
+    assert "hd_upload_picture(s)" in ready and "hd_upload_pixels(" not in ready

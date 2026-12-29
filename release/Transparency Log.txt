@@ -94,6 +94,9 @@ In the modded game folder (default "Virtual Families - Modded"):
 - HD Graphics Disabled, Sharp Full Screen Picture unticked, or no art for that scale: the run removes
   Virtual Families 1 Patcher Files\HD Art\2x and \4x, then the HD Art folder when it is empty; changing the
   scale removes the other scale's folder. HD Art is not in the run's backup: every run makes it again.
+- HD Graphics draws on the graphics card and writes no game file. A big sheet of the game's own (the family's bodies)
+  is copied to the card in bands of at most 2 MB, so it needs no single large piece of the game's 2 GB of memory. A
+  picture there is no memory for is named in HD Graphics Log.txt and tried again at its next draw.
 - Virtual Families 1 Patcher Files\vf1winrestore.dll: only while Fix Vanilla Game Bugs is on (from payload\vf1winrestore.dll).
 - Virtual Families 1 Patcher Files\vf1fsmouse.dll: only while Fix Vanilla Game Bugs is on (from payload\vf1fsmouse.dll).
 - Virtual Families 1 Patcher Files\vf1pets.dll: only while All Three Pets at Once is on (from payload\vf1pets.dll).

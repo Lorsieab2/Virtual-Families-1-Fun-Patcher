@@ -58,6 +58,13 @@ and the accept records `used<TAB>Van Dyke` (the family's name is no ever-used na
 header is never written, by the DLL or the patcher. Two `person` lines for one person that disagree give no own rule
 (both readers).
 
+## The Family Tree screen (native/vf1fun/tree_names.inc)
+
+A name with a last name is drawn on two lines, first name above, never shortened. The parents' lines are 14 pixels
+apart. A child's name is under their portrait, so its two lines are 13 apart and the plate behind them is drawn 7 pixels
+taller (the frame, and a dead child's gray shade, in slices from the game's own picture); the rows are 80 pixels apart,
+so nothing meets the next row. Before v1.23 the portrait covered the first names.
+
 ## Where the DLL names people (native/vf1last/vf1last.cpp)
 
 Every site is a `call` whose stock bytes are checked first (`Pins`); one another companion already moved (a target

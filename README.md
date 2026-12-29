@@ -361,6 +361,8 @@ Six settings change the base game on their own (plus the optional ones below):
   one-pet rule; Fix Vanilla Game Bugs asks first). Its own DLL, `vf1pets.dll`.
 - **Clamp Max Money and Food:** coins stay at or under 4,000,000,000 and food at or under
   2,147,483,647 (the VF2 maximums); the original game has no limit and food wraps negative.
+  With or without it, an amount too wide for its box in the house or the store is shown without its cents
+  (`native/vf1fun/money_box.inc`); the money itself does not change.
 - **R Refreshes the Store** (optional, on by default): pressing R (small or capital) in the store redraws its
   Flea Market, the six random items (the game's code calls them the specials), and the random Male Outfit and
   Female Outfit pictures, every time, with the game's own draw and odds. The original game has the same hidden

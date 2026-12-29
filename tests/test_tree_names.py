@@ -4,8 +4,10 @@ Owner, 2026-12-08: "Can you put the last names on a new line below the last name
 name). Proved by running the REAL vanilla executable's own call instructions in Unicorn (tests/names_emu.py) with a
 harness DLL built from native/vf1fun/vf1fun.cpp: the first parent's DrawString call 0x439C74, the second parent's
 0x439DB3 and each child's centred draw 0x439F49, retargeted by InstallTreeNames, draw the first word on one line and
-the rest of the name on the next, each line with the game's own draw and font, whole (never "..."); the two lines sit
-one half line above and below where the one line was. A name with no last name is drawn on one line as before. The
+the rest of the name on the next, each line with the game's own draw and font, whole (never "..."). A name with no last
+name is drawn on one line as before. Owner, 2026-12-28 ("vf1 visual bugs"): the portraits hid the children's first
+names; a child's two lines are now below the portrait, on a plate drawn 7 pixels taller (the frame draw 0x439F16 and a
+dead child's shade 0x43A01D, in slices under the window's clip rectangle). The
 screen's own layout (rows 80 apart, frames 74 high) comes from tests/test_name_fit.py's tree fixture, run again here.
 """
 import os
@@ -40,17 +42,16 @@ extern "C" __declspec(dllexport) void __cdecl T_Unicode(int on) {
     TextActive = on ? &HooksIn : 0;
 }
 extern "C" __declspec(dllexport) void __cdecl T_Install() { InstallTreeNames(); }
+extern "C" __declspec(dllexport) void __cdecl T_InstallMoney() { InstallMoneyBox(); }
 '''
 
 
-@pytest.fixture(scope="module")
-def harness_dll(tmp_path_factory):
+def build_harness(tmp_path, name):
     if os.name != "nt" or not VCVARS.is_file():
         pytest.skip("needs the MSVC toolchain (vcvars32.bat) on Windows")
-    tmp_path = tmp_path_factory.mktemp("tree_names")
-    src = tmp_path / "tree_harness.cpp"
+    src = tmp_path / f"{name}_harness.cpp"
     src.write_text(HARNESS.replace("@SOURCE@", SOURCE.as_posix()), encoding="utf-8")
-    dll = tmp_path / "tree_harness.dll"
+    dll = tmp_path / f"{name}_harness.dll"
     script = tmp_path / "build_harness.bat"
     script.write_text(
         "@echo off\r\n"
@@ -64,6 +65,11 @@ def harness_dll(tmp_path_factory):
     build = subprocess.run(["cmd", "/c", str(script)], capture_output=True, text=True, env=env)
     assert build.returncode == 0, build.stdout + build.stderr
     return dll
+
+
+@pytest.fixture(scope="module")
+def harness_dll(tmp_path_factory):
+    return build_harness(tmp_path_factory.mktemp("tree_names"), "tree")
 
 
 def world(dll, vanilla_dir, install=True, unicode=False):
@@ -81,7 +87,7 @@ def world(dll, vanilla_dir, install=True, unicode=False):
 @pytest.fixture(scope="module")
 def patched(harness_dll, vanilla_dir):
     w = world(harness_dll, vanilla_dir)
-    assert w.e.r32(w.e.dll_export("VF1Fun_TreeNames")) == 3
+    assert w.e.r32(w.e.dll_export("VF1Fun_TreeNames")) == 5
     return w
 
 
@@ -125,8 +131,8 @@ def test_the_last_name_is_drawn_on_the_line_below(patched, who, name, first, las
     site, kind = SITES[who]
     x, y = (147, 181) if kind == "left" else (361, 197)
     blits = draw_at(w, site, name, x, y)
-    top = y - HEIGHT // 2
-    assert blits == line(w, first, x, top, kind) + line(w, last, x, top + HEIGHT, kind)
+    top, step = (y - 7, 14) if kind == "left" else (y - 4, 13)
+    assert blits == line(w, first, x, top, kind) + line(w, last, x, top + step, kind)
     assert not any(b[2] == g[2] for b in blits for g in w.draw(b"\x85", FONT)), "never an ellipsis"
 
 
@@ -145,23 +151,104 @@ def test_a_wide_name_is_drawn_whole(patched):
     w = patched
     name = b"Maximilianus Fitzgerald-Wolfe"
     blits = draw_at(w, 0x439F49, name, 361, 197)
-    assert blits == line(w, b"Maximilianus", 361, 188, "centre") + line(w, b"Fitzgerald-Wolfe", 361, 206, "centre")
+    assert blits == line(w, b"Maximilianus", 361, 193, "centre") + line(w, b"Fitzgerald-Wolfe", 361, 206, "centre")
     assert w.width(b"Fitzgerald-Wolfe", FONT) > 94
 
 
 def test_a_short_form_is_split_from_its_whole_name(harness_dll, vanilla_dir):
     w = world(harness_dll, vanilla_dir, unicode=True)
     blits = draw_at(w, 0x439F49, b"~short", 361, 197)
-    assert blits == line(w, b"Maximiliana", 361, 188, "centre") + \
+    assert blits == line(w, b"Maximiliana", 361, 193, "centre") + \
         line(w, b"Theodora-Wilhelmina Fitzgerald", 361, 206, "centre")
 
 
-def test_the_second_line_stays_above_the_next_row():
-    """Children's frames are 74 high and their rows 80 apart (test_the_screen_layout_numbers): a child's name is
-    drawn 53 below its frame's top, so its second line ends at the next row's frame top, not over it."""
-    frame_top, row_pitch, name_y = 144, 80, 197
-    second_bottom = name_y - HEIGHT // 2 + 2 * HEIGHT
-    assert second_bottom <= frame_top + row_pitch
+# ---- the child's plate: the frame picture is 74 high, its plate's edges at rows 51..52 and 71..72, the rows 80 apart
+FRAME_ROWS, ROW_PITCH, PORTRAIT_LAST_ROW, NAME_ROW = 74, 80, 46, 53
+VIEW = (34, 141, 740, 560)
+
+
+def test_a_child_s_two_lines_are_between_the_portrait_and_the_next_row():
+    first, second = NAME_ROW - 4, NAME_ROW - 4 + 13
+    assert first > PORTRAIT_LAST_ROW and second + HEIGHT <= ROW_PITCH
+
+
+def frames(w, child, name, y):
+    """The game's own two calls for one child: its frame (0x439F16) and a dead child's shade (0x43A01D)."""
+    e, made, clip = w.e, [], [VIEW]
+    kinds = {0x44F960: ("frame", 5), 0x409A80: ("shade", 6)}
+
+    def seam(target, kind, count):
+        def drawn(em):
+            made.append((kind, em.ecx, tuple(em.arg(i) for i in range(count)), clip[0]))
+            return 0, 4 * count
+        e.seam(target, drawn)
+    for target, (kind, count) in kinds.items():
+        seam(target, kind, count)
+
+    def set_clip(em):
+        clip[0] = tuple(em.arg(i) - (em.arg(i) >> 31 << 32) for i in range(4))
+        return 0, 16
+    e.seam(0x408410, set_clip)
+    scene, record = e.alloc(0x40), e.alloc(0x800)
+    for i, v in enumerate(VIEW):
+        e.w32(scene + 8 + 4 * i, v)
+    e.write(record + 0x1B8 + child * 0xD8, name.ljust(25, b"\0"))
+    base = w.frame()
+    x = 314
+    w.run_window(0x439F16, 0x439F1B, {K.UC_X86_REG_ECX: 0x7777, K.UC_X86_REG_ESI: scene, K.UC_X86_REG_EDI: record},
+                 esp=base, stack={base: 0xC2, base + 4: x, base + 8: y, base + 12: 0x3F800000, base + 16: 100,
+                                  base + 0x6C: child})
+    assert e.reg(K.UC_X86_REG_ESP) == base + 20 and clip[0] == VIEW
+    w.run_window(0x43A01D, 0x43A022, {K.UC_X86_REG_ECX: 0x5555}, esp=base,
+                 stack={base: 0x8888, base + 4: x, base + 8: y, base + 12: 0x80808080, base + 16: 0x3E99999A,
+                        base + 20: 0x3F800000})
+    assert e.reg(K.UC_X86_REG_ESP) == base + 24 and clip[0] == VIEW, "the screen's own clip rectangle is back"
+    return made
+
+
+def rows_of(made, kind, y):
+    shown = {}
+    for what, _this, args, clip in made:
+        if what == kind:
+            assert args[1] == 314 and (clip[0], clip[2]) == (VIEW[0], VIEW[2])
+            for row in range(FRAME_ROWS):
+                at = args[2] + row
+                if clip[1] <= at < clip[3]:
+                    assert at not in shown, "no row is drawn twice (the plate is half clear)"
+                    shown[at] = row
+    return {at - y: row for at, row in shown.items()}
+
+
+@pytest.fixture()
+def fresh(harness_dll, vanilla_dir):
+    return world(harness_dll, vanilla_dir)
+
+
+@pytest.mark.parametrize("child", [0, 5])
+def test_a_child_with_a_last_name_has_a_taller_plate(fresh, child):
+    made = frames(fresh, child, b"Margania Jegging", 230)
+    for kind in ("frame", "shade"):
+        rows = rows_of(made, kind, 230)
+        assert sorted(rows) == list(range(FRAME_ROWS + 7)), "no gap"
+        assert [rows[i] for i in range(69)] == list(range(69))
+        assert all(66 <= rows[i] <= 69 for i in range(69, 76)), "the plate's plain inside, again"
+        assert [rows[i] for i in range(76, 81)] == list(range(69, 74)), "then its lower edge"
+    assert all(m[1] == 0x7777 and m[2][0] == 0xC2 and m[2][3:] == (0x3F800000, 100)
+               for m in made if m[0] == "frame")
+    assert all(m[1] == 0x5555 and m[2][0] == 0x8888 and m[2][3:] == (0x80808080, 0x3E99999A, 0x3F800000)
+               for m in made if m[0] == "shade")
+
+
+def test_a_child_without_a_last_name_has_the_stock_plate(fresh):
+    assert frames(fresh, 2, b"Popy", 230) == [
+        ("frame", 0x7777, (0xC2, 314, 230, 0x3F800000, 100), VIEW),
+        ("shade", 0x5555, (0x8888, 314, 230, 0x80808080, 0x3E99999A, 0x3F800000), VIEW)]
+
+
+@pytest.mark.parametrize("y", [VIEW[1] - 72, VIEW[3] - 72])     # scrolled half out at the top and at the bottom
+def test_the_taller_plate_stays_inside_the_screen_s_view(fresh, y):
+    rows = rows_of(frames(fresh, 1, b"Franco Richards", y), "frame", y)
+    assert sorted(rows) == [r for r in range(81) if VIEW[1] <= y + r < VIEW[3]]
 
 
 def test_the_screen_layout_numbers(vanilla_dir):
