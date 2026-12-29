@@ -5,6 +5,7 @@ patcher writes, and the library's two settings."""
 from __future__ import annotations
 
 import json
+import re
 import sys
 
 import pytest
@@ -42,15 +43,18 @@ Kind: email
 Draw weight: 9000
 Text: A letter.
 
-Event: Needs A Sick One
+Event: Needs Presentation
 Version: 3
 Draw weight: 5
 Text: Not now.
 Choice: Fine
     Result: Fine.
 Choice: Ask
-    Result: One is sick.
-    If: sick
+    Outcome: 1
+    If: presentation available
+    Result: Dressed.
+    Outcome: 1
+    Result: Plain.
 """
 HARNESS = r'''
 static void __cdecl TEvent(int, int, int, int) {}
@@ -89,10 +93,12 @@ def start(dll, natural=1, percent=100, events=EVENTS):
     import popup_emu
     e = popup_emu.PopupEmu(dll)
     e.counted = []
+    e.seam(0x491630, lambda e: (1, 0))                                       # the added events' day test: day
     e.seam(0x413210, lambda e: (e.counted.append((e.arg(0), e.arg(1))) or 0, 8))
     parsed = ce.parse(events, "t.txt")
     assert [ev.problems for ev in parsed] == [[]] * len(parsed)
-    e.files_on_disk[COMPILED] = ce.compile_events(parsed)[0]
+    # the patcher asks for an outcome that can always come: here the last answer has none now
+    e.files_on_disk[COMPILED] = re.sub(rb"(\r\nO[^\r]*Plain\.)", rb"\1\t5", ce.compile_events(parsed)[0])
     e.dll_call("P_Load", e.wide(SETTINGS))
     assert e.dll_call("T_Start", natural, percent) == len(parsed)
     return e

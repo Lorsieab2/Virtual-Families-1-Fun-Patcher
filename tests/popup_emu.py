@@ -44,7 +44,7 @@ extern "C" __declspec(dllexport) void __cdecl P_Load(const wchar_t *settings) {
 }
 // the popup as it stands after a frame; first gives it the key pressed since the last one (scan code + 1, repeat)
 static int gPSnap[128];
-extern "C" __declspec(dllexport) int *__cdecl P_Snap() {
+extern "C" __declspec(dllexport) void __cdecl P_Keys() {   // the frame's key, before it is drawn
     static unsigned char event[64];
     if (gPSnap[1]) {
         *(unsigned *)event = 0x300;                    // SDL_KEYDOWN: repeat at +13, the scan code at +16
@@ -53,8 +53,10 @@ extern "C" __declspec(dllexport) int *__cdecl P_Snap() {
         gPSnap[1] = 0;
         IgWheelWatch(0, event);
     }
+}
+extern "C" __declspec(dllexport) int *__cdecl P_Snap() {
     int *s = gPSnap + 3;
-    *s++ = gIgDialog[0x48];                            // closed (0x40E3B0)
+    *s++ = gIgDialog[0x48] | gIgDialog[0x42];          // closed, or fading out (0x40E3B0)
     *s++ = (int)gIg.title; *s++ = (int)gIg.shown.text;
     *s++ = gIg.shown.choices; *s++ = gIg.boxHeight; *s++ = gIg.textTop; *s++ = IgPanelTop();
     *s++ = IgPanelTop() + IgPanelHeight(); *s++ = gIg.lineCount; *s++ = gIg.visibleLines; *s++ = gIg.firstLine;
@@ -220,11 +222,12 @@ class PopupEmu(kids_emu.Emu):
             self.w32(0x56E840 + 4 * self.r32(entry), entry)
 
     def _modal(self):
-        """0x401B10 as a loop of x86: ask `turns`, do what it says, draw a frame."""
+        """0x401B10 as a loop of x86: ask `turns`, do what it says (a key: before the next frame), draw a frame."""
         ask = self.fake_code(b"\xC3")
         self._hook(ask, self._ask)
         code = bytes.fromhex("56538BF157")                       # push esi, ebx; mov esi, ecx; push edi
         loop = len(code)
+        code += b"\xB8" + struct.pack("<I", self.dll_export("P_Keys")) + bytes.fromhex("FFD0")
         code += bytes.fromhex("8B068BCEFF5030" "8B068BCEFF501C")   # draw: the dialog's +0x30, then its +0x1C
         code += b"\xB8" + struct.pack("<I", self.dll_export("P_Snap")) + bytes.fromhex("FFD08BF8")
         code += b"\xB8" + struct.pack("<I", ask) + bytes.fromhex("FFD0" "85C0")   # call ask; test eax, eax
@@ -308,6 +311,14 @@ class PopupEmu(kids_emu.Emu):
                 e.write(out, wide[:2 * room])
             return len(wide) // 2, 24
 
+        def to_narrow(e):                                      # (page, flags, text, n, out, room, 0, 0)
+            page, n, room = e.arg(0), e.arg(3), e.arg(5)
+            wide = e.read(e.arg(2), 2 * n).decode("utf-16-le") if n < 0x80000000 else e.wstr(e.arg(2)) + "\0"
+            raw = wide.encode("utf-8" if page == 65001 else "cp1252", "replace")
+            if room:
+                e.write(e.arg(4), raw[:room])
+            return len(raw), 32
+
         def copy_text(e):                                      # lstrcpynA(to, from, room)
             e.write(e.arg(0), e.cstr(e.arg(1)).encode("latin-1")[:max(e.arg(2) - 1, 0)] + b"\0")
             return e.arg(0), 12
@@ -337,7 +348,14 @@ class PopupEmu(kids_emu.Emu):
             "GetPrivateProfileIntW": private_int, "CreateFileW": create, "ReadFile": read,
             "GetFileSize": lambda e: (len(self.files_on_disk[self.handles[e.arg(0)][0]]), 8),
             "CloseHandle": lambda e: (1, 4), "lstrcpynA": copy_text, "MultiByteToWideChar": to_wide,
+            "WideCharToMultiByte": to_narrow,
         })
+
+    def _imp_get_module_handle(self, emu):
+        name = emu.wstr(emu.arg(0)).lower() if emu.arg(0) else ""
+        if name.startswith("vf1"):
+            return self.modules.get(name, 0), 4                 # one of the patcher's DLLs: not loaded unless a test says so
+        return super()._imp_get_module_handle(emu)
 
     def _imp_get_proc_address(self, emu):
         if not emu.arg(0) and emu.cstr(emu.arg(1)) not in self.dyn_procs:

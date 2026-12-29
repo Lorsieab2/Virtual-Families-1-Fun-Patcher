@@ -178,7 +178,7 @@ def test_the_number_keys_pick_an_answer(dll, first, mail):
         frames = play(e, 0, ("key", first + k, 0), ("key", ENTER, 0), mail=mail)
         assert len(frames) == 2 and frames[1]["text"].startswith(f"Picked {k + 1}."), k
     # a page of two answers: 3 to 7 do nothing; the next page's answers have their own keys
-    frames = play(e, 1, ("key", first + 2, 0), ("key", first + 6, 0), ("key", first + 1, 0), ("key", first + 6, 0),
+    frames = play(e, 1, ("key", first + 2, 0), ("key", first + 6, 0), ("key", first, 0), ("key", first + 6, 0),
                   mail=mail)
     assert [f["choices"] for f in frames[:4]] == [2, 2, 2, 7] and frames[4]["text"].startswith("Picked 7.")
 
