@@ -1581,7 +1581,8 @@ class VF1PatcherGUI:
         self._help_windows: dict[str, tk.Toplevel] = {}
         self._help_titles: dict[str, str] = {}          # a patch's guide key -> its name in the window
         # Skin Tones' Preferred skin tone (written to settings.ini [SkinTones] by Enable/Disable Patches)
-        self.skin_tone_preference_var = tk.StringVar(value=T(SKIN_TONE_PREFERENCES[0]))
+        self._skin_tone_labels = self._skin_tone_choices()      # the drop-down's words as they were last filled in
+        self.skin_tone_preference_var = tk.StringVar(value=self._skin_tone_labels[0])
         self.skin_tone_random_on_var = tk.BooleanVar(value=False)       # [SkinTones] RandomInheritance, 0 = off
         self.skin_tone_random_var = tk.IntVar(value=SKIN_TONE_RANDOM_START)
         # [SkinTones] TwinsSame / TwinsInherit / TwinsRandom, 0..100 each
@@ -2141,6 +2142,7 @@ class VF1PatcherGUI:
             existing.focus_set()
             return existing
         self._load_skin_tone_preference()
+        self._show_skin_tone_preference(self.skin_tone_preference())       # in the window's language now
         title = (setting_label(self.settings[SKIN_TONES_ID]) if SKIN_TONES_ID in self.settings
                  else T("gui.skin_tones", "Skin Tones"))
         dialog, frame = self._scrolling_dialog(T("gui.settings_window_title", "{patch} - Settings", patch=title))
@@ -2150,7 +2152,7 @@ class VF1PatcherGUI:
         line = ttk.Frame(frame)
         line.pack(fill="x", anchor="w")
         ttk.Label(line, text=T("gui.preferred_skin_tone", "Preferred skin tone:")).pack(side="left")
-        box = ttk.Combobox(line, textvariable=self.skin_tone_preference_var, values=self._skin_tone_choices(),
+        box = ttk.Combobox(line, textvariable=self.skin_tone_preference_var, values=self._skin_tone_labels,
                            state="readonly", width=18)
         box.pack(side="left", padx=(8, 0))
         self._help_button(line, "skin_tone_preference").pack(side="left", padx=(4, 0))
@@ -2256,7 +2258,7 @@ class VF1PatcherGUI:
             data = None
         current = patcher.skin_tone_preference(data)
         chance = patcher.skin_tone_random(data)
-        self.skin_tone_preference_var.set(self._skin_tone_choices()[SKIN_TONE_PREFERENCE_VALUES.index(current)])
+        self._show_skin_tone_preference(current)
         self.skin_tone_random_on_var.set(chance > 0)
         self.skin_tone_random_var.set(chance or SKIN_TONE_RANDOM_START)
         for var, value in zip(self.skin_tone_twins_vars, patcher.skin_tone_twins(data)):
@@ -2280,10 +2282,19 @@ class VF1PatcherGUI:
         """The Preferred skin tone drop-down's words, in SKIN_TONE_PREFERENCES' order (as the window shows them)."""
         return [T(choice) for choice in SKIN_TONE_PREFERENCES]
 
+    def _show_skin_tone_preference(self, preference: int) -> None:
+        """The drop-down at this tone, in the window's language now; its Settings window, when open, lists the same
+        words. skin_tone_preference reads the tone back by them, whatever language is chosen since."""
+        self._skin_tone_labels = self._skin_tone_choices()
+        dialog = self._skin_tone_window
+        if dialog is not None and hasattr(dialog, "preference_box") and dialog.winfo_exists():
+            dialog.preference_box.configure(values=self._skin_tone_labels)
+        self.skin_tone_preference_var.set(self._skin_tone_labels[SKIN_TONE_PREFERENCE_VALUES.index(preference)])
+
     def skin_tone_preference(self) -> int:
         """0 for No preference, else the tone: 1..10, or 15 for Default/Base Game."""
         value = self.skin_tone_preference_var.get()
-        choices = self._skin_tone_choices()
+        choices = self._skin_tone_labels
         return SKIN_TONE_PREFERENCE_VALUES[choices.index(value)] if value in choices else 0
 
     def skin_tone_random(self) -> int:
@@ -2299,7 +2310,7 @@ class VF1PatcherGUI:
                                 twins: tuple[int, int, int] = patcher.SKIN_TONE_TWINS_DEFAULT) -> None:
         """A preset's Skin Tones settings: the Preferred skin tone, Random inheritance (0 off) and Twins and triplets'
         three weights."""
-        self.skin_tone_preference_var.set(self._skin_tone_choices()[SKIN_TONE_PREFERENCE_VALUES.index(preference)])
+        self._show_skin_tone_preference(preference)
         self.skin_tone_random_on_var.set(random_percent > 0)
         self.skin_tone_random_var.set(random_percent or SKIN_TONE_RANDOM_START)
         for var, value in zip(self.skin_tone_twins_vars, twins):
@@ -5476,6 +5487,9 @@ class VF1PatcherGUI:
             if asked and not questions_button.winfo_ismapped():
                 questions_button.pack(side="left", before=answered_button)
                 answered_button.pack_configure(padx=(8, 0))
+            elif not asked:
+                questions_button.pack_forget()
+                answered_button.pack_configure(padx=(0, 0))
 
         ttk.Label(frame, text=T("gui.answered_rule", "A question you leave at \"Don't know\" changes nothing and is "
                                 "asked again; any other answer is kept and not asked again ({count} answered before, "
@@ -5866,9 +5880,20 @@ class VF1PatcherGUI:
         body = ttk.Frame(frame)
         body.pack(anchor="w", fill="x")
         asked_again = state.setdefault("asked_again", set())
-        choices = {r.ident: tk.StringVar(master=window, value=r.shown(state["changed"].get(r.ident, r.answer)))
+
+        def pending(row) -> str:
+            """The answer Repair would keep now: one changed here, or chosen since in Answer the questions."""
+            if row.ident in asked_again:
+                return answers.get(row.live.qid, row.answer)
+            return state["changed"].get(row.ident, row.answer)
+
+        def cleared_now(row) -> bool:
+            return (answered_questions.dont_know(pending(row)) if row.ident in asked_again
+                    else row.ident in state["cleared"])
+
+        choices = {r.ident: tk.StringVar(master=window, value=r.shown(r.answer if cleared_now(r) else pending(r)))
                    for r in rows}
-        clears = {r.ident: tk.BooleanVar(master=window, value=r.ident in state["cleared"]) for r in rows}
+        clears = {r.ident: tk.BooleanVar(master=window, value=cleared_now(r)) for r in rows}
         page = {"n": 0}
         pages = max(1, (len(rows) + answered_questions.PAGE - 1) // answered_questions.PAGE)
         page_label = ttk.Label(nav)
@@ -5931,6 +5956,11 @@ class VF1PatcherGUI:
                     asked_again.add(row.ident)
                     if cleared:
                         state["cleared"].add(row.ident)
+                elif row.ident in asked_again:
+                    # Back to the answer kept: no longer asked again, and nothing is pending for it.
+                    asked[:] = [q for q in asked if q.qid != row.live.qid]
+                    answers.pop(row.live.qid, None)
+                    asked_again.discard(row.ident)
                 elif cleared:
                     state["cleared"].add(row.ident)
                 elif row.options and new != row.answer:

@@ -54,6 +54,7 @@ from pathlib import Path
 
 import vf1_game_mechanics as gm
 import vf1_save
+import vf1_sex_changes as sexes
 from vf1_window_text import T, W
 
 GROUP = gm.FAMILY
@@ -269,13 +270,29 @@ def _and(words: list[str]) -> str:
                                                 second=words[1])
 
 
-def _tree_seat(save: vf1_save.VF1Save, v: vf1_save.Villager):
+def _spouse_in_heirs_seat(save: vf1_save.VF1Save, sex_changed=frozenset()) -> bool:
+    """Whether parent 1 of the current record is the married-in spouse of an heir (or founder) who died with no
+    children: ReportDeath 0x481D44 copies parent 2's whole record there, whose child index was never written (0; a
+    founder's is -1). As vf1_genealogy.build_family tells it: the child at that index is someone else."""
+    rec = save.current_family
+    k = rec.parent1.parent_child_index
+    if rec.generation == 1:
+        return k == 0
+    prev = save.family_records[rec.generation - 2]
+    if not 0 <= k < len(prev.children):
+        return False
+    child = prev.children[k]
+    return child.name != rec.parent1.name and (child.head != rec.parent1.head or not sexes.same_villager_sex(
+        (child.name, rec.parent1.name), child.sex, rec.parent1.sex, sex_changed))
+
+
+def _tree_seat(save: vf1_save.VF1Save, v: vf1_save.Villager, sex_changed=frozenset()):
     """(seat words, (parent1, parent2) names from the save's Family Tree or None, whether they married into the
     family)."""
     rec = save.current_family
     if rec is None:
         return "", None, False
-    if save.villager_for(rec.parent1) is v:
+    if save.villager_for(rec.parent1) is v and not _spouse_in_heirs_seat(save, sex_changed):
         if rec.generation > 1 and rec.parent1.parent_child_index >= 0:
             prev = save.family_records[rec.generation - 2]
             k = rec.parent1.parent_child_index
@@ -287,7 +304,7 @@ def _tree_seat(save: vf1_save.VF1Save, v: vf1_save.Villager):
                      generation=rec.generation), None, False
         return T("mechanics_family.seat.head", "the head of the family, generation {generation}",
                  generation=rec.generation), None, False
-    if save.villager_for(rec.parent2) is v:
+    if v in (save.villager_for(rec.parent1), save.villager_for(rec.parent2)):
         return T("mechanics_family.seat.married_in", "married into the family, generation {generation}",
                  generation=rec.generation), None, True
     for child in rec.children:
@@ -347,7 +364,8 @@ def _children_line(save, v) -> str | None:
         kid = save.villager_for(child)
         unborn = 0 <= child.slot < vf1_save.VILLAGER_SLOTS and child.slot in save.pending_babies
         state = (T("mechanics_family.child.unborn", "on the way, not born yet") if unborn else
-                 T("mechanics_family.child.not_in_house", "not in the house") if kid is None or not kid.present
+                 T("mechanics_family.child.died", "died") if child.slot == -1     # ReportDeath: a recorded death
+                 else T("mechanics_family.child.not_in_house", "not in the house") if kid is None or not kid.present
                  else T("mechanics_family.child.died", "died") if kid.dead
                  else T("mechanics_family.child.left_home", "left home") if kid.left_home
                  else T("mechanics_family.child.at_home", "at home"))
@@ -517,7 +535,8 @@ def oldest_at_death(log) -> str | None:
                            for e in who), age=_years(top))
 
 
-def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None, own=None) -> list[gm.Fact]:
+def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None, own=None,
+            sex_changed=frozenset()) -> list[gm.Fact]:
     out: list[gm.Fact] = []
 
     def mine(kind: int) -> dict[int, str]:
@@ -557,7 +576,7 @@ def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None, own=
     values = dict(name=v.name, sex=sex, age=ages(v.age_units), health=v.health)
     add(T("mechanics_family.head_sick", "{name}: {sex}, {age}; health {health} of 100, sick.", **values) if symptoms
         else T("mechanics_family.head", "{name}: {sex}, {age}; health {health} of 100.", **values), C, False)
-    seat, tree, married_in = _tree_seat(save, v)
+    seat, tree, married_in = _tree_seat(save, v, sex_changed)
     where = (T("mechanics_family.left_home_stage", "Left home: they stay in the save but never age or update again "
                "(see Leaving home); {stage}.", stage=stage(v.age_units)) if v.left_home else
              T("mechanics_family.at_home_stage", "At home; {stage}.", stage=stage(v.age_units)))
@@ -707,10 +726,11 @@ def food_estimates(save: vf1_save.VF1Save, home: list[vf1_save.Villager], unborn
     return out
 
 
-def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save, log=None, own=None) -> list[gm.Fact]:
+def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save, log=None, own=None,
+              sex_changed=frozenset()) -> list[gm.Fact]:
     """The group for one save (`short` is the same save read without the Names file, for the short forms; `log` the
     slot's Family History log as vf1_family_history.read gives it, or None; `own` the player's own likes and dislikes as
-    vf1_looks_files.custom_likes gives them)."""
+    vf1_looks_files.custom_likes gives them; `sex_changed` the names whose sex changed, vf1_sex_changes)."""
     out: list[gm.Fact] = []
     people = [(short.villagers[v.slot], v) for v in save.household()]
     home = [p for p in people if not p[1].dead and not p[1].left_home]
@@ -745,7 +765,7 @@ def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save, log=None, own=Non
         if not group:
             continue
         for short_v, v in sorted(group, key=lambda p: (-p[1].age_units, p[1].slot)):
-            out += _person(save, short_v, v, log, own)
+            out += _person(save, short_v, v, log, own, sex_changed)
     if unborn:
         out.append(gm.Fact(GROUP, T("mechanics_family.unborn", "Babies on the way: {count}, kept hidden in the house "
                                     "until they are born (see Pregnancy and babies).", count=len(unborn)), C))
@@ -760,7 +780,7 @@ def facts(path) -> list[gm.Fact]:
         save = vf1_save.read_save(path)
     except (OSError, ValueError, struct.error) as exc:
         return [gm.Fact(GROUP, T("mechanics_family.not_read", "This save could not be read: {error}.", error=exc), C)]
-    return facts_for(save, short, family_log(path), own_likes(path, data))
+    return facts_for(save, short, family_log(path), own_likes(path, data), sex_changed(path))
 
 
 def _slot_of(path) -> int | None:
@@ -768,6 +788,13 @@ def _slot_of(path) -> int | None:
     import re
     m = re.fullmatch(rf"{re.escape(vf1_save.SAVE_PREFIX)}([1-5])\.ldw", Path(path).name, re.IGNORECASE)
     return int(m.group(1)) if m else None
+
+
+def sex_changed(path) -> set[str]:
+    """The names whose sex changed (Change Sex and Gender Presentation) in the slot whose save is `path`."""
+    import vf1_family_history
+    slot = _slot_of(path)
+    return vf1_family_history.sex_changed_names(Path(path).parent, slot) if slot else set()
 
 
 def own_likes(path, data: bytes) -> dict:

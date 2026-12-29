@@ -845,6 +845,8 @@ class PictureMaker:
         tree.delete(*tree.get_children())
         self.things, self.thing_nodes = [], {}
         self.group_locations: dict[str, str] = {}          # a group's node -> its location (save_all)
+        self.shown.pop("save", None)                       # the last save's picture is not this one's
+        self.save_preview["canvas"].delete("all")
         slot = self.current_slot()
         info = self.save_preview["info"]
         if slot is None:
@@ -1486,7 +1488,8 @@ class PictureMaker:
         target = Path(folder) / pi.safe_file_name(name)
         n = 2
         while target.exists():
-            target = Path(folder) / pi.safe_file_name(f"{name} ({n})")
+            number = f" ({n})"                  # kept whole: a long name is cut before it, never the number
+            target = Path(folder) / (pi.safe_file_name(name, 80 - len(number)) + number)
             n += 1
         target.mkdir(parents=True)
         return target

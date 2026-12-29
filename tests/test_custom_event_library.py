@@ -443,6 +443,20 @@ def test_open_edit_save_and_the_status(window, dialogs):
     assert "the patcher puts it in the game" in library.status.cget("text")
 
 
+def test_open_opens_the_event_chosen_even_when_saving_first_moves_the_list(window, dialogs):
+    """Yes to "Save them before..." may add a file that sorts first: the event chosen still opens, not the one now at
+    its place in the list."""
+    library = window.library
+    library.new()
+    dialogs.answers["yes_no_cancel"] = True
+    save_as = library.save_as
+    library.save_as = lambda: save_as("A")
+    library.event_box.current(1)
+    library.open_selected()
+    assert [e.file for e in library.library] == ["A.txt", "My Events.txt", "My Events.txt"]
+    assert library.ev.title == "The Lost Kite"
+
+
 def test_a_weight_edited_changes_the_chances(window):
     library = window.library
     library.event_box.current(1)

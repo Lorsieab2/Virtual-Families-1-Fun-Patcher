@@ -445,3 +445,38 @@ def test_the_window_with_no_family_says_so(app):
     assert gm.NO_FAMILY in window.text.get("1.0", "end")
     assert window.family_box.get() == gm.NO_FAMILY
     window.destroy()
+
+
+def test_a_childs_recorded_death_is_said(tmp_path):
+    """ReportDeath sets a dead child's Family Tree slot to -1: "died", though no villager record is theirs any more;
+    one simply not found stays "not in the house"."""
+    data = bytearray(fixture("generation6_left_home"))
+    first, second = [c.name for c in vf1_save.parse_save(bytes(data)).current_family.children][:2]
+    struct.pack_into("<i", data, _tree_peep_at(bytes(data), 6, first) + 0x28, -1)
+    struct.pack_into("<i", data, _tree_peep_at(bytes(data), 6, second) + 0x20, 99)       # another head: nobody's
+    vesta = "\n".join(lines_of(fam.facts(put(tmp_path / "save", bytes(data))), "Vesta"))
+    assert f"{first} (died)" in vesta and f"{second} (not in the house)" in vesta
+
+
+def test_a_spouse_moved_into_the_heirs_place_is_not_the_heir(tmp_path):
+    """The heir died with no children: ReportDeath copies the married-in spouse over parent 1, whose child index is
+    the 0 never written for a spouse. They are not the previous generation's first child."""
+    data = bytearray(fixture("generation6_left_home"))
+    vesta, bengor = (_tree_peep_at(bytes(data), 6, name) for name in ("Vesta", "Bengor"))
+    data[vesta:vesta + 0xD8] = data[bengor:bengor + 0xD8]
+    data[bengor:bengor + 0xD8] = bytes(0xD8)
+    struct.pack_into("<i", data, vesta + 0x2C, 0)
+    s = vf1_save.parse_save(bytes(data))
+    assert s.villager_for(s.current_family.parent1).name == "Bengor"
+    spouse = "\n".join(lines_of(fam.facts(put(tmp_path / "save", bytes(data))), "Bengor"))
+    assert "married into the family, generation 6" in spouse and "the heir" not in spouse
+    assert "Parents: none: married into the family" in spouse
+    # A renamed heir keeps their sex and head: still the heir.
+    data = bytearray(fixture("generation6_left_home"))
+    renamed = b"Vestina\0"
+    for at in (_tree_peep_at(bytes(data), 6, "Vesta"),
+               record_at(bytes(data), next(v.slot for v in vf1_save.parse_save(bytes(data)).household()
+                                           if v.name == "Vesta")) + 0x18):
+        data[at:at + len(renamed)] = renamed
+    heir = "\n".join(lines_of(fam.facts(put(tmp_path / "renamed", bytes(data))), "Vestina"))
+    assert "the head of the family, generation 6 (the heir)" in heir

@@ -956,6 +956,9 @@ class TranslationEditor:
         self.game_fonts = None
         self.font_folder = None
         self.file = tfmt.parse_bytes(self.path.read_bytes(), game)
+        # Each line as it is in the file: what stays there while the line typed holds an email address (save).
+        self.on_disk = {id(row): row.translation for row in self.file.rows
+                        if not tfmt.contains_email(row.translation)}
         self.update_note = ""
         if entries and not self.file.fatal:
             report = tfmt.update_to_inventory(self.file, entries)
@@ -1282,15 +1285,35 @@ class TranslationEditor:
         return self.fonts[0] if self.fonts else None
 
     # ---------------------------------------------------------------- saving
+    def file_bytes(self) -> bytes:
+        """The file as it is saved: a line that holds an email address goes in as it was before (never the address),
+        and stays as typed in the editor."""
+        typed = [(row, row.translation) for row in self.file.rows if tfmt.contains_email(row.translation)]
+        try:
+            for row, _text in typed:
+                row.translation = self.on_disk.get(id(row), "")
+            return tfmt.to_bytes(self.file)
+        finally:
+            for row, text in typed:
+                row.translation = text
+
     def save(self) -> None:
         if self.file.fatal or not self.dirty:
             return
         self._after = None
         try:
-            self.path.write_bytes(tfmt.to_bytes(self.file))
-            self.dirty = False
+            self.path.write_bytes(self.file_bytes())
+            held = 0
+            for row in self.file.rows:
+                if tfmt.contains_email(row.translation):
+                    held += 1
+                else:
+                    self.on_disk[id(row)] = row.translation
+            self.dirty = held > 0
             if hasattr(self, "saved"):
-                self.saved.set(T("translations.saved_file", "Saved {file}.", file=self.path.name))
+                self.saved.set(T("translations.saved_but_email", "Saved {file}, but not {count} line(s) with an email "
+                                 "address.", file=self.path.name, count=held) if held else
+                               T("translations.saved_file", "Saved {file}.", file=self.path.name))
             if self.on_save:
                 self.on_save(self.path)
         except OSError as exc:
@@ -1299,6 +1322,11 @@ class TranslationEditor:
 
     def close(self) -> None:
         self.save()
+        if any(tfmt.contains_email(row.translation) for row in self.file.rows) and not messagebox.askokcancel(
+                T(TITLE), T("translations.close_with_email", "A line with an email address was not saved.\n\n"
+                            "{email_message}\n\nClose without saving that line?", email_message=tfmt.EMAIL_MESSAGE),
+                default="cancel", parent=self.window):
+            return
         self.window.destroy()
 
     def discard(self) -> None:

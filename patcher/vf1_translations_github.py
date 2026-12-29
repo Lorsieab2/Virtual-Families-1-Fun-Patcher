@@ -300,6 +300,18 @@ def kept_name(name: str, translator: str, taken) -> str:
     return candidate
 
 
+def earlier_copy(name: str, language: str, code: str, translator: str, folder: Path, game: str = "vf1") \
+        -> Path | None:
+    """The same translation (tr.is_update) downloaded before under a name of its own (kept_name), or None."""
+    wanted = re.compile(re.escape(Path(kept_name(name, translator, ())).stem) + r"(?:-\d+)?", re.IGNORECASE)
+    for path in sorted((folder / game).glob("*" + Path(name).suffix)):
+        if wanted.fullmatch(path.stem):
+            old = tr.read_info(path, game)
+            if old is not None and tr.is_update(old, language, code, translator):
+                return path
+    return None
+
+
 def list_remote(folder: Path | None = None, http=fetch, game: str = "vf1", hidden: list | None = None) \
         -> list[Remote]:
     """Every translation file in the repository's translations/ folder on its default branch that the workflow
@@ -425,6 +437,8 @@ def install(remotes: list[Remote], folder: Path | None = None, http=fetch, game:
                 old = tr.read_info(target, game)
                 if old is not None and tr.is_update(old, language, code, translator):
                     replacing = True
+                elif (earlier := earlier_copy(remote.name, language, code, translator, folder, game)) is not None:
+                    target, replacing = earlier, True        # that name was taken before too: the copy made then
                 else:
                     target = target.parent / kept_name(remote.name, translator, tr.taken_names(folder))
                     if not file_name_ok(target.name):

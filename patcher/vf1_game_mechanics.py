@@ -1409,8 +1409,8 @@ def _careers() -> list[Fact]:
                   "like (cooking for the Kitchen, computers for the Office, tools for the Workshop) and a quarter "
                   "when they dislike it, and the praise and scolding gloves move it between 50 and 45,000."), C),
         Fact(g, T("mechanics.careers.working_on_career_plans",
-                  "Working on career plans: a piece of career work (the success roll above), energy -2 twice, "
-                  "dirtiness +1 and hunger +1 (see Actions)."), C, sub=True),
+                  "Working on career plans: a piece of career work (the success roll above), energy -2 (one "
+                  "of the five work actions applies it twice), dirtiness +1 and hunger +1 (see Actions)."), C, sub=True),
         Fact(g, T("mechanics.careers.each_success_pays_3",
                   "Each success pays 3% of the salary and adds progress; promotion at 3,000 progress (everyone "
                   "celebrates). Successes per promotion with the career room at level 1: {list}; at level 2 half "

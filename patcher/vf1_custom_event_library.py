@@ -2294,9 +2294,9 @@ class Library:
             SHOW_INFO(T(TITLE), T("custom_event_library.choose_event", "Choose an event in the library first."),
                       parent=self.window)
             return
+        entry = self.library[index]             # before the question: a Save made there lists the library anew
         if not self._leave_changes():
             return
-        entry = self.library[index]
         try:
             ev, source = read_event(self.folder, entry.file, entry.index)
         except (OSError, UnicodeDecodeError, ValueError) as exc:
