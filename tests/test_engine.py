@@ -611,3 +611,63 @@ def test_replaced_game_files_are_put_back_when_their_setting_is_off(workdir, van
 def test_a_replaced_file_must_be_under_images():
     with pytest.raises(vp.PatchError, match="must be under"):
         settings_from([{"id": "A", "files": [{"source": "x.png", "target": "Sounds/x.png", "replaces": True}]}])
+
+
+def test_a_rebuild_keeps_the_font_file_chosen_in_unicode_font(workdir, vanilla_unchanged):
+    """settings.ini keeps [UnicodeFont] File= across a rebuild, so the file it names stays too; an older font file
+    nobody uses any more goes, as every other file does."""
+    import vf1_unicode_font as uf
+    out = workdir / "out"
+    apply(workdir, game_dir=vanilla_unchanged, output_dir=out)
+    fonts = out / vp.PATCHER_FOLDER / uf.FONT_FOLDER
+    fonts.mkdir(parents=True)
+    (fonts / "Mine.ttf").write_bytes(b"the font")
+    (fonts / "Old.ttf").write_bytes(b"an old one")
+    target = out / vp.SETTINGS_REL
+    target.write_bytes(uf.with_section(target.read_bytes(), {"Face": "Mine", "File": "Mine.ttf"}))
+    apply(workdir, game_dir=vanilla_unchanged, output_dir=out)
+    assert uf.read_choice(out) == ("Mine", "Mine.ttf")
+    assert [p.name for p in fonts.iterdir()] == ["Mine.ttf"] and (fonts / "Mine.ttf").read_bytes() == b"the font"
+    for bad in ("..\\settings.ini", "gone.ttf"):                       # never outside the folder, never a file not there
+        target.write_bytes(uf.with_section(target.read_bytes(), {"Face": "Mine", "File": bad}))
+        assert vp._chosen_font_file(out) is None
+
+
+def test_restore_puts_the_hd_art_of_the_restored_scale_back(workdir, vanilla_unchanged, monkeypatch):
+    """Changing HD Graphics in a modded folder replaces its art, which is not in the backup: Restore Backup makes the
+    art of the scale it puts back again, and removes the other scale's."""
+    from test_hd_renderer_vf1 import _art
+    out, art = workdir / "out", workdir / "art"
+    picture = next((vanilla_unchanged / "Images").glob("*.png"))
+    for scale in (2, 4):
+        _art(art / f"{scale}x", [(f"Images/{picture.name}", picture.read_bytes(), b"art at %d" % scale)])
+        listing = art / f"{scale}x" / "listing.json"
+        listing.write_text(listing.read_text(encoding="utf-8").replace('"scale": 2', f'"scale": {scale}'),
+                           encoding="utf-8")
+    monkeypatch.setattr(vp, "HD_ART_FOLDERS", (workdir / "none", art))
+    said = []
+
+    def installed():
+        folder = out / vp.HD_ART_REL
+        return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+    def scale():
+        return vp.sharp_picture_hd((out / vp.SHARP_PICTURE_INI_REL).read_bytes())
+    first = apply(workdir, game_dir=vanilla_unchanged, output_dir=out, enable=["SharpPicture"], sharp_picture_hd=2)
+    two = installed()
+    assert scale() == 2 and two["2x/p0.png"] == b"art at 2"
+    changes = [apply(workdir, output_dir=out, enable=["SharpPicture"], sharp_picture_hd=hd) for hd in (4, 0)]
+    assert installed() == {}
+    vp.restore_backup(ns(backup_dir=changes[1]["backup_dir"], progress_callback=said.append))
+    assert scale() == 4 and set(p.split("/")[0] for p in installed()) == {"4x"}
+    vp.restore_backup(ns(backup_dir=changes[0]["backup_dir"], progress_callback=said.append))
+    assert scale() == 2 and installed() == two
+    # No art in this patcher any more: what is there stays, and one that is not is said, never a failure.
+    monkeypatch.setattr(vp, "HD_ART_FOLDERS", (workdir / "none",))
+    vp.restore_backup(ns(backup_dir=changes[0]["backup_dir"], progress_callback=said.append))
+    assert installed() == two and not any("was not put back" in line for line in said)
+    vp.restore_backup(ns(backup_dir=changes[1]["backup_dir"], progress_callback=said.append))
+    assert scale() == 4 and installed() == {} and "was not put back" in said[-1]
+    # A first build undone leaves no art behind.
+    vp.restore_backup(ns(backup_dir=first["backup_dir"], progress_callback=said.append))
+    assert installed() == {}

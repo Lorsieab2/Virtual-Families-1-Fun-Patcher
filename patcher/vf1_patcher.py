@@ -1875,6 +1875,18 @@ def _planned_writes(settings: dict[str, PatchSetting], effective: set[str], mani
     return writes, removes
 
 
+def _chosen_font_file(output_dir: Path) -> tuple[str, bytes] | None:
+    """The Unicode Font tool's own font file in the modded folder: (its path there, its bytes), or None. settings.ini
+    [UnicodeFont] File= names it, a plain file name (vf1_unicode_font.write_choice)."""
+    ini = output_dir / SETTINGS_REL
+    name = read_ini_section(ini.read_bytes() if ini.is_file() else None, "UnicodeFont").get("File", "")
+    if not name or name in (".", "..") or name != Path(name).name:
+        return None
+    rel = f"{PATCHER_FOLDER}/Unicode Font/{name}"
+    path = resolve_under(output_dir, rel)
+    return (rel, path.read_bytes()) if path.is_file() else None
+
+
 def apply_manifest(args: argparse.Namespace) -> int:
     """Build a modded folder from the vanilla folder, or reconfigure an existing one.
 
@@ -2029,6 +2041,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_choice_path = output_dir / SAVE_FOLDER_CHOICE_REL
             if old_choice_path.is_file():
                 writes[SAVE_FOLDER_CHOICE_REL] = old_choice_path.read_bytes()
+            # So is the font file they picked in Unicode Font (settings.ini keeps naming it).
+            font = _chosen_font_file(output_dir)
+            if font is not None:
+                writes[font[0]] = font[1]
             # And its logs, as they were: everything is logged, and a rebuild must not lose what was.
             for log_rel in (SAVE_FOLDER_SWITCH_LOG_REL, SAVE_FOLDER_LOG_REL):
                 old_log_path = output_dir / log_rel
@@ -2296,6 +2312,37 @@ def list_manifest_settings(args: argparse.Namespace) -> int:
     return 0
 
 
+def _restore_hd_art(args: argparse.Namespace, game_dir: Path) -> None:
+    """After Restore Backup: HD Graphics' art for the scale the restored "Sharp Picture.ini" holds, made again from the
+    patcher's own art as every run makes it (apply_manifest; the art is not in a reconfiguration's backup), and the
+    art of any other scale removed. The files are restored by now, so a problem here is only said."""
+    ini = resolve_under(game_dir, SHARP_PICTURE_INI_REL)
+    scale = sharp_picture_hd(ini.read_bytes()) if ini.is_file() else 0
+    folder = resolve_under(game_dir, HD_ART_REL)
+    if not scale and not folder.is_dir():
+        return
+    try:
+        problem = ""
+        if scale and hd_art_missing(scale):
+            problem = hd_art_not_downloaded(scale, hd_art_missing(scale))
+        elif scale and hd_art_problem(scale):
+            problem = hd_art_problem(scale)
+        elif scale and not hd_art_pack_file(scale) and hd_art_source(scale) is None:
+            problem = f"this patcher has no {scale}x HD art"
+        if problem:
+            for k in (2, 4):
+                if k != scale and (folder / f"{k}x").is_dir():
+                    lp.remove_tree(folder / f"{k}x")
+            if not (folder / f"{scale}x" / "index.txt").is_file():
+                emit_progress(args, f"HD Graphics: the {scale}x art was not put back: {problem}")
+            return
+        if scale:
+            emit_progress(args, f"HD Graphics: putting the {scale}x art back. This can take a few minutes...")
+        install_hd_art(game_dir, scale)
+    except Exception as exc:  # noqa: BLE001 -- the restore itself is done
+        emit_progress(args, f"HD Graphics: the art could not be put back ({exc}). Patch again to install it.")
+
+
 def restore_backup(args: argparse.Namespace) -> int:
     backup_dir = long_path(args.backup_dir).resolve()
     backup_manifest_path = backup_dir / BACKUP_MANIFEST
@@ -2364,6 +2411,7 @@ def restore_backup(args: argparse.Namespace) -> int:
                 target.unlink()
                 removed = True
             restored.append({"file_path": rel_path, "removed": removed, "existed": False})
+    _restore_hd_art(args, game_dir)
     log = {
         "action": "restore",
         "status": "success",
@@ -2495,7 +2543,8 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  the same way. Whatever the folder held before is removed first.",
         "- HD Graphics Disabled, Sharp Full Screen Picture unticked, or no art for that scale: the run removes",
         f"  {HD_ART_REL.replace('/', chr(92))}\\2x and \\4x, then the HD Art folder when it is empty; changing the",
-        "  scale removes the other scale's folder. HD Art is not in the run's backup: every run makes it again.",
+        "  scale removes the other scale's folder. With only a modded folder selected, HD Art is not in the run's",
+        "  backup: every run makes it again, and so does Restore Backup, for the scale it puts back.",
         "- HD Graphics draws on the graphics card and writes no game file. A big sheet of the game's own (the family's bodies)",
         "  is copied to the card in bands of at most 2 MB, so it needs no single large piece of the game's 2 GB of memory. A",
         "  picture there is no memory for is named in HD Graphics Log.txt and tried again at its next draw.",
