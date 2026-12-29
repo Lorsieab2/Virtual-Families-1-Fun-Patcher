@@ -145,6 +145,7 @@ class PopupEmu(kids_emu.Emu):
         self.gs = self.alloc(0x1C000)
         self.empty = self.alloc(0x10)
         zero = self.fake_code(b"\x31\xC0\xC3")                 # the screen object's answers: 0
+        self.w32(0x4B2244, zero)                               # the game's SDL_UpperBlit import (cdecl)
         vt = self.alloc(64 * 4)
         for k in range(64):
             self.w32(vt + 4 * k, zero)

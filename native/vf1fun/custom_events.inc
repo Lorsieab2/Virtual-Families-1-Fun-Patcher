@@ -908,16 +908,17 @@ static wchar_t *CeWithName(const wchar_t *text, int person) {
 // ---- the event's popup: the GAME'S OWN Random Event popup (ingame_popup.inc), as the Virtual Villagers patcher shows
 // its island events in each game's own dialog (VVFP repository native/shared/one_popup.h): one popup per event,
 // in the game's own fonts and art; each answer's outcome replaces the text in it, a next page brings its answers
-// again, and the game's own OK ends the event. The text scrolls (nothing is ever cut); up to four answers.
+// again, and the game's own OK ends the event. The text scrolls (nothing is ever cut); up to seven answers.
 enum { ID_CE_LIST = 865, ID_CE_PLAY, ID_CE_NOTE, ID_CE_DESC, ID_CE_HELP, ID_CE_EDIT, ID_CE_DELETE };
 
 // A page as it is shown, its words still wide: the title, the text with the person's names put in (a result before
 // it when an answer leads on to another page), the page (its choices), and each choice's words (More Events:
 // translated, with the person's names). CeComposeFree frees what CeCompose made.
-struct CePopup { const wchar_t *title; const wchar_t *text; const CePage *page; const wchar_t *labels[4]; wchar_t *owned[5]; };
+struct CePopup { const wchar_t *title; const wchar_t *text; const CePage *page; const wchar_t *labels[CE_MAX_CHOICES];
+                 wchar_t *owned[1 + CE_MAX_CHOICES]; };
 
 static void CeComposeFree(CePopup &p) {
-    for (int k = 0; k < 5; ++k) { free(p.owned[k]); p.owned[k] = 0; }
+    for (int k = 0; k <= CE_MAX_CHOICES; ++k) { free(p.owned[k]); p.owned[k] = 0; }
 }
 
 // `head`: an e-mail's From: and To: lines, shown as they are ({name} is only for the event's own words), or 0.
@@ -955,7 +956,7 @@ static void CeCompose(CePopup &p, const wchar_t *title, const wchar_t *before, c
     }
     p.owned[0] = a;
     p.text = p.owned[0] ? p.owned[0] : L"";
-    for (int k = 0; page && k < page->choiceCount && k < 4; ++k) {
+    for (int k = 0; page && k < page->choiceCount && k < CE_MAX_CHOICES; ++k) {
         if (gCeMore) p.labels[k] = p.owned[1 + k] = CeWithName(Tr(page->choices[k].label), person);
         else p.labels[k] = page->choices[k].label;
     }
@@ -1078,6 +1079,17 @@ static void CeLogPurchase(int what, int index, int price, const wchar_t *how) {
     CeLogPurchaseTitled(what, index >= 0 && index < gCustomEventCount ? gCustomEvents[index].title : 0, price, how);
 }
 
+// The event playing: its `k`-th later page of many answers, for the panel's room (IgRun).
+static bool CeManyAnswers(int k, IgContent *page) {
+    const CeEvent &ev = gCustomEvents[gCePlay.event];
+    for (int p = 1; p < ev.pageCount; ++p) {
+        if (ev.pages[p].choiceCount <= IG_FEW_CHOICES || k-- > 0) continue;
+        CePageContent(ev, 0, p, gCePlay.person, page);
+        return true;
+    }
+    return false;
+}
+
 // Event `ev` (place `index`) in the game's own popup, or in its e-mail look, to its end. False: it could not be shown,
 // and nothing happened. `cost` is what its Family History record says was paid (-1: nothing said).
 static bool CePlay(void *scene, int index, int person, bool email, int cost) {
@@ -1092,7 +1104,8 @@ static bool CePlay(void *scene, int index, int person, bool email, int cost) {
     CePageContent(ev, 0, 0, person, &gCeFirst, head);
     IgBytes(CeTitleRow(ev, email), gCeTitle, IG_TITLE_BYTES);
     CeLogBegin();
-    if (!IgRun(scene, gCeTitle, &gCeFirst, person, email, CeAnswer)) return false;
+    // an e-mail shows no portrait: without a person the game keeps no empty row for one
+    if (!IgRun(scene, gCeTitle, &gCeFirst, email ? -1 : person, email, CeAnswer, CeManyAnswers)) return false;
     CeLogEvent(CE_LOG_CUSTOM, ev.title, person, cost);   // the Family History log: what happened, and the price
     return true;
 }
@@ -1208,7 +1221,7 @@ static bool CeOpenEmail(int fingerprint, int who, int cost, void *scene) {
 // ---- the Custom Event window on the Upgrades menu, its library, and the events written in the game
 // The Virtual Villagers patcher's Custom Island Event window (VVFP repository native/vvfp_story_upgrades/
 // vvfp_story_upgrades.rc dialogs 302, 310 and 312, story_custom_ui.inc): it opens on the editor ("Custom Event": the
-// event title and description with their counters, up to 4 answers, each answer's outcomes with their chances, each
+// event title and description with their counters, up to 7 answers, each answer's outcomes with their chances, each
 // outcome's words and effects, the family member in the picture, "Not in this game...", "From the library..." and
 // "Queue event"); the draft is kept between openings until it is queued. Every value is checked when OK (Queue event)
 // is clicked; a value out of range is refused with a message naming the range, never cut or changed; Cancel (Esc, the
@@ -1643,7 +1656,7 @@ static const wchar_t *CeOutcomeProblem(const CeOutcome &o, unsigned filters) {
 }
 
 // Why the event can't be saved, or 0: every rule vf1_custom_events.parse and _check make for a one-page event (the
-// title 1-60 characters, the text 1-20,000, 0-4 answers of 1-60 characters with 1-8 outcomes each, each outcome's
+// title 1-60 characters, the text 1-20,000, 0-7 answers of 1-60 characters with 1-8 outcomes each, each outcome's
 // chance 1-1,000, its result up to 20,000 and up to 16 effects, each effect in its range; F08 and the sickness).
 // Pure: tests/test_vf1fun_dialogs.py runs it.
 static const wchar_t *CeDraftProblem(const wchar_t *title, const wchar_t *text, const CeDraft &d, unsigned filters) {
@@ -1655,7 +1668,7 @@ static const wchar_t *CeDraftProblem(const wchar_t *title, const wchar_t *text, 
     if (!text || !text[0]) return TR(L"The event needs its text (1 to 20,000 characters).");
     if (CeLetters(text) > CE_MAX_TEXT)
         return TR(L"The text is longer than 20,000 characters. The text has 1 to 20,000 characters.");
-    if (d.answerCount > CE_MAX_CHOICES) return TR(L"An event has at most 4 answers.");
+    if (d.answerCount > CE_MAX_CHOICES) return TR(L"An event has at most 7 answers.");
     for (int k = 0; k < d.answerCount; ++k) {
         const CeChoice &c = d.answers[k];
         if ((!c.label || !c.label[0]) && d.answerCount > 1)
@@ -2291,7 +2304,6 @@ static wchar_t *CeNotHereText() {
         TR(L"- Puzzles, fruit trees and other food sources: Virtual Families 1 has none of them."),
         TR(L"- Skills, masteries and titles: Virtual Families family members have no skills. Their career is their "
            L"one skill, and Promote raises it."),
-        TR(L"- More than 4 buttons on a popup: the game's popup has room for 4."),
         TR(L"Everything an event here can do is in the Outcome window's Effect list: money, food, happiness, health, "
            L"energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning."),
     };
@@ -2866,7 +2878,7 @@ static INT_PTR CALLBACK CeWriterProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         if ((id == ID_WE_POPUP || id == ID_WE_EMAIL) && HIWORD(wp) == BN_CLICKED) { CeShowHowItComes(dlg); return TRUE; }
         int row = CeSelectedRow(dlg, ID_WE_ANSWERS);
         if (id == ID_WE_ADD && HIWORD(wp) == BN_CLICKED) {
-            if (d.answerCount >= CE_MAX_CHOICES) { Message(dlg, TR(L"An event has at most 4 answers.")); return TRUE; }
+            if (d.answerCount >= CE_MAX_CHOICES) { Message(dlg, TR(L"An event has at most 7 answers.")); return TRUE; }
             CeChoice &slot = d.answers[d.answerCount];
             if (!CeChoiceNew(slot)) return TRUE;
             if (!CeOutcomeNew(slot.outcomes[0])) { CeChoiceFree(slot); return TRUE; }
@@ -2891,7 +2903,7 @@ static INT_PTR CALLBACK CeWriterProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             DialogBoxIndirectParamW(Module, CeNotHereTemplate().Get(), dlg, CeNotHereProc, 0);
         } else if (id == ID_WE_HELP && HIWORD(wp) == BN_CLICKED) {
             MessageTitled(dlg, CeParagraphs(
-                                  TR(L"Write an event here: its title, its description and up to 4 answers, each with its "
+                                  TR(L"Write an event here: its title, its description and up to 7 answers, each with its "
                                   L"outcomes and their chances, and each outcome's words and effects. {name} is the "
                                   L"first name of the family member in the picture."),
                                   TR(L"Queue event saves the event on this computer (apart from the patcher's own files, "
@@ -2947,7 +2959,7 @@ static Template &CeWriterTemplate() {
     t.Item(STATIC, SS_LEFT, 66, 148, 346, 20, -1,
            TR_N(L"{name} in the description or a result is the first name of the family member in the picture."));
     t.Item(BUTTON, BS_GROUPBOX, 8, 170, 404, 86, -1,
-           TR_N(L"Answers (up to 4 buttons; none: one OK button; double-click to edit)"));
+           TR_N(L"Answers (up to 7 buttons; none: one OK button; double-click to edit)"));
     t.Item(LISTBOX, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP, 16, 184, 300,
            66, ID_WE_ANSWERS, L"");
     t.Item(BUTTON, push, 322, 184, 82, 14, ID_WE_ADD, TR_N(L"Add..."));

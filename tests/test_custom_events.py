@@ -280,7 +280,7 @@ def test_the_upgrades_menu_plays_a_picked_event_after_the_store_closes():
     assert 'TR(L"Custom Event: do at your own risk")' in risk
     assert 'L"%ls\\r\\n\\r\\n%ls"' in risk and "Continue at your own risk!" in risk
     # the event itself is the game's own popup (ingame_popup.inc), whose text scrolls; never a window of the DLL's
-    assert "IgRun(scene, gCeTitle, &gCeFirst, person, email, CeAnswer)" in INC
+    assert "IgRun(scene, gCeTitle, &gCeFirst, email ? -1 : person, email, CeAnswer, CeManyAnswers)" in INC
     assert handler.count("LeaveFullscreen") == 1                          # the Upgrades menu's own windows only
     assert "DialogBoxIndirectParamW" not in INC.split("// ---- the Custom Event window on")[0]
 

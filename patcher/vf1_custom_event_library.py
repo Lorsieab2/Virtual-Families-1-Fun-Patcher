@@ -114,6 +114,7 @@ def help_values() -> dict:
 
 
 SCROLLING = W("custom_event_library.scrolling", "Popups scroll in {game}: only the text limits count")
+MANY_ANSWERS = W("custom_event_library.fit.many_answers", "Many answers may hide the picture.")
 NO_EVENTS = W("custom_event_library.no_events", "(no events saved yet)")
 NOT_SAVED = W("custom_event_library.not_saved", "(not saved yet)")
 NO_TITLE = W("custom_event_library.no_title", "(no title)")
@@ -1754,6 +1755,10 @@ class Library:
             label = ttk.Label(self.fit_frame, text=words, foreground=RED if over else "")
             label.grid(row=row, column=2, sticky="w")
             self.fit_rows[what] = (bar, label)
+        item, page = part_at(self.ev, self.part), self.ev.pages[self.part[0]]
+        if not isinstance(item, ce.Outcome) and len(page.choices) > ce.MAX_CHOICES_BEFORE_3:
+            ttk.Label(self.fit_frame, text=T(MANY_ANSWERS)).grid(row=len(self.fit_rows), column=0, columnspan=3,
+                                                                 sticky="w", pady=(4, 0))
 
     # ---- the Event tab ----
 

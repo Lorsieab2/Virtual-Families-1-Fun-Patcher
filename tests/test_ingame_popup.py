@@ -55,6 +55,13 @@ def _hex_bytes(text: str) -> bytes:
 
 
 # ===================================================================== the game's own code, as the files rely on it
+def _run() -> str:
+    """IgRun's body, with the two pieces it runs (building the panel, taking it over) where it first runs them."""
+    body = lambda head: POPUP.split(head, 1)[1].split("\n}\n", 1)[0]                      # noqa: E731
+    return (body("static bool IgRun(").replace("IgBuild()", body("static bool IgBuild() {"), 1)
+            .replace("IgTakeOver();", body("static void IgTakeOver() {"), 1))
+
+
 def test_every_popup_site_holds_the_stock_bytes_the_dll_checks(image):
     sites = re.findall(r"\{ (0x[0-9A-F]{6}), \{ ([^}]*) \}, (\d+) \}", POPUP.split("IgSites[] = {", 1)[1].split("};", 1)[0])
     assert len(sites) == 9
@@ -206,7 +213,7 @@ def test_without_a_person_the_game_makes_ok_alone(emu_class):
 
 # ===================================================================== the structure the files keep
 def test_the_popup_is_the_games_own_and_runs_modally_like_the_games():
-    run = POPUP.split("static bool IgRun(", 1)[1].split("\n}\n", 1)[0]
+    run = _run()
     assert run.index("IgStringSlots[gIg.borrowedId] = &gIg.entry;") < run.index("IgConstruct()")
     assert "IgStringSlots[gIg.borrowedId] = 0;" in POPUP.split("static bool IgConstruct()", 1)[1].split("\n}\n", 1)[0]
     assert run.index("gIgDialogVtable[3] = (void *)&IgDialogMessage;") < run.index("IgModal();")
@@ -223,8 +230,9 @@ def test_the_popup_is_the_games_own_and_runs_modally_like_the_games():
     assert "the first word does not fit: break it" in WRAP and "0x409D70" not in POPUP.split("// ---- text", 1)[1]
 
 
-def test_up_to_four_answers_and_the_text_scrolls_never_cut():
-    assert "IG_MAX_CHOICES = 4" in POPUP
+def test_up_to_seven_answers_and_the_text_scrolls_never_cut():
+    """Seven since format version 3; tests/test_custom_event_answers.py runs the layout of every count."""
+    assert "IG_MAX_CHOICES = 7" in POPUP
     assert "IgMakeButton(IG_ID_CHOICE + k, IgAnswerImage)" in POPUP
     assert "IgMakeButton(IG_ID_UP, IgArrowUpImage)" in POPUP and "IgMakeButton(IG_ID_DOWN, IgArrowDownImage)" in POPUP
     assert '"SDL_AddEventWatch"' in POPUP and "0x403u" in POPUP                   # the mouse wheel
@@ -235,7 +243,7 @@ def test_every_event_uses_the_in_game_popup():
     assert '#include "ingame_popup.inc"' in CPP and '#include "event_mail.inc"' in CPP
     assert CPP.index('#include "ingame_popup.inc"') < CPP.index('#include "custom_events.inc"')
     assert CPP.index('#include "outfits.inc"') < CPP.index('#include "event_mail.inc"')
-    assert "IgRun(scene, gCeTitle, &gCeFirst, person, email, CeAnswer)" in CUSTOM   # e-mail: Kind: email
+    assert "IgRun(scene, gCeTitle, &gCeFirst, email ? -1 : person, email, CeAnswer, CeManyAnswers)" in CUSTOM
     assert "IgRun(scene, gMeTitle, &gMeFirst, person, e.kind == ME_EMAIL, MeAnswer)" in MORE
     handler = CPP.split("static bool __fastcall StoreHandleMessage(", 1)[1].split("\n}\n", 1)[0]
     assert handler.index("ShowUpgrades();") < handler.index("FirePickedEvent(scene, picked);")
@@ -489,7 +497,8 @@ def test_when_the_text_would_be_squeezed_the_answers_come_closer(wrap_harness):
     assert got["topsgap"] == (500 - 37 - 37 - 8 - 37, 500 - 37 - 37)
     assert got["topsgap"][1] == got["tops"][1]                # the last answer stays where the game puts it
     layout = POPUP.split("static void IgLayout() {", 1)[1].split("\n}\n", 1)[0]
-    assert "int minBox = 3 * gIg.lineHeight > IG_MIN_BOX ? 3 * gIg.lineHeight : IG_MIN_BOX;" in layout
+    assert "int minBox = IgMinBox();" in layout
+    assert "static int IgMinBox() { return 3 * gIg.lineHeight > IG_MIN_BOX ? 3 * gIg.lineHeight : IG_MIN_BOX; }" in POPUP
     assert "gap = bh / 2 - (minBox - box + n - 1) / n;" in layout and "if (gap < 4) gap = 4;" in layout
     assert "room = IgAnswersRoomGap(slots, n, bh, okh, gap);" in layout
     assert "IgAnswerTopsGap(slots, n, bh, h, tops, gap);" in layout and "int boxBottom = IgPanelTop() + h - room;" in layout
@@ -524,7 +533,7 @@ def test_a_wrapped_answer_sits_inside_its_buttons_own_art(wrap_harness):
     # the image is given back before the button is moved, measured, taken off or deleted
     off = POPUP.split("static void IgTakeButtonsOff() {", 1)[1].split("\n}\n", 1)[0]
     assert off.lstrip().startswith("IgArtRestore();")
-    run = POPUP.split("static bool IgRun(", 1)[1].split("\n}\n", 1)[0]
+    run = _run()
     assert run.index("IgArtRestore();") < run.index("IgDeleteButton(gIg.extra[k]);")
 
 
@@ -586,7 +595,7 @@ def test_a_wrapped_title_is_drawn_by_the_popup_and_the_panel_makes_room():
     """A wrapped title: the game draws an empty one (+0x54), the popup draws each line with the game's own text draw
     in the dialog's font and colour where the game would (+0x850, one line height apart), the portrait and the text
     move down by the extra lines, and the panel is sized for them (IgEvTextId)."""
-    run = POPUP.split("static bool IgRun(", 1)[1].split("\n}\n", 1)[0]
+    run = _run()
     assert ("gIg.titleLines = IgTitleLines(gIg.title, gIg.wrapFull, &IgMeasureIn, gIg.font, gIg.titleStart, "
             "gIg.titleBytes, IG_TITLE_LINES);") in run
     assert run.index("IgTitleLines(") < run.index("IgConstruct()")
@@ -608,7 +617,7 @@ def test_long_labels_are_measured_for_the_panel_and_drawn_over_the_buttons():
     lines are drawn after the game draws the buttons: the dialog's +0x1C, which the game's window draw 0x40C760 calls
     after its controls (+0x18 = 0x40E2F0 the panel and body, then each control's +0x18, then +0x1C)."""
     assert '#include "ingame_wrap.h"' in POPUP
-    hint = POPUP.split("static void IgHintAdd(const IgContent &c) {", 1)[1].split("\n}\n", 1)[0]
+    hint = POPUP.split("static void IgHintAdd(const IgContent &c, int most = 0) {", 1)[1].split("\n}\n", 1)[0]
     assert "IgLabelWrap(c.labels[k], IG_ANSWER_WIDTH, -1)" in hint
     layout = POPUP.split("static void IgLayout() {", 1)[1].split("\n}\n", 1)[0]
     assert "IgAnswerSlot(lines, gIg.labelHeight, bh)" in layout and "IgAnswerTopsGap(slots, n, bh, h, tops, gap);" in layout
@@ -623,13 +632,13 @@ def test_the_panel_never_runs_past_the_screens_bottom():
     the room cut by what went past (IgEvTextId's need -= gIg.shrink), the first build destroyed by the game's own
     destructor; and should it still reach past, its bottom (+0x20) comes up to the screen's before anything is laid
     out (IgLayout reads the height from it), so the answers, OK and the text's box always sit on the screen."""
-    run = POPUP.split("static bool IgRun(", 1)[1].split("\n}\n", 1)[0]
-    assert "for (int build = 0; build < 2; ++build) {" in run
+    run = _run()
+    assert "for (int build = 0; build < builds; ++build) {" in run and "const int builds = gIg.email || gIg.person < 0 ? 4 : 2;" in run
     assert "int over = shown ? *(int *)(gIgDialog + 0x20) - (IgWindowHeight(IgWindow()) - 4) : 0;" in run
-    assert "if (build > 0 || over <= 0) break;" in run and "gIg.shrink = over;" in run
-    loop = run.split("for (int build = 0; build < 2; ++build) {", 1)[1].split("\n    }\n", 1)[0]
+    assert "if (build + 1 >= builds || over <= 0) break;" in run and "gIg.shrink += over;" in run
+    loop = run.split("for (int build = 0; build < builds; ++build) {", 1)[1].split("\n    }\n", 1)[0]
     assert loop.index("IgStringSlots[gIg.borrowedId] = &gIg.entry;") < loop.index("IgConstruct()") \
-        < loop.index("IgDialogDtor(gIgDialog);") < loop.index("gIg.shrink = over;")
+        < loop.index("IgDialogDtor(gIgDialog);") < loop.index("gIg.shrink += over;")
     assert run.index("gIg.shrink = 0;") < run.index("for (int build = 0;")
     text_id = POPUP.split("static int __fastcall IgEvTextId(", 1)[1].split("\n}\n", 1)[0]
     assert text_id.index("if (need > cap) need = cap;") < text_id.index("need -= gIg.shrink;") \
@@ -729,7 +738,7 @@ def test_a_panels_lines_are_counted_only_as_far_as_the_screen_needs(wrap_harness
     ready = _func(POPUP, "static bool IgMeasureReady() {")
     assert "int screen = IgWindowHeight(window);" in ready
     assert "gIg.hintLineCap = screen > 0 ? 2 * (screen / gIg.lineHeight) + 2 : IG_MAX_LINES;" in ready
-    hint = _func(POPUP, "static void IgHintAdd(const IgContent &c) {")
+    hint = _func(POPUP, "static void IgHintAdd(const IgContent &c, int most = 0) {")
     assert "gIg.hintLineCap > 0 ? gIg.hintLineCap : IG_MAX_LINES" in hint
     # the cap never changes the panel: IgEvTextId caps the panel at the screen (cap = screen - 24) before anything
     text_id = _func(POPUP, "static int __fastcall IgEvTextId(")
@@ -739,11 +748,14 @@ def test_a_panels_lines_are_counted_only_as_far_as_the_screen_needs(wrap_harness
 def test_the_panel_is_sized_for_the_first_page_only():
     """The owner (2026-12-08): "fix the giant white space". The panel was sized for the tallest of every page and
     outcome, so a short letter with a long outcome showed a big gap above its answers. It is now sized for the first
-    page and its answers (capped to the screen); a longer outcome scrolls in the same box. No caller measures more."""
-    run = _func(POPUP, "static bool IgRun(")
+    page and its answers (capped to the screen); a longer outcome scrolls in the same box. No caller measures more,
+    but for a later page of more than four answers, which needs the room (IgRun's `many`)."""
+    run = _run()
     assert "gIg.hintCount = 0;\n    IgHintAdd(*first);" in run
     for source in (CUSTOM, MORE):
         assert "IgHintAdd(" not in source and "IgHintsBegin(" not in source
+    assert "ev.pages[p].choiceCount <= IG_FEW_CHOICES" in _func(CUSTOM, "static bool CeManyAnswers(")
+    assert "IG_FEW_CHOICES = 4" in POPUP
     assert "static void CeHints(" not in CUSTOM and "IgHintsBegin" not in POPUP
 
 
