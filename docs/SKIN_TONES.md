@@ -194,7 +194,7 @@ before and newcomers get their tone when first seen. Every route, each proved (`
 | Route | Where | Proof |
 |---|---|---|
 | Adoption certificate's candidate; Try Again; Adopt New Person; a new family | CAdoptionScene::GeneratePeepCandidate's call 0x4365A7 | emulated through its own call instruction: a tone at once; 44 re-rolls of the same name in the same slot roll again |
-| Marriage proposal's suitor; Reject with Allow Reroll; Same-Sex Marriage | CDatingScene::GeneratePeepCandidate's call 0x43845F (vf1fun's CandidateSpawnWrapper there calls the wrapper too) | emulated, the same |
+| Marriage proposal's suitor; Reject with Allow Reroll; Marriage candidates (Same sex, Either) | CDatingScene::GeneratePeepCandidate's call 0x43845F (vf1fun's CandidateSpawnWrapper there calls the wrapper too) | emulated, the same |
 | The Little Visitor 1 and 2 (Random Events 49 and 50), choice A | ImpactGame's calls 0x418812, 0x4188C2 | the REAL ImpactGame emulated; the tone is saved with the child |
 | vf1fun: Adopt Outside Child, the Family page's "Spawn outside child in house", the store's Adoption Services (the cheat menu's adoption) | family.inc `AdoptOutsideChild` calls 0x48BC60 itself; services.inc `SV_ADOPTION` and family_page.inc call it | emulated through the wrapper; the source calls checked |
 | The title screen's background family | CIntroPage2::Enter's call 0x44CAE6 | emulated |

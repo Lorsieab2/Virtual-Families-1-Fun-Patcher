@@ -54,6 +54,7 @@ keyword line; every other line continues the text of the Text: or Result: above 
     Clean yard: yes
     Presentation: other | own      the person dresses in the other sex's style, or their own again (Change Sex
                                    and Gender Presentation's choice; the recorded sex stays); F27
+    Sex change: yes                the person's sex changes, as Change sex does (the sex the game keeps); F27
     If: presentation available     (after Outcome:) the outcome can come only while Change Sex and Gender
                                    Presentation is in the game; another outcome of its choice must have no If:
 
@@ -68,6 +69,11 @@ GetModuleHandle and GetProcAddress (never loading it).  Only that DLL's own Gend
 never the save.  When the DLL is not in the game (its row off) the change is not made and the outcome's line says
 so, as the Virtual Villagers patcher's "could not be made" line does; If: presentation available leaves such an
 outcome out instead, so another outcome of the choice comes.
+
+SEX CHANGE.  The Virtual Villagers patcher's "sex_change" effect (its number too: 22), only for the event's person:
+vf1gender.dll's VF1Gender_ChangeSex, exactly as Villager Cheats' Change sex makes it (the same head and body numbers, a
+pregnancy goes on, the Family History log's record).  Without that DLL the change is not made and the outcome's line
+says so; If: presentation available fits it as well.  Players' events only: no More Events event has it.
 
 CONTENT FILTERS.  The Virtual Villagers Fun Patcher's 28 filters (src/vv_event_content.py FILTERS, same ids and
 words).  A ticked filter keeps its content out: a custom event that touches it is left out (not compiled); a random
@@ -97,8 +103,8 @@ FORMAT_LINE = "VF1CE\t1"
 # A file with an If: or a Presentation is version 2 (custom_events.inc CE_FILE_VERSION): every older vf1fun.dll refuses
 # its header whole instead of reading those lines wrongly. A file without them stays version 1.
 FORMAT_LINE_2 = "VF1CE\t2"
-# A file with an e-mail, a draw weight, Natural: no or a page of more than 4 choices is version 3: every event's E line
-# then has 9 fields (compile_events). A file that needs none of them stays version 1 or 2, byte for byte.
+# A file with a Sex change, an e-mail, a draw weight, Natural: no or a page of more than 4 choices is version 3: every
+# event's E line then has 9 fields (compile_events). A file that needs none of them stays version 1 or 2, byte for byte.
 FORMAT_LINE_3 = "VF1CE\t3"
 # An event's "Version:" (as the Virtual Villagers patcher's "Version:" line, vv_player_events.py TOP_KEYS): 2 for a
 # player's event with Presentation: or If:, 3 for the version 3 lines (needed_version). Every older patcher refuses the
@@ -176,16 +182,18 @@ EFFECT_CODES = {
     "cure": 9, "promote": 10, "house_mess": 11, "weeds": 12, "clean_house": 13, "clean_yard": 14,
     # after More Events' own 15..19 (vf1_more_events.MORE_CODES): custom_events.inc CE_PRESENTATION
     "presentation": 20,
+    # after More Events' hair (21): custom_events.inc CE_SEX_CHANGE, the Virtual Villagers patcher's own number
+    "sex_change": 22,
 }
 TARGET_PERSON, TARGET_EVERYONE = 0, 1
 SYMPTOMS = {"upset stomach": 2, "allergies": 6}   # the Power Failure's and Allergy Season's SetSymptom numbers
 # Presentation: other (1, the other sex's style) or own (0, their own again); on / off are the same words.
 PRESENTATIONS = {"other": 1, "own": 0, "on": 1, "off": 0}
 # The sickness effect carries F08 (as the Virtual Villagers patcher's EFFECT_FILTERS "sick"); a gender presentation
-# F27, "Lasting changes to a villager" (the Virtual Villagers patcher tags its appearance outcomes so), and so does More
-# Events' new hairstyle ("hair", vf1_more_events.MORE_CODES; a player's file never has it): VV's "The Changing Hair
+# or a sex change F27, "Lasting changes to a villager" (the Virtual Villagers patcher tags its appearance outcomes
+# so), and so does More Events' new hairstyle ("hair", vf1_more_events.MORE_CODES; a player's file never has it): VV's "The Changing Hair
 # Color" (anrel30) is F27 on its hair outcomes (the main PC, 2026-12-15).
-EFFECT_FILTERS = {"sick": ("F08",), "presentation": ("F27",), "hair": ("F27",)}
+EFFECT_FILTERS = {"sick": ("F08",), "presentation": ("F27",), "sex_change": ("F27",), "hair": ("F27",)}
 # An outcome's If: in a player's file (More Events have these and their own: vf1_more_events.CONDITIONS), with the
 # number custom_events.inc reads (CE_IF_PRESENTATION; more_events.inc ME_IF_PRESENTATION is the same).
 CONDITIONS = {"presentation available": 5}
@@ -211,7 +219,7 @@ KINDS = {"popup": 1, "email": 2}
 _KIND_WORDS = {"popup": "popup", "email": "email", "e-mail": "email"}
 KEYWORDS = ("event", "enabled", "example", "content", "text", "page", "choice", "outcome", "result", "next", "money",
             "food", "happiness", "health", "energy", "fed", "sick", "cure", "promote", "house mess", "weeds",
-            "clean house", "clean yard", "presentation", "if", "version")
+            "clean house", "clean yard", "presentation", "sex change", "if", "version")
 # Keywords only in an event with Version: 3 (every other event reads such a line as it always did).
 HEADER_KEYWORDS_3 = ("kind", "subject", "from", "draw weight", "natural")
 EFFECT_KEYWORDS_3: tuple[str, ...] = ()
@@ -379,6 +387,10 @@ def _effect(key: str, value: str) -> tuple[Effect | None, str]:
         if not words or words[0] not in PRESENTATIONS or _target(" ".join(words[1:])) != TARGET_PERSON:
             return None, "Presentation: write other or own (the event's person)"
         return Effect("presentation", PRESENTATIONS[words[0]]), ""
+    if key == "sex change":
+        if low not in ("yes", "", "person", "the person"):
+            return None, "Sex change: write yes (it is for the event's person)"
+        return Effect("sex_change"), ""
     return None, f"unknown effect {key}"
 
 
@@ -634,22 +646,25 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
         if ev.kind != "email" and (ev.subject or ev.sender):
             ev.problems.append(f"line {ev.line}: Subject: and From: are only for an event with Kind: email")
         needed = needed_version(ev)
-        if ev.version < needed == 2:
-            ev.problems.append(f"line {ev.line}: an event with Presentation: or If: starts with Version: 2 (older "
-                               f"patchers then leave it out instead of misreading it)")
-        elif ev.version < needed:      # its own lines were not even read without it: only the choices are left
-            crowded = next(p for p in ev.pages if len(p.choices) > MAX_CHOICES_BEFORE_3)
+        if ev.version >= needed:
+            continue
+        crowded = next((p for p in ev.pages if len(p.choices) > MAX_CHOICES_BEFORE_3), None)
+        if crowded:                        # Kind: and the like were not even read without Version: 3
             ev.problems.append(f"line {crowded.line}: "
                                + _needs_3(f"a page with more than {MAX_CHOICES_BEFORE_3} choices"))
+        else:
+            what = "Sex change:" if needed == 3 else "Presentation: or If:"
+            ev.problems.append(f"line {ev.line}: an event with {what} starts with Version: "
+                               f"{needed} (older patchers then leave it out instead of misreading it)")
     return events
 
 
 def needed_version(ev: CustomEvent) -> int:
-    """The lowest version that holds the event: 3 with an e-mail, a draw weight, Natural: no or a page of more than 4
-    choices, 2 with a Presentation: or an If: (the lines an older reader does not know), else 1."""
+    """The lowest version that holds the event: 3 with an e-mail, a draw weight, Natural: no, a page of more than 4
+    choices or a Sex change:, 2 with a Presentation: or an If: (the lines an older reader does not know), else 1."""
     outcomes = [o for p in ev.pages for c in p.choices for o in c.outcomes]
     kinds = {x.kind for o in outcomes for x in o.effects}
-    if (ev.kind == "email" or ev.draw_weight != 1 or not ev.natural
+    if ("sex_change" in kinds or ev.kind == "email" or ev.draw_weight != 1 or not ev.natural
             or any(len(p.choices) > MAX_CHOICES_BEFORE_3 for p in ev.pages)):
         return 3
     return 2 if "presentation" in kinds or any(o.conditions for o in outcomes) else 1

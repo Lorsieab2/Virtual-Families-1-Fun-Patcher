@@ -1434,6 +1434,14 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.sex_change",
+   "english": "The event's family member's sex changes (a pregnancy goes on)",
+   "room": 183,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.sick",
    "english": "{who} gets {sickness}",
    "room": 80,
@@ -1557,6 +1565,14 @@
    "name": "custom_event_library.effect_name.promote",
    "english": "Give a promotion",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.sex_change",
+   "english": "A family member's sex changes (the game's own sex field)",
+   "room": 168,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1866,6 +1882,14 @@
    ]
   },
   {
+   "name": "custom_event_library.form.sex_change",
+   "english": "As Change sex: the same head and body numbers, and a pregnancy goes on. For the event's family member. Needs Change Sex and Gender Presentation; without it the change is not made, and the outcome says so. Content filter F27.",
+   "room": 672,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.form.sickness",
    "english": "Sickness:",
    "room": 80,
@@ -1923,7 +1947,7 @@
   },
   {
    "name": "custom_event_library.help.3",
-   "english": "Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.\n\nFitting on the screen\nPopups scroll in {game}, so text never runs off the screen.",
+   "english": "A gender presentation and a sex change are made to the event's family member, and need Change Sex and Gender Presentation. Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.\n\nFitting on the screen\nPopups scroll in {game}, so text never runs off the screen.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -18527,17 +18551,17 @@
    ]
   },
   {
-   "name": "mechanics.marriage.marrying_pays_the_dowry",
-   "english": "Marrying pays the dowry, puts the spouse in the family tree and clears the wait for a baby.",
-   "room": 273,
+   "name": "mechanics.marriage.marriage_candidates_choice",
+   "english": "the Family page's Marriage candidates (each family its own, Opposite sex until changed): with Same sex every candidate is the same sex as the head; with Either each candidate is the same sex or the opposite sex, 50% each, rolled again for every candidate.",
+   "room": 765,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
   },
   {
-   "name": "mechanics.marriage.once_enable_same_sex",
-   "english": "once Enable Same-Sex Marriage is switched on for the family on the Family page, every candidate is the same sex as the head.",
-   "room": 372,
+   "name": "mechanics.marriage.marrying_pays_the_dowry",
+   "english": "Marrying pays the dowry, puts the spouse in the family tree and clears the wait for a baby.",
+   "room": 273,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -19176,7 +19200,7 @@
   },
   {
    "name": "mechanics.patcher_menu.family_marriage_babies_and.1",
-   "english": "Family: Marriage, Babies and Children page: Enable Same-Sex Marriage and Allow Reroll of Marriage Candidates (kept per family); Force Marriage Email; Divorce Spouse (spouse leaves: removed from the house and the family tree for good); the next pregnancy's sex (either, male, female) and number (any, single, twins, triplets), each kept until a pregnancy succeeds, and Force Successful Pregnancy (only with Free and Guaranteed Cheats too; without it the box is hidden and an armed one does nothing, checked); Adopt New Person after the family is lost (opens the game's own Adoption screen);",
+   "english": "Family: Marriage, Babies and Children page: Marriage candidates (Opposite sex, Same sex or Either) and Allow Reroll of Marriage Candidates (kept per family); Force Marriage Email; Divorce Spouse (spouse leaves: removed from the house and the family tree for good); the next pregnancy's sex (either, male, female) and number (any, single, twins, triplets), each kept until a pregnancy succeeds, and Force Successful Pregnancy (only with Free and Guaranteed Cheats too; without it the box is hidden and an armed one does nothing, checked);",
    "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
@@ -19184,8 +19208,8 @@
   },
   {
    "name": "mechanics.patcher_menu.family_marriage_babies_and.2",
-   "english": "Evict Family (everyone leaves the house: a new family, keeping the money, the house and everything owned).",
-   "room": 318,
+   "english": "Adopt New Person after the family is lost (opens the game's own Adoption screen); Evict Family (everyone leaves the house: a new family, keeping the money, the house and everything owned).",
+   "room": 564,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -19240,7 +19264,7 @@
   },
   {
    "name": "mechanics.patcher_menu.story_cheat_upgrades_page.1",
-   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the family owns. Apply asks first (Yes / No, No the default): each one turned off on its own (not refunded), then one question listing those turned on.",
+   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the eight Special Upgrades); ticked means owned, and the boxes open showing what the family owns. Apply asks first (Yes / No, No the default): each one turned off on its own (not refunded), then one question listing those turned on.",
    "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
@@ -19471,9 +19495,25 @@
    ]
   },
   {
+   "name": "mechanics.patcher_special.food_doubler",
+   "english": "the food of every grocery bag put in the kitchen and of the School Fund-raiser doubled, after the Food Gained slider; cheats and the Food Club are never doubled.",
+   "room": 483,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
    "name": "mechanics.patcher_special.interest_11_a_game",
    "english": "interest 11% a game day (24 hours of game time) instead of 10%; buying it again sets 1%, and each purchase after that adds 2 points, up to 11% (see Money and interest).",
    "room": 504,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.patcher_special.money_doubler",
+   "english": "every salary payment and the pay for each successful work session doubled, after the Salary Payouts slider; purchases, cheats and the money of Random Events (but not the career pay one brings) are never doubled.",
+   "room": 633,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -19488,8 +19528,8 @@
   },
   {
    "name": "mechanics.patcher_special.the_upgrades_menu_s",
-   "english": "the Upgrades menu's Special Upgrades page sells the six purchases below, each kept per family. Buying an owned one again removes it, with no refund, except the Brokerage Account (below).",
-   "room": 558,
+   "english": "the Upgrades menu's Special Upgrades page sells the eight purchases below, each kept per family. Buying an owned one again removes it, with no refund, except the Brokerage Account (below).",
+   "room": 564,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -29484,15 +29524,15 @@
   },
   {
    "name": "setting.CheatUpgrades.description.1",
-   "english": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page:",
-   "room": 1000,
+   "english": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, and the Family page (marriage candidates: opposite sex, same sex or either;",
+   "room": 963,
    "where": [
     "patcher/manifest.json"
    ]
   },
   {
    "name": "setting.CheatUpgrades.description.2",
-   "english": "buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first.",
+   "english": "candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page: buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29620,7 +29660,7 @@
   },
   {
    "name": "setting.CustomEvents.description.1",
-   "english": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why.",
+   "english": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning, and, with Change Sex and Gender Presentation on, a gender presentation or a sex change for the event's person.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29628,8 +29668,16 @@
   },
   {
    "name": "setting.CustomEvents.description.2",
-   "english": "Or write one in the game: the Custom Event window opens on the editor; Queue event saves it beside your saves and buys it, and From the library... plays, edits or deletes one. The picked event pops up as soon as the Upgrades menu is closed, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1.",
+   "english": "The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why. Or write one in the game: the Custom Event window opens on the editor; Queue event saves it beside your saves and buys it, and From the library... plays, edits or deletes one. The picked event pops up as soon as the Upgrades menu is closed, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds.",
    "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.CustomEvents.description.3",
+   "english": "An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1.",
+   "room": 360,
    "where": [
     "patcher/manifest.json"
    ]
@@ -29701,8 +29749,8 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.1",
-   "english": "Adds an Upgrades button beside Done on the Details screen (the game's own button), as the Virtual Villagers Fun Patcher has on its Villager Details screen. It opens Villager Upgrades for the family member shown, with the Virtual Villagers prices in money:",
-   "room": 765,
+   "english": "Adds an Upgrades button beside Done on the Details screen (the game's own button), as the Virtual Villagers Fun Patcher has on its Villager Details screen. It opens Villager Upgrades for the family member shown, each row with the Virtual Villagers picture beside it, with the Virtual Villagers prices in money:",
+   "room": 930,
    "where": [
     "patcher/manifest.json"
    ]
@@ -29717,7 +29765,7 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.3",
-   "english": "Its Gender presentation box and skin tone list are free; its Change sex... button is free and done at once, not by OK or Cancel). Each asks OK / Cancel first, and charges nothing when there is nothing to change or not enough money. The prices follow the Prices slider; Free and Guaranteed Cheats makes them free. Every upgrade is written to the Family History log.",
+   "english": "Its Head by hair color buttons (Black, Brown, Red / Ginger, Blonde, Other, as the Virtual Villagers Fun Patcher's) pick a head with that hair. Its Gender presentation box and skin tone list are free; its Change sex... button is free and done at once, not by OK or Cancel). Each asks OK / Cancel first, and charges nothing when there is nothing to change or not enough money. The prices follow the Prices slider; Free and Guaranteed Cheats makes them free. Every upgrade is written to the Family History log. Under the rows, for the whole family:",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29725,7 +29773,15 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.4",
-   "english": "Under the rows, Choose Time Skip Amount moves the whole family forward 1 to 72 years at the Time Warp's price, as on Time Controls. **The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender presentation need Change Sex and Gender Presentation; Choose Time Skip Amount needs Time Controls.** The head look is kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1headlook.dll; unticking the setting removes it.",
+   "english": "Grant Running to All Family Members ($1,000,000: every living family member's Running dislike removed and the Running like given where there is a free place) and All Family Members are Exactly 18 ($1,000,000), as the Virtual Villagers Fun Patcher's Tech screen rows, paid once and only when someone changed; Change Appearance for All ($450,000: the Tech screen's window for men and women, with a head and an outfit for each, the whole family's heads by hair color or at random, random outfits, the head look and the skin tone; paid once, only if someone's head, outfit or head look changed;",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.DetailsUpgrades.description.5",
+   "english": "a skin tone alone is free); and Choose Time Skip Amount moves the whole family forward 1 to 72 years at the Time Warp's price, as on Time Controls. **The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender presentation need Change Sex and Gender Presentation; Choose Time Skip Amount needs Time Controls.** The head look is kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1headlook.dll; unticking the setting removes it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30726,7 +30782,7 @@
   },
   {
    "name": "setting.SpecialUpgrades.description.1",
-   "english": "Special Upgrades in the Upgrades menu: Brokerage Account, Food Club, Health Plan and Lucky Rock, as in the Virtual Families 2 patcher, plus a Maid and a Gardener who keep the house and yard clean. Also a Services page with Virtual Families 2's store services and upgrades at its prices: Time Warp ($2,000: the family lives 3 years at once, the money it brings capped at $750), Adoption Services ($4,000: spawn outside child in house, 3 years old, male or female at random), and for the family member picked:",
+   "english": "Special Upgrades in the Upgrades menu: Brokerage Account, Food Club, Health Plan and Lucky Rock, as in the Virtual Families 2 patcher, plus a Maid and a Gardener who keep the house and yard clean, and the Virtual Villagers Fun Patcher's two doublers in money: the Money Doubler ($500,000: every salary payment and the pay for each job done doubled) and the Food Doubler ($500,000: the food of every grocery bag put in the kitchen and of the School Fund-raiser doubled), with its pictures and its checkmark while owned; an owned one's button removes it, asking first, with no refund.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30734,6 +30790,14 @@
   },
   {
    "name": "setting.SpecialUpgrades.description.2",
+   "english": "Also a Services page with Virtual Families 2's store services and upgrades at its prices: Time Warp ($2,000: the family lives 3 years at once, the money it brings capped at $750), Adoption Services ($4,000: spawn outside child in house, 3 years old, male or female at random), and for the family member picked:",
+   "room": 930,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.SpecialUpgrades.description.3",
    "english": "Boarding School ($1,500, children), Systematic Desensitization ($2,500: every dislike removed), Psychotherapy ($1,750: happiness raised in Virtual Families 2's bands), Higher Learning Classes ($1,000: one new like), Advanced Career Training ($1,100 times the career level + 1, adults; a promotion; not sold to a Master) and Career Change ($1,200, adults: a new career at Beginner). A family that cannot afford one is refused and nothing changes.",
    "room": 1000,
    "where": [

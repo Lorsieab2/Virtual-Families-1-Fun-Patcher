@@ -258,7 +258,7 @@ def test_stock_filters_empty_the_list_once_and_never_add_to_it():
 def test_the_effect_numbers_and_the_symptoms_agree_with_the_dll():
     enum = re.search(r"enum \{ CE_MONEY = 1, ([^}]*)\}", INC).group(1)
     names = ["CE_MONEY"] + [n.strip() for n in enum.split(",") if n.strip()]
-    player = {k: v for k, v in ce.EFFECT_CODES.items() if k != "presentation"}   # after More Events' own 15..19
+    player = {k: v for k, v in ce.EFFECT_CODES.items() if k not in ("presentation", "sex_change")}   # after 15..19
     assert [n[3:].lower() for n in names] == list(player)
     assert list(player.values()) == list(range(1, len(names) + 1))
     assert "enum { CE_PRESENTATION = CE_WEATHER + 1 };" in INC and ce.EFFECT_CODES["presentation"] == 20

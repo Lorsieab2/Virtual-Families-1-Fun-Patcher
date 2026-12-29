@@ -1567,9 +1567,11 @@ def _marriage() -> list[Fact]:
         Fact(g, T("mechanics.marriage.each_candidate_is_the",
                   "Each candidate is the opposite sex, 3 years younger to 2 years older than the head, with a "
                   "dowry of $35 to $209, doubled 15.01% of the time. Asking for another candidate loses this one."), C),
-        Fact(g, with_patcher("CheatUpgrades", T("mechanics.marriage.once_enable_same_sex",
-                                                "once Enable Same-Sex Marriage is switched on for the family on "
-                                                "the Family page, every candidate is the same sex as the head.")),
+        Fact(g, with_patcher("CheatUpgrades", T("mechanics.marriage.marriage_candidates_choice",
+                                                "the Family page's Marriage candidates (each family its own, "
+                                                "Opposite sex until changed): with Same sex every candidate is the "
+                                                "same sex as the head; with Either each candidate is the same sex "
+                                                "or the opposite sex, 50% each, rolled again for every candidate.")),
              E, sub=True),
         Fact(g, T("mechanics.marriage.marrying_pays_the_dowry",
                   "Marrying pays the dowry, puts the spouse in the family tree and clears the wait for a baby."), C),
@@ -2642,7 +2644,7 @@ def _patcher_special() -> list[Fact]:
     g, E, C = PATCHER_SPECIAL, VERIFIED_E, VERIFIED_C
     return [
         Fact(g, with_patcher("SpecialUpgrades", T("mechanics.patcher_special.the_upgrades_menu_s",
-                                                  "the Upgrades menu's Special Upgrades page sells the six "
+                                                  "the Upgrades menu's Special Upgrades page sells the eight "
                                                   "purchases below, each kept per family. Buying an owned one "
                                                   "again removes it, with no refund, except the Brokerage Account "
                                                   "(below).")), C),
@@ -2670,6 +2672,15 @@ def _patcher_special() -> list[Fact]:
         Fact(g, upgrade("Gardener", "$1,000", T("mechanics.patcher_special.every_game_hour_game_time",
                                                 "every game hour (game time), in the daytime, every weed in the "
                                                 "yard is removed (see Messes).")), E),
+        Fact(g, upgrade("Money Doubler", "$500,000", T("mechanics.patcher_special.money_doubler",
+                                                       "every salary payment and the pay for each successful work "
+                                                       "session doubled, after the Salary Payouts slider; "
+                                                       "purchases, cheats and the money of Random Events (but not "
+                                                       "the career pay one brings) are never doubled.")), E),
+        Fact(g, upgrade("Food Doubler", "$500,000", T("mechanics.patcher_special.food_doubler",
+                                                      "the food of every grocery bag put in the kitchen and of the "
+                                                      "School Fund-raiser doubled, after the Food Gained slider; "
+                                                      "cheats and the Food Club are never doubled.")), E),
     ]
 
 
@@ -2728,9 +2739,10 @@ def _patcher_menu() -> list[Fact]:
                         "Time Controls page: Pause, Resume, Slow, Normal, Fast, 5x and 10x (the Time Warp is sold "
                         "on the Services page: see Time and ageing).")), C),
         Fact(g, cheat(T("mechanics.patcher_menu.family_marriage_babies_and",
-                        "Family: Marriage, Babies and Children page: Enable Same-Sex Marriage and Allow Reroll of "
-                        "Marriage Candidates (kept per family); Force Marriage Email; Divorce Spouse (spouse "
-                        "leaves: removed from the house and the family tree for good); the next pregnancy's sex "
+                        "Family: Marriage, Babies and Children page: Marriage candidates (Opposite sex, Same sex "
+                        "or Either) and Allow Reroll of Marriage Candidates (kept per family); Force Marriage "
+                        "Email; Divorce Spouse (spouse leaves: removed from the house and the family tree for "
+                        "good); the next pregnancy's sex "
                         "(either, male, female) and number (any, single, twins, triplets), each kept until a "
                         "pregnancy succeeds, and Force Successful Pregnancy (only with Free and Guaranteed Cheats "
                         "too; without it the box is hidden and an armed one does nothing, checked); Adopt New "
@@ -2771,7 +2783,7 @@ def _patcher_menu() -> list[Fact]:
         Fact(g, cheat(T("mechanics.patcher_menu.story_cheat_upgrades_page",
                         "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the "
                         "family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible "
-                        "mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes "
+                        "mobile version purchases, the eight Special Upgrades); ticked means owned, and the boxes "
                         "open showing what the family owns. Apply asks first (Yes / No, No the default): each one "
                         "turned off on its own (not refunded), then one question listing those turned on. It "
                         "writes each one where the game keeps it: a Home Improvement's own byte "

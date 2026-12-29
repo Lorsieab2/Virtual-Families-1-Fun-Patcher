@@ -3,7 +3,8 @@
 The Virtual Villagers patcher's effect "presentation" (code 23; VVFP-ref origin/main docs/event-collection/
 cie-v6-binary.md section 34, src/vv_player_events.py OTHER PRESENTATION <who> / OWN PRESENTATION <who>): the person
 keeps the sex the game records and is drawn with the other sex's look, or their own again. "The Person They Have
-Always Been changes presentation only (look and clothes); the recorded sex stays", so there is no sex change effect.
+Always Been changes presentation only (look and clothes); the recorded sex stays", so no More Events event
+has a sex change (players' events do: tests/test_sex_change_effect.py).
 Players' Custom Events have it as well as More Events (Q63).
 
 * the parser reads Presentation: other / own and If: presentation available in a player's file and in More Events,
