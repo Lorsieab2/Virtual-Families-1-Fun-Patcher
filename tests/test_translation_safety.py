@@ -421,6 +421,27 @@ def test_a_download_never_takes_another_translators_file(tmp_path):
     assert sorted(p.name for p in (tmp_path / "vf1").iterdir()) == ["fr-ann-lee.tsv", "fr.tsv"]
 
 
+def test_an_update_replaces_the_copy_downloaded_under_a_name_of_its_own(tmp_path):
+    """fr.tsv is Someone's, so Ann's download is fr-ann-lee.tsv: her update goes there (the old one to the Recycle
+    Bin), never beside it as fr-ann-lee-2.tsv, and a choice of it stays."""
+    someone = write(tmp_path / "vf1" / "fr.tsv", translator="Someone")
+    kept = someone.read_bytes()
+    zoe = write(tmp_path / "vf1" / "fr-zoe.tsv", translator="Zoe")
+    bin_ = FakeRecycleBin()
+    old, new = (translation(translator="Ann Lee", text=text) for text in ("Vieux", "Neuf"))
+    with mock.patch.object(tr, "recycle", bin_):
+        [(_r, first, _p)] = gh.install([remote(old)], tmp_path, http=None)
+        choices = tmp_path / "c.json"
+        tr.apply_choice("vf1", first, [], choices, tmp_path)
+        [(_r, saved, problem)] = gh.install([remote(new)], tmp_path, http=None)
+    assert problem == "" and saved == first and saved.name == "fr-ann-lee.tsv" and saved.read_bytes() == new
+    assert bin_.calls == [[first.resolve()]] and [p.read_bytes() for p in bin_.bin.iterdir()] == [old]
+    assert tr.chosen_path("vf1", tr.load_choices(choices), tmp_path) == saved
+    assert someone.read_bytes() == kept
+    assert sorted(p.name for p in (tmp_path / "vf1").iterdir()) == ["fr-ann-lee.tsv", "fr-zoe.tsv", "fr.tsv"]
+    assert zoe.is_file()
+
+
 def test_a_downloaded_name_skips_the_players_names_too(tmp_path):
     write(tmp_path / "vf1" / "fr.tsv", translator="Someone")
     write(tmp_path / "fr-ann-lee.tsv", translator="Me")                              # the player's flat folder
@@ -485,6 +506,30 @@ def test_another_translator_keeps_both(tmp_path, old):
     assert target == tmp_path / "Virtual Families - Français (by Zoe).txt"
     assert old.read_bytes() == old_bytes and bin_.calls == []
     assert len(tr.installed("vf1", tmp_path)) == 2
+
+
+def test_an_update_of_a_file_kept_beside_another_translators_replaces_it(tmp_path, old):
+    """The Zoe file added above went in as "(by Zoe)": her newer one replaces that one, never "(by Zoe) (2)"."""
+    ann = old.read_bytes()
+    first, _bin = add(write(tmp_path / "in" / "one.txt", translator="Zoe", text="Neuf"), tmp_path)
+    before = first.read_bytes()
+    newer = write(tmp_path / "in" / "two.txt", translator="Zoe", text="Plus neuf")
+    target, bin_ = add(newer, tmp_path)
+    assert target == first and target.read_bytes() == newer.read_bytes() and old.read_bytes() == ann
+    assert bin_.calls == [[first.resolve()]] and [p.read_bytes() for p in bin_.bin.iterdir()] == [before]
+    again, bin_ = add(newer, tmp_path)                                               # the same bytes: nothing to do
+    assert again == first and bin_.calls == [] and len(tr.installed("vf1", tmp_path)) == 2
+
+
+def test_an_update_never_replaces_the_players_own_copy_of_a_shipped_file(tmp_path):
+    shipped = write(tmp_path / "vf1" / "Virtual Families - Français.txt", translator="Ann", text="Vieux")
+    own = tmp_path / "Virtual Families - Virtual Families - Français (own copy).txt"
+    shutil.copyfile(shipped, own)
+    mine = own.read_bytes()
+    first, _bin = add(write(tmp_path / "in" / "one.txt", translator="Ann", text="Neuf"), tmp_path)
+    assert first.name == "Virtual Families - Français (2).txt"                       # the shipped file has the name
+    second, bin_ = add(write(tmp_path / "in" / "two.txt", translator="Ann", text="Plus neuf"), tmp_path)
+    assert second == first and bin_.calls == [[first.resolve()]] and own.read_bytes() == mine
 
 
 def test_another_code_keeps_both(tmp_path, old):
