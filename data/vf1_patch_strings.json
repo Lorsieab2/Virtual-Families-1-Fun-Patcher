@@ -5321,9 +5321,9 @@
    ]
   },
   {
-   "id": "vf1fun.twins_and_triplets_need_free_child_places_6_per_family",
-   "english": "Twins and triplets need free child places (6 per family).",
-   "room": 171,
+   "id": "vf1fun.twins_and_triplets_need_free_child_places",
+   "english": "Twins and triplets need free child places.",
+   "room": 126,
    "drawn_by_game": false,
    "format": false,
    "where": [

@@ -87,8 +87,10 @@ def test_deleting_a_slot_drops_its_lines(save, note):
 
 def test_a_failed_copy_puts_the_note_back(save, note, monkeypatch):
     before = note.read_bytes()
-    def broken(_data):                                  # the read-back, after the note was changed, fails
-        assert note.read_bytes() != before
+    whole = cs.save_format.parse_save
+    def broken(data):                                   # the read-back, after the note was changed, fails
+        if note.read_bytes() == before:                 # the plan's own look at the names in use
+            return whole(data)
         raise cs.save_format.SaveFormatError("read back failed")
     monkeypatch.setattr(cs.save_format, "parse_save", broken)
     with pytest.raises(cs.CopyError):

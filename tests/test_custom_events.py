@@ -550,6 +550,7 @@ int wmain(int argc, wchar_t **argv) {
 '''
 
 
+@pytest.mark.skipif(os.name != "nt" or not VCVARS.is_file(), reason="needs the MSVC toolchain (vcvars32.bat)")
 def test_a_written_event_is_found_again_after_a_restart(tmp_path):
     """Whatever the title or the text holds: a tab, line breaks, halves of a surrogate pair, private letters."""
     exe = _written_harness(tmp_path, FINGERPRINT_HARNESS)

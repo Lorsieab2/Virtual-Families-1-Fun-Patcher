@@ -352,14 +352,47 @@ static __inline void vf1_route_place(char *path, unsigned cap) {
     if (n < cap) vf1_route_copy(path, r.path, n);
 }
 
-/* The same for a wide path (its ANSI form is what the game and the patcher's router count; a path that has none stays). */
+/* The ANSI spelling of the wide `path` that the router counts: its own, or, where the save folder's name has letters the
+   ANSI code page lacks, the same place with that folder's short (8.3) name, which is what the game itself is given
+   then (native save_folder.h). 0 when it has neither, or does not fit. */
+static __inline int vf1_route_ansi(const wchar_t *path, char *ansi, unsigned cap) {
+    static const char *const tops[2] = { VF1_ROUTE_SAVES, VF1_ROUTE_DATA };
+    wchar_t root[VF1_ROUTE_CAP], spelled[VF1_ROUTE_CAP];
+    BOOL lost = FALSE;
+    DWORD got;
+    unsigned i, k, t, cut = 0;
+    int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path, -1, ansi, (int)cap, 0, &lost);
+    if (n > 0 && !lost) return 1;
+    for (i = 1; path[i - 1] && path[i]; ++i) {                /* the last "\<one of the patcher's two folders>\" */
+        if (path[i - 1] != L'\\' && path[i - 1] != L'/') continue;
+        for (t = 0; t < 2; ++t) {
+            for (k = 0; tops[t][k] && path[i + k] < 0x80 &&
+                        vf1_route_lower((char)path[i + k]) == vf1_route_lower(tops[t][k]); ++k) {}
+            if (!tops[t][k] && (path[i + k] == L'\\' || path[i + k] == L'/')) cut = i;
+        }
+    }
+    if (!cut || cut >= VF1_ROUTE_CAP) return 0;
+    for (i = 0; i + 1 < cut; ++i) root[i] = path[i];
+    root[i] = 0;
+    got = GetShortPathNameW(root, spelled, VF1_ROUTE_CAP);
+    if (!got || got >= VF1_ROUTE_CAP) return 0;
+    for (i = cut - 1; path[i]; ++i, ++got) {
+        if (got + 1 >= VF1_ROUTE_CAP) return 0;
+        spelled[got] = path[i];
+    }
+    spelled[got] = 0;
+    lost = FALSE;
+    n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, spelled, -1, ansi, (int)cap, 0, &lost);
+    return n > 0 && !lost;
+}
+
+/* The same for a wide path (vf1_route_ansi's spelling of it is what is routed; a path that has none stays). */
 static __inline void vf1_route_place_w(wchar_t *path, unsigned cap) {
     char ansi[VF1_ROUTE_CAP];
     wchar_t wide[VF1_ROUTE_CAP];
-    BOOL lost = FALSE;
     unsigned i;
-    int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path, -1, ansi, sizeof ansi, 0, &lost);
-    if (n <= 0 || lost) return;
+    int n;
+    if (!vf1_route_ansi(path, ansi, sizeof ansi)) return;
     vf1_route_place(ansi, sizeof ansi);
     n = MultiByteToWideChar(CP_ACP, 0, ansi, -1, wide, VF1_ROUTE_CAP);
     if (n <= 0 || (unsigned)n > cap) return;

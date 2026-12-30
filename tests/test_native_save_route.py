@@ -741,3 +741,27 @@ def test_an_earlier_familys_file_that_cannot_be_set_aside_is_logged_and_kept(har
     assert line == earlier_line(file, 32)
     assert file.read_bytes() == data and not earlier.exists()
     assert logged(harness, "earliererror", str(file), "206")[1] == earlier_line(file, 206)
+
+
+@pytest.mark.parametrize("name, moved", [("Custom Events/Written Events.dat", "Events/Written.dat"),
+                                         ("Slot 1.ini", "Save 1/Settings.ini")])
+def test_a_save_folder_with_letters_the_ansi_code_page_lacks_uses_its_short_names_too(harness, tmp_path, name, moved):
+    """The wide path has no ANSI spelling then, so it is routed by the save folder's 8.3 name."""
+    import ctypes
+    save = tmp_path / "Family \u0416\u5bb6\u65cf" / "LDW" / "Virtual Families"
+    save.mkdir(parents=True)
+    room = ctypes.create_unicode_buffer(400)
+    ctypes.windll.kernel32.GetShortPathNameW(str(save), room, 400)
+    if not room.value.isascii():
+        pytest.skip("this drive keeps no 8.3 names")
+    long, short = save / DATA / name, save / "Patcher" / moved
+
+    def placed() -> bytes:
+        r = subprocess.run([str(harness), "wide", "".join(f"{ord(c):04x}" for c in str(long))], capture_output=True)
+        assert r.returncode == 0, (r.returncode, r.stderr)
+        return Path(r.stdout.decode("mbcs").strip()).read_bytes()
+    put(long).write_bytes(b"long")
+    assert placed() == b"long"                                         # still at its longer place
+    put(short).write_bytes(b"short")
+    long.unlink()
+    assert placed() == b"short"                                        # moved: found there
