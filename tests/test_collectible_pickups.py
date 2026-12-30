@@ -63,6 +63,7 @@ static void __cdecl CaptureRecord(const wchar_t *kind, int who, const wchar_t *l
     ++gCapCount;
 }
 extern "C" __declspec(dllexport) void __cdecl T_InstallExact() { InstallExactPickups(); }
+extern "C" __declspec(dllexport) void __cdecl T_InstallText() { InstallCollectAgainText(); }
 extern "C" __declspec(dllexport) void __cdecl T_InstallTogether() { InstallCollectTogether(); }
 extern "C" __declspec(dllexport) void __cdecl T_Capture() { LogsRecord = &CaptureRecord; }
 extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Kind() { return gCapKind; }
@@ -80,6 +81,13 @@ def test_exact_pickups_is_part_of_fix_vanilla_game_bugs():
     body = re.search(r"static void InstallExactPickups\(\) \{.*?\n\}", INC, re.S).group(0)
     assert "0xBB, 0x40, 0x42, 0x0F, 0x00" in body and "0xBB, 0x84, 0x03, 0x00, 0x00" in body
     assert "if (BytesAre(0x413EEB, stock, sizeof stock))" in body
+
+
+def test_the_words_for_an_owned_collectible_are_part_of_fix_vanilla_game_bugs():
+    block = re.search(r'if \(SettingOn\(L"FixVanillaGameBugs", true\)\) \{(.*?)\n    \}', CPP, re.S).group(1)
+    assert "InstallCollectAgainText();" in block and CPP.count("InstallCollectAgainText();") == 1
+    # before the translations, whose line for it takes the override's place
+    assert CPP.index("InstallCollectAgainText();") < CPP.index("        LoadTranslationsCompanion();")
 
 
 def test_collect_together_is_its_own_setting_off_by_default():
@@ -614,3 +622,40 @@ def test_an_only_childs_copy_counts_even_if_the_item_is_gone_before_she_bends(em
 
 def _target(e, site):
     return site + 5 + struct.unpack("<i", e.read(site + 1, 4))[0]
+
+
+# ---------------------------------------------------------------- "Collecting an item for the scientists"
+COLLECT_AGAIN, LINE_INDEX, LINES = 0x447, 0x56E840, 0x4F5618
+NEW_WORDS = b"Collecting another item"
+
+
+@pytest.mark.parametrize("case", ["stock", "translated", "other words"])
+def test_an_owned_collectible_is_another_item(emu, harness_dll, case):
+    """The game's own GetString (0x44FD90) gives the new words for line 447h; a line already overridden, or one with
+    other words, is left alone; no other line changes."""
+    import kids_emu
+    e = kids_emu.Emu(_vanilla_exe(), harness_dll)
+    line = next(r for r in range(LINES, LINES + 0x66C * 16, 16) if e.r32(r) == COLLECT_AGAIN)
+    assert e.read(e.r32(line + 8), 38) == b"Collecting an item for the scientists\0"
+    e.w32(LINE_INDEX + 4 * COLLECT_AGAIN, line)                 # what the string manager's constructor does
+    built = []
+    e.seam_live(0x450530, lambda em: (built.append(1) or 0x7100, 0))
+    theirs = e.alloc(64)
+    e.write(theirs, b"Un autre objet\0")
+    if case == "translated":
+        e.w32(line + 12, theirs)
+    elif case == "other words":
+        e.w32(line + 8, theirs)
+    before = e.read(LINES, 0x66C * 16)
+    e.call(e.dll_export("T_InstallText"), [])
+    assert built
+    after = e.read(LINES, 0x66C * 16)
+    at = line - LINES
+    if case == "stock":
+        assert e.read(e.r32(line + 12), len(NEW_WORDS) + 1) == NEW_WORDS + b"\0" and len(NEW_WORDS) < 0x27
+        assert before[:at + 12] + before[at + 16:] == after[:at + 12] + after[at + 16:]
+    else:
+        assert before == after
+    shown = e.call(0x44FD90, [COLLECT_AGAIN], ecx=0x7100)
+    want = NEW_WORDS if case == "stock" else b"Un autre objet"
+    assert e.read(shown, len(want) + 1) == want + b"\0"

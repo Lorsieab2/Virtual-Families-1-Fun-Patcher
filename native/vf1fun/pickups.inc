@@ -29,6 +29,19 @@ static void InstallExactPickups() {
         WriteCode(0x413EEB, exact, sizeof exact);
 }
 
+// A FAMILY HAS NO SCIENTISTS (Fix Vanilla Game Bugs). Picking up a collectible the family already has shows line 447h,
+// "Collecting an item for the scientists", left over from Virtual Villagers (the owner, 2026-12-30: "Collecting another
+// item"). The game's own record of the line {id, key*, text*, override*} gets the new words as its override, which
+// GetString returns first; its text stays, so a translation of the line still finds it and, set later by vf1tr.dll,
+// takes this override's place. The string manager is built first: its constructor fills the overrides.
+static void InstallCollectAgainText() {
+    struct GameLine { int id; const char *key; const char *text; const char *shown; };
+    static const char stock[] = "Collecting an item for the scientists";
+    StringsGet();
+    GameLine *line = *(GameLine **)(0x56E840 + 4 * 0x447);
+    if (line && line->id == 0x447 && !line->shown && !strcmp(line->text, stock)) line->shown = "Collecting another item";
+}
+
 // ALL CHILDREN COLLECT TOGETHER (setting AllChildrenCollectTogether, off by default; Owner's Defaults ticks it).
 // The owner (2026-12-07): "dropping one child on a mushroom or collectible makes all of them run over and collect it.
 // even if it disappears, all the children will run over and collect that item exactly once"; "the running over and

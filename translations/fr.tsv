@@ -1099,7 +1099,7 @@ strings/1091~327a4868	Picking a mushroom	Cueillir un champignon	eSayPickingMushr
 strings/1092~2c430617	Found a new item	Nouvel objet trouvé	eSayPickingCollectable; at most 38 letters (the game keeps it in a fixed space)
 strings/1093~24c11857	Found a new uncommon item	Nouvel objet peu commun trouvé	eSayPickingUncommonCollectable
 strings/1094~d933c6a6	Found a new rare item	Nouvel objet rare trouvé	eSayPickingRareCollectable; at most 38 letters (the game keeps it in a fixed space)
-strings/1095~6d8e684d	Collecting an item for the scientists	Collecter un objet pour les savants	eSayPickingOldCollectable; at most 38 letters (the game keeps it in a fixed space)
+strings/1095~6d8e684d	Collecting an item for the scientists	Collecter un autre objet	eSayPickingOldCollectable; at most 38 letters (the game keeps it in a fixed space)
 strings/1096~8683d40e	Going swimming	Aller nager	eSaySwimming
 strings/1097~7ca3d38f	Diving into the pond	Plonger dans l’étang	eSayDiving
 strings/1098~e96ec6dc	Telling a story	Raconter une histoire	eSayTellStory; at most 38 letters (the game keeps it in a fixed space)

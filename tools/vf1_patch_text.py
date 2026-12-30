@@ -135,6 +135,8 @@ NOT_SHOWN_IN = {
     # and the mixers' slots, filled with marked lines ({name}: the person's name, put in by CeWithName)
     "more_events.inc": {"{family}", "{spouse}", "{chosen}", "VF1Logs_RandomEvent", "VF1Logs_RandomEventEx",
                         "VF1Logs_IsParentOf", "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}", " {name}"},
+    # the game's line 447h, and the words the English game shows for it: a translation of the line itself is shown instead
+    "pickups.inc": {"Collecting an item for the scientists", "Collecting another item"},
     # the picked e-mails' file: its folder and its first word (event_mail.inc)
     "event_mail.inc": {"Virtual Families 1 Patcher Data\\Event Mail", "VF1EMAIL"},
     # the resizable dialogs' window property name (resizable.inc)

@@ -442,6 +442,9 @@ Six settings change the base game on their own (plus the optional ones below):
   patcher fixes them the same way). `tests/test_window_restore.py` and `tests/test_fullscreen_mouse.py`
   drive a real window with the game's own `SDL2.dll` (and, for the mouse, the game's own event pump) on a
   private desktop, stock and fixed. Not yet seen in a running game.
+  Picking up a collectible the family already has says "Collecting another item" (v1.25): the original game says
+  "Collecting an item for the scientists", a line left over from Virtual Villagers. A translation's own words for
+  that line are shown as before.
 - **Up to 28 Children** (in the patcher's own **Experimental** section, red heading, after Optional
   Patches, with the warning "Experimental: not yet tested in a running game. Back up your saves before using it."; off by default, and Select All Patches, Owner's Defaults and `--enable-all` leave it off,
   so it is only ever ticked deliberately): one generation may have up to 28 children instead of
