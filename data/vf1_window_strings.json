@@ -10133,6 +10133,46 @@
    ]
   },
   {
+   "name": "gui.memory.need",
+   "english": "Memory (RAM) the game uses while you play with HD Graphics off: about {use} GB. Closing the game frees it all.",
+   "room": 330,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.memory.need_hd",
+   "english": "Memory (RAM) the game uses while you play with {hd}: about {use} GB, and up to about {most} GB after a long time. Closing the game frees it all.",
+   "room": 432,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.memory.pc",
+   "english": "This PC has {total} GB, and {free} GB is free now.",
+   "room": 150,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.memory.short",
+   "english": "That may not be enough right now. Close other programs before you play.",
+   "room": 213,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.memory.short_hd",
+   "english": "That may not be enough right now. Close other programs before you play, or set HD Graphics to Disabled on the Upscaling tab.",
+   "room": 372,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.mode_copy",
    "english": "Copy (a second family, under a new name)",
    "room": 120,

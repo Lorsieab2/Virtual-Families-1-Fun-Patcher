@@ -445,6 +445,10 @@ Six settings change the base game on their own (plus the optional ones below):
   Picking up a collectible the family already has says "Collecting another item" (v1.25): the original game says
   "Collecting an item for the scientists", a line left over from Virtual Villagers. A translation's own words for
   that line are shown as before.
+- **4 GB of memory** (always on; v1.25): the modded program is marked "large address aware", so 64-bit Windows gives
+  it 4 GB of addresses instead of 2 GB. HD Graphics needs the room. A folder patched earlier gets the mark the next time
+  you click Enable/Disable Patches. The question that button asks says how much memory the game uses with your HD
+  Graphics choice (`MEMORY_USE_GB`, `MEMORY_MOST_GB`), what this PC has and what is free.
 - **Up to 28 Children** (in the patcher's own **Experimental** section, red heading, after Optional
   Patches, with the warning "Experimental: not yet tested in a running game. Back up your saves before using it."; off by default, and Select All Patches, Owner's Defaults and `--enable-all` leave it off,
   so it is only ever ticked deliberately): one generation may have up to 28 children instead of
