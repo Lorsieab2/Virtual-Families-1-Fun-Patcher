@@ -210,6 +210,9 @@ class World:
             "VirtualProtect": virtual_protect, "FlushInstructionCache": lambda emu: (1, 12),
             "GetCurrentProcess": lambda emu: (0xFFFFFFFF, 0),
             "GetDlgItemTextW": lambda emu: (0, 16),
+            "GetFileAttributesExA": lambda emu: (0, 12),       # no Patcher folder: the names before the short ones
+            "GetLastError": lambda emu: (2, 0),                # ERROR_FILE_NOT_FOUND
+            "CreateDirectoryA": lambda emu: (1, 8),
             "IsDlgButtonChecked": lambda emu: (1 if emu.arg(1) == self.checked else 0, 8),
         })
 

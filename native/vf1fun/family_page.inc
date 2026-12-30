@@ -317,7 +317,7 @@ static Template &FamilyTemplate() {
     t.Item(BUTTON, radio, 114, 134, 56, 12, ID_FA_SINGLE, TR_N(L"Singleton"));
     t.Item(BUTTON, radio, 172, 134, 48, 12, ID_FA_TWINS, TR_N(L"Twins"));
     t.Item(BUTTON, radio, 222, 134, 60, 12, ID_FA_TRIPLETS, TR_N(L"Triplets"));
-    t.Item(STATIC, SS_LEFT | WS_GROUP, 14, 149, 274, 12, -1, TR_N(L"Twins and triplets need free child places (6 per family)."));
+    t.Item(STATIC, SS_LEFT | WS_GROUP, 14, 149, 274, 12, -1, TR_N(L"Twins and triplets need free child places."));
     // Each button that adds or removes a person says how, in brackets (the owner, 2026-11-01). Both Spawn rows
     // put the child straight into the house; no game event, e-mail or popup is shown:
     //   Spawn child in house          the couple's own child (their names as parents, an inherited look)

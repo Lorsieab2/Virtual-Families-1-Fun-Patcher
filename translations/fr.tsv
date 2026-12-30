@@ -1694,7 +1694,7 @@ patch/vf1fun.any~2b505597	Any	Au hasard	vf1fun: a patcher window or message in t
 patch/vf1fun.singleton~a15ece67	Singleton	Un seul	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.twins~41dc94ac	Twins	Jumeaux	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.triplets~d2389bf5	Triplets	Triplés	vf1fun: a patcher window or message in the game; at most 80 letters
-patch/vf1fun.twins_and_triplets_need_free_child_places_6_per_family~7f745c6a	Twins and triplets need free child places (6 per family).	Les jumeaux et les triplés demandent des places d’enfant libres (6 par famille).	vf1fun: a patcher window or message in the game; at most 171 letters
+patch/vf1fun.twins_and_triplets_need_free_child_places~1dba5a62	Twins and triplets need free child places.	Les jumeaux et les triplés demandent des places d’enfant libres.	vf1fun: a patcher window or message in the game; at most 171 letters
 patch/vf1fun.add_children_age_2_13~cfde5a88	Add children (age 2-13)	Ajouter des enfants (2 à 13 ans)	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.name_optional~07d51fed	Name (optional):	Nom (facultatif) :	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.age_2_13~ac998af3	Age 2-13:	Âge (2-13) :	vf1fun: a patcher window or message in the game; at most 80 letters
