@@ -1918,7 +1918,7 @@ static void hd_text_sheet(void *surface, const wchar_t *path) {
                 hd_surf *s;
                 if (hd_arts[i].state == 0) {   /* the file the art was made from? (FNV-1a 32, as hd_art_file_fnv) */
                     DWORD size = 0, b;
-                    char *data = hd_art_read(path, &size);
+                    char *data = hd_art_read(path, &size, NULL);
                     unsigned int h = 2166136261u;
                     for (b = 0; data != NULL && b < size; ++b) h = (h ^ (unsigned char)data[b]) * 16777619u;
                     hd_arts[i].state = data != NULL && h == hd_arts[i].fnv ? 1 : -1;
@@ -1943,7 +1943,7 @@ static void hd_text_sheet(void *surface, const wchar_t *path) {
    over the budget.  hd_reg_evict alone does not hold them here: it spares the pictures of the frame being built, and
    hd_frame_end has already started the next one, so a screen that needs more than the budget lost pictures it had just
    drawn and loaded them again every frame.  Only when the address space is nearly used up (HD_ADDRESS_CRITICAL_MB) do
-   they go too; no load starts again until HD_ADDRESS_RESERVE_MB is free (hd_job_start). */
+   they go too; no load starts again until hd_address_reserve_mb is free (hd_job_start). */
 #define HD_KEEP_FRAMES 30u
 #define HD_ADDRESS_CRITICAL_MB 256u
 static int hd_evict_idle(hd_registry *r, unsigned long long budget, unsigned int keep) {
@@ -1992,7 +1992,7 @@ static void hd_frame_end(void) {
             unsigned int free_mb = hd_free_address_mb(), tex_mb = (unsigned int)(hd_reg.tex_bytes >> 20);
             checked = now;
             critical = free_mb < HD_ADDRESS_CRITICAL_MB;
-            if (free_mb < HD_ADDRESS_RESERVE_MB && tex_mb > 256 && tex_mb / 4 * 3 < hd_budget_mb) {
+            if (free_mb < hd_address_reserve_mb() && tex_mb > 256 && tex_mb / 4 * 3 < hd_budget_mb) {
                 hd_budget_mb = tex_mb / 4 * 3;
                 hd_log("The game's address space is short (%u MB free): graphics memory budget lowered to %u MB.",
                        free_mb, hd_budget_mb);
