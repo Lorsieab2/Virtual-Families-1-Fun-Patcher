@@ -298,6 +298,11 @@ def test_the_delivered_record_names_each_answer_by_its_words():
     assert 'CeLogChoice(choice == 0 ? LOG_EN(L"Go on the Trip") : LOG_EN(L"Maybe Next Year"), person);' in more
 
 
+def test_an_answer_button_says_the_persons_name():
+    """Seen live, 2026-12-30: a custom event's button read "Goodbye, {name}" (the log had the name)."""
+    assert "p.labels[k] = p.owned[1 + k] = CeWithName(gCeMore ? Tr(label) : label, person);" in INC
+
+
 def test_buying_follows_the_area_1_order():
     """Money before the window opens; then refusals, the risky question, the price question (the area 1 spec)."""
     show = INC.split("static bool ShowCustomEvents(HWND owner) {", 1)[1].split("\n}\n", 1)[0]

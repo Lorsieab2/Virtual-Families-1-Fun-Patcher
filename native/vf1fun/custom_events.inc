@@ -1078,8 +1078,9 @@ static void CeCompose(CePopup &p, const wchar_t *title, const wchar_t *before, c
     p.owned[0] = a;
     p.text = p.owned[0] ? p.owned[0] : L"";
     for (int k = 0; page && k < page->choiceCount && k < CE_MAX_CHOICES; ++k) {
-        if (gCeMore) p.labels[k] = p.owned[1 + k] = CeWithName(Tr(page->choices[k].label), person);
-        else p.labels[k] = page->choices[k].label;
+        const wchar_t *label = page->choices[k].label;      // {name} in it is the person's, as in the text
+        p.labels[k] = p.owned[1 + k] = CeWithName(gCeMore ? Tr(label) : label, person);
+        if (!p.labels[k]) p.labels[k] = label;
     }
 }
 

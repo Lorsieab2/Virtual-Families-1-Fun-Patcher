@@ -240,7 +240,8 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   lowering health stops at 1. Happiness, health, energy and Fed can also be set
   to a number from 0 to 100 (`Energy: set 0 person`, with `Version: 3`);
   `Health: set 0 person` (or `everyone`) means they die, as anyone in the game
-  does, and Content Filters F01 and F03 drop such an outcome.
+  does, and Content Filters F01 and F03 drop such an outcome. They finish what
+  they are doing first. If nobody is left, the game ends and the family starts over.
   - **Write an event in the game** (the Virtual Villagers patcher's Custom
     Island Event window): Custom Events... opens the **Custom Event** window on
     the editor: the **Event title** (a character counter, at most 60), the
