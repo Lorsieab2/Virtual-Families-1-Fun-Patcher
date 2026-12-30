@@ -11,12 +11,13 @@ Random Events keep their own odds among themselves.
 
 Every effect is one the game's own Random Events (or the patcher's proven cheats) already make: money (Tax Audit,
 Photo Contest ...), food (School Fund-raiser, Tiny White Box, The Trainer's "set to 0"), happiness, health, energy
-and fed (the Villager Cheats' own fields, kept within 0..100; health never below 1, so no event kills), a sickness
+and fed (the Villager Cheats' own fields, kept within 0..100; lowering health
+stops at 1, and only "Health: set 0" lets someone die), a sickness
 (Allergy Season's allergies, the Power Failure's upset stomach), a cure (the Villager Cheats' cure), a career
 promotion (Professional Career Training), house mess (The Blowing Trash), weeds (The Free Lawn Service) and cleaning
 (Housekeeping and Landscaping Services); with Version: 3 also a like or dislike, the age, the first name, a hairstyle,
 a child, a collectible and a tray item, each as the patcher's own menus make it. Nothing else can be set. "Risky"
-effects (lowering health, setting food to 0) are allowed, as the Virtual Villagers owner asked for Custom Island
+effects (lowering health, setting health under 100 or food to 0) are allowed, as the Virtual Villagers owner asked for Custom Island
 Events, behind a "Do this at your own risk" question in the game when the player picks the event (Cancel is the
 default); one that comes by itself does not ask.
 
@@ -199,7 +200,12 @@ EFFECT_CODES = {
     # Version: 3 only (27 is the Virtual Families 2 patcher's sex change); custom_events.inc CE_LIKE .. CE_GIVE_TRAY_ITEM
     "like": 23, "dislike": 24, "age": 25, "rename": 26, "hairstyle": 28, "adopt": 29, "child": 30,
     "give_collectible": 31, "give_tray_item": 32,
+    # a stat set to 0..100 (Health: set 0 person; the owner, 2026-12-30): CE_HAPPINESS_SET ..
+    "happiness_set": 33, "health_set": 34, "energy_set": 35, "fed_set": 36,
 }
+STAT_SETS = ("happiness_set", "health_set", "energy_set", "fed_set")
+# A health of 0 is a death (Effect.kills): "Child and baby deaths" and "All deaths in events", whoever it is for.
+DEATH_FILTERS = ("F01", "F03")
 TARGET_PERSON, TARGET_EVERYONE = 0, 1
 SYMPTOMS = {"upset stomach": 2, "allergies": 6}   # the Power Failure's and Allergy Season's SetSymptom numbers
 # Presentation: other (1, the other sex's style) or own (0, their own again); on / off are the same words.
@@ -247,7 +253,7 @@ HEADER_KEYWORDS_3 = ("kind", "subject", "from", "draw weight", "natural")
 EFFECT_KEYWORDS_3 = ("sex change", "like", "dislike", "age", "rename", "hairstyle", "adopt", "child", "collectible",
                      "tray item")
 _EFFECT_KINDS_3 = frozenset(("like", "dislike", "age", "rename", "hairstyle", "adopt", "child", "give_collectible",
-                             "give_tray_item"))
+                             "give_tray_item") + STAT_SETS)
 KEYWORDS_3 = HEADER_KEYWORDS_3 + EFFECT_KEYWORDS_3
 _KEY_LINE = re.compile(r"^([A-Za-z][A-Za-z ]*?)\s*:\s?(.*)$")
 
@@ -262,7 +268,13 @@ class Effect:
 
     @property
     def risky(self) -> bool:
-        return (self.kind == "health" and self.a < 0) or (self.kind == "food_set" and self.a == 0)
+        return ((self.kind == "health" and self.a < 0) or (self.kind == "food_set" and self.a == 0)
+                or (self.kind == "health_set" and self.a < 100))
+
+    @property
+    def kills(self) -> bool:
+        """Health set to 0: how the game marks a death."""
+        return self.kind == "health_set" and self.a == 0
 
     @property
     def changes_family(self) -> bool:
@@ -340,6 +352,8 @@ def outcome_tags(o: Outcome) -> set[str]:
     tags = set(o.content)
     for e in o.effects:
         tags |= set(EFFECT_FILTERS.get(e.kind, ()))
+        if e.kills:
+            tags |= set(DEATH_FILTERS)
     return tags
 
 
@@ -444,12 +458,20 @@ def _effect(key: str, value: str) -> tuple[Effect | None, str]:
             return None, f"{key.capitalize()}: 0 changes nothing"
         return Effect(key, a, b), ""
     if key in ("happiness", "health", "energy", "fed"):
+        if low.startswith("set"):
+            m = re.fullmatch(r"set\s+(\d+)\s*(.*)", low)
+            if not m or int(m.group(1)) > 100:
+                return None, f"{key.capitalize()}: set needs a number from 0 to 100, then everyone or person"
+            target = _target(m.group(2))
+            if target is None:
+                return None, f"{key.capitalize()}: after the number write everyone or person"
+            return Effect(key + "_set", int(m.group(1)), 0, target), ""
         m = re.fullmatch(r"([+-]?\d+)\s*(.*)", low)
         if not m:
             return None, f"{key.capitalize()}: needs a number from -100 to +100, then everyone or person"
         n, target = int(m.group(1)), _target(m.group(2))
         if not -100 <= n <= 100 or n == 0:
-            return None, f"{key.capitalize()}: the number must be from -100 to +100 (not 0)"
+            return None, f"{key.capitalize()}: the number must be from -100 to +100 (not 0; write set 0 to make it 0)"
         if target is None:
             return None, f"{key.capitalize()}: after the number write everyone or person"
         return Effect(key, n, 0, target), ""
@@ -737,6 +759,9 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
         needed = needed_version(ev)
         if ev.version >= needed:
             continue
+        if any(x.kind in STAT_SETS for p in ev.pages for c in p.choices for o in c.outcomes for x in o.effects):
+            ev.problems.append(f"line {ev.line}: " + _needs_3("Happiness:, Health:, Energy: or Fed: with set"))
+            continue
         crowded = next((p for p in ev.pages if len(p.choices) > MAX_CHOICES_BEFORE_3), None)
         if crowded:                        # Kind: and the like were not even read without Version: 3
             ev.problems.append(f"line {crowded.line}: "
@@ -749,7 +774,7 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
 
 def needed_version(ev: CustomEvent) -> int:
     """The lowest version that holds the event: 3 with an e-mail, a draw weight, Natural: no, a page of more than 4
-    choices or one of EFFECT_KEYWORDS_3, 2 with a Presentation: or an If: (the lines an older reader does not know),
+    choices or one of EFFECT_KEYWORDS_3 or STAT_SETS, 2 with a Presentation: or an If: (the lines an older reader does not know),
     else 1."""
     outcomes = [o for p in ev.pages for c in p.choices for o in c.outcomes]
     kinds = {x.kind for o in outcomes for x in o.effects}

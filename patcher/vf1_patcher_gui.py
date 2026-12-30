@@ -844,8 +844,8 @@ CUSTOM_EVENTS_NATURAL_NOTE = W(
     "gui.custom_events_natural_note",
     "More Events then draws from its own events and the ones in this folder; an event with a bigger draw weight comes "
     "more often. Events written in the game, and events with \"Natural: no\", come only when you pick them. An event "
-    "that lowers health, sets the food to 0 or changes a family member or the family for good can then come up without "
-    "asking \"at your own risk\" first; \"Natural: no\" in its file keeps it out. Patch again after a change.")
+    "that lowers health, sets the food to 0 or changes a family member or the family for good, or that sets health to 0 "
+    "(a death), can then come up without asking \"at your own risk\" first; \"Natural: no\" in its file keeps it out. Patch again after a change.")
 NEEDS_MORE_EVENTS = W("gui.needs_more_events", "Needs More Events.")
 
 

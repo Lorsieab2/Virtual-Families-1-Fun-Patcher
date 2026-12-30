@@ -595,7 +595,7 @@ static void OutcomeKinds() {
     CHECK(dlg != 0, "no Outcome window");
     if (!dlg) return;
     const int kinds = (int)SendDlgItemMessageW(dlg, ID_WO_KIND, CB_GETCOUNT, 0, 0);
-    CHECK(kinds == 14 + 2 + 9, "%d effects offered", kinds);
+    CHECK(kinds == 14 + 2 + 9 + 4, "%d effects offered", kinds);
     static const int kBoxes[] = { ID_WO_KIND, ID_WO_FROM, ID_WO_TO, ID_WO_TO_LABEL, ID_WO_NAME, ID_WO_AMOUNT_LABEL,
                                   ID_WO_WHO, ID_WO_SICK, ID_WO_CHOICE_LABEL, ID_WO_HINT };
     for (int row = 0; row < kinds; ++row) {
@@ -674,6 +674,14 @@ static int Writer(const char *folder) {
         { CE_ADOPT, L"2", L"", 0, 2, 0, true }, { CE_ADOPT, L"1", L"", 0, 2, 0, false }, { CE_CHILD, L"14", L"", 0, 0, 0, false },
         { CE_CHILD, L"13", L"", 0, 1, 0, true }, { CE_NEW_HAIR, L"", L"", 0, 0, 0, true },
         { CE_NEW_HAIR, L"", L"", 0, 0, 1u << 26, false }, { CE_GIVE_COLLECTIBLE, L"", L"", 0, 0, 0, true },
+        // a stat set to 0..100; a health of 0 (a death) is refused by F01 and by F03, other values are not
+        { CE_HAPPINESS_SET, L"0", L"", 0, 0, 0, true }, { CE_ENERGY_SET, L"0", L"", 1, 0, 0, true },
+        { CE_FED_SET, L"0", L"", 1, 0, 0, true }, { CE_FED_SET, L"100", L"", 0, 0, 0, true },
+        { CE_HEALTH_SET, L"0", L"", 0, 0, 0, true }, { CE_HEALTH_SET, L"0", L"", 1, 0, 1u << 7 | 1u << 26, true },
+        { CE_HEALTH_SET, L"0", L"", 0, 0, 1u << 0, false }, { CE_HEALTH_SET, L"0", L"", 1, 0, 1u << 2, false },
+        { CE_HEALTH_SET, L"1", L"", 0, 0, 5, true }, { CE_HEALTH_SET, L"-1", L"", 0, 0, 0, false },
+        { CE_HEALTH_SET, L"101", L"", 0, 0, 0, false }, { CE_HAPPINESS_SET, L"", L"", 0, 0, 0, false },
+        { CE_ENERGY_SET, L"x", L"", 0, 0, 0, false }, { CE_ENERGY_SET, L"5", L"", 2, 0, 0, false },
         { CE_GIVE_TRAY_ITEM, L"", L"", 0, 0, 0, true }, { CE_RENAME + 1, L"", L"", 0, 0, 0, false },
     };
     int k = 0;
@@ -682,14 +690,14 @@ static int Writer(const char *folder) {
         bool ok = CeEffectFromBoxes(b.code, b.from, b.to, b.who, b.sick, b.filters, &x, &why);
         CHECK(ok == b.ok, "box %d (effect %d '%ls' to '%ls'): %d", k, b.code, b.from, b.to, ok);
         CHECK(ok == (why == 0), "box %d: a reason only when refused", k);
-        CHECK(ok || (why && (wcsstr(why, L" to ") || wcsstr(why, L"F08") || wcsstr(why, L"F27") || wcsstr(why, L"Pick") ||
+        CHECK(ok || (why && (wcsstr(why, L" to ") || wcsstr(why, L"F08") || wcsstr(why, L"F03") || wcsstr(why, L"F27") || wcsstr(why, L"Pick") ||
                              wcsstr(why, L"not an effect"))), "box %d: the reason names no range", k);
         ++k;
     }
     CeEffect x = Fx(CE_MONEY, L"50", L"5", 0, 0);
     CHECK(x.a == 5 && x.b == 50, "50 to 5 is not 5 to 50");
     CeEffectFromBoxes(CE_HEALTH, L"0", L"", 0, 0, 0, &x, &why);
-    CHECK(why && !wcscmp(why, L"Health is a whole number from -100 to 100, not 0 (0 changes nothing)."),
+    CHECK(why && !wcscmp(why, L"Health is a whole number from -100 to 100, not 0 (0 changes nothing). To make it 0, use Health (set to)."),
           "health 0's reason");
     // 0-safety of the player: a range written backwards, one amount, the widest range; outcomes with no weight
     CeEffect back = { CE_MONEY, 9, 3, 0 }, one = { CE_MONEY, 7, 7, 0 }, wide = { CE_MONEY, -2147483647 - 1, 2147483647, 0 };

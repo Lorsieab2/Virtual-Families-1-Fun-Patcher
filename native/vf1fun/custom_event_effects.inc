@@ -127,6 +127,11 @@ static bool CeChildMake(const CeEffect &x) {
     return true;
 }
 
+// ---- a health (CE_HEALTH_SET)
+// The game's own SetHealth with cause -1, "Unknown", as the Story page's Set exact values (story_page.inc): at 0 the
+// game treats them as it does everyone who died.
+static void CeSetHealth(int person, int health) { StorySetHealth(Stat(person, 0), health, kStoryCauseUnknown); }
+
 // ---- making one, and its line
 // 1 made, -1 not.
 static int CeNewMake(const CeEffect &x, int person) {

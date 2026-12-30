@@ -44,7 +44,7 @@ FORMAT_ARGUMENT = {"swprintf": 2, "_snwprintf": 2, "snprintf": 2, "_snprintf": 2
 # Tables of TR_N lines that are handed to a printf call as its format where they are used
 # (swprintf(..., Tr(table[i]), ...)): every line of them is a format. tests/test_patch_text_coverage.py fails when a
 # printf call's format is a Tr() of a table not listed here.
-FORMAT_TABLES = {"gCeStatLines"}
+FORMAT_TABLES = {"gCeStatLines", "gCeSetLines"}
 
 # The DLLs, and whether each one shows text to the player (Windows dialogs or the game's own drawing).
 DLLS = {

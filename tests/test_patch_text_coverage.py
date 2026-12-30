@@ -116,11 +116,12 @@ def test_a_table_handed_to_printf_as_its_format_is_registered():
                     if m:
                         used.add(m.group(1))
     assert "gCeStatLines" in used                          # CeEffectLine's happiness / health / energy / Fed lines
+    assert "gCeSetLines" in used                           # .. set to a number
     assert used <= pt.FORMAT_TABLES, used - pt.FORMAT_TABLES
     rows = {r["english"]: r for r in json.loads(pt.OUTPUT.read_text(encoding="utf-8"))["strings"]}
     h = pt.FORMATS_H.read_text(encoding="utf-8")
     lines = [lit for lit in pt.literals("vf1fun") if lit.table in pt.FORMAT_TABLES]
-    assert len(lines) == 24
+    assert len(lines) == 24 + 8
     for lit in lines:
         assert lit.is_format and rows[lit.text]["format"], lit.text
         assert f"0x{tfmt.key_hash(lit.text)}u" in h, lit.text

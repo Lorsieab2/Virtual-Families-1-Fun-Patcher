@@ -1426,6 +1426,14 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.dies",
+   "english": "{who} dies",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.dislike",
    "english": "The event's family member now dislikes {word}",
    "room": 135,
@@ -1578,6 +1586,14 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.stat_set",
+   "english": "{stat} becomes {amount} for {who}",
+   "room": 99,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.tray_item",
    "english": "An item is put in the tray",
    "room": 80,
@@ -1666,8 +1682,24 @@
    ]
   },
   {
+   "name": "custom_event_library.effect_name.energy_set",
+   "english": "Set energy to a number",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect_name.fed",
    "english": "Raise or lower how fed",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.fed_set",
+   "english": "Set how fed to a number",
    "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1706,9 +1738,25 @@
    ]
   },
   {
+   "name": "custom_event_library.effect_name.happiness_set",
+   "english": "Set happiness to a number",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect_name.health",
    "english": "Raise or lower health",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.health_set",
+   "english": "Set health to a number (0: they die)",
+   "room": 108,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -2098,6 +2146,14 @@
    ]
   },
   {
+   "name": "custom_event_library.form.becomes",
+   "english": "Becomes:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.form.child",
    "english": "Child:",
    "room": 80,
@@ -2157,6 +2213,14 @@
    "name": "custom_event_library.form.hairstyle_note",
    "english": "Any other hairstyle of their own sex, at random. Content filter F27.",
    "room": 204,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.health_becomes",
+   "english": "From 0 to 100. 0 means they die: content filters F01 and F03.",
+   "room": 183,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -2299,7 +2363,7 @@
   },
   {
    "name": "custom_event_library.help.3",
-   "english": "Changes\nMoney, food, happiness, health, energy and fed, a sickness or a cure, a promotion, mess in the house, weeds in the yard, and cleaning, as the game's own events do. Also a like or a dislike, the age, the first name and the hairstyle of the event's family member, a new child, a collectible and a tray item. A change is made to the event's family member or to everyone. A gender presentation and a sex change are made to the event's family member, and need Change Sex and Gender Presentation.",
+   "english": "Changes\nMoney, food, happiness, health, energy and fed (raised, lowered or set to a number, 0 too), a sickness or a cure, a promotion, mess in the house, weeds in the yard, and cleaning, as the game's own events do. Also a like or a dislike, the age, the first name and the hairstyle of the event's family member, a new child, a collectible and a tray item. A change is made to the event's family member or to everyone. A gender presentation and a sex change are made to the event's family member, and need Change Sex and Gender Presentation.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -2307,7 +2371,7 @@
   },
   {
    "name": "custom_event_library.help.4",
-   "english": "Lowering health, setting the food to 0, and changing a family member or the family for good are risky: the game asks \"at your own risk\" when you pick such an event, but not when it comes by itself. Health never goes below 1, so no event kills.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.\n\nFitting on the screen\nPopups scroll in {game}, so text never runs off the screen.",
+   "english": "Lowering health, setting it under 100, setting the food to 0, and changing a family member or the family for good are risky: the game asks \"at your own risk\" when you pick such an event, but not when it comes by itself. Lowering health stops at 1, but setting it to 0 lets them die.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -2315,7 +2379,7 @@
   },
   {
    "name": "custom_event_library.help.5",
-   "english": "The fit meter shows the limits: a title or a button's words up to {title_limit} characters, a page's text or an outcome's result up to {text_limit}.\n\nLimits\nA page has up to {choices} buttons, a button up to {outcomes} outcomes, an outcome up to {effects} changes, and an event up to {pages} pages. The patcher puts at most {events} events in the game: the first ones that are on and pass every check.\n\nSaving\nNothing is written until you click Save. Save writes the event to its file in the Custom Events folder and leaves the file's other events as they are; a new event gets a file of its own.",
+   "english": "Fitting on the screen\nPopups scroll in {game}, so text never runs off the screen. The fit meter shows the limits: a title or a button's words up to {title_limit} characters, a page's text or an outcome's result up to {text_limit}.\n\nLimits\nA page has up to {choices} buttons, a button up to {outcomes} outcomes, an outcome up to {effects} changes, and an event up to {pages} pages. The patcher puts at most {events} events in the game: the first ones that are on and pass every check.\n\nSaving\nNothing is written until you click Save.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -2323,7 +2387,7 @@
   },
   {
    "name": "custom_event_library.help.6",
-   "english": "Before a file is written over, the patcher keeps a copy of it in the folder's Library Backups folder, and every change is written in Logs\\Custom Event Library.txt there. Events with problems are kept, but the patcher leaves them out until the problems on the Check tab are fixed, and an event that is off stays out too. Patch again after a change. Delete moves the event's file to the Recycle Bin (the file's other events are written back without it). Export and Import share an event as a file. Closing with changes not saved asks whether to save them first.",
+   "english": "Save writes the event to its file in the Custom Events folder and leaves the file's other events as they are; a new event gets a file of its own. Before a file is written over, the patcher keeps a copy of it in the folder's Library Backups folder, and every change is written in Logs\\Custom Event Library.txt there. Events with problems are kept, but the patcher leaves them out until the problems on the Check tab are fixed, and an event that is off stays out too. Patch again after a change. Delete moves the event's file to the Recycle Bin (the file's other events are written back without it).",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -2331,8 +2395,8 @@
   },
   {
    "name": "custom_event_library.help.7",
-   "english": "Left out\nThe Virtual Villagers patcher's library has more that {game} cannot do, so it is left out here: changes that kill someone or send them away, start a puzzle, or change skills, titles or faith; the Roles tab (an event here has one family member, {name}, or everyone); and the Lists tab and game words.",
-   "room": 924,
+   "english": "Export and Import share an event as a file. Closing with changes not saved asks whether to save them first.\n\nLeft out\nThe Virtual Villagers patcher's library has more that {game} cannot do, so it is left out here: changes that send someone away, start a puzzle, or change skills, titles or faith; the Roles tab (an event here has one family member, {name}, or everyone); and the Lists tab and game words.",
+   "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -2754,6 +2818,14 @@
    ]
   },
   {
+   "name": "custom_event_library.risky.dies",
+   "english": "At your own risk: a health of 0 means they die. The game asks \"at your own risk\" when you pick the event. Content filters F01 and F03.",
+   "room": 402,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.risky.family",
    "english": "At your own risk: this event can change a family member or the family for good, so the game asks \"at your own risk\" when you pick it.",
    "room": 399,
@@ -2771,8 +2843,16 @@
   },
   {
    "name": "custom_event_library.risky.health",
-   "english": "At your own risk: lowering health makes the game ask \"at your own risk\" when you pick the event. Health never goes below 1.",
-   "room": 369,
+   "english": "At your own risk: lowering health makes the game ask \"at your own risk\" when you pick the event. This stops at 1.",
+   "room": 339,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.risky.health_set",
+   "english": "At your own risk: this can lower health, so the game asks \"at your own risk\" when you pick the event.",
+   "room": 303,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -8854,7 +8934,7 @@
   },
   {
    "name": "gui.custom_events_natural_note",
-   "english": "More Events then draws from its own events and the ones in this folder; an event with a bigger draw weight comes more often. Events written in the game, and events with \"Natural: no\", come only when you pick them. An event that lowers health, sets the food to 0 or changes a family member or the family for good can then come up without asking \"at your own risk\" first; \"Natural: no\" in its file keeps it out. Patch again after a change.",
+   "english": "More Events then draws from its own events and the ones in this folder; an event with a bigger draw weight comes more often. Events written in the game, and events with \"Natural: no\", come only when you pick them. An event that lowers health, sets the food to 0 or changes a family member or the family for good, or that sets health to 0 (a death), can then come up without asking \"at your own risk\" first; \"Natural: no\" in its file keeps it out. Patch again after a change.",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -30164,7 +30244,7 @@
   },
   {
    "name": "setting.CustomEvents.description.2",
-   "english": "It can change money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning; a like, a dislike, the age, the first name or the hairstyle of the event's person; bring a child, a collectible or a tray item; and, with Change Sex and Gender Presentation on, change a gender presentation or a sex. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why.",
+   "english": "It can change money, food, happiness, health, energy, fed (each of these five can also be set to a number, 0 too), a sickness or a cure, a career promotion, house mess, weeds and cleaning; a like, a dislike, the age, the first name or the hairstyle of the event's person; bring a child, a collectible or a tray item; and, with Change Sex and Gender Presentation on, change a gender presentation or a sex. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30180,7 +30260,7 @@
   },
   {
    "name": "setting.CustomEvents.description.4",
-   "english": "With More Events on, the events of the folder also come by themselves while \"My custom events also come by themselves\" is ticked in this patch's Settings window; the game's own Random Events keep their odds among themselves. An event that lowers health, sets the food to 0 or changes a family member or the family for good asks \"Do this at your own risk?\" first when you pick it; when it comes by itself it does not ask, and \"Natural: no\" in its file keeps it from coming by itself. Health never goes below 1.",
+   "english": "With More Events on, the events of the folder also come by themselves while \"My custom events also come by themselves\" is ticked in this patch's Settings window; the game's own Random Events keep their odds among themselves. An event that lowers or sets health, sets the food to 0 or changes a family member or the family for good asks \"Do this at your own risk?\" first when you pick it; when it comes by itself it does not ask, and \"Natural: no\" in its file keeps it from coming by itself. Lowering health stops at 1, but setting it to 0 (Health: set 0) lets them die.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"

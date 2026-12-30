@@ -266,7 +266,7 @@ def test_the_effect_numbers_and_the_symptoms_agree_with_the_dll():
     assert "enum { CE_PRESENTATION = CE_WEATHER + 1 };" in INC and ce.EFFECT_CODES["presentation"] == 20
     assert "if (x.a == 2 || x.a == 6) SetSymptom(Villager(i) + 0x2AD4, x.a);" in INC
     assert set(ce.SYMPTOMS.values()) == {2, 6}
-    assert "ClampStat(*Stat(i, STAT_HEALTH) + x.a, 1)" in INC          # never kills
+    assert "ClampStat(*Stat(i, STAT_HEALTH) + x.a, 1)" in INC          # lowering never kills: only CE_HEALTH_SET does
     assert "GetRandom" not in INC                                         # the game's rand() is never called
 
 
@@ -277,10 +277,10 @@ def test_the_upgrades_menu_plays_a_picked_event_after_the_store_closes():
     assert 'EnableWindow(GetDlgItem(dlg, ID_UP_CUSTOM), SettingOn(L"CustomEvents", true));' in CPP
     assert "static int CustomEventCost() { return PickAnEventCost(); }" in INC      # free cheats, Prices slider
     # at your own risk (VV's caption and advice line), Cancel by default, on top
-    risk = INC.split("static bool CeRiskOk(HWND owner, bool body, bool family) {", 1)[1].split("\n}\n", 1)[0]
+    risk = INC.split("static bool CeRiskOk(HWND owner, bool body, bool family, bool kills) {", 1)[1].split("\n}\n", 1)[0]
     assert "MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST) == IDOK" in risk
     assert 'TR(L"Custom Event: do at your own risk")' in risk
-    assert 'L"%ls%ls%ls\\r\\n\\r\\n%ls"' in risk and "Continue at your own risk!" in risk
+    assert 'L"%ls%ls%ls%ls%ls\\r\\n\\r\\n%ls"' in risk and "Continue at your own risk!" in risk
     # the event itself is the game's own popup (ingame_popup.inc), whose text scrolls; never a window of the DLL's
     assert "IgRun(scene, gCeTitle, &gCeFirst, email ? -1 : person, email, CeAnswer, CeManyAnswers)" in INC
     assert handler.count("LeaveFullscreen") == 1                          # the Upgrades menu's own windows only
@@ -304,7 +304,7 @@ def test_buying_follows_the_area_1_order():
     assert show.index("CurrentMoney() < price") < show.index("NotEnoughMoney(owner, price)") \
         < show.index("CeWriterTemplate()") < show.index("CeBuy(")
     buy = INC.split("static bool CeBuy(HWND owner, int index, int who) {", 1)[1].split("\n}\n", 1)[0]
-    assert buy.index("CeKeptOutBy(ev)") < buy.index("CeRiskOk(owner, body, family)") < buy.index("AskOkCancel(owner, s, ")
+    assert buy.index("CeKeptOutBy(ev)") < buy.index("CeRiskOk(owner, body, family, ") < buy.index("AskOkCancel(owner, s, ")
     assert 'TR(L"Do you want to buy Custom Event for $%d?")' in buy
     assert 'L"%ls\\r\\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));' in buy     # VV's one CR LF
     assert 'TR(L"Custom Event"))' in buy

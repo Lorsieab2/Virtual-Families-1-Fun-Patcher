@@ -239,6 +239,7 @@ def test_no_text_says_that_every_risky_event_asks_first():
     import vf1_custom_event_library as lib
     note, health = str(gui.CUSTOM_EVENTS_NATURAL_NOTE), 'lowers health, sets the food to 0 or changes a family member'
     assert health in note and "can then come up without asking" in note
+    assert "sets health to 0 (a death)" in note
     assert '"Natural: no" in its file keeps it out' in note
     native = (ROOT / "native" / "vf1fun" / "custom_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
     hints = native.split("static const wchar_t *CeKindHint(int code) {", 1)[1].split("\n}\n", 1)[0]
@@ -250,6 +251,6 @@ def test_no_text_says_that_every_risky_event_asks_first():
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     texts += [p["description"] for p in manifest["settings"] if p["id"] == "CustomEvents"]
     asking = [t for t in texts if re.search(r"asks? [\"'](Do this )?at your own risk", t)]
-    assert len(asking) == 5 + 2 + 4 + 1 + 1
+    assert len(asking) == 6 + 2 + 5 + 1 + 1    # hints, the list's words, HELP_TEXT and RISKY, the report, the setting
     for text in asking:
         assert re.search(r"at your own risk\??[\"'] (first )?when you pick ", text), text
