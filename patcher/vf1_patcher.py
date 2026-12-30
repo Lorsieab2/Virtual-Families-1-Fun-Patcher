@@ -234,6 +234,13 @@ class PE:
         total = (total & 0xFFFF) + (total >> 16)
         struct.pack_into("<I", self.data, off, (total + len(self.data)) & 0xFFFFFFFF)
 
+    def allow_4gb(self):
+        """Mark the program "large address aware": Windows then gives this 32-bit game 4 GB of addresses instead of
+        2 GB, so 4x HD Graphics and Skin Tones have room. It uses no more memory than before by itself."""
+        struct.pack_into("<H", self.data, self.pe + 22,
+                         struct.unpack_from("<H", self.data, self.pe + 22)[0] | LARGE_ADDRESS_AWARE)
+        self.update_checksum()
+
 
 STUB = Path(__file__).resolve().with_name("stub.json")
 # theGame's vtable slot for Init (slot 4); stock value theGame::Init.
@@ -243,6 +250,7 @@ INIT_SLOT_EXPECTED = 0x422AE0
 # ldwGame::Run (0x402CC0); stock value theGame::GameUpdate.
 UPDATE_SLOT = 0x4B5E20
 UPDATE_SLOT_EXPECTED = 0x422D90
+LARGE_ADDRESS_AWARE = 0x20              # the PE header's Characteristics: IMAGE_FILE_LARGE_ADDRESS_AWARE
 
 
 def patch_executable(vanilla: bytes) -> bytes:
@@ -276,7 +284,7 @@ def patch_executable(vanilla: bytes) -> bytes:
     struct.pack_into("<I", pe.data, slot, int(stub["init_entry"], 16))
     struct.pack_into("<I", pe.data, update, int(stub["tick_entry"], 16))
     pe.data[winmain:winmain + 5] = bytes([0xE8]) + struct.pack("<i", int(stub["winmain_entry"], 16) - (WINMAIN_SITE + 5))
-    pe.update_checksum()
+    pe.allow_4gb()
     return bytes(pe.data)
 
 
@@ -1974,6 +1982,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
             log_process_event(process_log, phase="validate", kind="modded_exe", status="success",
                               file_path=exe_name, note="patched by this patcher's loader")
             emit_progress(args, f"Modded executable verified: {exe_name}")
+            program = PE(exe_path.read_bytes())             # patched before the 4 GB mark was added: gets it now
+            program.allow_4gb()
+            writes[exe_name] = bytes(program.data)
             held_pictures = _hold_my_pictures(args, output_dir, dry_run, process_log)
             for setting in settings.values():
                 for f in setting.files:
@@ -2496,7 +2507,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"- Four existing values change so the game enters the loader: the C runtime's call to WinMain at",
         f"  {WINMAIN_SITE:#x} (before the game starts: Custom Save Folder), the call at {HOOK_SITE:#x} (end of the",
         f"  store screen's constructor), and theGame's Init and GameUpdate vtable slots at {INIT_SLOT:#x} and",
-        f"  {UPDATE_SLOT:#x}. The PE checksum is updated. Nothing else in the original image changes.",
+        f"  {UPDATE_SLOT:#x}. The PE header's \"large address aware\" mark is set, so Windows gives the game 4 GB of",
+        "  addresses instead of 2 GB (HD Graphics needs the room), and the PE checksum is updated. Nothing else in",
+        "  the original image changes.",
         f"- The loader loads \"{PATCHER_FOLDER}\\{DLL_NAME}\" by full path. If it is missing, the game runs",
         "  exactly as normal.",
         f"- The modded executable is named \"{exe}\". Its name never contains \"patch\": Windows treats",

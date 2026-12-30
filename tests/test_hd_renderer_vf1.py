@@ -491,3 +491,22 @@ def test_a_big_picture_needs_no_single_large_piece_of_memory():
     ready = RENDER[RENDER.index("static int hd_source_ready(hd_surf *s) {"):]
     ready = ready[:ready.index("\n}\n")]
     assert "hd_upload_picture(s)" in ready and "hd_upload_pixels(" not in ready
+
+
+def test_the_question_before_a_patch_says_how_much_memory_the_game_needs():
+    plenty = gui.memory_text(4, (31.4, 9.0))
+    assert "with 4x HD Graphics: about %s GB, and up to about %s GB" % (gui.MEMORY_USE_GB[4], gui.MEMORY_MOST_GB[4]) in plenty
+    assert "This PC has 31.4 GB, and 9.0 GB is free now." in plenty and "Closing the game frees it all." in plenty
+    assert "may not be enough" not in plenty
+    assert "set HD Graphics to Disabled" in gui.memory_text(2, (8.0, 1.2))
+    off = gui.memory_text(0, (4.0, 0.7))
+    assert "with HD Graphics off: about %s GB" % gui.MEMORY_USE_GB[0] in off
+    assert "Close other programs" in off and "Upscaling" not in off
+    assert "This PC has" not in gui.memory_text(0, None)                   # Windows did not say
+    if sys.platform == "win32":
+        total, free = gui.pc_memory_gb()
+        assert 0 < free < total
+    else:
+        assert gui.pc_memory_gb() is None
+    source = Path(gui.__file__).read_text(encoding="utf-8")
+    assert "memory_text(self.picture_hd(), pc_memory_gb())" in source.split("def start_apply", 1)[1].split("\n    def ", 1)[0]

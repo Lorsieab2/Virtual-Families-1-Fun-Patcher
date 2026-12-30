@@ -75,6 +75,12 @@ class PatchExecutable(unittest.TestCase):
         again.update_checksum()
         self.assertEqual(stored, struct.unpack_from("<I", again.data, again.opt + 64)[0])
 
+    def test_the_game_may_use_4_gb(self):
+        def marked(data):
+            return bool(struct.unpack_from("<H", data, self.pe.pe + 22)[0] & vf1_patcher.LARGE_ADDRESS_AWARE)
+        self.assertFalse(marked(self.vanilla))
+        self.assertTrue(marked(self.patched))
+
     def test_refuses_anything_but_vanilla(self):
         with self.assertRaises(vf1_patcher.PatchError):
             vf1_patcher.patch_executable(self.patched)

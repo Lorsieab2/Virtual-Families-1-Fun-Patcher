@@ -77,14 +77,20 @@ static IWICImagingFactory *hd_wic_factory(void) {
     return hd_wic;
 }
 
-/* The whole of a small file into memory (NUL-terminated).  NULL: none. */
-static char *hd_art_read(const wchar_t *path, DWORD *size) {
+/* The whole of a small file into memory (NUL-terminated).  NULL: none; *no_memory (when asked for) is then 1 when the
+   file is there but there was no memory for it. */
+static char *hd_art_read(const wchar_t *path, DWORD *size, volatile LONG *no_memory) {
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     DWORD n, got = 0;
     char *data;
     if (f == INVALID_HANDLE_VALUE) return NULL;
     n = GetFileSize(f, NULL);
-    if (n == INVALID_FILE_SIZE || n > (64u << 20) || (data = (char *)malloc((size_t)n + 1)) == NULL) {
+    if (n == INVALID_FILE_SIZE || n > (64u << 20)) {
+        CloseHandle(f);
+        return NULL;
+    }
+    if ((data = (char *)malloc((size_t)n + 1)) == NULL) {
+        if (no_memory != NULL) InterlockedExchange(no_memory, 1);
         CloseHandle(f);
         return NULL;
     }
@@ -109,7 +115,7 @@ static int hd_art_open(int k) {
     wsprintfA(sub, "HD Art\\%dx", k);
     if (vvfp_patcher_file_path_w(hd_art_dir, MAX_PATH, sub) == 0) return 0;
     wsprintfW(index, L"%s\\index.txt", hd_art_dir);
-    if ((data = hd_art_read(index, &size)) == NULL) return 0;
+    if ((data = hd_art_read(index, &size, NULL)) == NULL) return 0;
     hd_index_parse(data, size);
     free(data);
     return hd_narts > 0;
@@ -155,7 +161,7 @@ static unsigned int hd_art_file_fnv(const char *name) {
         for (w = path; *w; ++w) {
             if (*w == '/') *w = '\\';
         }
-        if ((data = hd_art_read(path, &size)) != NULL) {
+        if ((data = hd_art_read(path, &size, NULL)) != NULL) {
             unsigned int h = 2166136261u;
             DWORD i;
             for (i = 0; i < size; ++i) h = (h ^ (unsigned char)data[i]) * 16777619u;
@@ -191,17 +197,28 @@ static IDirect3DTexture9 *hd_art_create(int w, int h, D3DFORMAT format) {
 
 /* Rows [y, y + n) of the art into its GPU texture, through a SYSTEMMEM staging surface of just those rows that is
    released at once, so no CPU copy of the art stays in the game's 32-bit address space (the GPU keeps the only one).
-   DXT5: y and n are multiples of 4 (n reaching the bottom may not be), src holds 4x4 block rows.  0: failed. */
+   DXT5: y and n are multiples of 4 (n reaching the bottom may not be), src holds 4x4 block rows.  Its staging surface
+   is a SYSTEMMEM texture's: Intel's driver (32.0.101.6629) refuses a DXT5 plain surface at every size
+   (D3DERR_INVALIDCALL), so no BC3 picture loaded there and the original art was drawn.  0: failed. */
 static int hd_art_fill(IDirect3DTexture9 *t, int w, D3DFORMAT format, const unsigned char *src, int src_pitch, int y,
                        int n) {
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
     IDirect3DSurface9 *staging = NULL, *dst = NULL;
+    IDirect3DTexture9 *holder = NULL;
     D3DLOCKED_RECT locked;
     POINT at;
     int i, ok = 0, dxt = format == D3DFMT_DXT5;
     int rows = dxt ? (n + 3) / 4 : n, first = dxt ? y / 4 : y, row_bytes = dxt ? (w + 3) / 4 * 16 : w * 4;
     HD_PERF_MARK(t0);
-    if (FAILED(IDirect3DDevice9_CreateOffscreenPlainSurface(dev, w, n, format, D3DPOOL_SYSTEMMEM, &staging, NULL))) {
+    if (dxt) {
+        if (FAILED(IDirect3DDevice9_CreateTexture(dev, w, rows * 4, 1, 0, format, D3DPOOL_SYSTEMMEM, &holder, NULL))) {
+            return 0;
+        }
+        if (FAILED(IDirect3DTexture9_GetSurfaceLevel(holder, 0, &staging))) staging = NULL;
+        IDirect3DTexture9_Release(holder);                              /* its surface keeps it */
+        if (staging == NULL) return 0;
+    } else if (FAILED(IDirect3DDevice9_CreateOffscreenPlainSurface(dev, w, n, format, D3DPOOL_SYSTEMMEM, &staging,
+                                                                   NULL))) {
         return 0;
     }
     if (SUCCEEDED(IDirect3DSurface9_LockRect(staging, &locked, NULL, 0))) {
@@ -315,7 +332,10 @@ static hd_art_tiles *hd_art_plan_tiles(const hd_art_entry *e, const char *name, 
     if (why == NULL && (t = (hd_art_tiles *)calloc(1, sizeof *t)) != NULL) {
         for (axis = 0; axis < 2; ++axis) {
             n = hd_art_boxes(e, axis, k, &lo, &hi);
-            if (n < 0) break;
+            if (n < 0) {
+                why = "out of memory";
+                break;
+            }
             n = hd_tile_cuts(axis ? e->th : e->tw, maxt, lo, hi, n, axis ? t->cy : t->cx, HD_TILES_MAX);
             free(lo);
             free(hi);
@@ -325,7 +345,7 @@ static hd_art_tiles *hd_art_plan_tiles(const hd_art_entry *e, const char *name, 
         }
         if (t->nx > 0 && t->ny > 0) return t;
         free(t);
-        why = "one of its cells or glyphs is bigger than a tile, or it needs too many tiles";
+        if (why == NULL) why = "one of its cells or glyphs is bigger than a tile, or it needs too many tiles";
     } else if (why == NULL) {
         why = "out of memory";
     }
@@ -373,11 +393,15 @@ static hd_art_tiles *hd_art_file_tiles(const hd_art_entry *e, const char *name) 
    The game loading a picture (a scene's pictures, as it enters the scene) starts its decode at once, at the back of
    the queue (a draw's goes first), while the decoded pictures waiting stay under HD_PREFETCH_HELD_BYTES and, with the
    textures, under the budget.  No load starts while the process's free address space would drop under
-   HD_ADDRESS_RESERVE_MB with it: the picture keeps the game's own art until there is room.  The budget's LRU
+   hd_address_reserve_mb with it: the picture keeps the game's own art until there is room.  The budget's LRU
    (hd_reg_evict) releases the textures not drawn lately; a released picture loads again the same way. */
 
 #define HD_PREFETCH_HELD_BYTES (256ull << 20)
 #define HD_ADDRESS_RESERVE_MB 512u
+/* A game allowed 4 GB (the patcher marks it so) keeps 1 GB free of new loads: more than the game itself uses in all
+   (New Believers, 249 villagers, all Skin Tones: 930 MB), so the HD art can never take what the game still needs. */
+#define HD_ADDRESS_RESERVE_4GB_MB 1024u
+#define HD_ADDRESS_4GB_MB 3072u              /* more address space than this in all: allowed 4 GB */
 #define HD_TILES_AHEAD 2
 
 typedef struct {
@@ -393,7 +417,8 @@ typedef struct {
     volatile LONG done;         /* the worker is not on it (finished, or set aside HD_TILES_AHEAD tiles ahead) */
     volatile LONG decoded;      /* pieces decoded */
     volatile LONG used;         /* pieces on the GPU (their decoded copies freed) */
-    volatile LONG failed;       /* a tile file is missing or damaged */
+    volatile LONG failed;       /* a tile file could not be read (missing, damaged, or no memory for it) */
+    volatile LONG no_memory;    /* a file could not be read for want of memory, not because it is missing or damaged */
     int finished;               /* its textures went to a picture (freed once the worker is not on it) */
     int npieces;
     hd_pixels **piece;          /* decoded pictures: the whole picture, or each tile file in the grid's order */
@@ -404,7 +429,7 @@ typedef struct {
     IDirect3DTexture9 *gpu;     /* a whole picture's texture while its rows are copied (hd_art_step) */
     int row;                    /* rows copied so far into the texture being filled (gpu, or the next tile's) */
     unsigned int bytes;         /* the textures' bytes made so far */
-    int read_ok;                /* the files were read and are of the right size (else missing or damaged) */
+    int read_ok;                /* the files were read and are of the right size (else missing, damaged or no_memory) */
 } hd_job;
 
 static CRITICAL_SECTION hd_jobs_cs;
@@ -428,7 +453,7 @@ static void hd_art_path(const char *file, wchar_t *wpath) {
 }
 
 /* An art PNG decoded to ARGB8888 (WIC; free it with free()).  NULL: missing or damaged. */
-static hd_pixels *hd_art_decode(const char *file) {
+static hd_pixels *hd_art_decode(const char *file, volatile LONG *no_memory) {
     wchar_t wpath[MAX_PATH + 160];
     IWICImagingFactory *f = hd_wic_factory();
     IWICBitmapDecoder *dec = NULL;
@@ -436,26 +461,34 @@ static hd_pixels *hd_art_decode(const char *file) {
     IWICFormatConverter *conv = NULL;
     UINT w = 0, h = 0;
     hd_pixels *p = NULL;
+    HRESULT hr;
     if (f == NULL) return NULL;
     hd_art_path(file, wpath);
-    if (SUCCEEDED(IWICImagingFactory_CreateDecoderFromFilename(f, wpath, NULL, GENERIC_READ,
-                                                               WICDecodeMetadataCacheOnDemand, &dec)) &&
-        SUCCEEDED(IWICBitmapDecoder_GetFrame(dec, 0, &frame)) &&
-        SUCCEEDED(IWICImagingFactory_CreateFormatConverter(f, &conv)) &&
-        SUCCEEDED(IWICFormatConverter_Initialize(conv, (IWICBitmapSource *)frame, &HD_WIC_BGRA,
-                                                 WICBitmapDitherTypeNone, NULL, 0.0, WICBitmapPaletteTypeCustom)) &&
-        SUCCEEDED(IWICFormatConverter_GetSize(conv, &w, &h)) && w > 0 && h > 0 && w <= 65536 && h <= 65536 &&
-        (unsigned long long)w * h * 4 < (1ull << 31) &&
-        (p = (hd_pixels *)malloc(sizeof *p + (size_t)w * h * 4)) != NULL) {
-        p->w = (int)w;
-        p->h = (int)h;
-        p->pitch = (int)w * 4;
-        p->px = (unsigned char *)(p + 1);
-        if (FAILED(IWICFormatConverter_CopyPixels(conv, NULL, (UINT)p->pitch, (UINT)((size_t)w * h * 4), p->px))) {
-            free(p);
-            p = NULL;
+    hr = IWICImagingFactory_CreateDecoderFromFilename(f, wpath, NULL, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec);
+    if (SUCCEEDED(hr)) hr = IWICBitmapDecoder_GetFrame(dec, 0, &frame);
+    if (SUCCEEDED(hr)) hr = IWICImagingFactory_CreateFormatConverter(f, &conv);
+    if (SUCCEEDED(hr)) {
+        hr = IWICFormatConverter_Initialize(conv, (IWICBitmapSource *)frame, &HD_WIC_BGRA, WICBitmapDitherTypeNone, NULL,
+                                            0.0, WICBitmapPaletteTypeCustom);
+    }
+    if (SUCCEEDED(hr)) hr = IWICFormatConverter_GetSize(conv, &w, &h);
+    if (SUCCEEDED(hr) && w > 0 && h > 0 && w <= 65536 && h <= 65536 && (unsigned long long)w * h * 4 < (1ull << 31)) {
+        p = (hd_pixels *)malloc(sizeof *p + (size_t)w * h * 4);
+        if (p == NULL) {
+            hr = E_OUTOFMEMORY;
+        } else {
+            p->w = (int)w;
+            p->h = (int)h;
+            p->pitch = (int)w * 4;
+            p->px = (unsigned char *)(p + 1);
+            hr = IWICFormatConverter_CopyPixels(conv, NULL, (UINT)p->pitch, (UINT)((size_t)w * h * 4), p->px);
+            if (FAILED(hr)) {
+                free(p);
+                p = NULL;
+            }
         }
     }
+    if (hr == E_OUTOFMEMORY || hr == HRESULT_FROM_WIN32(ERROR_NOT_ENOUGH_MEMORY)) InterlockedExchange(no_memory, 1);
     if (conv != NULL) IWICFormatConverter_Release(conv);
     if (frame != NULL) IWICBitmapFrameDecode_Release(frame);
     if (dec != NULL) IWICBitmapDecoder_Release(dec);
@@ -473,8 +506,8 @@ static void hd_job_run(hd_job *j) {
     if (j->check && j->fnv != e->fnv) return;            /* not used: nothing to decode */
     if (e->ntiles > 0) {
         while (j->decoded < j->npieces && !j->cancel && j->decoded - j->used < HD_TILES_AHEAD) {
-            hd_pixels *argb = hd_art_decode(hd_tile_files[j->tiles->file[j->decoded]].file);
-            if (argb == NULL) {                          /* missing or damaged: the art is not used */
+            hd_pixels *argb = hd_art_decode(hd_tile_files[j->tiles->file[j->decoded]].file, &j->no_memory);
+            if (argb == NULL) {                          /* not read: the art is not used */
                 InterlockedExchange(&j->failed, 1);
                 break;
             }
@@ -484,10 +517,10 @@ static void hd_job_run(hd_job *j) {
     } else if (hd_art_is_dds(e)) {
         wchar_t wpath[MAX_PATH + 160];
         hd_art_path(e->file, wpath);
-        j->dds = (unsigned char *)hd_art_read(wpath, &j->dds_size);
+        j->dds = (unsigned char *)hd_art_read(wpath, &j->dds_size, &j->no_memory);
         InterlockedExchange(&j->decoded, 1);
     } else {
-        j->piece[0] = hd_art_decode(e->file);
+        j->piece[0] = hd_art_decode(e->file, &j->no_memory);
         InterlockedExchange(&j->decoded, 1);
     }
 }
@@ -593,14 +626,32 @@ static unsigned int hd_free_address_mb(void) {
     return GlobalMemoryStatusEx(&m) ? (unsigned int)(m.ullAvailVirtual >> 20) : 0;
 }
 
+/* The free address space no new load may take, in MB. */
+static unsigned int hd_address_reserve_mb(void) {
+    static unsigned int reserve;
+    if (reserve == 0) {
+        MEMORYSTATUSEX m;
+        m.dwLength = sizeof m;
+        reserve = GlobalMemoryStatusEx(&m) && (m.ullTotalVirtual >> 20) > HD_ADDRESS_4GB_MB ? HD_ADDRESS_RESERVE_4GB_MB
+                                                                                          : HD_ADDRESS_RESERVE_MB;
+    }
+    return reserve;
+}
+
 /* hd_free_address_mb read once a frame (it asks the system for its memory counters, ~1 ms: a scene's first frame
-   starts or retries hundreds of loads), less what the loads started since then will hold. */
+   starts or retries hundreds of loads), less what the loads not finished yet will hold: HD_LOAD_COPIES times their
+   decoded bytes (the decoded picture, and its texture while that is filled).  A load waiting in the queue holds nothing
+   the system can count yet, so without this every frame started more: New Believers got down to 79 MB free at its start
+   (2026-12-30).  A load already decoded is counted twice, which only makes the next one wait. */
+#define HD_LOAD_COPIES 2u
 static unsigned long long hd_free_address_now;
 static unsigned int hd_free_address_frame = 0xFFFFFFFFu;
 static unsigned long long hd_free_address_bytes(void) {
     if (hd_free_address_frame != hd_reg.frame) {
         hd_free_address_frame = hd_reg.frame;
         hd_free_address_now = (unsigned long long)hd_free_address_mb() << 20;
+        hd_free_address_now = hd_free_address_now > hd_jobs_held * HD_LOAD_COPIES
+                                  ? hd_free_address_now - hd_jobs_held * HD_LOAD_COPIES : 0;
     }
     return hd_free_address_now;
 }
@@ -614,7 +665,7 @@ static void hd_job_start(int idx, const char *name, int drawn) {
     hd_job *j;
     if (e->job != NULL || hd_jobs_all == NULL || hd_jobs_count >= hd_narts) return;
     if (e->ntiles > 0) held = held / (unsigned long long)n * HD_TILES_AHEAD;   /* a few tiles at a time */
-    if (hd_free_address_bytes() < held + ((unsigned long long)HD_ADDRESS_RESERVE_MB << 20)) {
+    if (hd_free_address_bytes() < held * HD_LOAD_COPIES + ((unsigned long long)hd_address_reserve_mb() << 20)) {
         return;   /* no room in the address space now: the game's own art */
     }
     if (!drawn && (hd_jobs_held + held > HD_PREFETCH_HELD_BYTES ||
@@ -644,7 +695,7 @@ static void hd_job_start(int idx, const char *name, int drawn) {
     e->job = j;
     hd_jobs_all[hd_jobs_count++] = j;
     hd_jobs_held += held;
-    hd_free_address_now = hd_free_address_now > held ? hd_free_address_now - held : 0;
+    hd_free_address_now -= held * HD_LOAD_COPIES;   /* it is at least that: checked above */
     hd_job_queue(j, drawn);
 }
 
@@ -893,7 +944,8 @@ static int hd_art_upload(hd_surf *s) {
         HD_NOTE("HD art %s could not be read or made", e->file);
         hd_log("HD art %s (%d x %d) could not be loaded (%s; %u MB of pictures in graphics memory). The original art is "
                "drawn for it this session.", e->ntiles > 0 ? s->name : e->file, e->tw, e->th,
-               j->read_ok ? "no graphics memory for it" : "its file is missing or damaged",
+               j->read_ok ? "no graphics memory for it" :
+               j->no_memory ? "the game had no memory left to read it" : "its file is missing or damaged",
                (unsigned int)(hd_reg.tex_bytes >> 20));
         e->state = -1;
         hd_job_end(e);

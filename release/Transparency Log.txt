@@ -38,7 +38,9 @@ The executable patch
 - Four existing values change so the game enters the loader: the C runtime's call to WinMain at
   0x49bc64 (before the game starts: Custom Save Folder), the call at 0x4497e6 (end of the
   store screen's constructor), and theGame's Init and GameUpdate vtable slots at 0x4b5e14 and
-  0x4b5e20. The PE checksum is updated. Nothing else in the original image changes.
+  0x4b5e20. The PE header's "large address aware" mark is set, so Windows gives the game 4 GB of
+  addresses instead of 2 GB (HD Graphics needs the room), and the PE checksum is updated. Nothing else in
+  the original image changes.
 - The loader loads "Virtual Families 1 Patcher Files\vf1fun.dll" by full path. If it is missing, the game runs
   exactly as normal.
 - The modded executable is named "Virtual Families - Modded.exe". Its name never contains "patch": Windows treats

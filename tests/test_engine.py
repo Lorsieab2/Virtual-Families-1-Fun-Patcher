@@ -486,6 +486,22 @@ def test_reconfigure_only_rewrites_settings_and_restore_puts_it_back(workdir, va
     assert ini(out) == before
 
 
+def test_reconfigure_lets_a_game_patched_earlier_use_4_gb(workdir, vanilla_unchanged):
+    out = workdir / "out"
+    apply(workdir, game_dir=vanilla_unchanged, output_dir=out)
+    exe = out / "Virtual Families - Modded.exe"
+    now = exe.read_bytes()
+    earlier = vp.PE(now)                                                   # as v1.25 first wrote it: no 4 GB mark
+    earlier.data[earlier.pe + 22] &= ~vp.LARGE_ADDRESS_AWARE & 0xFF
+    earlier.update_checksum()
+    exe.write_bytes(bytes(earlier.data))
+    summary = apply(workdir, output_dir=out)
+    assert exe.read_bytes() == now
+    assert exe.name in [row["file_path"] for row in summary["written_files"]]
+    vp.restore_backup(ns(backup_dir=summary["backup_dir"], force_game_dir=False))
+    assert exe.read_bytes() == bytes(earlier.data)
+
+
 def test_rebuild_keeps_remembered_cheats_and_restore_undoes_a_first_build(workdir, vanilla_unchanged):
     out = workdir / "out"
     first = apply(workdir, game_dir=vanilla_unchanged, output_dir=out)

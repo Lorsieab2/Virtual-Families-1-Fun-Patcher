@@ -10,6 +10,7 @@ apply/restore commands.
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import io
 import json
 import logging
@@ -764,6 +765,55 @@ UPSCALING_HD_NEEDS = W("gui.upscaling.hd_needs", "HD Graphics (the Upscaling tab
 PICTURE_HD_NOT_DOWNLOADED = W("gui.upscaling.hd_not_downloaded", "{scale}x HD Graphics (art not downloaded: {parts})")
 UPSCALING_TEXTS += (PICTURE_HD_LABEL, *(label for _value, label in PICTURE_HD_CHOICES), PICTURE_HD_HELP,
                     PICTURE_HD_NOT_DOWNLOADED)
+
+# How much memory (RAM) the game needs, told in the question before a patch (the owner, 2026-12-30: "put a prompt in the
+# patcher saying how much memory is required"; the Virtual Villagers Fun Patcher asks the same way). USE is what test
+# copies used that day with Skin Tones and the other patches on (386 MB with HD Graphics off, 1121 MB at 2x, 1266 MB at 4x), rounded up.
+# MOST adds the pictures HD Graphics may keep after a long time: its 1 GB budget at 4x; at 2x the whole art set and the
+# 0.5 GB beside it (hd_fit_budget), so 2x can end up with more than 4x.
+MEMORY_USE_GB = {0: 0.4, 2: 1.2, 4: 1.3}
+MEMORY_MOST_GB = {0: 0.4, 2: 2.4, 4: 1.7}
+MEMORY_SPARE_GB = 0.5                    # Windows and the graphics driver need some more while the game runs
+MEMORY_NEED = W("gui.memory.need", "Memory (RAM) the game uses while you play with HD Graphics off: about {use} GB. "
+                "Closing the game frees it all.")
+MEMORY_NEED_HD = W("gui.memory.need_hd", "Memory (RAM) the game uses while you play with {hd}: about {use} GB, and up "
+                   "to about {most} GB after a long time. Closing the game frees it all.")
+MEMORY_PC = W("gui.memory.pc", "This PC has {total} GB, and {free} GB is free now.")
+MEMORY_SHORT = W("gui.memory.short", "That may not be enough right now. Close other programs before you play.")
+MEMORY_SHORT_HD = W("gui.memory.short_hd", "That may not be enough right now. Close other programs before you play, or "
+                    "set HD Graphics to Disabled on the Upscaling tab.")
+UPSCALING_TEXTS += (MEMORY_NEED, MEMORY_NEED_HD, MEMORY_PC, MEMORY_SHORT, MEMORY_SHORT_HD)
+
+
+def pc_memory_gb() -> tuple[float, float] | None:
+    """(this PC's memory, the memory free now) in GB; None when Windows does not say."""
+    class Status(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+            (name, ctypes.c_ulonglong) for name in ("total", "free", "total_page", "free_page", "total_virtual",
+                                                    "free_virtual", "free_extended")]
+    status = Status()
+    status.length = ctypes.sizeof(status)
+    try:
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return None
+    except (AttributeError, OSError):
+        return None
+    return status.total / 2 ** 30, status.free / 2 ** 30
+
+
+def memory_text(hd_scale: int, memory: tuple[float, float] | None) -> str:
+    """The question's lines about memory, for this HD Graphics scale and this PC's (total, free) GB."""
+    use, most = MEMORY_USE_GB[hd_scale], MEMORY_MOST_GB[hd_scale]
+    lines = [T(MEMORY_NEED_HD, hd=T(dict(PICTURE_HD_CHOICES)[hd_scale]), use=f"{use:.1f}", most=f"{most:.1f}")
+             if hd_scale else T(MEMORY_NEED, use=f"{use:.1f}")]
+    if memory is not None:
+        total, free = memory
+        lines.append(T(MEMORY_PC, total=f"{total:.1f}", free=f"{free:.1f}"))
+        if free < most + MEMORY_SPARE_GB:
+            lines.append(T(MEMORY_SHORT_HD if hd_scale else MEMORY_SHORT))
+    return "\n".join(lines)
+
+
 
 
 def load_picture_hd(settings_path: Path | None = None) -> int:
@@ -2804,7 +2854,8 @@ class VF1PatcherGUI:
             T("gui.enable_disable_question",
               "This will validate the selected folder, then enable checked patches and disable unchecked patches. "
               "With a vanilla folder it refreshes the separate modded output folder first; with only a modded output "
-              "folder it reconfigures that existing modded folder. Continue?"),
+              "folder it reconfigures that existing modded folder. Continue?")
+            + "\n\n" + memory_text(self.picture_hd(), pc_memory_gb()),
         ):
             return
         label = "Dry run" if dry_run else "Enable/Disable patches"

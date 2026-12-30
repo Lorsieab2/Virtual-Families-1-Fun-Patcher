@@ -6,8 +6,9 @@
   "files": {
     "native/vf1sharp/hd/hd_art.h": {
       "source": "native/vvfp_sharp_picture/hd_art.h",
-      "sha256": "746b959fd689804566075f14e58445f6c53696365e3039f85514a39ae257d985",
-      "git_blob": "7f8ed21109a6a6f36047ea3ccd2b2c3f1e03d440"
+      "source_commit": "8a76cb8c149b1b2f378f6a751d623f7e345afab1",
+      "sha256": "01a90b9b56224266f8a64ad2d19b02934ec3458d67e1f9898c07b9dba783417d",
+      "git_blob": "2287ef1860aed71f09a1e91c1c4449ee954494ae"
     },
     "native/vf1sharp/hd/hd_index.h": {
       "source": "native/vvfp_sharp_picture/hd_index.h",
