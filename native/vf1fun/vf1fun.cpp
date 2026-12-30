@@ -2216,6 +2216,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallOutfitPictureFix();
         InstallDropHintFix();
         InstallExactPickups();        // pickups.inc
+        InstallCollectAgainText();    // pickups.inc
     }
     if (SettingOn(L"AllChildrenCollectTogether", false))   // pickups.inc
         InstallCollectTogether();
