@@ -503,7 +503,10 @@ def test_the_question_before_a_patch_says_how_much_memory_the_game_needs():
     assert "with HD Graphics off: about %s GB" % gui.MEMORY_USE_GB[0] in off
     assert "Close other programs" in off and "Upscaling" not in off
     assert "This PC has" not in gui.memory_text(0, None)                   # Windows did not say
-    total, free = gui.pc_memory_gb()
-    assert 0 < free < total
+    if sys.platform == "win32":
+        total, free = gui.pc_memory_gb()
+        assert 0 < free < total
+    else:
+        assert gui.pc_memory_gb() is None
     source = Path(gui.__file__).read_text(encoding="utf-8")
     assert "memory_text(self.picture_hd(), pc_memory_gb())" in source.split("def start_apply", 1)[1].split("\n    def ", 1)[0]
