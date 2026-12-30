@@ -72,7 +72,7 @@ def test_manifest_row():
     assert row["label"] == "Family History Log" and row["category"] == "main" and row["default"] is True
     assert "Experimental" not in row["description"]
     assert row["files"] == [{"source": "vf1logs.dll", "target": "Virtual Families 1 Patcher Files/vf1logs.dll"}]
-    assert "Virtual Families 1 Patcher\\Save N\\Logs\\Family History" in row["description"]
+    assert "Patcher\\Save N\\Logs" in row["description"]
     assert not any(s["id"] == "FamilyLogs" for s in m["settings"])
 
 
@@ -133,6 +133,12 @@ def test_only_the_family_history_is_written():
     dll = (SRC / "vf1logs.cpp").read_text(encoding="utf-8")
     assert 'kSaves[] = "Virtual Families 1 Patcher\\\\Save "' in dll
     assert '"\\\\Logs\\\\Family History\\\\Family History "' in dll and '"Backups"' in dll
+    # the wipe names the looks' and the statistics' set-aside files only to keep them (AsideLooks, AsideStatistics)
+    said = dll[dll.index("//   * the files the looks DLLs and the Statistics DLL set aside"):
+               dll.index("// Everything else goes: the logs")]
+    keep = dll[dll.index("static bool AsideLooks("):dll.index("static void DeleteTree(")]
+    assert not re.findall(r"\b(?:WriteFile|CreateFile\w*|MoveFile\w*|DeleteFile\w*|CopyFile\w*)\b", keep)
+    dll = dll.replace(said, "").replace(keep, "")
     for gone in ("Births and Conceptions", "Deaths Log", "Events Log", "Family Population", "Family Statistics",
                  "\\\\Data\\\\", "Parents - Save", "Unaccounted", "Log Checks", "WriteAtomic", "VF1LOGS_TEST"):
         assert gone not in dll, gone
@@ -247,6 +253,65 @@ def test_setting_off_or_missing_is_stock(built):
         w.start_family(0, "Ann", 1, 26)
         w.event(1, 0)
         assert not w.fs.files
+
+
+def test_the_log_installs_with_random_events_scale_with_money_on(built):
+    """vf1fun.dll puts that patch's jump inside the event dialog's handler before this DLL loads.  Up to v1.23 the log
+    then installed nothing at all, and wrote no history."""
+    va, size = L.MONEY_SCALE_SITE
+    source = (ROOT / "native" / "vf1fun" / "money_events.inc").read_text(encoding="utf-8")
+    assert f"InstallJump(0x{va:X}, kMsClickStock, sizeof kMsClickStock" in source
+    stock = re.search(r"kMsClickStock\[\] = \{([^}]*)\}", source).group(1)
+    assert len(stock.split(",")) == size
+
+    def jump(to):
+        def patch(w):
+            w.e.write(va, b"\xE9" + struct.pack("<i", to - (va + 5)) + b"\x90" * (size - 5))
+            w.code_before = w._code()
+        return patch
+    assert world(built, before_install=jump(0x10001000)).installed == 1
+    assert world(built, before_install=jump(0x41B1F0)).installed == 0       # not a companion's: refused as ever
+
+
+def test_the_log_installs_with_the_event_frequency_slider_moved(built):
+    """The slider writes its own wait over the game's 3,600 seconds.  Up to v1.23 the log then installed nothing."""
+    def slide(w):
+        for va in L.SLIDER_NUMBERS:
+            w.e.write(va, struct.pack("<I", 360))
+        w.code_before = w._code()
+    assert world(built, before_install=slide).installed == 1
+
+
+def test_nothing_the_main_dll_changes_stops_a_companion():
+    """A companion installs nothing when a byte it checks has changed.  So every game address vf1fun.dll names inside
+    such a check must be one the check leaves out (a call's target, a slider's number), or be named here with its
+    reason."""
+    known = {
+        0x41B14A: "Random Events Scale With Money's jump: vf1logs lets it through (PinsMatch)",
+        0x41B152: "where that jump goes back to; nothing is written there",
+    }
+    pins = []
+    for header in sorted((ROOT / "native").glob("*/*_sites.h")):
+        text = header.read_text(encoding="utf-8")
+        arrays = {m[1]: [int(x, 16) for x in re.findall(r"0x[0-9A-Fa-f]{2}\b", m[2])]
+                  for m in re.finditer(r"(\w+)\[\w*\]\s*=\s*\{([^{}]*)\}", text)}
+        pins += [(header.name, m[1], int(m[2], 16), int(m[3]), arrays[m[5]]) for m in re.finditer(
+            r'"(\w+)",\s*0x([0-9A-Fa-f]+)u?,\s*(\d+)u?,\s*(\w+),\s*(\w+)', text) if m[5] in arrays]
+    assert len(pins) > 60
+    clashes = []
+    for source in sorted((ROOT / "native" / "vf1fun").glob("*.*")):
+        if source.suffix not in (".inc", ".cpp", ".h"):
+            continue
+        for line in source.read_text(encoding="utf-8").splitlines():
+            for word in re.findall(r"0x(4[0-9A-Fa-f]{5})\b", line.split("//")[0]):
+                va = int(word, 16)
+                for header, name, start, size, mask in pins:
+                    at = va - start
+                    if not 0 < at < size or va in known:
+                        continue
+                    if not (all(mask[at:at + 4]) or all(mask[at + 1:at + 5])):      # a number, or a call's target
+                        clashes.append((header, name, hex(va), source.name))
+    assert not clashes, clashes
 
 
 @pytest.mark.parametrize("va", [0x48C2EE, 0x481D11, 0x4819E5, 0x424F93, 0x41B2C2, 0x419DE2, 0x41B0D1, 0x445002, 0x4857F8])
@@ -801,7 +866,9 @@ def test_the_wipe_asks_about_links_by_fps_rule_by_its_source():
     text = (SRC / "vf1logs.cpp").read_text(encoding="utf-8")
     wipe = text[text.index("static void WipeSlot("):]
     wipe = wipe[:wipe.index("\n}\n")]
-    assert "WipeFolder(path, t.n, t.n - (unsigned)(sizeof(kSaves) - 1) - 1, sizeof(path));" in wipe
+    # both of the slot's folders, neither when a link is on the way to either
+    assert "!WipeRefused(shorter, s.n, keep) && WipeFolder(path, t.n, keep, sizeof(path))" in wipe
+    assert "WipeFolder(shorter, s.n, keep, sizeof(shorter));" in wipe and "keep = Length(folder) - 1;" in wipe
     assert "DeleteTree(" not in wipe
     check = text[text.index("static bool IsLinkFolder("):text.index("static unsigned LinkOnTheWay(")]
     assert "GetFileAttributesW(wide)" in check and "FindFirstFileW(wide, &found)" in check
@@ -809,13 +876,95 @@ def test_the_wipe_asks_about_links_by_fps_rule_by_its_source():
     # the \\?\ (or \\?\UNC\) form: the one shared long form (native/common/long_path.h vf2_long_form)
     assert "if (!vf2_long_form(path, n, wide, VF2_LONG_ROOM)) return true;" in check
     assert '#include "../common/long_path.h"' in text
-    folder = text[text.index("static bool WipeFolder("):text.index("static void WipeSlot(")]
+    folder = text[text.index("static bool WipeRefused("):text.index("static void WipeSlot(")]
     assert folder.index("LinkOnTheWay(path, len, keep)") < folder.index("Log(line);") < folder.index("DeleteTree(")
     body = text[text.index("static void DeleteTree("):text.index("static void WipeSlot(")]
     assert "if (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;" in body
     assert "cleared = turn != TURN_STARTED_OVER && (Wiped.removed || Wiped.failed || Wiped.refused);" in text
     assert ('t.S(Wiped.refused ? "  The earlier family\'s history was not cleared." :\n'
             '                            "  The earlier family\'s history was cleared.").NL();') in text
+
+
+# The files the looks DLLs and the Statistics DLL set aside in the slot folder, never deleted by them
+# (vf1looks/looks_common.h RenameAside, vf1stats/family_stats.h FsMoveAside): a wipe keeps them too, by their exact
+# names in their exact folders only.
+ASIDE_KEPT = [
+    "Data/Original Looks/Original Looks - Save 2.other-1.dat",
+    "Data/Original Looks/Original Looks - Save 2.other-999.dat",
+    "Data/Gender Presentation/Gender Presentation - Save 2.other-3.dat",
+    "Data/Head Look/Head Look - Save 2.other-12.dat",
+    "data/original looks/ORIGINAL LOOKS - SAVE 2.OTHER-7.DAT",                     # any letter case
+    "Statistics/Family Statistics.previous-family-123456789-0.dat",
+    "Statistics/Family Statistics.previous-family-18446744073709551615-999.txt",
+    "Statistics/Family Statistics.unreadable-42-1.dat",
+    "STATISTICS/family statistics.PREVIOUS-FAMILY-5-2.TXT",
+]
+ASIDE_GONE = [
+    "Data/Original Looks/Original Looks - Save 2.dat",                             # the live files
+    "Data/Gender Presentation/Gender Presentation - Save 2.dat",
+    "Data/Head Look/Head Look - Save 2.dat",
+    "Statistics/Family Statistics.dat",
+    "Statistics/Family Statistics.txt",
+    "Data/Original Looks/Original Looks - Save 2.other-0.dat",                     # not a name RenameAside makes
+    "Data/Original Looks/Original Looks - Save 2.other-1000.dat",
+    "Data/Original Looks/Original Looks - Save 2.other-01.dat",
+    "Data/Original Looks/Original Looks - Save 2.other-.dat",
+    "Data/Original Looks/Original Looks - Save 6.other-1.dat",
+    "Data/Original Looks/Original Looks - Save 2.other-1.txt",
+    "Data/Original Looks/Gender Presentation - Save 2.other-1.dat",                # another kind's name
+    "Data/Original Looks/x Original Looks - Save 2.other-1.dat",
+    "Original Looks/Original Looks - Save 2.other-1.dat",                          # not its folder
+    "Data/Original Looks/Deeper/Original Looks - Save 2.other-1.dat",
+    "Data/Statistics/Family Statistics.previous-family-1-0.dat",
+    "Statistics/Old/Family Statistics.previous-family-1-0.dat",
+    "Statistics/Family Statistics.unreadable-1-0.txt",                             # only the .dat is unreadable
+    "Statistics/Family Statistics.previous-family--0.dat",
+    "Statistics/Family Statistics.previous-family-1-.dat",
+    "Statistics/Family Statistics.previous-family-1-1000.dat",
+    "Statistics/Family Statistics.previous-family-1-0.dat.bak",
+    "Statistics/Family Statistics.previous-family-1x-0.dat",
+    "Statistics/Other.previous-family-1-0.dat",
+    "Statistics/Family Statistics.other-1.dat",
+]
+
+
+def test_the_wipe_keeps_the_set_aside_looks_and_statistics_files(tmp_path):
+    """The looks files RenameAside set aside ("<Kind> - Save <N>.other-<k>.dat", k 1-999, in Data\\<Kind> for
+    Original Looks, Gender Presentation and Head Look) and the statistics FsMoveAside set aside ("Family Statistics.
+    previous-family-<stamp>-<k>.dat/.txt", "Family Statistics.unreadable-<stamp>-<k>.dat", k 0-999, in Statistics)
+    stay, in any letter case; the live files and anything else go; the Kept line names what stayed."""
+    harness = _wipe_harness(tmp_path / "build")
+    save = tmp_path / "save"
+    slot = save / "Virtual Families 1 Patcher" / "Save 2"
+    for name in ASIDE_KEPT + ASIDE_GONE:
+        (slot / name).parent.mkdir(parents=True, exist_ok=True)
+        (slot / name).write_bytes(name.encode())
+    r = subprocess.run([str(harness), str(slot), str(save) + "\\"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert _harness_lines(r.stdout) == [
+        "wiped", f"{len(ASIDE_GONE)} 0 0 0", HARNESS_REMOVED.format(f"{len(ASIDE_GONE)} files"),
+        "  Kept: 5 set-aside looks files and 4 set-aside statistics files"], r.stdout
+    assert all((slot / name).read_bytes() == name.encode() for name in ASIDE_KEPT)
+    assert not [name for name in ASIDE_GONE if (slot / name).exists()]
+
+
+@pytest.mark.parametrize("there,kept", [
+    (["Data/Head Look/Head Look - Save 1.other-1.dat"], "1 set-aside looks file"),
+    (["Statistics/Family Statistics.unreadable-9-0.dat"], "1 set-aside statistics file"),
+    (["Backups/b.txt", "Family Tree/t.png", "Data/Gender Presentation/Gender Presentation - Save 1.other-2.dat",
+      "Statistics/Family Statistics.previous-family-9-0.txt"],
+     "the Backups folder, 1 picture, 1 set-aside looks file and 1 set-aside statistics file"),
+], ids=["looks only", "statistics only", "everything"])
+def test_the_kept_line_names_the_set_aside_files(tmp_path, there, kept):
+    harness = _wipe_harness(tmp_path / "build")
+    slot = tmp_path / "Virtual Families 1 Patcher" / "Save 1"
+    for name in there + ["Logs/Family History/Family History 1.txt"]:
+        (slot / name).parent.mkdir(parents=True, exist_ok=True)
+        (slot / name).write_bytes(b"x")
+    r = subprocess.run([str(harness), str(slot)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert _harness_lines(r.stdout)[1:] == [HARNESS_REMOVED.format("1 file"), "  Kept: " + kept], r.stdout
+    assert all((slot / name).is_file() for name in there)
 
 
 # What a wipe's record says it removed and kept (vf1logs.cpp WipedLines).
@@ -987,6 +1136,79 @@ def test_an_eviction_survives_the_game_being_closed_before_the_next_family(built
     assert w2.history(1).startswith(one)
     assert "  How: Founder (after the eviction)\n" in find(w2, "Generation 2", slot=1)
     assert w2.status()["wipes"] == 0
+
+
+HISTORY_1 = "\\Logs\\Family History\\Family History 1.txt"
+
+
+def test_an_eviction_past_the_first_megabyte_keeps_the_log(built):
+    """A file ends at 2000 records, not at a size: an Evict Family past the read buffer's 1 MiB was missed, and the
+    next family's wipe deleted the evicted family's history."""
+    w = family(built)
+    path = w.root() + HISTORY_1
+    w.fs.write(path, w.fs.read(path) + (STAMP + "Note 1\r\n  " + "x" * 2000 + "\r\n\r\n").encode() * 1100)
+    _evict(w)
+    one = w.fs.read(path)
+    assert one.rindex(b"] Evict Family 1") > 0x100000
+    _new_family_in(w, 1, "Nia", family="Hopkins")
+    text = w.fs.read(path)
+    assert text.startswith(one) and b"  How: Founder (after the eviction)\r\n" in text[len(one):]
+    assert w.status()["wipes"] == 1, "the first family's own only"
+
+
+def test_a_start_over_past_the_first_megabyte_opens_the_new_log(built):
+    """Its record, read across the buffer's end, is kept whole."""
+    w = family(built)
+    w.start_over()
+    path = w.root() + HISTORY_1
+    head, over = w.fs.read(path).split(b"\r\n", 1)
+    note = (STAMP + "Note 1\r\n  x\r\n\r\n").encode()
+    room = 0x100000 - 1 - len(head) - 2 - len(over) // 2       # the buffer ends inside the Start Over record
+    filler = note * (room // len(note)) + (STAMP + "Note 1\r\n").encode()
+    filler += b"y" * (room - len(filler) - 4) + b"\r\n\r\n"
+    w.fs.write(path, head + b"\r\n" + filler + over)
+    _new_family_in(w, 1, "Nia")
+    assert w.headings(1) == [STAMP + "Start Over 1", STAMP + "Generation 1"]
+    assert w.fs.read(path).split(b"\r\n", 1)[1].startswith(over)
+
+
+def test_a_history_that_cannot_be_read_is_never_wiped(built):
+    """An eviction may be in it: nothing is deleted, and the new family's record and vf1logs.log say so."""
+    w = world(built, before_install=lambda w: w.fs.mkdirs(DLL_FOLDER))
+    w.start_family(0, "Ann", 1, 26)
+    path = w.root() + HISTORY_1
+    second = w.root() + "\\Logs\\Family History\\Family History 2.txt"
+    w.fs.write(second, b"Family: Hopkins (Save 1)\r\n" + (STAMP + "Evict Family 1\r\n  x\r\n\r\n").encode())
+    one = w.fs.read(path)
+    w.fs.locked.add(w.fs.key(second))
+    w.reset_tree()
+    w.start_family(3, "Nia", 1, 30)
+    w.fs.locked.clear()
+    assert w.fs.read(path) == one and b"] Evict Family 1" in w.fs.read(second)
+    assert (b"Wipe refused (nothing deleted): the slot's Family History could not be read whole\r\n"
+            in w.fs.read(DLL_FOLDER + "\\vf1logs.log"))
+
+
+def test_a_start_over_whose_wipe_was_refused_is_not_written_twice(built):
+    """With the slot's folder kept (a link), its history still holds the Start Over record: the next family's log
+    does not open with a copy of it."""
+    w = family(built)
+    normal = w.e.imports["GetFileAttributesA"]                # where the wide call's long form is answered (kids_emu)
+    slot = w.fs.key(w.root())
+
+    def not_answered(e):
+        if w.fs.key(e.cstr(e.arg(0))) != slot:
+            return normal(e)
+        w.fs.last_error = 5                                   # ERROR_ACCESS_DENIED: it may be a link
+        return 0xFFFFFFFF, 4
+    w.e.imports["GetFileAttributesA"] = not_answered
+    w.start_over()
+    one = w.history(1)
+    assert one.count("] Start Over 1") == 1 and "] Marriage 1" in one, "not wiped"
+    _new_family_in(w, 1, "Nia", family="Hopkins")
+    text = w.history(1)
+    assert text.startswith(one) and text.count("] Start Over ") == 1
+    assert w.headings(1)[-1] == STAMP + "Generation 2"
 
 
 @pytest.mark.parametrize("restart", [False, True])
@@ -2011,6 +2233,67 @@ def test_daily_changes_are_not_kept_when_the_save_slot_is_the_exes_own_other_cod
                                                        b"History log installs without it)\r\n"), "said where"
 
 
+def test_appearance_changed_is_written_at_once_when_no_save_hook_is_installed(built):
+    """Without SaveHook no save would ever write a waiting record: it is written at once, never lost."""
+    w = world(built, before_install=lambda w: (w.fs.mkdirs(DLL_FOLDER),
+                                               w.e.w32(L.GS_VTABLE_SAVE, L.FUNCTIONS["GS_LOAD"])))
+    w.start_family(0, "Ann", 1, 26)
+    w.event(8, 0, 5, 10)
+    assert "  Name: Ann\n" in find(w, "Appearance changed 1")
+
+
+def test_daily_changes_every_part_of_a_day_with_several_features_is_real(built):
+    """Each part of the day between two features' changes has the health they really had: the second feature's change
+    was added to the first's result ("82 -> 78", never a value Ann had)."""
+    w = day_family(built)
+    now = 90
+
+    def everyday(health):
+        nonlocal now
+        now = health
+        w.set_values(0, health=now)
+        w.physiology()
+
+    def feature(health):
+        nonlocal now
+        w.set_values(0, health=health)
+        w.values(0, "Set exact values", [26 * 20, now, 50, 60, 70], [26 * 20, health, 50, 60, 70])
+        now = health
+    everyday(85)
+    feature(50)
+    everyday(48)
+    feature(80)
+    feature(70)                                               # nothing in between: no line for it
+    w.save()                                                  # the same day: kept in the file, and loaded again
+    w.load()
+    everyday(66)
+    w.game_seconds = 2 * DAY
+    w.save()
+    assert [line for line in daily(w)[0].split("\n") if "Health" in line] == [
+        "  Health: 90 -> 85", "  Health: 50 -> 48", "  Health: 70 -> 66"]
+
+
+def test_daily_changes_reads_a_file_of_an_earlier_build(built):
+    """Version 1's entries end before the parts between features: the day it holds goes on."""
+    w = day_family(built)
+    path = w.root() + DAILY_FILE
+    data = w.fs.read(path)
+    assert struct.unpack_from("<I", data, 4)[0] == 2
+    count = struct.unpack_from("<I", data, 12)[0]
+    size = (len(data) - 40) // count
+    v1 = b"".join(data[40 + k * size:40 + (k + 1) * size - 60] for k in range(count))
+    w.fs.write(path, data[:4] + struct.pack("<I", 1) + data[8:40] + v1)
+    w.load()
+    for slot, health in ((0, 84), (1, 83)):
+        w.set_values(slot, health=health)
+    w.physiology()
+    w.game_seconds = 2 * DAY
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 2 and "  Health: 90 -> 84\n" in rec[0] and "  Health: 90 -> 83\n" in rec[1]
+    assert "  From: 2026-10-24 12:00:00\n" in rec[1]
+
+
 def daily_skip_flag(w, slot=None):
     """The Daily Changes file's time-skip flag (its header's sixth dword)."""
     return struct.unpack_from("<I", w.fs.read(w.root(slot) + DAILY_FILE), 20)[0]
@@ -2216,6 +2499,37 @@ def test_a_short_form_is_logged_as_the_whole_name(built):
     plain = world(built)
     plain.start_family(0, "Annabella Rosa...", 1, 26)
     assert "  Name: Annabella Rosa...\r\n" in plain.history()
+
+
+def test_a_remarriage_of_the_longest_names_is_written_whole(built):
+    """A whole name is up to 1,200 stored bytes, each up to three in UTF-8 (a euro sign), and a remarriage's record
+    writes five: the record used to be cut at 16 KB, before its generation and its line end."""
+    whole = {n: n[0] + "\u20ac" * 1199 for n in ("Ann...", "Bob...", "Carl...")}
+
+    def companion(w):
+        w.e.modules["vf1text.dll"] = 0x6A000000
+        out = {}
+
+        def full_name(emu):
+            stored = emu.read(emu.arg(0), 64).split(b"\0", 1)[0].decode("cp1252")
+            if stored not in whole:
+                return emu.arg(0), 0
+            if stored not in out:
+                out[stored] = emu.alloc(1300)
+                emu.write(out[stored], whole[stored].encode("cp1252") + b"\0")
+            return out[stored], 0
+        w.e.dyn_procs["VF1Text_FullName"] = full_name
+    w = world(built, before_install=companion)
+    w.start_family(0, "Ann...", 1, 26)
+    w.set_villager(1, "Bob...", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    w.die(1, cause=3)
+    w.set_villager(2, "Carl...", 0, years=29, head=5, body=6)
+    assert w.marry(0, 2) == 1
+    ann, bob, carl = whole.values()
+    text = w.fs.read(w.root() + HISTORY_1).decode("utf-8")
+    assert text.endswith(f"  Remarried: yes\r\n  Earlier spouse: {bob} (died)\r\n  Current spouse of {ann}: {carl}\r\n"
+                         "  Generation: 1\r\n\r\n")
 
 
 # ===================================================================== Check logs automatically (vf1_close_check.py)

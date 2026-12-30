@@ -531,14 +531,29 @@ def paint(out: pi.Image, letter: pi.Image, x: int, y: int, colour: int = DEFAULT
 
 
 # --------------------------------------------------------------------------- loading
+def game_exe(game_dir: Path) -> Path | None:
+    """The game's program in this folder: "Virtual Families.exe", or in a modded folder (which never holds that one)
+    the patched copy, whatever it was named: the first .exe the game's fonts are found in. None when there is none."""
+    stock = Path(game_dir) / EXE_NAME
+    if stock.is_file():
+        return stock
+    for path in sorted(Path(game_dir).glob("*.exe")):
+        try:
+            if path.is_file() and find_game_fonts(path.read_bytes()):
+                return path
+        except (OSError, FontError, ValueError, IndexError, struct.error):     # not the game's program
+            continue
+    return None
+
+
 class Fonts:
     """Every font of a game folder: the game's four, and the unused sheets."""
 
     def __init__(self, game_dir: Path, glyph_dir: Path = GLYPH_DIR):
         self.game_dir = Path(game_dir)
         self.glyph_dir = Path(glyph_dir)
-        exe = self.game_dir / EXE_NAME
-        if not exe.is_file():
+        exe = game_exe(self.game_dir)
+        if exe is None:
             raise FontError(f"{EXE_NAME} is not in {self.game_dir}.")
         self.exe_data = exe.read_bytes()
         self._exe = _Exe(self.exe_data)

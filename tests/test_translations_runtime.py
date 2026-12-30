@@ -483,6 +483,19 @@ def test_the_escaped_percent_counts_toward_the_room(exe, dll, table, entries):
     assert k in {p.key for p in report.errors}
 
 
+@pytest.mark.parametrize("translation", ["%999d%d", "%d%.99d", "%2d%d"])
+def test_a_wider_number_than_the_englishs_is_never_used(exe, dll, table, patch, translation):
+    """eString_XofY "%d of %d" as "%999d%d" is 7 bytes of 8, but sprintf writes 1,001 into the game's own buffer."""
+    k, en = key(460, table)
+    w, _tf = world(exe, dll, [(k, en, translation)])
+    assert w.translation_of(460) == 0 and w.get_string(460) == b"%d of %d"
+    food = patch["Food now: %d"]
+    w, _tf = world(exe, dll, [(food.key, food.english, "Nourriture : %999d")])
+    assert text_w(w, "Food now: %d")[2] == "Food now: %d"
+    w, _tf = world(exe, dll, [(k, en, "%d/%d"), (food.key, food.english, "Nourriture : %d")])
+    assert w.get_string(460) == b"%d/%d" and text_w(w, "Food now: %d")[2] == "Nourriture : %d"
+
+
 @pytest.mark.parametrize("text", PERCENTS)
 def test_a_percent_sign_in_a_patch_line(exe, dll, patch, text):
     """vf1fun.dll's "Food now: %d" is swprintf's format: VF1Tr_TextW hands "%%", which the real swprintf shows as one

@@ -353,7 +353,8 @@ def native_kinds() -> dict[str, list[str]]:
     source that names that folder, one that is only "\\\\<Kind>[\\\\]" or "\\\\<file>.ini"."""
     found: dict[str, list[str]] = {}
     for path in sorted((ROOT / "native").rglob("*")):
-        if path.suffix.lower() not in (".c", ".cpp", ".h", ".inc") or "harness" in path.name:
+        if path.suffix.lower() not in (".c", ".cpp", ".h", ".inc") or "harness" in path.name \
+                or path.name in ("save_route.h", "file_place.h"):      # the router itself
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for number, line in enumerate(text.splitlines(), 1):
@@ -369,6 +370,7 @@ def native_kinds() -> dict[str, list[str]]:
                 s = literal.group(1)
                 m = (re.search(r"Patcher Data\\\\([A-Za-z][A-Za-z ]*[A-Za-z])", s)
                      or re.fullmatch(r"\\\\([A-Za-z][A-Za-z ]*[A-Za-z])(?:\\\\)?", s)
+                     or re.fullmatch(r"\\\\([A-Za-z][A-Za-z ]*[A-Za-z])\\\\[^\\]+\.dat", s)
                      or re.fullmatch(r"\\\\([A-Za-z][^\\]*\.ini)", s))
                 if m:
                     found.setdefault(m.group(1).replace("%d", "<S>"), []).append(
@@ -410,17 +412,20 @@ OLDER_PLACE = {
     # in the older layout, which every DLL reads (route's rule 2)
     ("patcher/vf1_copy_slot.py", "slot_files"): "Slot <S>.ini",
     ("patcher/vf1_copy_slot.py", "plan_copy"): "a new Names file",
+    ("patcher/vf1_copy_slot.py", "_own_place"): "the one name a file is known by, to compare with",
     ("patcher/vf1_log_tools.py", "_check_slot_ini"): "Slot <S>.ini",                     # never moves
     ("patcher/vf1_revive_backfill.py", "apply_folder"): "Before Backfill <date>",      # several saves' copies: never moves
     ("patcher/vf1_patcher_gui.py", "_show_backup_chooser"): "the folder's name in the Backups window's words",  # shown
     # a new family's fresh Last Names file, vf1last.dll's while the earlier family's could not be set aside: never moves
     ("patcher/vf1_last_names.py", "fresh_base"): "a new family's fresh file",
+    ("patcher/vf1_last_names.py", "shorten_note"): "the longer place vf1last.dll's note names",
 }
 # The functions that may take a save's own kind folder (kind_folders(...)[1]) without the router, with the reason:
 OWN_PLACE = {
     ("patcher/vf1_copy_slot.py", "plan_copy"): "a copy's file goes where the source's is: Save <T>'s own folder",
     ("patcher/vf1_copy_slot.py", "kind_markers"): "an empty Save <S> kind folder made again for Save <T>",
-    ("patcher/vf1_move_slot.py", "moved_relative"): "a moved file goes where it was: Save <T>'s own folder",
+    ("patcher/vf1_copy_slot.py", "slot_files"): "the longer layouts' two folders, listed",
+    ("patcher/vf1_move_slot.py", "_moved_long"): "a moved file goes where it was: Save <T>'s own folder",
 }
 
 

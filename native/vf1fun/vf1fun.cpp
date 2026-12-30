@@ -2073,6 +2073,7 @@ static const wchar_t *FamilyFullText() {
 #include "patcher_achievements.inc"
 #include "pickups.inc"
 #include "details_upgrades.inc"
+#include "custom_event_effects.inc"
 
 // ---------------------------------------------------------------- hooks
 static bool __fastcall StoreHandleMessage(void *scene, void *, int message, int param) {

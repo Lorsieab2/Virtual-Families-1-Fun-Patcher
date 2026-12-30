@@ -92,7 +92,8 @@ def test_vf1funs_own_routes_go_through_the_wrapper():
     adopt = family[family.index("static const wchar_t *AdoptOutsideChild("):]
     assert "SpawnPeep(VillagerManager, 1, gender, years * 20)" in adopt[:adopt.index("\n}\n")]
     wrapper = family[family.index("static int __fastcall CandidateSpawnWrapper("):]
-    assert "return SpawnPeep(m, voice, gender, age);" in wrapper[:wrapper.index("\n}\n")]
+    # Marriage candidates (owner item #11): the gender is the family's choice, the call the same wrapper
+    assert "return SpawnPeep(m, voice, CandidateGender(gender), age);" in wrapper[:wrapper.index("\n}\n")]
     spawn_child = family[family.index("static const wchar_t *SpawnChild("):]
     assert "SpawnPeepFull(VillagerManager, -1, gender" in spawn_child[:spawn_child.index("\n}\n")]
     assert "case SV_ADOPTION: return AdoptOutsideChild(" in services

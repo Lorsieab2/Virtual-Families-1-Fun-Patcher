@@ -12,7 +12,7 @@ Deaths, Arrived and Island Events records), with family words. In Virtual Famili
 
 ## The file (per save slot, beside the save)
 
-    <save folder>\Virtual Families 1 Patcher\Save <N>\Logs\Family History\Family History <k>.txt
+    <save folder>\Patcher\Save <N>\Logs\History <k>.txt
 
 It opens with `Family: <family name> (Save <N>)`. Each record is a heading `[YYYY-MM-DD HH:MM:SS] <Kind> <n>`
 (numbered per kind across all files, as the Virtual Villagers logs number theirs), its `  Label: value` lines (a
@@ -24,7 +24,7 @@ The read-only reconciliation (`patcher/vf1_reconcile.py`, run by every family pi
 numbered run and follows each family member a record names with their looks into the save or its Family Tree; a
 Death, Left Home or Divorce record explains only the family member whose name and looks it gives. A file missing
 from the run (`Family History 3.txt` with no `2`) is listed, as its later files are never read. It writes only its
-report, `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`;
+report, `Patcher\Save <N>\Logs\Reconciliation.txt`;
 this log is never changed by it.
 
 ## Every record
@@ -147,8 +147,9 @@ this log is never changed by it.
 
 [...] Cheat 1                  (vf1fun's cheats and stores: one record per button, what it changed)
   Cheat: Money and Food Cheats | Flea Market | Store, Achievement and Collection Cheats | House and Yard
-     | Special Upgrades | Owned Upgrades
-  Money: $1000 -> $11000         (each change on its own line: "Bought: Cola for $5", "Turned on: ...")
+     | Special Upgrades | Owned Upgrades | Family: Marriage, Babies and Children
+  Money: $1000 -> $11000         (each change on its own line: "Bought: Cola for $5", "Turned on: ...",
+                                  "Marriage candidates: Opposite sex -> Either")
   Generation: 1
 
 [...] Time Warp 1              [...] Achievement unlocked 1
@@ -210,13 +211,13 @@ this log is never changed by it.
   Repair: Reset values the game cannot hold
     Changed: Ann: health -5, which the game keeps within its range; reset to 0
   How: Repair Saves & Logs
-  Backup: Backup 2026-12-06 10-00-00 (before repair)
+  Backup: 2026-12-06 10-00-00 Before Repair
   Generation: 1
 
 [...] Backup restored 1        (Restore Saves: at the end of each changed slot's log as restored)
-  Restored from: Backup 2026-12-01 09-00-00 (before rename)
+  Restored from: 2026-12-01 09-00-00 Before Rename
   Restored: Save 1               (or "the whole save folder")
-  The saves before the restore: Backup 2026-12-06 10-00-00 (before restore)
+  The saves before the restore: 2026-12-06 10-00-00 Before Restore
   How: Restore Saves
   Generation: 1
 
@@ -224,7 +225,7 @@ this log is never changed by it.
   Old speed: Normal
   New speed: Paused
   How: Game Speed window
-  Backup: Backup 2026-12-06 10-00-00 (before speed change)
+  Backup: 2026-12-06 10-00-00 Before Speed
   Generation: 1
 
 [backfilled, no date] Family Tree 1      (an existing family's first load, once: what the save's tree holds)
@@ -309,7 +310,7 @@ this log is never changed by it.
   Head: 3                        (the head and body in the newer of the two copies)
   Body: 4
   Generation: 1                  (only when both copies are at the same generation)
-  Note: Recorded afterwards (Ann in Backups\Backup 2026-12-01 10-00-00 (before last names)\Virtual Families1.ldw,
+  Note: Recorded afterwards (Ann in Backups\2026-12-01 10-00-00 Before Names\Virtual Families1.ldw,
         saved 2026-12-01 09:58:12, aged 26; Ann Smith in Virtual Families1.ldw, saved 2026-12-06 20:14:03, aged 27:
         the same sex, head, body, voice and parents' looks; when the name changed is not known, so the age is unknown)
 ```
@@ -341,7 +342,9 @@ does not compare.
 vf1fun's own events (More Events and Custom Events, a `Custom Event: <title>`) add
 `  Family member: <who>`, `  Choice: <button words>, then <button words>` (every answer, by its words, never a
 letter), each effect line as the popup showed it (in English;
-`(no effect)` when an ending did nothing) and `  Cost: $<price>` when one was paid. A Conception made by Force
+`(no effect)` when an ending did nothing) and `  Cost: $<price>` when one was paid. A Custom Event's like, dislike
+or age change also has its Values changed record (`How: Custom Event`), and a child it brings the record an
+adoption or a birth has. A Conception made by Force
 Successful Pregnancy has `  How: Force Successful Pregnancy`; a Death after vf1fun set the health to 0 has
 `  How: <what set it>` under its cause. Nothing is written when nothing changed, and nothing per tick.
 
@@ -410,6 +413,7 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   was kept. (Restart saves the emptied family at once, so
   the record never sits over a family that is still played.)
 - **Never through a link:** when `Save <N>` or its patcher folder is a junction or symbolic link, nothing is deleted.
+- **Set-aside files stay:** the looks' `.other-<k>.dat` and the statistics' `.previous-family-`/`.unreadable-` files.
 - **Evict Family** keeps the log: everything before the `Evict Family` record belongs to the family that left; the
   next family's records follow them, its first `Generation <k>` record (numbered on from the evicted family's)
   saying `Founder (after the eviction)`, `Generation: 1` and `Note: Generation 1 of the family after the eviction
@@ -418,6 +422,8 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   `Evict Family`, `Start Over`, `Generation` or `New Generation` record), never kept in memory: it belongs to its own
   slot (a new family begun in another slot in the same session is that slot's new family: its folder wiped, no
   `Start Over` record, not "after the eviction"), and it survives the game being closed before the next adoption.
+  Every file is read to its end; when one cannot be, nothing is deleted, and the new family's first record says
+  `Not removed: everything (the slot's Family History could not be read whole)`.
 - **Babies lost with their mother** (Death; the Virtual Villagers patcher's `cod_lost.inc` lost_line): a mother who
   dies while expecting keeps her pregnancy field (+2AF8h) set, because its only write of 0 is the delivery inside the
   physiology pass (0x48C2EE, below), and that pass runs for living family members only (docs/game-mechanics/spec.md
@@ -476,7 +482,7 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   and goes on from where it left them (`Health: 90 -> 85` then `Health: 50 -> 48`); a sickness a feature started or
   ended is never written as `Became sick` or `Recovered`. A game event's illness (Allergy Season, The Power Failure
   B) is not in its record, so the day tells it. Kept between sessions in
-  `Virtual Families 1 Patcher\Save <N>\Daily Changes\Daily Changes.dat` (vf1logs.dll's own file), written at each
+  `Patcher\Save <N>\Daily Changes.dat` (vf1logs.dll's own file), written at each
   save before any record of it (a temporary file moved over the last), so a quit and a load neither lose a day nor
   write one twice; a load starts again from it (an unsaved session's changes are not counted); Start Over and a new
   family delete it with the slot's folder; Copy Player Slot and Move Player Slot copy and move it with that folder,
@@ -522,6 +528,7 @@ from a live caller (tests/history_scenarios.py lists what runs for real and ever
 | After a load | theGameState vtable Load slot 0x4B5E68 | vtable (chains vf1fun) | emulated, also over a vf1fun-style handler; the backfill on copies of real saves |
 | Daily changes; the held Appearance changed records | theGameState vtable Save slot 0x4B5E6C (the day's end, slots 1..5; the held records first), the physiology pass call 0x424F93 (sickness), CGameTime::Seconds 0x422320 on 0x50C5D0 (the game day, pinned: its own call in SetLeftHome 0x4857FF) | vtable (chains Revive and Skin Tones; another handler of the executable's own there: no Daily changes record, the log installs without it, and `vf1logs.log` beside the DLL says so) | emulated: one record a game day, several days at once, a time skip, the sickness times, a load, someone gone or arrived, a feature's own record left out |
 | Divorce, Evict Family, Arrived (Spawn Child, Adopt Outside Child), Roll the Dice, Pick an Event, Boarding School, Revived | vf1fun.dll calls `VF1Logs_Event(kind, who, a, b)` (Appearance changed: vf1skin.dll calls it, kind 8, `a` / `b` the old and new tone; Pick an Event is kind 9, `a` the price paid) | export | vf1fun's own functions, before they change anything (Divorce before the spouse leaves, Evict before the tree is reset, Boarding School before SetLeftHome); Roll the Dice and Pick an Event after the event they fired |
+| Purchase refused (the Family page's Spawn buttons) | vf1fun.dll's `LogPurchase` through `VF1Logs_Record` | export | a refused Spawn child in house / Spawn outside child in house button (family_page.inc `LogSpawnRefused`), before its box: `Item:` the button's English name, `Age typed:` the Age box as typed (`(blank)` when empty), `Price: $0`, `Charged: nothing`, `How:` the refusal in English. Nothing when the child was put in the house (its `Arrived` record instead). Emulated: tests/test_spawn_refusals_logged.py |
 | Values changed, Cheat, Time Warp, Achievement unlocked, Collected together, Appearance changed (looks), More Events / Custom Events, Force Successful Pregnancy | vf1fun.dll calls `VF1Logs_ValuesEx`, `VF1Logs_Cheat`, `VF1Logs_TimeWarp`, `VF1Logs_Record`, `VF1Logs_AppearanceChanged`, `VF1Logs_RandomEventEx`, `VF1Logs_ConceptionHow` | export | after the action, with what it read before it; English words in UTF-8. Emulated: each record's lines, and nothing when nothing changed |
 | Career changed; a Random Event's Effect lines | no hook of their own: careers (villager +0x2B6C id, +0x2B70 level) are compared after the physiology pass, around the event dialog and after vf1fun's actions; the event's money (0x50C60C), food (0x50C550) and values are read before and after DoModal | snapshot | AdvanceCareer 0x48F590 runs up to 20 times for one change (0x4178EE, 0x443705) and ResetCareer 0x48F020 is a jmp thunk, so neither is hooked. Emulated with the real ImpactGame of The School Fund-raiser and Professional Career Training |
 | An event's couple pregnancy (partner, who carries) | vf1fun.dll will call `VF1Logs_ConceptionPartner(partner, partnerCarries)` just before it calls the head of the 0x48EBB2 chain with ecx = the carrier | export | for that conception only; the partner is used only when the call passes the partner's head and body, and is otherwise forgotten (as it is by the next physiology pass). Emulated: a man carrying, the partner carries, two men, two women, a partner the call does not pass, a partner told for a conception that never ran, a man carrying with no partner told (no note), and the next conception as before |

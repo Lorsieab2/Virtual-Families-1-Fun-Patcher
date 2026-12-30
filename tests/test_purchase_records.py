@@ -54,9 +54,15 @@ static void __cdecl TEvent(int kind, int, int a, int) {
     swprintf(s, 64, L"EVENT %d|-1|%d#", kind, a);
     wcscat_s(gTLog, s);
 }
+static void __cdecl TCheat(int who, const wchar_t *, const wchar_t *detail) { TRecord(L"Cheat", who, detail); }
+// the C runtime's own start sets this in the game (%s is a wide string there); the emulator does not run it
+extern "C" __declspec(dllexport) void __cdecl T_Crt() {
+    *__local_stdio_printf_options() |= _CRT_INTERNAL_PRINTF_LEGACY_WIDE_SPECIFIERS;
+}
 extern "C" __declspec(dllexport) void __cdecl T_Logs(int on) {
     LogsEvent = on ? &TEvent : 0;
     LogsRecord = on ? &TRecord : 0;
+    LogsCheat = on ? &TCheat : 0;
 }
 extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Log() { return gTLog; }
 extern "C" __declspec(dllexport) int __cdecl T_Ids(int which) {
@@ -65,6 +71,18 @@ extern "C" __declspec(dllexport) int __cdecl T_Ids(int which) {
 }
 extern "C" __declspec(dllexport) void __cdecl T_Special(unsigned id) { PurchasesProc((HWND)0x77, WM_COMMAND, id, 0); }
 extern "C" __declspec(dllexport) int __cdecl T_HealthPlan() { return gVillage.healthPlan; }
+// the Money and Food Doublers: owned, their calls (sites: 0 the first salary call's target), a salary and a food source
+extern "C" __declspec(dllexport) int __cdecl T_Doublers() { return gVillage.moneyDoubler + 2 * gVillage.foodDoubler; }
+extern "C" __declspec(dllexport) unsigned __cdecl T_DoublerSite(int i) {
+    static const unsigned sites[] = { 0x48BDD4, 0x48F657, 0x446E70, 0x419C8A };
+    return sites[i] + 5 + *(const int *)(sites[i] + 1);
+}
+extern "C" __declspec(dllexport) unsigned __cdecl T_DoublerHook(int food) {
+    return food ? (unsigned)&SliderFoodSource : (unsigned)&SliderSalaryPay;
+}
+extern "C" __declspec(dllexport) void __cdecl T_Pay(int dollars) { SliderSalaryPay(Money, 0, (float)dollars, true); }
+extern "C" __declspec(dllexport) void __cdecl T_FoodSource(int food) { SliderFoodSource(Food, 0, food); }
+extern "C" __declspec(dllexport) int __cdecl T_FoodNow() { return *Food; }
 extern "C" __declspec(dllexport) int __cdecl T_Pick(unsigned msg, unsigned wp) {
     return (int)PickEventProc((HWND)0x77, msg, wp, 0);
 }
@@ -92,13 +110,13 @@ extern "C" __declspec(dllexport) void __cdecl T_Unmatched(int a, int b) {
 extern "C" __declspec(dllexport) void __cdecl T_MailTick() { EventMailTick(); }
 extern "C" __declspec(dllexport) void __cdecl T_AfterLoadReset() { EventMailAfterLoad(0, 0); }
 extern "C" __declspec(dllexport) void __cdecl T_MailDamaged(int keptAside) {
-    gMailLater.refund = false; gMailLater.keptAside = keptAside != 0; gMailLaterWaiting = true; }
+    gMailLater.keptAside = keptAside != 0; gMailLaterWaiting = true; }
 extern "C" __declspec(dllexport) int __cdecl T_Take(const unsigned char *file, unsigned n, unsigned sumLo,
                                                     unsigned sumHi, unsigned size) {
     gMailOn = true;
     gMailCount = 0;
     gMailNatural = false;
-    EvMailTake(file, n, ((unsigned long long)sumHi << 32) | sumLo, size, "C:\\Saves\\Data\\Event Mail",
+    EvMailTake(file, n, ((unsigned long long)sumHi << 32) | sumLo, size,
                "C:\\Saves\\Data\\Event Mail\\Save 1.dat", 1);
     return gMailCount;
 }
@@ -256,9 +274,13 @@ def emu(harness_dll):
         "MoveFileExA": lambda emu: (1, 12),
         "GetLastError": lambda emu: (0, 0),
         "VirtualProtect": protect,                                      # a Special Upgrade's code patch (Lucky Rock)
+        "ShowWindow": lambda emu: (1, 8),                               # a Doubler's picture and checkmark
+        "LoadImageW": lambda emu: (0x5000 + emu.arg(1), 24),
+        "SendDlgItemMessageW": lambda emu: (0, 20),                     # STM_SETICON (DuSetIcon)
         "GetCurrentProcess": lambda emu: (0xFFFFFFFF, 0),
         "FlushInstructionCache": lambda emu: (1, 12),
     })
+    e.call(e.dll_export("T_Crt"))
     e.call(e.dll_export("T_Logs"), (1,))
     set_money(e, 10000)
     assert e.call(e.dll_export("T_PickPrice")) == 2000             # the records below say $2000
@@ -390,11 +412,12 @@ def test_a_picked_email_that_cannot_happen_when_opened_is_given_back_and_logged(
 
 
 def test_waiting_emails_given_back_for_another_save_are_logged(emu):
+    _mail_seams(emu)
     emu.call(emu.dll_export("T_Unmatched"), (2000, 500))
-    assert money(emu) == 12500
-    assert purchases(emu) == []                                       # the log is shut during a load ...
-    emu.call(emu.dll_export("T_MailTick"))                            # ... so it is written at the next frame
+    assert money(emu) == 10000 and purchases(emu) == []               # nothing during a load: at the next frame
+    emu.call(emu.dll_export("T_MailTick"))
     emu.call(emu.dll_export("T_MailTick"))                            # once
+    assert money(emu) == 12500
     assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "E-mails waiting: 2",
                                   "Price: $2500", "Charged: $2500, given back",
                                   "Reason: The loaded save is not the one they were bought in.")]
@@ -482,6 +505,78 @@ def test_special_upgrades_ok_charges_once_and_says_completed(emu):
     assert purchases(emu) == []
 
 
+# ---- the Money and Food Doublers (the owner, 2026-12-13: VV's Tech and Food Point Doublers, $500,000 each)
+MONEY_DOUBLER, FOOD_DOUBLER = 6, 7                                    # kPurchases[6], [7]
+MONEY_DOUBLER_QUESTION = "Do you want to buy Money Doubler for $500,000?\r\nPress OK to confirm, or Cancel."
+SALARY_SITES, FOOD_SITES = (0x48BDD4, 0x48F657), (0x446E70, 0x419C8A)
+MONEY_ADJUST, FOOD_ADJUST = 0x422740, 0x4221B0
+
+
+def cheats(e):
+    """The Special Upgrades' records (LogCheat: "Cheat|-1|..."), as their lines."""
+    text = e.wstr(e.call(e.dll_export("T_Log")))
+    return [part.split("|", 2)[2] for part in text.split("#") if part.startswith("Cheat|")]
+
+
+def test_the_doubler_sites_hold_the_vanilla_calls_until_one_is_owned(emu):
+    """The four calls the Doublers use, read from the vanilla game in the emulator: each its vanilla call (E8/E9 rel32
+    to CMoney::Adjust / CFoodStore::Adjust), untouched until a Doubler is owned (the sliders are at 1x here)."""
+    for i in range(4):
+        assert emu.call(emu.dll_export("T_DoublerSite"), (i,)) == (MONEY_ADJUST if i < 2 else FOOD_ADJUST)
+    for site, opcode in zip(SALARY_SITES + FOOD_SITES, (0xE8, 0xE8, 0xE8, 0xE9)):
+        assert emu.read(site, 1)[0] == opcode
+
+
+def test_money_doubler_too_poor_then_bought_doubles_a_salary_only(emu):
+    buy = emu.call(emu.dll_export("T_Ids"), (4,))
+    emu.sel = MONEY_DOUBLER
+    emu.answers = [IDOK]
+    emu.call(emu.dll_export("T_Special"), (buy,))                     # $10,000: not enough
+    assert emu.boxes == [MONEY_DOUBLER_QUESTION, "Not enough money."]
+    assert purchases(emu) == [rec("Purchase refused", "Item: Money Doubler", "Price: $500000", "Charged: nothing",
+                                  "How: not enough money ($10000)")]
+    set_money(emu, 600000)
+    emu.boxes, emu.answers = [], [IDOK, IDOK]
+    emu.call(emu.dll_export("T_Special"), (buy,))
+    assert emu.boxes == [MONEY_DOUBLER_QUESTION, "Money Doubler completed."]
+    assert money(emu) == 100000 and emu.call(emu.dll_export("T_Doublers")) == 1
+    assert cheats(emu)[-1] == "Bought: Money Doubler for $500000\nMoney: $600000 -> $100000\nMoney Doubler: off -> on\n"
+    # owned: the four calls go to the hooks (each doubles only while its own Doubler is owned)
+    pay, food = (emu.call(emu.dll_export("T_DoublerHook"), (k,)) for k in (0, 1))
+    assert [emu.call(emu.dll_export("T_DoublerSite"), (i,)) for i in range(4)] == [pay, pay, food, food]
+    before = emu.call(emu.dll_export("T_FoodNow"))
+    emu.call(emu.dll_export("T_FoodSource"), (150,))
+    assert emu.call(emu.dll_export("T_FoodNow")) == before + 150      # the Food Doubler is not owned
+    emu.call(emu.dll_export("T_Pay"), (250,))
+    assert money(emu) == 100500                                       # a salary of $250, doubled
+    emu.call(emu.dll_export("T_Pay"), (-40,))
+    assert money(emu) == 100460                                       # a loss is never doubled
+
+
+def test_an_owned_doubler_is_asked_about_then_removed_unpaid_and_logged(emu):
+    """Remove asks first, as every upgrade's removal (the owner, Q50); No keeps it."""
+    question = "Remove Food Doubler? It is not refunded, and you can buy it again later."
+    set_money(emu, 1000000)
+    buy = emu.call(emu.dll_export("T_Ids"), (4,))
+    emu.sel = FOOD_DOUBLER
+    emu.answers = [IDOK, IDOK]
+    emu.call(emu.dll_export("T_Special"), (buy,))
+    assert money(emu) == 500000 and emu.call(emu.dll_export("T_Doublers")) == 2
+    before = emu.call(emu.dll_export("T_FoodNow"))
+    emu.call(emu.dll_export("T_FoodSource"), (150,))
+    assert emu.call(emu.dll_export("T_FoodNow")) == before + 300      # a grocery bag's 150, doubled
+    emu.boxes, emu.answers = [], [IDNO]
+    emu.call(emu.dll_export("T_Special"), (buy,))
+    assert emu.boxes == [question] and emu.call(emu.dll_export("T_Doublers")) == 2
+    emu.boxes, emu.answers = [], [IDYES, IDOK]
+    emu.call(emu.dll_export("T_Special"), (buy,))                     # Yes: gone, nothing paid back
+    assert emu.boxes == [question, "Food Doubler was removed. No refund was issued."]
+    assert money(emu) == 500000 and emu.call(emu.dll_export("T_Doublers")) == 0
+    assert cheats(emu)[-1] == "Removed: Food Doubler\nFood Doubler: on -> off\n"
+    emu.call(emu.dll_export("T_FoodSource"), (150,))
+    assert emu.call(emu.dll_export("T_FoodNow")) == before + 450      # removed: the game's own 150
+
+
 def test_roll_the_dice_with_no_event_to_happen_is_given_back_and_logged(emu):
     roll = emu.call(emu.dll_export("T_RollAddr"))
     emu.on_dialog = lambda emu: emu.write(roll, b"\x01")             # Roll the Dice bought in the Upgrades menu
@@ -555,7 +650,7 @@ def test_a_safe_custom_event_asks_only_the_price(emu):
     emu.dialog_answer = 1
     emu.answers = [IDOK]
     assert emu.call(emu.dll_export("T_Custom")) == 1
-    assert emu.boxes == [PRICE_QUESTION] and purchases(emu) == []
+    assert emu.boxes == [PRICE_QUESTION, "Your custom event is on its way."] and purchases(emu) == []
 
 
 def test_a_custom_event_that_cannot_be_shown_is_logged(emu):
@@ -667,8 +762,8 @@ def _mail_seams(emu):
 def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
     """An Event Mail file with one entry this build does not know (an event number past the list, as after a change
     to the event list) used to be refused whole and moved aside, so every waiting paid e-mail in that save was lost
-    with no money back. Now only that entry is given back and logged; the good ones stay on the computer, and the file
-    is written again without the bad one (so it is never given back twice)."""
+    with no money back. Now only that entry is given back and logged; the good ones stay on the computer, and the
+    next save writes the file without the bad one (so it is never given back twice)."""
     written, moves, pushes = _mail_seams(emu)
     save_sum, save_size = 0x1122334455667788, 4321
     good = [(1, ALLERGY, 2000), (1, 38, 1500)]
@@ -679,17 +774,15 @@ def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
     assert kept == 2                                                   # the good ones stay, in their order
     got = [tuple(emu.call(emu.dll_export("T_Mail"), (i, f)) for f in range(3)) for i in range(2)]
     assert got == good
-    assert money(emu) == 10700                                         # only the bad one's $700 is given back
-    assert purchases(emu) == []                                        # the log is shut during a load ...
-    emu.call(emu.dll_export("T_MailTick"))                             # ... so it is written at the next frame
+    assert money(emu) == 10000 and purchases(emu) == [] and moves == []   # nothing at the load itself (the game loads
+    emu.call(emu.dll_export("T_MailTick"))                             # every slot at startup): at the next frame,
     emu.call(emu.dll_export("T_MailTick"))                             # once
+    assert money(emu) == 10700                                         # only the bad one's $700 is given back
     assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 1, event 999",
                                   "Price: $700", "Charged: $700, given back",
                                   "Reason: Its event is not in this patcher's event list.")]
     assert len(emu.boxes) == 1 and "$700 was given back" in emu.boxes[0]   # the player is told
-    # the file is written again with only the good ones, for the same save
-    assert moves and moves[-1][1].endswith("Save 1.dat")
-    assert list(written.values())[-1] == _mail_file(save_sum, good, save_size)
+    assert moves == [] and written == {}                               # the file: at the next save (test_time_skip.py)
     assert pushes                                                      # the good ones wait on the computer again
 
 
@@ -704,12 +797,12 @@ def test_several_unknown_free_emails_are_each_logged_and_nothing_is_said_given_b
     buf = emu.alloc(len(data))
     emu.write(buf, data)
     assert emu.call(emu.dll_export("T_Take"), (buf, len(data), save_sum & 0xFFFFFFFF, save_sum >> 32, save_size)) == 1
+    assert purchases(emu) == [] and emu.boxes == []
+    emu.call(emu.dll_export("T_MailTick"))
+    emu.call(emu.dll_export("T_MailTick"))
     assert money(emu) == 10000                                         # nothing was charged, nothing given
     assert len(emu.boxes) == 1 and "Nothing was charged for them." in emu.boxes[0]
     assert "$0" not in emu.boxes[0] and "given back" not in emu.boxes[0]
-    assert purchases(emu) == []
-    emu.call(emu.dll_export("T_MailTick"))
-    emu.call(emu.dll_export("T_MailTick"))
     reason = "Reason: Its event is not in this patcher's event list."
     assert purchases(emu) == [
         rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 1, event 999",
@@ -730,14 +823,16 @@ def test_a_later_load_drops_unknown_records_not_yet_written(emu):
     emu.call(emu.dll_export("T_Take"), (buf, len(data), save_sum & 0xFFFFFFFF, save_sum >> 32, save_size))
     emu.call(emu.dll_export("T_AfterLoadReset"))
     emu.call(emu.dll_export("T_MailTick"))
-    assert purchases(emu) == []
+    assert purchases(emu) == [] and money(emu) == 10000 and emu.boxes == []
 
 
 def test_a_mail_file_for_another_save_gives_back_unknown_entries_too(emu):
     """A file bound to another save gives back every entry, the unknown ones too (nothing paid is ever dropped)."""
-    emu.imports.update({"MoveFileExA": lambda e: (1, 12)})
+    _mail_seams(emu)
     data = _mail_file(1, [(1, ALLERGY, 2000), (2, 100000, 300)], 10)
     buf = emu.alloc(len(data))
     emu.write(buf, data)
     assert emu.call(emu.dll_export("T_Take"), (buf, len(data), 2, 0, 10)) == 0
+    assert money(emu) == 10000
+    emu.call(emu.dll_export("T_MailTick"))
     assert money(emu) == 12300

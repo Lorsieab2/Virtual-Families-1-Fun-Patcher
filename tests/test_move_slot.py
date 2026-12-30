@@ -107,7 +107,7 @@ def test_a_full_move_carries_every_file_and_leaves_the_source_empty(save):
             assert after[key] == value, key
     backups = sb.list_backups(save)
     assert len(backups) == 1 and backups[0].before_move and backups[0].label.endswith("(before move)")
-    assert backups[0].path.name.endswith(" (before move)")
+    assert backups[0].path.name.endswith(" Before Move")
     assert (backups[0].path / "Virtual Families21.ldw").read_bytes() == before["Virtual Families21.ldw"]   # (slot saves are Paused in a backup)
     assert not list(save.rglob("*.tmp"))
 
@@ -140,7 +140,7 @@ def test_an_occupied_target_is_set_aside_never_deleted(save):
     plan = ms.plan_move(save, 1, 2)
     assert plan.overwritten == "Jones"
     result = ms.move_slot(save, 1, 2, processes=Processes(), now=NOW)
-    asides = list((save / "Backups").glob("Replaced by move * - Save 2 - Jones"))
+    asides = list((save / "Backups").glob("* Replaced Save 2"))
     assert len(asides) == 1 and result.set_aside == asides[0] and result.overwritten == "Jones"
     for key, value in jones.items():                            # every file of Jones, kept with its path
         assert (asides[0] / key).read_bytes() == value, key
@@ -158,10 +158,10 @@ def test_an_empty_targets_leftovers_are_set_aside(save):
     assert plan.overwritten is None and {p.as_posix() for p in plan.removals} == {"Virtual Families23.ldw",
                                                                                   f"{DATA}/Slot 3.ini"}
     ms.move_slot(save, 1, 3, processes=Processes(), now=NOW)
-    aside = next((save / "Backups").glob("Replaced by move * - Save 3 - *"))
+    aside = next((save / "Backups").glob("* Replaced Save 3"))
     assert (aside / "Virtual Families23.ldw").read_bytes() == b"an older copy a deleted family left"
     assert (save / "Virtual Families23.ldw").read_bytes() == (save / "Backups").joinpath(
-        next(p.name for p in (save / "Backups").iterdir() if p.name.endswith("(before move)")),
+        next(p.name for p in (save / "Backups").iterdir() if p.name.endswith("Before Move")),
         "Virtual Families21.ldw").read_bytes()
 
 
@@ -201,7 +201,7 @@ def test_a_failure_writing_the_slot_menu_or_verifying_puts_everything_back(save,
 def _all_paths(folder: Path) -> tuple[dict[str, bytes], set[str]]:
     """Every file (its bytes) and every folder, the "(before move)" backup left out."""
     def keep(p: Path) -> bool:
-        return not any(part.endswith("(before move)") for part in p.relative_to(folder).parts)
+        return not any(part.endswith("Before Move") for part in p.relative_to(folder).parts)
     files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file() and keep(p)}
     dirs = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_dir() and keep(p)}
     return files, dirs - {"Backups"}
@@ -280,6 +280,58 @@ def test_the_preview_lists_every_file(save):
     assert any(line.endswith("Family History 1.txt (slot updated inside)") for line in lines)
     assert lines[-1].startswith("Virtual Families0.ldw (the slot menu: Save 2 gets Smith, Save 1 is empty)")
     assert len(lines) == len(plan.moves) + 1
+
+
+# ------------------------------------------------------------------ the tree's pictures
+
+
+def pictured(save) -> tuple[Path, dict]:
+    """The slot's edits with a pasted picture (kept in the slot), one from elsewhere and one that is not there."""
+    import vf1_family_tree as ft
+    trees = save / ROOT1 / "Data" / "Family Tree"
+    pasted = trees / "Pictures" / "Pasted 1.png"
+    pasted.parent.mkdir()
+    pasted.write_bytes(b"picture")
+    outside = save.parent / "mine.png"
+    outside.write_bytes(b"mine")
+    edits = ft.Edits()
+    edits.background_image = str(pasted)
+    edits.title = str(pasted)
+    names = [str(pasted), str(pasted).replace("\\", "/"), str(outside), str(pasted.with_name("gone.png")), "game:back.jpg"]
+    edits.stickers = [ft.clean_sticker({"picture": n, "cx": 1, "cy": 1, "w": 50, "h": 50}) for n in names]
+    edits.save(ft.Edits.path(save, 1, 1))
+    tree = trees / "Virtual Families 1 Family Tree - Save 1.tree"
+    data = json.loads(tree.read_bytes())
+    data["edits"] = edits.to_data()
+    tree.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    return pasted, {"outside": str(outside), "gone": names[3]}
+
+
+def check_pictures(save, pasted, names):
+    import vf1_family_tree as ft
+    trees = save / ROOT4 / "Data" / "Family Tree"
+    new = str(trees / "Pictures" / "Pasted 1.png")
+    edits = ft.Edits.load(ft.Edits.path(save, 1, 4))
+    assert [s["picture"] for s in edits.stickers] == [new, new, names["outside"], names["gone"], "game:back.jpg"]
+    assert edits.background_image == new and ft.picture_path(new, None).read_bytes() == b"picture"
+    assert edits.title == str(pasted), "the player's own words are never changed"
+    tree = json.loads((trees / "Virtual Families 1 Family Tree - Save 4.tree").read_bytes())
+    assert tree["slot"] == 4 and tree["edits"]["background_image"] == new
+
+
+def test_a_picture_pasted_on_the_tree_is_found_after_the_move(save):
+    pasted, names = pictured(save)
+    ms.move_slot(save, 1, 4, processes=Processes(), now=NOW)
+    assert not pasted.exists()
+    check_pictures(save, pasted, names)
+
+
+def test_a_copy_names_its_own_copy_of_a_pasted_picture(save):
+    pasted, names = pictured(save)
+    source = everything(save / ROOT1)
+    cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    check_pictures(save, pasted, names)
+    assert everything(save / ROOT1) == source
 
 
 # ------------------------------------------------------------------ the Family Moved record
@@ -409,7 +461,7 @@ def test_the_time_skip_files_move_with_the_family(save):
                  "Virtual Families1.ldw.unreadable-1.dat"):
         assert f"{TIME_SKIP}/{name}" not in after, name
         assert after[moved_key(f"{TIME_SKIP}/{name}", 1, 4)] == files[f"{TIME_SKIP}/{name}"], name
-    aside = next((save / "Backups").glob("Replaced by move * - Save 4 - *"))
+    aside = next((save / "Backups").glob("* Replaced Save 4"))
     assert (aside / TIME_SKIP / "Virtual Families4.ldw.dat").read_bytes() == files[f"{TIME_SKIP}/Virtual Families4.ldw.dat"]
     assert ms.slot_of_relative(Path(TIME_SKIP, "Virtual Families21.ldw.dat"), 1)
     assert not ms.slot_of_relative(Path(TIME_SKIP, "Virtual Families22.ldw.dat"), 1)

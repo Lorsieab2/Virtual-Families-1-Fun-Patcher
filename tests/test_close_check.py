@@ -89,7 +89,7 @@ def test_repair_backs_up_first_and_says_what_it_did(folder):
         "the line ended, then the repair's own record"
     backups = sb.list_backups(folder)
     assert len(backups) == 1 and backups[0].before_repair
-    assert messages and messages[0][0] is False and "(before repair)" in messages[0][1]
+    assert messages and messages[0][0] is False and "Before Repair" in messages[0][1]
 
 
 def test_a_game_started_again_meanwhile_is_never_repaired(folder):
@@ -109,6 +109,27 @@ def test_main_waits_for_the_game_then_checks(folder, monkeypatch):
     monkeypatch.setattr(cc, "check_after_close", lambda where, since: order.append(("check", where)))
     assert cc.main(["--pid", "4321", "--exe", r"C:\Games\Virtual Families - Modded.exe"]) == 0
     assert order == [("wait", 4321), ("check", folder)]
+
+
+def test_a_session_saved_in_documents_instead_is_checked_too(tmp_path, monkeypatch):
+    """The save root picked could not be used, so the companion let the game save in Documents: both are looked at,
+    and only a family saved while the game ran is checked."""
+    import vf1_save_folder as sf
+    exe = tmp_path / "game" / "My.Game.exe"
+    exe.parent.mkdir()
+    documents, root = tmp_path / "Documents", tmp_path / "Root"
+    monkeypatch.setattr(sb, "documents_folder", lambda: documents)
+    assert cc.session_folders(exe) == [documents / "LDW" / "My"]                          # no choice: Documents only
+    sf.write_choice(sf.patcher_files_folder(exe), root)
+    places = [root / "LDW" / "My", documents / "LDW" / "My"]
+    assert cc.session_folders(exe) == places
+    for place in places:
+        place.mkdir(parents=True)
+    checked = []
+    monkeypatch.setattr(cc, "wait_for_exit", lambda pid: None)
+    monkeypatch.setattr(cc, "check_after_close", lambda where, since: checked.append(where))
+    assert cc.main(["--pid", "1", "--exe", str(exe)]) == 0
+    assert checked == places
 
 
 def test_main_with_no_save_folder_does_nothing(tmp_path, monkeypatch):

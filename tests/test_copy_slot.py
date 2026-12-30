@@ -256,7 +256,7 @@ def test_the_backup_is_made_first(save, monkeypatch):
 
     monkeypatch.setattr(cs.save_backup, "copy_save_folder", spy)
     result = cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
-    assert seen == [(False, "(before copy)")]
+    assert seen == [(False, "Before Copy")]
     backups = sb.list_backups(save)
     assert len(backups) == 1 and backups[0].before_copy and backups[0].label.endswith("(before copy)")
     assert result.backup.backup_folder == backups[0].path
@@ -339,7 +339,7 @@ def test_every_write_goes_through_a_temporary_file(save, monkeypatch):
     result = cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
     assert len(replaced) == len(result.written)
     for temp, final in replaced:
-        assert temp.startswith(final + ".copy-") and temp.endswith(".tmp")
+        assert temp.startswith("~") and temp.endswith(".tmp")
     assert replaced[-1][1] == "Virtual Families0.ldw"                 # the slot menu is written last
 
 
@@ -383,7 +383,7 @@ def deleted_family_leftovers(save: Path) -> dict[str, bytes]:
     return files
 
 
-ASIDE = "Backups/Replaced by copy 2026-10-31 14-05-09 - Save {n} - {name}"
+ASIDE = "Backups/2026-10-31 14-05-09 Replaced Save {n}"
 
 
 def test_a_deleted_familys_leftovers_are_set_aside_not_deleted(save):
@@ -413,8 +413,8 @@ def test_a_deleted_familys_leftovers_are_set_aside_not_deleted(save):
             assert after[key] == value, key
     # No reader takes the set-aside folder: it is not a backup, not a slot, not a save.
     assert len(sb.list_backups(save)) == 1 and sb.list_backups(save)[0].before_copy
-    assert not any("Replaced by copy" in str(p) for s in cs.SLOTS for p in cs.slot_files(save, s))
-    assert not any("Replaced by copy" in str(p) for p in sb.files_to_back_up(save))
+    assert not any("Replaced Save" in str(p) for s in cs.SLOTS for p in cs.slot_files(save, s))
+    assert not any("Replaced Save" in str(p) for p in sb.files_to_back_up(save))
 
 
 def test_a_failure_moves_the_set_aside_files_back(save, monkeypatch):
@@ -431,7 +431,7 @@ def test_a_failure_moves_the_set_aside_files_back(save, monkeypatch):
     with pytest.raises(cs.CopyError, match="everything was put back"):
         cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
     assert tree_of(save) == before
-    assert not list((save / sb.BACKUPS_FOLDER).glob("Replaced by copy*"))
+    assert not list((save / sb.BACKUPS_FOLDER).glob("*Replaced Save*"))
 
 
 # ------------------------------------------------------------------ replacing a family
@@ -493,7 +493,7 @@ def test_a_failed_replace_puts_the_family_back(save, monkeypatch):
     with pytest.raises(cs.CopyError, match="everything was put back"):
         cs.copy_slot(save, 1, 2, "Smith Two", processes=Processes(), now=NOW, replace=True)
     assert tree_of(save) == before
-    assert not list((save / sb.BACKUPS_FOLDER).glob("Replaced by copy*"))
+    assert not list((save / sb.BACKUPS_FOLDER).glob("*Replaced Save*"))
 
 
 def test_the_source_can_never_be_replaced(save):

@@ -147,14 +147,15 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_unicode_font.py": ("SECTION", "FONT_FOLDER", "DEFAULT_FACE", "SAMPLE", "FONT_FILES"),
     # codes, folder and file names, and the English kept for the logs and records
     "vf1_log_tools.py": ("VERDICTS", "STATISTICS_HEADER", "NAME_LABELS", "BACKFILLED", "DEATH_NOTE", "REPAIRED",
-                         "ROLES", "LOGS", "LOST_KIND", "LOST_WHAT", "LOST_NOTE",
+                         "ROLES", "LOST_KIND", "LOST_WHAT", "LOST_NOTE",
                          "LOST_NOTE_ANSWERED"),
     "vf1_missing_joins.py": ("BACKFILLED", "BIRTH_NOTE", "ARRIVED_NOTE", "MARRIAGE_NOTE", "KINDS"),
-    "vf1_save_backup.py": ("BACKUPS_FOLDER", "BACKUP_PREFIX", "GAME_NAME", "PATCHER_SAVE_FOLDER", "IN_PROGRESS",
+    "vf1_save_backup.py": ("BACKUPS_FOLDER", "GAME_NAME", "PATCHER_SAVE_FOLDER", "IN_PROGRESS",
                            "INCOMPLETE", "BEFORE_RESTORE", "BEFORE_RENAME", "BEFORE_SPEED_CHANGE", "BEFORE_COPY",
                            "BEFORE_MOVE", "BEFORE_LAST_NAMES",
-                           "BEFORE_SKIN_TONES", "BEFORE_REPAIR", "DELETING", "ENGINE_LOG", "PATCHER_SLOT_ROOT",
-                           "SHARED", "RESTORED", "LONG_PATHS", "LONG_PATHS_INDEX", "NOTED_FRESH"),
+                           "BEFORE_SKIN_TONES", "BEFORE_REPAIR", "BEFORE_SHORT_NAMES", "DELETING", "ENGINE_LOG", "PATCHER_SLOT_ROOT",
+                           "SHARED", "RESTORED", "LONG_PATHS", "LONG_PATHS_INDEX", "NOTED_FRESH",
+                           "OLD_NOTED_FRESH"),
     "vf1_copy_slot.py": ("NOT_COPIED", "REGENERATED", "REPLACED", "LOGS_ROOT", "EVENT_MAIL", "LAST_NAMES",
                          "ITEM_SLOTS", "TIME_SKIP", "DATA_FOLDERS"),
     "vf1_move_slot.py": ("REPLACED",),
@@ -204,7 +205,8 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_sliders.py": ("SECTION", "NEVER_FAILS_ID"),
     # (and the problem a newer Version: gets: English, as every problem the file's check writes)
     "vf1_custom_events.py": ("FOLDER_NAME", "COMPILED_NAME", "FILTERS_SECTION", "FORMAT_LINE", "FORMAT_LINE_2",
-                             "NOTE_PREFIX", "KEYWORDS", "NEWER_VERSION"),
+                             "FORMAT_LINE_3", "NOTE_PREFIX", "KEYWORDS", "KINDS", "HEADER_KEYWORDS_3",
+                             "EFFECT_KEYWORDS_3", "NEWER_VERSION"),
     # the game's name, file and folder names, and a new page's text and a new button's words (written into the
     # event's file, as the player's own text)
     "vf1_custom_event_library.py": ("GAME_NAME", "EXAMPLE_NAME", "NEW_TEXT", "NEW_BUTTON", "BACKUP_FOLDER",

@@ -18,10 +18,11 @@ from datetime import datetime
 import pytest
 
 import vf1_answered_questions as aq
+import vf1_patcher_gui as gui
 import vf1_reconcile as rc
 import vf1_save_backup as sb
 from test_log_tools import BIRTH, Processes, app, folder, history_file, history_text, tk_root, tree  # noqa: F401
-from test_reconcile import family, save, state  # noqa: F401
+from test_reconcile import before, family, make_folder, person, save, state, write_log  # noqa: F401
 from vf1_window_text import E
 
 NOW = datetime(2026, 12, 13, 10, 20, 30)
@@ -314,6 +315,60 @@ def test_answered_questions_changes_and_clears_answers_in_repair(app, folder):
     history = folder / "Virtual Families 1 Patcher/Save 1/Logs/Family History/Family History 1.txt"
     assert "\r\n  Answer cleared (asked again): " in history.read_bytes().decode("utf-8").split("] Repaired 1")[1]
     assert [q.qid for q in rc.reconcile(folder, 1).questions] == [lost.ident]
+    dialog.destroy()
+
+
+def test_answered_questions_reopened_shows_the_pending_answer_and_can_put_it_back(app, tmp_path):
+    """An answer changed in Answered questions shows changed when the window is opened again before Repair, and choosing
+    the answer that was kept puts everything back: nothing is asked again and nothing is pending."""
+    (tmp_path / "other").mkdir()                       # the log says Cid, the save says Zed (as `renamed`)
+    renamed = make_folder(tmp_path / "other", save({"Zed": dict(sex=1, head=13, body=14)}))
+    when = before(renamed)
+    write_log(renamed, person("Marriage", 1, when, "Married", "Bob", "Male", 12, 19)
+              + person("Birth", 1, when, "Child", "Cid", "Female", 13, 14))
+    rec, questions = ask(renamed)
+    aq.keep(renamed, 1, rec.family, questions, {RENAME: KEEP_ZED}, now=NOW)
+    rec = rc.reconcile(renamed, 1)
+    info = next(s for s in gui.rename_family.read_slots(renamed) if s.slot == 1)
+    parent = tk.Toplevel(app.root)
+    parent.withdraw()
+    asked, answers, state = [], {}, {"changed": {}, "cleared": set(), "asked_again": set()}
+
+    def reopen():
+        return app._answered_questions_dialog(parent, renamed, info, rec, asked, answers, state)
+    window = reopen()
+    window._vf1_choices[RENAME].set(GIVE_BACK)
+    window._vf1_keep()
+    assert answers == {RENAME: GIVE_BACK} and [q.qid for q in asked] == [RENAME]
+    window = reopen()
+    assert window._vf1_choices[RENAME].get() == GIVE_BACK
+    window._vf1_keep()                                                     # kept again as it is: still pending
+    assert answers == {RENAME: GIVE_BACK} and [q.qid for q in asked] == [RENAME]
+    window = reopen()
+    window._vf1_choices[RENAME].set(KEEP_ZED)
+    window._vf1_keep()
+    assert (asked, answers, state) == ([], {}, {"changed": {}, "cleared": set(), "asked_again": set()})
+    parent.destroy()
+
+
+def test_a_clear_taken_back_before_repair_asks_nothing(app, folder):
+    stranger(folder)
+    rec = rc.reconcile(folder, 1)
+    asked = aq.questions(rec)
+    aq.keep(folder, 1, rec.family, asked, {q.qid: q.options_en[0] for q in asked}, now=NOW)
+    dialog, checklist = checklist_of(app, folder)
+    window = checklist._vf1_answered_list()
+    row = window._vf1_rows[0]
+    window._vf1_clears[row.ident].set(True)
+    window._vf1_keep()
+    assert checklist._vf1_questions_button.winfo_manager() == "pack"
+    window = checklist._vf1_answered_list()
+    assert window._vf1_clears[row.ident].get() and window._vf1_choices[row.ident].get() == row.shown(row.answer)
+    window._vf1_clears[row.ident].set(False)
+    window._vf1_keep()
+    assert checklist._vf1_asked == [] and row.live.qid not in checklist._vf1_answers
+    assert checklist._vf1_answered_state == {"changed": {}, "cleared": set(), "asked_again": set()}
+    assert checklist._vf1_questions_button.winfo_manager() == ""
     dialog.destroy()
 
 

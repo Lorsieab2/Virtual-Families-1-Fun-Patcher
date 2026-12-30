@@ -213,9 +213,10 @@ def test_a_delete_takes_both_places(save):
 def test_a_backup_and_a_slot_restore_carry_both_places(save, tmp_path, monkeypatch, deep):
     """The backup's copy of a moved file is read where the backup keeps it (backup_contents): at its own place, or,
     when that place in the "... (in progress)" folder runs past 259 characters, in the Long Paths folder. "deep" makes
-    that happen on every machine (a 150-character save folder, as on CI's longer temporary folder)."""
+    that happen on every machine (a 153-character save folder, as on CI's longer temporary folder)."""
     if deep:
-        save = at_depth(save, tmp_path, 150)
+        save = at_depth(save, tmp_path, 153)            # the deepest whose own places the router still uses
+        lp.long_path(save / "Backups" / NOW.strftime("%Y-%m-%d %H-%M-%S")).mkdir(parents=True)     # so " 2" is added
         no_long_paths(monkeypatch)
     moved = move_in(save, "Children", "Virtual Families1.ldw.dat")
     backup = sb.copy_save_folder(save, NOW).backup_folder

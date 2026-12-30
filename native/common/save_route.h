@@ -2,16 +2,33 @@
    a save's patcher file", the older layout's shared folder or the save's own. The native twin of
    patcher/vf1_save_layout.py `route` (docs/per-save-folders.md section 5): both always pick the same file.
 
+       the short layout   <save folder>\Patcher\Save <S>\<Kind><ext>   ("<Kind> <n><ext>" for an older copy)
        the older layout   <save folder>\Virtual Families 1 Patcher Data\<Kind>\<save file><ext>
        the save's own     <save folder>\Virtual Families 1 Patcher\Save <S>\Data\<Kind>\<save file><ext>
 
    <save file> is "Virtual Families<n>.ldw" (n = S, S + 20 or S + 40: S's own save and its two older copies). A
    helper file (".tmp", ".new", ".unreadable-<k>.dat") goes where its file goes: each caller routes the file and puts
    its helpers beside the answer (a writer's temporary file: vf1_route_temp), except a helper whose own place in the
-   save's own folder is itself a link (rule 2). An earlier family's ".earlier-<k>.dat" file never moves: it is set aside in the older
-   layout's folder (`older`, `olderFolder`), whatever the answer.
+   save's own folder is itself a link (rule 2). An earlier family's ".earlier-<k>.dat" file is set aside beside `older`
+   (`olderFolder`), whatever the answer: the short place while the short layout is in use, else the older layout's.
 
-   NOTHING IS MOVED HERE, and no folder is made (but by a writer's own calls: vf1_route_make_older_folders and
+   SHORT NAMES (a deep save folder's files ran past Windows' path limit). The short layout is
+   in use in a save folder once its "Patcher" folder is there. Only the patcher makes that folder, after it has seen
+   that every installed copy's DLLs know the short names (vf1_route_marker), so an older DLL that shares the save folder
+   never loses a file to it. While it is not there, one file-system question more is asked and every answer is what it
+   was. Once it is there (vf1_route_shorten):
+
+     A. a link on the way to the short place ("Save <S>", "Logs" or the file itself): the longer places' answer, and a
+        writer logs it (rule 2). "Patcher" itself a link: the short layout is not in use;
+     B. only a longer place has the file: that place, for reading and writing (the patcher's move brings it over; a
+        DLL never leaves two copies of a file, of which the stale one could come back);
+     C. both a longer place and the short one: the one written last (a tie: the short one);
+     D. only the short place has it, or none: the short place.
+
+   The files that have one long place only (the logs, the statistics, the looks, Slot <S>.ini, the written events) go
+   through vf1_route_place, with the same rules A to D and the names of vf1_route_names.
+
+   The longer places' own rules. NOTHING IS MOVED HERE, and no folder is made (but by a writer's own calls: vf1_route_make_older_folders and
    vf1_route_temp's older place). The answer is decided only by what is already there (never a clock,
    never a guess), so every DLL and the patcher read and write the same file:
 
@@ -50,21 +67,25 @@
 
 #define VF1_ROUTE_DATA "Virtual Families 1 Patcher Data"   /* the older layout: one folder for every save */
 #define VF1_ROUTE_SAVES "Virtual Families 1 Patcher"       /* the save's own folders: VF1_ROUTE_SAVES\Save <S> */
+#define VF1_ROUTE_SHORT "Patcher"                          /* the short layout: VF1_ROUTE_SHORT\Save <S>; there: in use */
 #define VF1_ROUTE_MAX_PATH 260                              /* the games' path limit */
 #define VF1_ROUTE_HELPER_ROOM 32                            /* the longest helper name a writer adds */
 #define VF1_ROUTE_CAP (MAX_PATH + 96)                       /* every path below: room for the longest older path */
 
-static const char vf1_route_marker[] = "Virtual Families 1 per-save routing, version 1";
+static const char vf1_route_marker[] = "Virtual Families 1 per-save routing, version 2";
+/* Read by every answer, so the marker is in every DLL that asks for one (a linker drops what nothing uses). */
+static const char *volatile vf1_route_keep = vf1_route_marker;
 
 typedef struct Vf1Route {
     char path[VF1_ROUTE_CAP];         /* the place to read and write */
     char folder[VF1_ROUTE_CAP];       /* its folder ("...\<Kind>") */
     char parent[VF1_ROUTE_CAP];       /* the folder above it: "...\Virtual Families 1 Patcher Data" or "...\Save <S>\Data" */
-    char older[VF1_ROUTE_CAP];        /* the older layout's path, whatever the answer */
+    char older[VF1_ROUTE_CAP];        /* the path an earlier family's file is set aside beside, whatever the answer: the
+                                         older layout's, or the short one while the short layout is in use */
     char olderFolder[VF1_ROUTE_CAP];  /* its folder */
-    char olderParent[VF1_ROUTE_CAP];  /* "...\Virtual Families 1 Patcher Data" */
+    char olderParent[VF1_ROUTE_CAP];  /* the folder above it */
     char link[VF1_ROUTE_CAP];         /* the link found on the way to the save's own place, or "": `path` is then the older */
-    int own;                          /* 1: `path` is in the save's own folder */
+    int own;                          /* 1: `path` or `older` is not in the older layout's folder */
 } Vf1Route;
 
 static __inline unsigned vf1_route_len(const char *s) {
@@ -95,9 +116,17 @@ static __inline void vf1_route_copy(char *out, const char *s, unsigned len) {
 
 static __inline char vf1_route_lower(char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; }
 
-/* The slot (1..5) of save file `name` ("Virtual Families<n>.ldw", n = S, S + 20 or S + 40, any case), or 0 when it is
-   not one save's (the options file "Virtual Families0.ldw" among them): vf1_save_layout._slot and _SAVE_FILE. */
-static __inline int vf1_route_slot(const char *name) {
+/* Whether the `n` characters at `a` are `b` (all of it), whatever their case. */
+static __inline int vf1_route_is(const char *a, unsigned n, const char *b) {
+    unsigned i;
+    for (i = 0; i < n; ++i)
+        if (!b[i] || vf1_route_lower(a[i]) != vf1_route_lower(b[i])) return 0;
+    return b[n] == 0;
+}
+
+/* The number n of save file `name` ("Virtual Families<n>.ldw", n = S, S + 20 or S + 40, any case), or 0 when it is not
+   one save's (the options file "Virtual Families0.ldw" among them): vf1_save_layout._slot and _SAVE_FILE. */
+static __inline int vf1_route_number(const char *name) {
     static const char stem[] = "virtual families", tail[] = ".ldw";
     unsigned i = 0, k, digits = 0, value = 0;
     for (; stem[i]; ++i)
@@ -109,8 +138,13 @@ static __inline int vf1_route_slot(const char *name) {
         if (vf1_route_lower(name[i + k]) != tail[k]) return 0;
     if (name[i + k]) return 0;
     for (k = 0; k <= 40; k += 20)
-        if (value >= k + 1 && value <= k + 5) return (int)(value - k);
+        if (value >= k + 1 && value <= k + 5) return (int)value;
     return 0;
+}
+
+/* Its slot S (1..5), or 0. */
+static __inline int vf1_route_slot(const char *name) {
+    return vf1_route_number(name) % 20;
 }
 
 #define VF1_ROUTE_ABSENT 0
@@ -149,10 +183,257 @@ static __inline int vf1_route_is_link(const char *path, DWORD attributes) {
     return (found & FILE_ATTRIBUTE_REPARSE_POINT) && (tag & 0x20000000u) != 0;
 }
 
-/* `r` = where save file `save`'s (its full path, as the game's MakePath gives it) file of `kind` ("Children",
-   "Skin Tones"...) with extension `ext` (".dat", ".txt") is read and written, by the rules at the top. 0 when `save`
-   has no folder or no name, or the older layout's path does not fit VF1_ROUTE_CAP; `r` must not be used then. */
-static __inline int vf1_route_sidecar(Vf1Route *r, const char *save, const char *kind, const char *ext) {
+/* The short layout's say in `r` (rules A to D at the top), whose `path` is the longer places' answer: `save`'s first
+   `cut` characters are the save folder (its last "\" included), `rel` the file below "Patcher" ("Save 3\Children.dat").
+   Nothing changes while the short layout is not in use. */
+static __inline void vf1_route_shorten(Vf1Route *r, const char *save, unsigned cut, const char *rel) {
+    char at[VF1_ROUTE_CAP];
+    unsigned n = 0, i, end, folder = 0, parent = 0;
+    int s = VF1_ROUTE_ABSENT, old;
+    DWORD attributes = 0;
+    FILETIME newTime = { 0, 0 }, oldTime = { 0, 0 };
+    if (!vf1_route_keep || !vf1_route_put(at, &n, VF1_ROUTE_CAP, save, cut)
+        || !vf1_route_puts(at, &n, VF1_ROUTE_CAP, VF1_ROUTE_SHORT))
+        return;
+    i = n;
+    if (!vf1_route_puts(at, &n, VF1_ROUTE_CAP, "\\") || !vf1_route_puts(at, &n, VF1_ROUTE_CAP, rel)) return;
+    /* every part from "Patcher" down to the file: a link on the way, the longer places' answer (A) */
+    for (end = i; end <= n; ++end) {
+        char kept = at[end];
+        if (end < n && kept != '\\') continue;
+        at[end] = 0;
+        s = vf1_route_probe(at, &attributes, end == n ? &newTime : 0);
+        if ((s == VF1_ROUTE_FILE || s == VF1_ROUTE_DIR) && vf1_route_is_link(at, attributes)) {
+            if (end != i) vf1_route_copy(r->link, at, end);  /* "Patcher" itself a link: not in use, nothing to say */
+            return;
+        }
+        at[end] = kept;
+        if (end == i && (s == VF1_ROUTE_ABSENT || s == VF1_ROUTE_FILE)) return;      /* not in use */
+        if (s == VF1_ROUTE_ABSENT) break;                    /* nothing further down is there either */
+    }
+    for (end = i; end < n; ++end)
+        if (at[end] == '\\') { parent = folder; folder = end; }
+    vf1_route_copy(r->older, at, n);
+    vf1_route_copy(r->olderFolder, at, folder);
+    vf1_route_copy(r->olderParent, at, parent ? parent : i);
+    r->own = 1;
+    old = vf1_route_probe(r->path, &attributes, &oldTime);
+    if (s == VF1_ROUTE_ABSENT) {
+        if (old != VF1_ROUTE_ABSENT) return;                                          /* B */
+    } else if (old == VF1_ROUTE_FILE && s == VF1_ROUTE_FILE
+               && (oldTime.dwHighDateTime > newTime.dwHighDateTime
+                   || (oldTime.dwHighDateTime == newTime.dwHighDateTime && oldTime.dwLowDateTime > newTime.dwLowDateTime))) {
+        return;                                                                       /* C: a longer place, written last */
+    }
+    vf1_route_copy(r->path, r->older, n);                                             /* C and D */
+    vf1_route_copy(r->folder, r->olderFolder, folder);
+    vf1_route_copy(r->parent, r->olderParent, vf1_route_len(r->olderParent));
+    r->link[0] = 0;
+}
+
+/* The long names below "Virtual Families 1 Patcher\Save <S>" the DLLs use and their short ones below "Patcher\Save <S>"
+   ('#' is the save's number), and what follows both: '.' an extension, '0' a number and an extension. The first rows of
+   vf1_save_layout.SLOT_NAMES, in the same order (tests/test_native_save_route.py compares them). */
+static const struct { const char *from, *to; char next; } vf1_route_names[] = {
+    { "Logs\\Family History\\Family History ", "Logs\\History ", '0' },
+    { "Daily Changes\\Daily Changes", "Daily Changes", '.' },
+    { "Statistics\\Family Statistics", "Statistics", '.' },
+    { "Data\\Original Looks\\Original Looks - Save #", "Original Looks", '.' },
+    { "Data\\Gender Presentation\\Gender Presentation - Save #", "Gender", '.' },
+    { "Data\\Head Look\\Head Look - Save #", "Head Look", '.' },
+    { "Data\\Custom Likes\\Custom Likes - Save #", "Custom Likes", '.' },
+    { "Data\\Sex Changes\\Sex Changes - Save #", "Sex Changes", '.' },
+    { "Data\\Number Names\\Virtual Families 1 Number Names - Save #", "Number Names", '.' },
+};
+
+/* Whether `text` is `from` ('#': the digit `slot`; any case) and a name that `next` allows; `*rest` is that name. */
+static __inline int vf1_route_named(const char *text, const char *from, char slot, char next, const char **rest) {
+    unsigned i, d = 0;
+    for (i = 0; from[i]; ++i)
+        if (vf1_route_lower(text[i]) != (from[i] == '#' ? slot : vf1_route_lower(from[i]))) return 0;
+    *rest = text + i;
+    while (next == '0' && text[i + d] >= '0' && text[i + d] <= '9') ++d;
+    if ((next == '0' && !d) || text[i + d] != '.') return 0;
+    for (i += d; text[i]; ++i)
+        if (text[i] == '\\' || text[i] == '/') return 0;
+    return 1;
+}
+
+/* `r` = where the file whose one long place is `path` (a full path below the save folder) is read and written: rules A
+   to D at the top. The long places:
+       <save folder>\Virtual Families 1 Patcher\Save <S>\<a name of vf1_route_names, or any other: kept as it is>
+       <save folder>\Virtual Families 1 Patcher Data\Slot <S>.ini                     ("Save <S>\Settings.ini")
+       <save folder>\Virtual Families 1 Patcher Data\Custom Events\Written Events.dat ("Events\Written.dat")
+       <save folder>\Virtual Families 1 Patcher Data\Written Custom Events.dat        ("Events\Older.dat")
+   Any other path is its own answer. 0 when it does not fit; `r` must not be used then. */
+static __inline int vf1_route_file(Vf1Route *r, const char *path) {
+    char rel[VF1_ROUTE_CAP];
+    const char *rest = 0;
+    unsigned n, i, k, m = 0, cut = 0, tmp;
+    int saves = 0;
+    if (!r || !path) return 0;
+    r->path[0] = r->folder[0] = r->parent[0] = r->older[0] = r->olderFolder[0] = r->olderParent[0] = r->link[0] = 0;
+    r->own = 0;
+    n = vf1_route_len(path);
+    if (n >= VF1_ROUTE_CAP) return 0;
+    vf1_route_copy(r->path, path, n);
+    vf1_route_copy(r->older, path, n);
+    for (i = n, k = 0; i > 0 && k < 2; --i)
+        if (path[i - 1] == '\\' || path[i - 1] == '/') {
+            vf1_route_copy(k ? r->parent : r->folder, path, i - 1);
+            vf1_route_copy(k ? r->olderParent : r->olderFolder, path, i - 1);
+            ++k;
+        }
+    /* the last "\<one of the two folders>\" of the path: `cut` begins it */
+    for (i = 1; i < n; ++i) {
+        static const char s[] = VF1_ROUTE_SAVES, d[] = VF1_ROUTE_DATA;
+        if (path[i - 1] != '\\' && path[i - 1] != '/') continue;
+        for (k = i; path[k] && path[k] != '\\' && path[k] != '/'; ++k) {}
+        if (!path[k]) break;
+        if (k - i == sizeof s - 1 || k - i == sizeof d - 1) {
+            const char *top = k - i == sizeof s - 1 ? s : d;
+            unsigned j = 0;
+            while (top[j] && vf1_route_lower(path[i + j]) == vf1_route_lower(top[j])) ++j;
+            if (!top[j]) { cut = i; m = k + 1; saves = top == s; }
+        }
+    }
+    if (!cut) return 1;
+    path += m;                                               /* below that folder */
+    m = 0;
+    if (saves) {
+        const char *inner = path + 7;
+        for (i = 0; i < 5; ++i)
+            if (vf1_route_lower(path[i]) != "save "[i]) return 1;
+        if (path[5] < '1' || path[5] > '5' || (path[6] != '\\' && path[6] != '/')) return 1;
+        if (!vf1_route_puts(rel, &m, VF1_ROUTE_CAP, "Save ") || !vf1_route_put(rel, &m, VF1_ROUTE_CAP, path + 5, 1)
+            || !vf1_route_puts(rel, &m, VF1_ROUTE_CAP, "\\"))
+            return 1;
+        for (i = 0; i < sizeof vf1_route_names / sizeof vf1_route_names[0]; ++i)
+            if (vf1_route_named(inner, vf1_route_names[i].from, path[5], vf1_route_names[i].next, &rest)) {
+                if (!vf1_route_puts(rel, &m, VF1_ROUTE_CAP, vf1_route_names[i].to)) return 1;
+                inner = rest;
+                break;
+            }
+        if (!vf1_route_puts(rel, &m, VF1_ROUTE_CAP, inner)) return 1;
+    } else if (vf1_route_named(path, "Custom Events\\Written Events", 0, '.', &rest)) {
+        if (!vf1_route_puts(rel, &m, VF1_ROUTE_CAP, "Events\\Written") || !vf1_route_puts(rel, &m, VF1_ROUTE_CAP, rest)) return 1;
+    } else if (vf1_route_named(path, "Written Custom Events", 0, '.', &rest)) {
+        if (!vf1_route_puts(rel, &m, VF1_ROUTE_CAP, "Events\\Older") || !vf1_route_puts(rel, &m, VF1_ROUTE_CAP, rest)) return 1;
+    } else {
+        for (i = 0; i < 5; ++i)
+            if (vf1_route_lower(path[i]) != "slot "[i]) return 1;
+        if (path[5] < '1' || path[5] > '5' || !vf1_route_named(path + 6, "", 0, '.', &rest)) return 1;
+        if (!vf1_route_puts(rel, &m, VF1_ROUTE_CAP, "Save ") || !vf1_route_put(rel, &m, VF1_ROUTE_CAP, path + 5, 1)
+            || !vf1_route_puts(rel, &m, VF1_ROUTE_CAP, "\\Settings") || !vf1_route_puts(rel, &m, VF1_ROUTE_CAP, rest))
+            return 1;
+    }
+    /* a temporary file goes beside its file: the file's own place decides */
+    tmp = m > 4 && vf1_route_is(rel + m - 4, 4, ".tmp") ? 4 : 0;
+    if (tmp) {
+        unsigned a, b;
+        rel[m - 4] = r->path[n - 4] = 0;
+        vf1_route_shorten(r, r->older, cut, rel);
+        a = vf1_route_len(r->path);
+        b = vf1_route_len(r->older);
+        return vf1_route_puts(r->path, &a, VF1_ROUTE_CAP, ".tmp")
+            && (r->own ? vf1_route_puts(r->older, &b, VF1_ROUTE_CAP, ".tmp") : 1);
+    }
+    vf1_route_shorten(r, r->older, cut, rel);
+    return 1;
+}
+
+/* `path` (`cap`, the nul included), a file's one long place, becomes the place it is read and written at now. Never
+   longer than it was (a short name always is the shorter); left as it is when there is nothing to say about it. */
+static __inline void vf1_route_place(char *path, unsigned cap) {
+    static Vf1Route r;
+    unsigned n;
+    if (!vf1_route_file(&r, path)) return;
+    n = vf1_route_len(r.path);
+    if (n < cap) vf1_route_copy(path, r.path, n);
+}
+
+/* The ANSI spelling of the wide `path` that the router counts: its own, or, where the save folder's name has letters the
+   ANSI code page lacks, the same place with that folder's short (8.3) name, which is what the game itself is given
+   then (native save_folder.h). 0 when it has neither, or does not fit. */
+static __inline int vf1_route_ansi(const wchar_t *path, char *ansi, unsigned cap) {
+    static const char *const tops[2] = { VF1_ROUTE_SAVES, VF1_ROUTE_DATA };
+    wchar_t root[VF1_ROUTE_CAP], spelled[VF1_ROUTE_CAP];
+    BOOL lost = FALSE;
+    DWORD got;
+    unsigned i, k, t, cut = 0;
+    int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path, -1, ansi, (int)cap, 0, &lost);
+    if (n > 0 && !lost) return 1;
+    for (i = 1; path[i - 1] && path[i]; ++i) {                /* the last "\<one of the patcher's two folders>\" */
+        if (path[i - 1] != L'\\' && path[i - 1] != L'/') continue;
+        for (t = 0; t < 2; ++t) {
+            for (k = 0; tops[t][k] && path[i + k] < 0x80 &&
+                        vf1_route_lower((char)path[i + k]) == vf1_route_lower(tops[t][k]); ++k) {}
+            if (!tops[t][k] && (path[i + k] == L'\\' || path[i + k] == L'/')) cut = i;
+        }
+    }
+    if (!cut || cut >= VF1_ROUTE_CAP) return 0;
+    for (i = 0; i + 1 < cut; ++i) root[i] = path[i];
+    root[i] = 0;
+    got = GetShortPathNameW(root, spelled, VF1_ROUTE_CAP);
+    if (!got || got >= VF1_ROUTE_CAP) return 0;
+    for (i = cut - 1; path[i]; ++i, ++got) {
+        if (got + 1 >= VF1_ROUTE_CAP) return 0;
+        spelled[got] = path[i];
+    }
+    spelled[got] = 0;
+    lost = FALSE;
+    n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, spelled, -1, ansi, (int)cap, 0, &lost);
+    return n > 0 && !lost;
+}
+
+/* The same for a wide path (vf1_route_ansi's spelling of it is what is routed; a path that has none stays). */
+static __inline void vf1_route_place_w(wchar_t *path, unsigned cap) {
+    char ansi[VF1_ROUTE_CAP];
+    wchar_t wide[VF1_ROUTE_CAP];
+    unsigned i;
+    int n;
+    if (!vf1_route_ansi(path, ansi, sizeof ansi)) return;
+    vf1_route_place(ansi, sizeof ansi);
+    n = MultiByteToWideChar(CP_ACP, 0, ansi, -1, wide, VF1_ROUTE_CAP);
+    if (n <= 0 || (unsigned)n > cap) return;
+    for (i = 0; i < (unsigned)n; ++i) path[i] = wide[i];
+}
+
+/* Every folder of the routed file `path` from the patcher's own folder down, made: a writer's, before its file. */
+static __inline void vf1_route_make_parents(const char *path) {
+    char at[VF1_ROUTE_CAP];
+    unsigned n = vf1_route_len(path), i;
+    if (n >= VF1_ROUTE_CAP) return;
+    vf1_route_copy(at, path, n);
+    for (i = 3; i < n; ++i)
+        if (at[i] == '\\' || at[i] == '/') {
+            char kept = at[i];
+            at[i] = 0;
+            vf2_long_CreateDirectory(at, 0);
+            at[i] = kept;
+        }
+}
+
+/* Whether `name`, a file directly in "Patcher\Save <S>", is one a wipe of the slot (Start Over, a new family) leaves
+   alone, as it leaves the longer layouts' "Virtual Families 1 Patcher Data": the save's settings, and every kind's file
+   (each DLL sorts an earlier family's from this one's itself), its older copies and its set-aside files among them. */
+static __inline int vf1_route_wipe_keeps(const char *name) {
+    static const char *const kept[] = { "Children", "Revive", "Skin Tones", "Outfits", "Item Slots", "Event Mail",
+                                        "Time Skip", "Last Names", "Names", "Settings" };
+    unsigned i, n;
+    for (i = 0; i < sizeof kept / sizeof kept[0]; ++i) {
+        n = 0;
+        while (kept[i][n] && vf1_route_lower(name[n]) == vf1_route_lower(kept[i][n])) ++n;
+        if (kept[i][n]) continue;
+        if (name[n] == ' ')                                  /* " 21": an older copy's number */
+            for (++n; name[n] >= '0' && name[n] <= '9'; ++n) {}
+        if (name[n] == '.') return 1;
+    }
+    return 0;
+}
+
+/* The two longer layouts' answer (rules 1 to 6 at the top): vf1_route_sidecar's first half. */
+static __inline int vf1_route_long(Vf1Route *r, const char *save, const char *kind, const char *ext) {
     static const char sep[] = "\\";
     char fresh[VF1_ROUTE_CAP], slot[2];
     unsigned n, cut, m = 0, f = 0, ends[5], i;
@@ -232,12 +513,32 @@ static __inline int vf1_route_sidecar(Vf1Route *r, const char *save, const char 
     return 1;
 }
 
-/* Whether the `n` characters at `a` are `b` (all of it), whatever their case. */
-static __inline int vf1_route_is(const char *a, unsigned n, const char *b) {
-    unsigned i;
-    for (i = 0; i < n; ++i)
-        if (!b[i] || vf1_route_lower(a[i]) != vf1_route_lower(b[i])) return 0;
-    return b[n] == 0;
+/* `r` = where save file `save`'s (its full path, as the game's MakePath gives it) file of `kind` ("Children",
+   "Skin Tones"...) with extension `ext` (".dat", ".txt") is read and written, by the rules at the top. 0 when `save`
+   has no folder or no name, or the older layout's path does not fit VF1_ROUTE_CAP; `r` must not be used then. */
+static __inline int vf1_route_sidecar(Vf1Route *r, const char *save, const char *kind, const char *ext) {
+    char rel[96], digits[4];
+    unsigned cut, m = 0;
+    int number, slot;
+    if (!vf1_route_long(r, save, kind, ext)) return 0;
+    for (cut = vf1_route_len(save); cut > 0 && save[cut - 1] != '\\' && save[cut - 1] != '/';) --cut;
+    number = vf1_route_number(save + cut);
+    if (!number) return 1;
+    slot = number % 20;
+    digits[0] = (char)('0' + slot);
+    digits[1] = 0;
+    if (!vf1_route_puts(rel, &m, sizeof rel, "Save ") || !vf1_route_puts(rel, &m, sizeof rel, digits)
+        || !vf1_route_puts(rel, &m, sizeof rel, "\\") || !vf1_route_puts(rel, &m, sizeof rel, kind))
+        return 1;
+    if (number != slot) {
+        digits[0] = ' ';
+        digits[1] = (char)('0' + number / 10);
+        digits[2] = (char)('0' + number % 10);
+        digits[3] = 0;
+        if (!vf1_route_puts(rel, &m, sizeof rel, digits)) return 1;
+    }
+    if (vf1_route_puts(rel, &m, sizeof rel, ext)) vf1_route_shorten(r, save, cut, rel);
+    return 1;
 }
 
 /* The helper file (its name plus `suffix`) of the file at `path`, a place vf1_route_sidecar gave (either one), into
@@ -258,6 +559,36 @@ static __inline int vf1_route_helper_at(const char *path, const char *suffix, ch
     n = vf1_route_len(path);
     for (i = n; i > 0 && k < 5; --i)
         if (path[i - 1] == '\\' || path[i - 1] == '/') cut[k++] = i - 1;
+    /* "<save>\Patcher\Save <S>\<Kind>[ <n>]<ext>": the short layout; its helper's own place is beside it */
+    if (k >= 3 && vf1_route_is(path + cut[2] + 1, cut[1] - cut[2] - 1, VF1_ROUTE_SHORT) && cut[0] - cut[1] == 7
+        && vf1_route_is(path + cut[1] + 1, 5, "Save ")) {
+        if (!vf1_route_puts(own, &m, sizeof own, path) || !vf1_route_puts(own, &m, sizeof own, suffix)) return 0;
+        s = vf1_route_probe(own, &attributes, 0);
+        if ((s == VF1_ROUTE_FILE || s == VF1_ROUTE_DIR) && vf1_route_is_link(own, attributes)) {
+            /* a link: the older layout's place, "<save>\Virtual Families 1 Patcher Data\<Kind>\<save file><ext><suffix>" */
+            unsigned kind = cut[0] + 1, dot = kind, end;
+            while (dot < n && path[dot] != '.') ++dot;
+            for (end = dot; end > kind && path[end - 1] >= '0' && path[end - 1] <= '9'; --end) {}
+            if (end == dot || path[end - 1] != ' ') end = dot + 1;               /* no number: the save's own */
+            m = 0;
+            if (!vf1_route_puts(link, &m, linkCap, own)) return 0;
+            if (!vf1_route_put(older, &o, sizeof older, path, cut[2] + 1) || !vf1_route_puts(older, &o, sizeof older, VF1_ROUTE_DATA))
+                return 0;
+            if (make) vf2_long_CreateDirectory(older, 0);
+            if (!vf1_route_puts(older, &o, sizeof older, "\\") || !vf1_route_put(older, &o, sizeof older, path + kind, end - 1 - kind))
+                return 0;
+            if (make) vf2_long_CreateDirectory(older, 0);
+            if (!vf1_route_puts(older, &o, sizeof older, "\\Virtual Families")
+                || !vf1_route_put(older, &o, sizeof older, end > dot ? path + cut[0] - 1 : path + end, end > dot ? 1 : dot - end)
+                || !vf1_route_puts(older, &o, sizeof older, ".ldw") || !vf1_route_puts(older, &o, sizeof older, path + dot)
+                || !vf1_route_puts(older, &o, sizeof older, suffix))
+                return 0;
+            m = 0;
+            return vf1_route_puts(out, &m, cap, older);
+        }
+        m = 0;
+        return vf1_route_puts(out, &m, cap, own);
+    }
     /* "<save>\<older layout>\<Kind>\<file>" or "<save>\<saves>\Save <S>\Data\<Kind>\<file>": `save` ends the save folder */
     if (k >= 3 && vf1_route_is(path + cut[2] + 1, cut[1] - cut[2] - 1, VF1_ROUTE_DATA)) {
         save = cut[2];
@@ -352,7 +683,7 @@ static __inline int vf1_route_helper(const Vf1Route *r, const char *suffix, char
     return vf1_route_helper_at(r->path, suffix, out, cap, link, linkCap, 0);
 }
 
-/* The older layout's two folders, made: where an earlier family's file is set aside (it never moves). */
+/* `older`'s two folders, made: where an earlier family's file is set aside. */
 static __inline void vf1_route_make_older_folders(const Vf1Route *r) {
     vf2_long_CreateDirectory(r->olderParent, 0);
     vf2_long_CreateDirectory(r->olderFolder, 0);
@@ -398,14 +729,18 @@ static __inline void vf1_route_note_at(const char *link, const char *path) {
                       written[] = " was written in the older place, ", instead[] = ", instead.\r\n";
     char line[2 * VF1_ROUTE_CAP + 160], older[VF1_ROUTE_CAP];
     DWORD i;
-    unsigned m = 0, len, cut[3] = { 0, 0, 0 }, k, save;
+    unsigned m = 0, len, cut[1] = { 0 }, k, save;
     if (!link || !link[0] || !path) return;
     len = vf1_route_len(path);
-    /* the file's name, its folder (<Kind>) and the older layout's folder: the save folder is what is above them */
-    for (k = 0, i = len; i > 0 && k < 3; --i)
-        if (path[i - 1] == '\\') cut[k++] = i - 1;
-    if (k < 3 || len >= sizeof older) return;
-    save = cut[2] + 1;
+    /* the file's name; the save folder is what is above the last of the patcher's own folders on the way to it */
+    for (i = len; i > 0; --i)
+        if (path[i - 1] == '\\') { cut[0] = i - 1; break; }
+    for (save = 0, i = 1; i < cut[0]; ++i) {
+        if (path[i - 1] != '\\') continue;
+        for (k = i; k < len && path[k] != '\\'; ++k) {}
+        if (vf1_route_is(path + i, k - i, VF1_ROUTE_DATA) || vf1_route_is(path + i, k - i, VF1_ROUTE_SAVES)) save = i;
+    }
+    if (!save || len >= sizeof older) return;
     for (i = 0; i < save; ++i)
         if (link[i] != path[i]) return;                  /* a link outside this save folder: never */
     for (i = save; i < cut[0]; ++i) older[i - save] = path[i];

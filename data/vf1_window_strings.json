@@ -539,7 +539,7 @@
   },
   {
    "name": "backups.intro",
-   "english": "Every backup of the save folder, newest first (Back Up Saves' and the ones each tool makes first, such as \"(before restore)\" and \"(before rename)\"). Choose one to see, for each family save in it, the family's name, its family members, generation, money, food, game speed, the patcher logs kept with it, when it was last played and last saved, and the real hours played. A value that cannot be read says \"unknown\". This window only reads: nothing is changed.",
+   "english": "Every backup of the save folder, newest first (Back Up Saves' and the ones each tool makes first, such as \"Before Restore\" and \"Before Rename\"). Choose one to see, for each family save in it, the family's name, its family members, generation, money, food, game speed, the patcher logs kept with it, when it was last played and last saved, and the real hours played. A value that cannot be read says \"unknown\". This window only reads: nothing is changed.",
    "room": 1000,
    "where": [
     "patcher/vf1_backup_details_window.py"
@@ -683,8 +683,8 @@
   },
   {
    "name": "close_check.repair_now",
-   "english": "Repair them now? Your saves are backed up first, as \"Backup <date> (before repair)\", so Restore Saves can undo it.",
-   "room": 342,
+   "english": "Repair them now? Your saves are backed up first, as \"<date> Before Repair\", so Restore Saves can undo it.",
+   "room": 315,
    "where": [
     "patcher/vf1_close_check.py"
    ]
@@ -940,6 +940,22 @@
   {
    "name": "custom_event_library.add_part",
    "english": "Add a part after this one",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.age.change",
+   "english": "Add or take years",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.age.set",
+   "english": "Set the age",
    "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1242,6 +1258,30 @@
    ]
   },
   {
+   "name": "custom_event_library.child.any",
+   "english": "A boy or a girl",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.child.boy",
+   "english": "A boy",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.child.girl",
+   "english": "A girl",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.choose_event",
    "english": "Choose an event in the library first.",
    "room": 111,
@@ -1338,9 +1378,57 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.adopt",
+   "english": "{child}, {years} years old, is adopted",
+   "room": 114,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.age",
+   "english": "The event's family member's age changes by {years} years",
+   "room": 168,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.age_set",
+   "english": "The event's family member is now {years} years old",
+   "room": 150,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.child",
+   "english": "{child} of the couple, {years} years old, joins the family",
+   "room": 174,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.collectible",
+   "english": "A collectible appears in the yard",
+   "room": 99,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.cure",
    "english": "Cure {who}",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.dislike",
+   "english": "The event's family member now dislikes {word}",
+   "room": 135,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1378,9 +1466,25 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.hairstyle",
+   "english": "The event's family member gets a new random hairstyle",
+   "room": 159,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.house_mess",
    "english": "{count} pieces of mess in the house",
    "room": 105,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.like",
+   "english": "The event's family member now likes {word}",
+   "room": 126,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1434,6 +1538,30 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.rename",
+   "english": "The event's family member is renamed {name}",
+   "room": 129,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.rename_random",
+   "english": "The event's family member gets a new random name",
+   "room": 144,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.sex_change",
+   "english": "The event's family member's sex changes (a pregnancy goes on)",
+   "room": 183,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.sick",
    "english": "{who} gets {sickness}",
    "room": 80,
@@ -1450,8 +1578,40 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.tray_item",
+   "english": "An item is put in the tray",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.weeds",
    "english": "{count} weeds in the yard",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.adopt",
+   "english": "Adopt a child",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.age",
+   "english": "Change age (years)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.child",
+   "english": "A child of the couple",
    "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1474,8 +1634,24 @@
    ]
   },
   {
+   "name": "custom_event_library.effect_name.collectible",
+   "english": "A collectible",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect_name.cure",
    "english": "Cure a sickness",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.dislike",
+   "english": "Give a dislike",
    "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1514,6 +1690,14 @@
    ]
   },
   {
+   "name": "custom_event_library.effect_name.hairstyle",
+   "english": "New hairstyle",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect_name.happiness",
    "english": "Raise or lower happiness",
    "room": 80,
@@ -1532,6 +1716,14 @@
   {
    "name": "custom_event_library.effect_name.house_mess",
    "english": "Mess in the house",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.like",
+   "english": "Give a like",
    "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1562,8 +1754,32 @@
    ]
   },
   {
+   "name": "custom_event_library.effect_name.rename",
+   "english": "Rename",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.sex_change",
+   "english": "A family member's sex changes (the game's own sex field)",
+   "room": 168,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect_name.sick",
    "english": "Make someone sick",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.tray_item",
+   "english": "A tray item",
    "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1650,6 +1866,22 @@
    ]
   },
   {
+   "name": "custom_event_library.event.by_itself",
+   "english": "You can always pick this event in the game. It can also come by itself when \"My custom events also come by themselves\" is on.",
+   "room": 375,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event.draw_weight",
+   "english": "Draw weight (1 to {most}):",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.event.example",
    "english": "This is the shipped example: the patcher leaves it out while it is off.",
    "room": 213,
@@ -1666,9 +1898,33 @@
    ]
   },
   {
+   "name": "custom_event_library.event.from",
+   "english": "From:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event.how",
+   "english": "How it comes:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.event.kept_in",
    "english": "Kept in the file: {file}",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event.natural",
+   "english": "Can come by itself (with More Events)",
+   "room": 111,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1682,9 +1938,9 @@
    ]
   },
   {
-   "name": "custom_event_library.event.only_when_picked",
-   "english": "A custom event happens only when you pick it in the game; it is never part of the game's own random events, so their chances stay the game's own.",
-   "room": 435,
+   "name": "custom_event_library.event.subject",
+   "english": "Subject:",
+   "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1762,6 +2018,14 @@
    ]
   },
   {
+   "name": "custom_event_library.fit.many_answers",
+   "english": "Many answers may hide the picture.",
+   "room": 102,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.fit.own_popup",
    "english": "Its own popup's text",
    "room": 80,
@@ -1802,6 +2066,22 @@
    ]
   },
   {
+   "name": "custom_event_library.form.age_note",
+   "english": "From -{most} to +{most} years, not 0, or an age from {low} to {high}. A grown-up stays 18 or older and a child 5 or older. A pregnancy goes on.",
+   "room": 429,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.age_way",
+   "english": "How:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.form.amount",
    "english": "Amount:",
    "room": 80,
@@ -1813,6 +2093,46 @@
    "name": "custom_event_library.form.amounts",
    "english": "From -{limit} to {limit}; a minus takes it away. The same number twice is a fixed amount; two numbers give an amount between them at random.",
    "room": 420,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.child",
+   "english": "Child:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.child_age",
+   "english": "Age:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.child_note",
+   "english": "From {low} to {high} years old. When the family or the house is full, no child comes and the outcome says so.",
+   "room": 327,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.dislike",
+   "english": "Dislike:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.dislike_note",
+   "english": "The game's own words. The same like goes away. With no free place among their dislikes, nothing changes.",
+   "room": 312,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1834,8 +2154,40 @@
    ]
   },
   {
+   "name": "custom_event_library.form.hairstyle_note",
+   "english": "Any other hairstyle of their own sex, at random. Content filter F27.",
+   "room": 204,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.form.how_many",
    "english": "How many:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.like",
+   "english": "Like:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.like_note",
+   "english": "The game's own words. The same dislike goes away. With no free place among their likes, nothing changes.",
+   "room": 312,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.name",
+   "english": "Name:",
    "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1861,6 +2213,22 @@
    "name": "custom_event_library.form.range",
    "english": "From {low} to {high}.",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.rename_note",
+   "english": "The new first name, up to {most} characters; empty: a random one of the game's names. A last name stays. The Family Tree and their children's records follow.",
+   "room": 471,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.sex_change",
+   "english": "As Change sex: the same head and body numbers, and a pregnancy goes on. For the event's family member. Needs Change Sex and Gender Presentation; without it the change is not made, and the outcome says so. Content filter F27.",
+   "room": 672,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1906,6 +2274,14 @@
    ]
   },
   {
+   "name": "custom_event_library.form.years",
+   "english": "Years:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.help.1",
    "english": "How an event is built\nAn event starts with its first page: a popup with text and up to {choices} buttons (with no button of your own, the popup has one OK button). Each button has one or more outcomes; when the button is clicked, the game picks one of them at random, an outcome with a bigger weight more often. An outcome can show a popup of its own (its result), make changes to the family, and go on to another page, which has its own text and buttons. Pages may branch, but never lead back to an earlier one.",
    "room": 1000,
@@ -1915,7 +2291,7 @@
   },
   {
    "name": "custom_event_library.help.2",
-   "english": "\"Add a part after this one\" adds a button to a page, an outcome to a button, or a new page after an outcome.\n\nText\nUse the Insert menu for the name that changes: {name} is the first name of the event's family member. An empty line starts a new paragraph; the lines of one paragraph are joined into one.\n\nChanges\nMoney, food, happiness, health, energy and fed, a sickness or a cure, a promotion, mess in the house, weeds in the yard, and cleaning: only what the game's own events do. A change is made to the event's family member or to everyone.",
+   "english": "\"Add a part after this one\" adds a button to a page, an outcome to a button, or a new page after an outcome.\n\nText\nUse the Insert menu for the name that changes: {name} is the first name of the event's family member. An empty line starts a new paragraph; the lines of one paragraph are joined into one.\n\nPopup or email\nThe Event tab makes the event a popup or an email that waits on the computer, with its subject and sender. There you also choose whether it comes by itself, and how often.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1923,7 +2299,7 @@
   },
   {
    "name": "custom_event_library.help.3",
-   "english": "Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.\n\nFitting on the screen\nPopups scroll in {game}, so text never runs off the screen.",
+   "english": "Changes\nMoney, food, happiness, health, energy and fed, a sickness or a cure, a promotion, mess in the house, weeds in the yard, and cleaning, as the game's own events do. Also a like or a dislike, the age, the first name and the hairstyle of the event's family member, a new child, a collectible and a tray item. A change is made to the event's family member or to everyone. A gender presentation and a sex change are made to the event's family member, and need Change Sex and Gender Presentation.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1931,7 +2307,7 @@
   },
   {
    "name": "custom_event_library.help.4",
-   "english": "The fit meter shows the limits: a title or a button's words up to {title_limit} characters, a page's text or an outcome's result up to {text_limit}.\n\nLimits\nA page has up to {choices} buttons, a button up to {outcomes} outcomes, an outcome up to {effects} changes, and an event up to {pages} pages. The patcher puts at most {events} events in the game: the first ones that are on and pass every check.\n\nSaving\nNothing is written until you click Save. Save writes the event to its file in the Custom Events folder and leaves the file's other events as they are; a new event gets a file of its own.",
+   "english": "Lowering health, setting the food to 0, and changing a family member or the family for good are risky: the game asks \"at your own risk\" when you pick such an event, but not when it comes by itself. Health never goes below 1, so no event kills.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.\n\nFitting on the screen\nPopups scroll in {game}, so text never runs off the screen.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1939,7 +2315,7 @@
   },
   {
    "name": "custom_event_library.help.5",
-   "english": "Before a file is written over, the patcher keeps a copy of it in the folder's Library Backups folder, and every change is written in Logs\\Custom Event Library.txt there. Events with problems are kept, but the patcher leaves them out until the problems on the Check tab are fixed, and an event that is off stays out too. Patch again after a change. Delete moves the event's file to the Recycle Bin (the file's other events are written back without it). Export and Import share an event as a file. Closing with changes not saved asks whether to save them first.",
+   "english": "The fit meter shows the limits: a title or a button's words up to {title_limit} characters, a page's text or an outcome's result up to {text_limit}.\n\nLimits\nA page has up to {choices} buttons, a button up to {outcomes} outcomes, an outcome up to {effects} changes, and an event up to {pages} pages. The patcher puts at most {events} events in the game: the first ones that are on and pass every check.\n\nSaving\nNothing is written until you click Save. Save writes the event to its file in the Custom Events folder and leaves the file's other events as they are; a new event gets a file of its own.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1947,7 +2323,15 @@
   },
   {
    "name": "custom_event_library.help.6",
-   "english": "Left out\nThe Virtual Villagers patcher's library has more that {game} cannot do, so it is left out here: changes that kill someone, bring new people, start a puzzle, or change skills, titles or faith; the Roles tab (an event here has one family member, {name}, or everyone); and the Lists tab and game words.",
+   "english": "Before a file is written over, the patcher keeps a copy of it in the folder's Library Backups folder, and every change is written in Logs\\Custom Event Library.txt there. Events with problems are kept, but the patcher leaves them out until the problems on the Check tab are fixed, and an event that is off stays out too. Patch again after a change. Delete moves the event's file to the Recycle Bin (the file's other events are written back without it). Export and Import share an event as a file. Closing with changes not saved asks whether to save them first.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.help.7",
+   "english": "Left out\nThe Virtual Villagers patcher's library has more that {game} cannot do, so it is left out here: changes that kill someone or send them away, start a puzzle, or change skills, titles or faith; the Roles tab (an event here has one family member, {name}, or everyone); and the Lists tab and game words.",
    "room": 924,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1997,6 +2381,22 @@
    "name": "custom_event_library.intro",
    "english": "Write your own events with choices and chances. Each event is kept in the patcher's Custom Events folder; the patcher puts the ones that pass every check in the game when you patch, and you pick one to happen from Custom Events in the game.",
    "room": 720,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.kind.email",
+   "english": "Email",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.kind.popup",
+   "english": "Popup",
+   "room": 80,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -2354,17 +2754,25 @@
    ]
   },
   {
+   "name": "custom_event_library.risky.family",
+   "english": "At your own risk: this event can change a family member or the family for good, so the game asks \"at your own risk\" when you pick it.",
+   "room": 399,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.risky.food_set",
-   "english": "At your own risk: setting the food to 0 makes the game ask \"at your own risk\" first.",
-   "room": 252,
+   "english": "At your own risk: setting the food to 0 makes the game ask \"at your own risk\" when you pick the event.",
+   "room": 306,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
   },
   {
    "name": "custom_event_library.risky.health",
-   "english": "At your own risk: lowering health makes the game ask \"at your own risk\" first. Health never goes below 1.",
-   "room": 315,
+   "english": "At your own risk: lowering health makes the game ask \"at your own risk\" when you pick the event. Health never goes below 1.",
+   "room": 369,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -3043,8 +3451,8 @@
   },
   {
    "name": "custom_events.ready_risky",
-   "english": "{event}: ready (asks 'at your own risk' first)",
-   "room": 138,
+   "english": "{event}: ready (asks 'at your own risk' when you pick it)",
+   "room": 171,
    "where": [
     "patcher/vf1_custom_events.py"
    ]
@@ -7710,7 +8118,7 @@
   },
   {
    "name": "gui.backup_intro.1",
-   "english": "Each folder is copied into a new dated folder inside it: <save folder>\\Backups\\Backup <date and time>, with the patcher's own files for each save ({data_folder}). If the game is running it is paused for the copy and then resumes by itself. This game saves when you quit normally and autosaves every 10 real-life minutes while running (even paused), so a backup made while the game is running holds the family as of its last save or autosave; quit the game normally first to be sure the latest state is backed up.",
+   "english": "Each folder is copied into a new dated folder inside it: <save folder>\\Backups\\<date and time>, with the patcher's own files for each save ({data_folder}). If the game is running it is paused for the copy and then resumes by itself. This game saves when you quit normally and autosaves every 10 real-life minutes while running (even paused), so a backup made while the game is running holds the family as of its last save or autosave; quit the game normally first to be sure the latest state is backed up.",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -8318,7 +8726,7 @@
   },
   {
    "name": "gui.copy_intro_copy.1",
-   "english": "Copies a family into another save slot under a new name, with everything the patcher keeps for it (its Family History log, Family Tree files, Children, Outfits and Slot files). The family you copy is not changed. The game must be closed: it saves by itself every 10 minutes and when you quit it, which would write over the new slot. The save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> (before copy). A slot with no save file is empty, as the game sees it.",
+   "english": "Copies a family into another save slot under a new name, with everything the patcher keeps for it (its Family History log, Family Tree files, Children, Outfits and Slot files). The family you copy is not changed. The game must be closed: it saves by itself every 10 minutes and when you quit it, which would write over the new slot. The save folder is backed up first, into <save folder>\\Backups\\<date and time> Before Copy. A slot with no save file is empty, as the game sees it.",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -8326,8 +8734,8 @@
   },
   {
    "name": "gui.copy_intro_copy.2",
-   "english": "Copying into a slot that holds a family replaces that family (you are asked first); its files are kept in Backups\\Replaced by copy <date>.",
-   "room": 414,
+   "english": "Copying into a slot that holds a family replaces that family (you are asked first); its files are kept in Backups\\<date> Replaced Save <N>.",
+   "room": 417,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -8390,8 +8798,8 @@
   },
   {
    "name": "gui.copy_prompt_replace",
-   "english": "Save {target} holds the {old} family. It will be replaced by a copy of {source_name} (Save {source}), named {new_name}. The whole save folder ({folder}) is backed up first, and {old}'s files are kept in Backups\\Replaced by copy <date>. Replace it?",
-   "room": 741,
+   "english": "Save {target} holds the {old} family. It will be replaced by a copy of {source_name} (Save {source}), named {new_name}. The whole save folder ({folder}) is backed up first, and {old}'s files are kept in Backups\\<date> Replaced Save {target}. Replace it?",
+   "room": 759,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -8437,6 +8845,22 @@
    ]
   },
   {
+   "name": "gui.custom_events_natural",
+   "english": "My custom events also come by themselves",
+   "room": 120,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.custom_events_natural_note",
+   "english": "More Events then draws from its own events and the ones in this folder; an event with a bigger draw weight comes more often. Events written in the game, and events with \"Natural: no\", come only when you pick them. An event that lowers health, sets the food to 0 or changes a family member or the family for good can then come up without asking \"at your own risk\" first; \"Natural: no\" in its file keeps it out. Patch again after a change.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.default_off",
    "english": "default off",
    "room": 80,
@@ -8462,8 +8886,8 @@
   },
   {
    "name": "gui.delete_asides_words",
-   "english": "{count} folder(s) of files a copy or a move set aside from this slot (Backups\\Replaced by ...), a move's undo copy",
-   "room": 342,
+   "english": "{count} folder(s) of files a copy or a move set aside from this slot (Backups\\<date> Replaced Save ...), a move's undo copy",
+   "room": 369,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -8494,8 +8918,8 @@
   },
   {
    "name": "gui.delete_backups_words",
-   "english": "this slot's copies inside {count} earlier backup(s) of the save folder, even a backup made when the slot held an older family, and a move's \"(before move)\" backup",
-   "room": 486,
+   "english": "this slot's copies inside {count} earlier backup(s) of the save folder, even a backup made when the slot held an older family, and a move's \"Before Move\" backup",
+   "room": 480,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -8846,7 +9270,7 @@
   },
   {
    "name": "gui.family_roster_intro",
-   "english": "Writes one text file listing the family members living at home in the chosen save (only the living, as the Virtual Villagers roster; the departed stay in the logs and on the family tree): name, age, sex, head and body, parents, spouse, career, skin tone and whether they were revived. It goes in <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster, replacing the one written before. The save is only read, so the game may be running.",
+   "english": "Writes one text file listing the family members living at home in the chosen save (only the living, as the Virtual Villagers roster; the departed stay in the logs and on the family tree): name, age, sex, head and body, parents, spouse, career, skin tone and whether they were revived. It goes in <save folder>\\Patcher\\Save <N>\\Logs, as Roster.txt, replacing the one written before. The save is only read, so the game may be running.",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -8950,7 +9374,7 @@
   },
   {
    "name": "gui.game_speed_intro",
-   "english": "Sets a family's game speed inside its save. The game must be closed: it saves by itself every 10 minutes and when you quit it, which would put the old speed back. The save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> (before speed change). Paused works as if you paused just before the game last saved; Normal as if you unpaused it now, so the paused time is never aged in. Time Controls' Slow, Fast, 5x and 10x are not offered: the game never keeps them in a save and always loads a family at Normal (or Paused).",
+   "english": "Sets a family's game speed inside its save. The game must be closed: it saves by itself every 10 minutes and when you quit it, which would put the old speed back. The save folder is backed up first, into <save folder>\\Backups\\<date and time> Before Speed. Paused works as if you paused just before the game last saved; Normal as if you unpaused it now, so the paused time is never aged in. Time Controls' Slow, Fast, 5x and 10x are not offered: the game never keeps them in a save and always loads a family at Normal (or Paused).",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -9278,7 +9702,7 @@
   },
   {
    "name": "gui.last_names_intro.2",
-   "english": "Random last names and By generation fill many boxes at once. Highlighted: no last name yet. A last name the rules do not give is marked with the one they do; Fix wrong last names puts them right, and a name you gave someone yourself is never marked. The changed names show in red bold; nothing is written until you press Save. Changing a last name renames that person in the save, in every log and in the family tree. The game must be closed for a rename: the save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> (before last names).",
+   "english": "Random last names and By generation fill many boxes at once. Highlighted: no last name yet. A last name the rules do not give is marked with the one they do; Fix wrong last names puts them right, and a name you gave someone yourself is never marked. The changed names show in red bold; nothing is written until you press Save. Changing a last name renames that person in the save, in every log and in the family tree. The game must be closed for a rename: the save folder is backed up first, into <save folder>\\Backups\\<date and time> Before Names.",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -9725,6 +10149,78 @@
    ]
   },
   {
+   "name": "gui.move_files_button",
+   "english": "Move Files",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.move_files_choose",
+   "english": "Choose the save folders:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.move_files_done",
+   "english": "{count} file(s) moved to short names. The backup from before: {backup}.",
+   "room": 213,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.move_files_intro",
+   "english": "Moves the patcher's own files in each save folder to short names (Patcher\\Save <N>), so their paths are never too long for Windows. The game's own files and your backups are not touched. Quit the game first. The save folder is backed up first, and every file is checked before the old one goes. Patching a game does this by itself.",
+   "room": 993,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.move_files_links",
+   "english": "{count} file(s) stay where they are: their short place is behind a link (the Run Log lists them).",
+   "room": 291,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.move_files_none",
+   "english": "Every file has its short name already.",
+   "room": 114,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.move_files_not",
+   "english": "Not moved: {error}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.move_files_status",
+   "english": "{tool}: {count} save folder(s) done.",
+   "room": 108,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.move_files_wait",
+   "english": "Moving the patcher's files to their short names…",
+   "room": 150,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.move_it",
    "english": "Move it?",
    "room": 80,
@@ -9734,8 +10230,8 @@
   },
   {
    "name": "gui.move_kept_in",
-   "english": "Kept in Backups\\{replaced} <date>:  {path}",
-   "room": 126,
+   "english": "Kept in Backups\\<date> {replaced} {target}:  {path}",
+   "room": 153,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -9766,8 +10262,8 @@
   },
   {
    "name": "gui.move_prompt_leftovers",
-   "english": "Leftover files from an earlier family in Save {target} are kept in Backups\\{replaced} <date>.",
-   "room": 279,
+   "english": "Leftover files from an earlier family in Save {target} are kept in Backups\\<date> {replaced} {target}.",
+   "room": 306,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -9790,16 +10286,16 @@
   },
   {
    "name": "gui.move_prompt_set_aside",
-   "english": "The files in Save {target} are kept in Backups\\{replaced} <date>.",
-   "room": 195,
+   "english": "The files in Save {target} are kept in Backups\\<date> {replaced} {target}.",
+   "room": 222,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
   },
   {
    "name": "gui.move_replace",
-   "english": "Save {target} holds the {old_name} family. It will be replaced by {source_name}, moved from Save {source} with all its files. The whole save folder ({folder}) is backed up first, and {old_name}'s files are kept in Backups\\{replaced} <date>. Replace it?",
-   "room": 756,
+   "english": "Save {target} holds the {old_name} family. It will be replaced by {source_name}, moved from Save {source} with all its files. The whole save folder ({folder}) is backed up first, and {old_name}'s files are kept in Backups\\<date> {replaced} {target}. Replace it?",
+   "room": 783,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -9888,6 +10384,14 @@
    "name": "gui.names_not_given_back_log",
    "english": "Repair Saves & Logs: {who}: the names were not given back ({error}); your answers changed nothing and none was kept.",
    "room": 348,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.needs_more_events",
+   "english": "Needs More Events.",
+   "room": 80,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -10615,8 +11119,8 @@
   },
   {
    "name": "gui.rename_intro",
-   "english": "Changes the family's name inside its save. The game must be closed: it saves by itself every 10 minutes and when you quit it, which would put the old name back. The save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> (before rename), and the family's Family History log gets one line noting the new name.",
-   "room": 1000,
+   "english": "Changes the family's name inside its save. The game must be closed: it saves by itself every 10 minutes and when you quit it, which would put the old name back. The save folder is backed up first, into <save folder>\\Backups\\<date and time> Before Rename, and the family's Family History log gets one line noting the new name.",
+   "room": 975,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -10735,8 +11239,8 @@
   },
   {
    "name": "gui.repair_intro",
-   "english": "Tick what to repair. The save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> (before repair); if anything fails, every file is put back.",
-   "room": 498,
+   "english": "Tick what to repair. The save folder is backed up first, into <save folder>\\Backups\\<date and time> Before Repair; if anything fails, every file is put back.",
+   "room": 471,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -10767,8 +11271,8 @@
   },
   {
    "name": "gui.repair_logs_intro",
-   "english": "Puts right what is confirmed wrong in a family's save and the patcher's files for it, where that can be done safely: you tick what to repair. The game must be closed. The save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> (before repair).",
-   "room": 807,
+   "english": "Puts right what is confirmed wrong in a family's save and the patcher's files for it, where that can be done safely: you tick what to repair. The game must be closed. The save folder is backed up first, into <save folder>\\Backups\\<date and time> Before Repair.",
+   "room": 780,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -10975,8 +11479,8 @@
   },
   {
    "name": "gui.restore_intro",
-   "english": "Newest first. The game must be closed: quit it from its own menu before restoring. Your saves as they are now are backed up first, as \"Backup <date> (before restore)\", so a restore can be undone.",
-   "room": 585,
+   "english": "Newest first. The game must be closed: quit it from its own menu before restoring. Your saves as they are now are backed up first, as \"<date> Before Restore\", so a restore can be undone.",
+   "room": 558,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -11297,6 +11801,14 @@
    "name": "gui.save_compatibility_note",
    "english": "Vanilla Virtual Families saves are compatible with the modded version!",
    "room": 210,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.save_files_note",
+   "english": "The patcher's files there: {note}",
+   "room": 99,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -11735,8 +12247,8 @@
   },
   {
    "name": "gui.skin_tones_intro.2",
-   "english": "The save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> (before skin tones), and the family's Family History log notes each change.",
-   "room": 483,
+   "english": "The save folder is backed up first, into <save folder>\\Backups\\<date and time> Before Tones, and the family's Family History log notes each change.",
+   "room": 441,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -14088,8 +14600,8 @@
   },
   {
    "name": "log_tools.statistics_missing",
-   "english": "is not there beside Family Statistics.txt; the game writes it again at its next save.",
-   "room": 255,
+   "english": "is not there beside {file}; the game writes it again at its next save.",
+   "room": 210,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -14968,8 +15480,8 @@
   },
   {
    "name": "mechanics.babies.the_wait_for_the",
-   "english": "the wait for the next baby (below) not over: “It is too soon to try to make a baby again.”, both shake their heads, and if more than 1 hour of the wait is left it is cut to 55 minutes from that moment (real time); so once you try, you never wait more than 55 minutes;",
-   "room": 813,
+   "english": "the wait for the next baby (below) not over: “It is too soon to try to make a baby again.”, both shake their heads, and if more than 1 hour of the wait is left it is cut to 55 minutes from that moment (real time); so after a try you never wait more than 1 hour;",
+   "room": 795,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -15200,8 +15712,8 @@
   },
   {
    "name": "mechanics.careers.working_on_career_plans",
-   "english": "Working on career plans: a piece of career work (the success roll above), energy -2 twice, dirtiness +1 and hunger +1 (see Actions).",
-   "room": 396,
+   "english": "Working on career plans: a piece of career work (the success roll above), energy -2 (one of the five work actions applies it twice), dirtiness +1 and hunger +1 (see Actions).",
+   "room": 522,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -18527,17 +19039,17 @@
    ]
   },
   {
-   "name": "mechanics.marriage.marrying_pays_the_dowry",
-   "english": "Marrying pays the dowry, puts the spouse in the family tree and clears the wait for a baby.",
-   "room": 273,
+   "name": "mechanics.marriage.marriage_candidates_choice",
+   "english": "the Family page's Marriage candidates (each family its own, Opposite sex until changed): with Same sex every candidate is the same sex as the head; with Either each candidate is the same sex or the opposite sex, 50% each, rolled again for every candidate.",
+   "room": 765,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
   },
   {
-   "name": "mechanics.marriage.once_enable_same_sex",
-   "english": "once Enable Same-Sex Marriage is switched on for the family on the Family page, every candidate is the same sex as the head.",
-   "room": 372,
+   "name": "mechanics.marriage.marrying_pays_the_dowry",
+   "english": "Marrying pays the dowry, puts the spouse in the family tree and clears the wait for a baby.",
+   "room": 273,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -19176,7 +19688,7 @@
   },
   {
    "name": "mechanics.patcher_menu.family_marriage_babies_and.1",
-   "english": "Family: Marriage, Babies and Children page: Enable Same-Sex Marriage and Allow Reroll of Marriage Candidates (kept per family); Force Marriage Email; Divorce Spouse (spouse leaves: removed from the house and the family tree for good); the next pregnancy's sex (either, male, female) and number (any, single, twins, triplets), each kept until a pregnancy succeeds, and Force Successful Pregnancy (only with Free and Guaranteed Cheats too; without it the box is hidden and an armed one does nothing, checked); Adopt New Person after the family is lost (opens the game's own Adoption screen);",
+   "english": "Family: Marriage, Babies and Children page: Marriage candidates (Opposite sex, Same sex or Either) and Allow Reroll of Marriage Candidates (kept per family); Force Marriage Email; Divorce Spouse (spouse leaves: removed from the house and the family tree for good); the next pregnancy's sex (either, male, female) and number (any, single, twins, triplets), each kept until a pregnancy succeeds, and Force Successful Pregnancy (only with Free and Guaranteed Cheats too; without it the box is hidden and an armed one does nothing, checked);",
    "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
@@ -19184,8 +19696,8 @@
   },
   {
    "name": "mechanics.patcher_menu.family_marriage_babies_and.2",
-   "english": "Evict Family (everyone leaves the house: a new family, keeping the money, the house and everything owned).",
-   "room": 318,
+   "english": "Adopt New Person after the family is lost (opens the game's own Adoption screen); Evict Family (everyone leaves the house: a new family, keeping the money, the house and everything owned).",
+   "room": 564,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -19240,7 +19752,7 @@
   },
   {
    "name": "mechanics.patcher_menu.story_cheat_upgrades_page.1",
-   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the family owns. Apply asks first (Yes / No, No the default): each one turned off on its own (not refunded), then one question listing those turned on.",
+   "english": "Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version purchases, the eight Special Upgrades); ticked means owned, and the boxes open showing what the family owns. Apply asks first (Yes / No, No the default): each one turned off on its own (not refunded), then one question listing those turned on.",
    "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
@@ -19471,9 +19983,25 @@
    ]
   },
   {
+   "name": "mechanics.patcher_special.food_doubler",
+   "english": "the food of every grocery bag put in the kitchen and of the School Fund-raiser doubled, after the Food Gained slider; cheats and the Food Club are never doubled.",
+   "room": 483,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
    "name": "mechanics.patcher_special.interest_11_a_game",
    "english": "interest 11% a game day (24 hours of game time) instead of 10%; buying it again sets 1%, and each purchase after that adds 2 points, up to 11% (see Money and interest).",
    "room": 504,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.patcher_special.money_doubler",
+   "english": "every salary payment and the pay for each successful work session doubled, after the Salary Payouts slider; purchases, cheats and the money of Random Events (but not the career pay one brings) are never doubled.",
+   "room": 633,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -19488,8 +20016,8 @@
   },
   {
    "name": "mechanics.patcher_special.the_upgrades_menu_s",
-   "english": "the Upgrades menu's Special Upgrades page sells the six purchases below, each kept per family. Buying an owned one again removes it, with no refund, except the Brokerage Account (below).",
-   "room": 558,
+   "english": "the Upgrades menu's Special Upgrades page sells the eight purchases below, each kept per family. Buying an owned one again removes it, with no refund, except the Brokerage Account (below).",
+   "room": 564,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -22224,8 +22752,8 @@
   },
   {
    "name": "mechanics_family.whole_name",
-   "english": "Whole name: {name}; the save keeps the short form \"{short}\" and the patcher's Names file the whole name (Virtual Families 1 Patcher Data\\Names).",
-   "room": 432,
+   "english": "Whole name: {name}; the save keeps the short form \"{short}\" and the patcher's Names file the whole name (Patcher\\Save <N>\\Names.txt).",
+   "room": 399,
    "where": [
     "patcher/vf1_game_mechanics_family.py"
    ]
@@ -28323,6 +28851,14 @@
    ]
   },
   {
+   "name": "save_backup.label_before_short_names",
+   "english": "{when} (before moving files)",
+   "room": 84,
+   "where": [
+    "patcher/vf1_save_backup.py"
+   ]
+  },
+  {
    "name": "save_backup.label_before_skin_tones",
    "english": "{when} (before skin tones)",
    "room": 80,
@@ -29484,15 +30020,15 @@
   },
   {
    "name": "setting.CheatUpgrades.description.1",
-   "english": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page:",
-   "room": 1000,
+   "english": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, and the Family page (marriage candidates: opposite sex, same sex or either;",
+   "room": 963,
    "where": [
     "patcher/manifest.json"
    ]
   },
   {
    "name": "setting.CheatUpgrades.description.2",
-   "english": "buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first.",
+   "english": "candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page: buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29620,7 +30156,7 @@
   },
   {
    "name": "setting.CustomEvents.description.1",
-   "english": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why.",
+   "english": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 7 answers, random outcomes, and pages that branch, and comes as a popup or as an e-mail read on the computer.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29628,7 +30164,23 @@
   },
   {
    "name": "setting.CustomEvents.description.2",
-   "english": "Or write one in the game: the Custom Event window opens on the editor; Queue event saves it beside your saves and buys it, and From the library... plays, edits or deletes one. The picked event pops up as soon as the Upgrades menu is closed, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1.",
+   "english": "It can change money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning; a like, a dislike, the age, the first name or the hairstyle of the event's person; bring a child, a collectible or a tray item; and, with Change Sex and Gender Presentation on, change a gender presentation or a sex. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.CustomEvents.description.3",
+   "english": "Or write one in the game: the Custom Event window opens on the editor; Queue event saves it beside your saves and buys it, and From the library... plays, edits or deletes one. A picked popup shows as soon as the Upgrades menu is closed, and a picked e-mail waits on the computer, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. The keys 1 to 7 pick an answer, and Enter or Esc is OK.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.CustomEvents.description.4",
+   "english": "With More Events on, the events of the folder also come by themselves while \"My custom events also come by themselves\" is ticked in this patch's Settings window; the game's own Random Events keep their odds among themselves. An event that lowers health, sets the food to 0 or changes a family member or the family for good asks \"Do this at your own risk?\" first when you pick it; when it comes by itself it does not ask, and \"Natural: no\" in its file keeps it from coming by itself. Health never goes below 1.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29701,8 +30253,8 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.1",
-   "english": "Adds an Upgrades button beside Done on the Details screen (the game's own button), as the Virtual Villagers Fun Patcher has on its Villager Details screen. It opens Villager Upgrades for the family member shown, with the Virtual Villagers prices in money:",
-   "room": 765,
+   "english": "Adds an Upgrades button beside Done on the Details screen (the game's own button), as the Virtual Villagers Fun Patcher has on its Villager Details screen. It opens Villager Upgrades for the family member shown, each row with the Virtual Villagers picture beside it, with the Virtual Villagers prices in money:",
+   "room": 930,
    "where": [
     "patcher/manifest.json"
    ]
@@ -29717,7 +30269,7 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.3",
-   "english": "Its Gender presentation box and skin tone list are free; its Change sex... button is free and done at once, not by OK or Cancel). Each asks OK / Cancel first, and charges nothing when there is nothing to change or not enough money. The prices follow the Prices slider; Free and Guaranteed Cheats makes them free. Every upgrade is written to the Family History log.",
+   "english": "Its Head by hair color buttons (Black, Brown, Red / Ginger, Blonde, Other, as the Virtual Villagers Fun Patcher's) pick a head with that hair. Its Gender presentation box and skin tone list are free; its Change sex... button is free and done at once, not by OK or Cancel). Each asks OK / Cancel first, and charges nothing when there is nothing to change or not enough money. The prices follow the Prices slider; Free and Guaranteed Cheats makes them free. Every upgrade is written to the Family History log. Under the rows, for the whole family:",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29725,7 +30277,15 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.4",
-   "english": "Under the rows, Choose Time Skip Amount moves the whole family forward 1 to 72 years at the Time Warp's price, as on Time Controls. **The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender presentation need Change Sex and Gender Presentation; Choose Time Skip Amount needs Time Controls.** The head look is kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1headlook.dll; unticking the setting removes it.",
+   "english": "Grant Running to All Family Members ($1,000,000: every living family member's Running dislike removed and the Running like given where there is a free place) and All Family Members are Exactly 18 ($1,000,000), as the Virtual Villagers Fun Patcher's Tech screen rows, paid once and only when someone changed; Change Appearance for All ($450,000: the Tech screen's window for men and women, with a head and an outfit for each, the whole family's heads by hair color or at random, random outfits, the head look and the skin tone; paid once, only if someone's head, outfit or head look changed;",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.DetailsUpgrades.description.5",
+   "english": "a skin tone alone is free); and Choose Time Skip Amount moves the whole family forward 1 to 72 years at the Time Warp's price, as on Time Controls. **The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender presentation need Change Sex and Gender Presentation; Choose Time Skip Amount needs Time Controls.** The head look is kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1headlook.dll; unticking the setting removes it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29901,7 +30461,7 @@
   },
   {
    "name": "setting.FamilyHistory.description.3",
-   "english": "The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it and every picture are kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+   "english": "The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Patcher\\Save N\\Logs). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it and every picture are kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29917,8 +30477,8 @@
   },
   {
    "name": "setting.FamilyStatistics.description.1",
-   "english": "Writes a Family Statistics file for each family, at every save of the game: a plain text file beside the save (Virtual Families 1 Patcher\\Save N\\Statistics\\Family Statistics.txt).",
-   "room": 537,
+   "english": "Writes a Family Statistics file for each family, at every save of the game: a plain text file beside the save (Patcher\\Save N\\Statistics.txt).",
+   "room": 426,
    "where": [
     "patcher/manifest.json"
    ]
@@ -30190,7 +30750,7 @@
   },
   {
    "name": "setting.LastNames.description.5",
-   "english": "The rules and the last names the family has used are kept in a small file beside each save (the Virtual Families 1 Patcher Data\\Last Names folder), which Copy, Move and Delete Player Slot and Back Up Saves carry; a new family in the slot starts with a new one (the earlier family's is kept beside it); the last name is part of the name the game saves, so it stays even if this patch is later turned off. Only people named from now on get one: the family members who already have names keep them until you change them in the Last Names window. The game's random numbers are never used for the draws.",
+   "english": "The rules and the last names the family has used are kept in a small file beside each save (the Patcher\\Save N folder), which Copy, Move and Delete Player Slot and Back Up Saves carry; a new family in the slot starts with a new one (the earlier family's is kept beside it); the last name is part of the name the game saves, so it stays even if this patch is later turned off. Only people named from now on get one: the family members who already have names keep them until you change them in the Last Names window. The game's random numbers are never used for the draws.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30246,16 +30806,24 @@
   },
   {
    "name": "setting.MoreEvents.description.2",
-   "english": "Their effects are kinds the game's own events have: money, food, happiness, energy, a mild sickness, a career promotion, a collectible, a tray item, weeds, a tidier house, the family watching TV or running to the yard. Each natural Random Event has a 30% chance (50% in Owner's Defaults; 0 to 100% in steps of 5 with the slider in its Settings... window) to be one of these instead, of the same kind; events you pick are never replaced; the game's own events keep their odds among themselves, and the Event Frequency slider changes how often both come.",
-   "room": 1000,
+   "english": "Their effects are kinds the game's own events have: money, food, happiness, energy, a mild sickness, a career promotion, a collectible, a tray item, weeds, a tidier house, the family watching TV or running to the yard.",
+   "room": 654,
    "where": [
     "patcher/manifest.json"
    ]
   },
   {
    "name": "setting.MoreEvents.description.3",
-   "english": "Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home; with Every Random Event Can Happen on, only TV Night's TV is still needed. Pick an Event lists them, the Family History log writes them, the Content Filters apply, and their text scrolls, never cut. Family Event Packs, a row of its own, adds family-friendly ones about families of every kind, chosen names and coming out. Off by default; Owner's Defaults and Select All tick it.",
+   "english": "Each natural Random Event has a 30% chance (50% in Owner's Defaults; 0 to 100% in steps of 5 with the slider in its Settings... window) to be one of these instead, of the same kind, or one of your own custom events (Custom Events, Settings...); events you pick are never replaced; the game's own events keep their odds among themselves, and the Event Frequency slider changes how often both come. Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home; with Every Random Event Can Happen on, only TV Night's TV is still needed.",
    "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.MoreEvents.description.4",
+   "english": "Pick an Event lists them, the Family History log writes them, the Content Filters apply, and their text scrolls, never cut. Family Event Packs, a row of its own, adds family-friendly ones about families of every kind, chosen names and coming out. Off by default; Owner's Defaults and Select All tick it.",
+   "room": 909,
    "where": [
     "patcher/manifest.json"
    ]
@@ -30278,7 +30846,7 @@
   },
   {
    "name": "setting.NumberNamesAutomatically.description.2",
-   "english": "A number is never given twice: every number given, and every number Repair Saves & Logs' Number duplicate names gives, is kept in a small file beside each save (Virtual Families 1 Patcher\\Save N\\Data\\Number Names), so a baby named like a namesake who died or left takes the number after theirs too. The number is given the moment the baby is named, right after its last name, so the Family Tree, the Family History log and Skin Tones see the numbered name, and it is part of the name the game saves.",
+   "english": "A number is never given twice: every number given, and every number Repair Saves & Logs' Number duplicate names gives, is kept in a small file beside each save (Patcher\\Save N), so a baby named like a namesake who died or left takes the number after theirs too. The number is given the moment the baby is named, right after its last name, so the Family Tree, the Family History log and Skin Tones see the numbered name, and it is part of the name the game saves.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30478,7 +31046,7 @@
   },
   {
    "name": "setting.RenderUnicodeInGameFonts.description.7",
-   "english": "The save's name fields are not made any bigger: a name that fits is stored as it is, one letter at a time (a Windows-1252 letter as its one byte, any other letter as UTF-8); a longer one is stored as its short form (its start and \"...\", or \"2...\", \"3...\" when two would be alike), and the whole name is kept beside the save in Virtual Families 1 Patcher Data\\Names. The whole name is shown wherever the game shows that name (fitted with an ellipsis where the game leaves only a name's room), in the Family History log and in the patcher's Family Tree, Rename Family and Copy Player Slot.",
+   "english": "The save's name fields are not made any bigger: a name that fits is stored as it is, one letter at a time (a Windows-1252 letter as its one byte, any other letter as UTF-8); a longer one is stored as its short form (its start and \"...\", or \"2...\", \"3...\" when two would be alike), and the whole name is kept beside the save in Patcher\\Save N. The whole name is shown wherever the game shows that name (fitted with an ellipsis where the game leaves only a name's room), in the Family History log and in the patcher's Family Tree, Rename Family and Copy Player Slot. Old saves read exactly as before.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30486,7 +31054,7 @@
   },
   {
    "name": "setting.RenderUnicodeInGameFonts.description.8",
-   "english": "Old saves read exactly as before. The stock game, or the game with this setting off, still loads, shows and saves such a save without harm, but shows each accented letter as two or more other letters (for example \"Zoë\" as \"ZoÃ«\"). Characters no Windows font has are drawn from the open fonts the patcher ships, loaded for the game only and fitted to the game font's height, weight and color: GNU Unifont, Noto Sans Cuneiform, Noto Serif Tangut and Unicode's Last Resort (a box naming the character's block), so every character of Unicode 18.0 shows.",
+   "english": "The stock game, or the game with this setting off, still loads, shows and saves such a save without harm, but shows each accented letter as two or more other letters (for example \"Zoë\" as \"ZoÃ«\"). Characters no Windows font has are drawn from the open fonts the patcher ships, loaded for the game only and fitted to the game font's height, weight and color: GNU Unifont, Noto Sans Cuneiform, Noto Serif Tangut and Unicode's Last Resort (a box naming the character's block), so every character of Unicode 18.0 shows.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30534,7 +31102,7 @@
   },
   {
    "name": "setting.Revive.description.4",
-   "english": "Someone brought back at 20 who had no career is a grown-up all the same: never sent to college, and able to be the mother or father of a baby. Only the current generation can be revived for now. A snapshot of each person is taken at their death, kept in a small file beside each save that follows the save (the Virtual Families 1 Patcher Data\\Revive folder in the save folder); the save file itself is not changed.",
+   "english": "Someone brought back at 20 who had no career is a grown-up all the same: never sent to college, and able to be the mother or father of a baby. Only the current generation can be revived for now. A snapshot of each person is taken at their death, kept in a small file beside each save that follows the save (the Patcher\\Save N folder in the save folder); the save file itself is not changed.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30702,7 +31270,7 @@
   },
   {
    "name": "setting.SkinTones.description.5",
-   "english": "A copy the game makes of someone (Next Generation's grown-up heir) keeps their tone. Pick a tone for anyone, or Reset to birth tone, free, in the Upgrades button's Villager Cheats, Change Appearance (with Cheat Upgrades on); each change is written to the Family History log as an \"Appearance changed\" record when the Family History Log is on. The tones are kept in a small file beside each save that follows the save (the Virtual Families 1 Patcher Data\\Skin Tones folder in the save folder); the save file itself is not changed.",
+   "english": "A copy the game makes of someone (Next Generation's grown-up heir) keeps their tone. Pick a tone for anyone, or Reset to birth tone, free, in the Upgrades button's Villager Cheats, Change Appearance (with Cheat Upgrades on); each change is written to the Family History log as an \"Appearance changed\" record when the Family History Log is on. The tones are kept in a small file beside each save that follows the save (the Patcher\\Save N folder in the save folder); the save file itself is not changed.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30726,7 +31294,7 @@
   },
   {
    "name": "setting.SpecialUpgrades.description.1",
-   "english": "Special Upgrades in the Upgrades menu: Brokerage Account, Food Club, Health Plan and Lucky Rock, as in the Virtual Families 2 patcher, plus a Maid and a Gardener who keep the house and yard clean. Also a Services page with Virtual Families 2's store services and upgrades at its prices: Time Warp ($2,000: the family lives 3 years at once, the money it brings capped at $750), Adoption Services ($4,000: spawn outside child in house, 3 years old, male or female at random), and for the family member picked:",
+   "english": "Special Upgrades in the Upgrades menu: Brokerage Account, Food Club, Health Plan and Lucky Rock, as in the Virtual Families 2 patcher, plus a Maid and a Gardener who keep the house and yard clean, and the Virtual Villagers Fun Patcher's two doublers in money: the Money Doubler ($500,000: every salary payment and the pay for each job done doubled) and the Food Doubler ($500,000: the food of every grocery bag put in the kitchen and of the School Fund-raiser doubled), with its pictures and its checkmark while owned; an owned one's button removes it, asking first, with no refund.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30734,6 +31302,14 @@
   },
   {
    "name": "setting.SpecialUpgrades.description.2",
+   "english": "Also a Services page with Virtual Families 2's store services and upgrades at its prices: Time Warp ($2,000: the family lives 3 years at once, the money it brings capped at $750), Adoption Services ($4,000: spawn outside child in house, 3 years old, male or female at random), and for the family member picked:",
+   "room": 930,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.SpecialUpgrades.description.3",
    "english": "Boarding School ($1,500, children), Systematic Desensitization ($2,500: every dislike removed), Psychotherapy ($1,750: happiness raised in Virtual Families 2's bands), Higher Learning Classes ($1,000: one new like), Advanced Career Training ($1,100 times the career level + 1, adults; a promotion; not sold to a Master) and Career Change ($1,200, adults: a new career at Beginner). A family that cannot afford one is refused and nothing changes.",
    "room": 1000,
    "where": [
@@ -30846,7 +31422,7 @@
   },
   {
    "name": "setting.UpTo28Children.description.2",
-   "english": "Children 7 to 28 are remembered in a small file beside each save (the Virtual Families 1 Patcher Data\\Children folder in the save folder); the save file itself is not changed. Virtual Families 1 natively keeps up to 6 children per generation in its Family Tree, and a household holds at most 30 villagers (2 parents and 28 children). This patch keeps children 7 to 28 in a separate file beside the save, so they never overwrite Family Tree entries; storing more than 6 children in the Family Tree itself would overwrite its entries and glitch the game. Experimental: not yet tested in a running game.",
+   "english": "Children 7 to 28 are remembered in a small file beside each save (the Patcher\\Save N folder in the save folder); the save file itself is not changed. Virtual Families 1 natively keeps up to 6 children per generation in its Family Tree, and a household holds at most 30 villagers (2 parents and 28 children). This patch keeps children 7 to 28 in a separate file beside the save, so they never overwrite Family Tree entries; storing more than 6 children in the Family Tree itself would overwrite its entries and glitch the game. Experimental: not yet tested in a running game.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30902,7 +31478,7 @@
   },
   {
    "name": "setting.UseUnicodeFont.description.5",
-   "english": "a word wider than the whole line (which stops the stock game for good) is cut between characters; text with none of these letters is laid out exactly as before. Everything Render Unicode with In-Game Fonts does for typing and keeping names works the same: any character can be typed in the game's name boxes, up to 1,200 bytes (up to 1,200 plain letters), and is kept in the save one letter at a time (a Windows-1252 letter as its one byte, any other letter as UTF-8) in the game's own name fields (a longer name as its short form, the whole name in Virtual Families 1 Patcher Data\\Names);",
+   "english": "a word wider than the whole line (which stops the stock game for good) is cut between characters; text with none of these letters is laid out exactly as before. Everything Render Unicode with In-Game Fonts does for typing and keeping names works the same: any character can be typed in the game's name boxes, up to 1,200 bytes (up to 1,200 plain letters), and is kept in the save one letter at a time (a Windows-1252 letter as its one byte, any other letter as UTF-8) in the game's own name fields (a longer name as its short form, the whole name in Patcher\\Save N);",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -30946,6 +31522,94 @@
    "room": 80,
    "where": [
     "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "short_names.backup_failed",
+   "english": "The backup before moving failed, so nothing was moved. {error}",
+   "room": 186,
+   "where": [
+    "patcher/vf1_short_names.py"
+   ]
+  },
+  {
+   "name": "short_names.changed",
+   "english": "{file} changed while the files were being moved",
+   "room": 141,
+   "where": [
+    "patcher/vf1_short_names.py"
+   ]
+  },
+  {
+   "name": "short_names.in_the_way",
+   "english": "{place} is a file or a link, not a folder of the patcher's. Move it away, then try again. Nothing was moved.",
+   "room": 324,
+   "where": [
+    "patcher/vf1_short_names.py"
+   ]
+  },
+  {
+   "name": "short_names.not_checked",
+   "english": "Could not check whether {exe} is running, so nothing was moved ({error}).",
+   "room": 219,
+   "where": [
+    "patcher/vf1_short_names.py"
+   ]
+  },
+  {
+   "name": "short_names.not_in_backup",
+   "english": "{file} is not in the backup as it is now",
+   "room": 120,
+   "where": [
+    "patcher/vf1_short_names.py"
+   ]
+  },
+  {
+   "name": "short_names.not_put_back",
+   "english": "The files could not be moved ({error}), and these could not be put back: {files}. They are all in the backup {backup}.",
+   "room": 354,
+   "where": [
+    "patcher/vf1_short_names.py"
+   ]
+  },
+  {
+   "name": "short_names.not_read_back",
+   "english": "{file} did not read back as copied",
+   "room": 102,
+   "where": [
+    "patcher/vf1_short_names.py"
+   ]
+  },
+  {
+   "name": "short_names.old_copy",
+   "english": "The game in {copy} uses this save folder too, and it was patched before the short file names ({files}), so it would not find the moved files. Patch it again with this patcher, then move the files. Nothing was moved.",
+   "room": 645,
+   "where": [
+    "patcher/vf1_short_names.py"
+   ]
+  },
+  {
+   "name": "short_names.put_back",
+   "english": "The files could not be moved ({error}). Every file was put back as it was. If another program has a file open, close it and try again.",
+   "room": 402,
+   "where": [
+    "patcher/vf1_short_names.py"
+   ]
+  },
+  {
+   "name": "short_names.running",
+   "english": "{exe} is running. Quit the game first: it has these files in use. Nothing was moved.",
+   "room": 252,
+   "where": [
+    "patcher/vf1_short_names.py"
+   ]
+  },
+  {
+   "name": "short_names.title",
+   "english": "Move Files to Save Folders",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
    ]
   },
   {
@@ -31432,6 +32096,14 @@
    "name": "translations.close",
    "english": "Close",
    "room": 80,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.close_with_email",
+   "english": "A line with an email address was not saved.\n\n{email_message}\n\nClose without saving that line?",
+   "room": 279,
    "where": [
     "patcher/vf1_translations_window.py"
    ]
@@ -32224,6 +32896,14 @@
    "name": "translations.saved_automatically",
    "english": "Saved automatically.",
    "room": 80,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.saved_but_email",
+   "english": "Saved {file}, but not {count} line(s) with an email address.",
+   "room": 180,
    "where": [
     "patcher/vf1_translations_window.py"
    ]
@@ -35190,7 +35870,7 @@
   },
   {
    "name": "tree.number_names_ask",
-   "english": "Duplicate names are numbered on the tree, {order} (change it under \"Number duplicates in this order\" on the Faces & Text tab).\n\nAlso number them in the game's save and logs?  The game must be closed; the tree is saved and the save folder is backed up first, as Repair Saves & Logs does (\"Backup <date> (before repair)\").\n\nCancel leaves the save and the logs as they are.",
+   "english": "Duplicate names are numbered on the tree, {order} (change it under \"Number duplicates in this order\" on the Faces & Text tab).\n\nAlso number them in the game's save and logs?  The game must be closed; the tree is saved and the save folder is backed up first, as Repair Saves & Logs does (\"<date> Before Repair\").\n\nCancel leaves the save and the logs as they are.",
    "room": 1000,
    "where": [
     "patcher/vf1_family_tree_window.py"
@@ -35606,7 +36286,7 @@
   },
   {
    "name": "tree.pick_intro",
-   "english": "Draws the chosen family's tree from its save (the game's own Family Tree, up to six children a generation, and children 7 to 28 when Up to 28 Children keeps them), and lets you mark and edit it.  The save is only read unless you ask Number duplicate names to number them there too (it asks first, and backs the save folder up): your marks and edits, and the .tree file, are kept in Virtual Families 1 Patcher\\Save <N>\\Data\\Family Tree beside the save.  Export as Picture saves the tree where you choose.",
+   "english": "Draws the chosen family's tree from its save (the game's own Family Tree, up to six children a generation, and children 7 to 28 when Up to 28 Children keeps them), and lets you mark and edit it.  The save is only read unless you ask Number duplicate names to number them there too (it asks first, and backs the save folder up): your marks and edits, and the .tree file, are kept in Patcher\\Save <N> beside the save.  Export as Picture saves the tree where you choose.",
    "room": 1000,
    "where": [
     "patcher/vf1_family_tree_window.py"

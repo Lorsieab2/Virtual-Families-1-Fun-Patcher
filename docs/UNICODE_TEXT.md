@@ -375,7 +375,7 @@ game; Ctrl+Alt+V, AltGr+V, Ctrl+Shift+V and Ctrl+B are left alone.
 > character. A long name scrolls in its box while you type it. The save itself is not changed: a name that fits
 > its field is kept there exactly as before; a longer one is kept there as its short form (its start and "...",
 > or "2...", "3..." when two would start alike) and the whole name is kept beside the save, in
-> `Virtual Families 1 Patcher Data\Names`. The game shows the whole name wherever it shows that name, fitted with
+> `Patcher\Save <N>\Names.txt`. The game shows the whole name wherever it shows that name, fitted with
 > an ellipsis (…) only where the game leaves room for a name's usual length; the Family History log, the Family
 > Tree Maker, Rename Family and Copy Player Slot use the whole name. Back Up Saves, Restore Saves and Copy Player
 > Slot carry the Names files with the saves. With both settings off the game still loads and plays such a save and
@@ -443,9 +443,11 @@ used again; a name that fits and is no other name's short form is stored as it i
 fits with the mark (trailing spaces dropped) + "...", then + "2...", "3..." until it stands for no other name in
 any slot (a family name's short form shows in the slot menu beside the others). It is unique, so it names one
 family member: it follows them wherever the game copies their name (their children's parents' names, the Family
-Tree's records, their death), through Copy Player Slot, Back Up / Restore Saves and a rename.
+Tree's records, their death), through Copy Player Slot, Back Up / Restore Saves and a rename. The patcher's tools also
+leave out every name in the saves that ends with "..." (a name typed that way fits its field, so no line tells of it:
+`vf1_names.names_as_stored`).
 
-**The Names file**: `<saves>\Virtual Families 1 Patcher Data\Names\Virtual Families<N>.ldw.txt`, UTF-8 text (the file's names are text, never the game's mixed bytes; the DLL converts) in lines
+**The Names file**: `<saves>\Patcher\Save <N>\Names.txt`, UTF-8 text (the file's names are text, never the game's mixed bytes; the DLL converts) in lines
 `VF1 Names 2`, then `short<TAB>room<TAB>whole name<TAB>CRC` (room: the field's bytes it was made for; CRC: the CRC-32
 of everything before the last tab, 8 upper-case hex digits, as in the Virtual Villagers patcher). A record whose CRC
 fails (cut short, merged with another, changed) is skipped. A `VF1 Names 1` file (no CRC column) is still read, and the
@@ -455,7 +457,9 @@ state has no save path yet, the folder cannot be written) the record stays in me
 draw retries, at most once in 2 seconds, until a write of that book has succeeded (a record made with no slot known is
 kept in a pending book and moves to the slot's book, whose file is read first so nothing in it is lost, as soon as the
 slot is known). The whole names it holds are shown meanwhile. After every save of slot 1..5 (vf1fun.dll's theGameState::Save hook) vf1fun.dll calls `VF1Text_FlushNames`, which writes every such record at once, without the 2-second wait, so a name stored just before the player saves and quits is in the file (never at DLL detach, when the game's objects may be gone). The patcher's own writer (`vf1_names.write`, used by Rename Family, Copy Player Slot and the tools) keeps the same rule as the Virtual Villagers patcher's `vv_long_names.write` and the Virtual Families 2 patcher's `vf2_names.write`: the file's records stay first and unchanged, a new record of a short form the file already holds is left out (the first record of a short form wins), the whole file is flushed to the disk in a temporary file and moved over the old one (written in place when the move is refused), and a file that is there but cannot be read is left as it is (`tests/test_names_file_append_only.py`). A line is never removed: a short form no longer in the save is harmless (a new one
-is never made equal to it), and the older autosave copies `<N+20>` / `<N+40>` stay readable. A line that is not
+is never made equal to it), and the older autosave copies `<N+20>` / `<N+40>` stay readable. In the game a
+new short form is also never a name that the house, the Family Tree or the slot menu holds as it is (a name typed with
+"..." at its end, which no line tells of). A line that is not
 valid (no mark, too long for its room, a control character, more than 1,200 bytes) is left out;
 a file that cannot be read is read as empty, and the save shows its short forms.
 

@@ -28,8 +28,8 @@ What is checked (the source of truth for each is the save, `Virtual Families<N>.
     * the game's own log, `ldwLog.txt` (every family shares it; Keep the Game's Own Log): readable, no NUL bytes.
 
 Repair Saves & Logs puts right only what can be put right safely, only what the player ticks, only while the game
-is closed, and only after the whole save folder is backed up with Back Up Saves' own copier ("Backup <date> (before
-repair)", listed by Restore Saves):
+is closed, and only after the whole save folder is backed up with Back Up Saves' own copier ("<date> Before
+Repair", listed by Restore Saves):
     * End cut-off records: a Family History file that ends in the middle of a line (the game stopped while writing
       it) gets its line ended, so the next record starts on a line of its own; a run of NUL bytes at its end (left
       by a crash) is taken off first. Nothing already written is changed.
@@ -148,7 +148,6 @@ SLOTS = (1, 2, 3, 4, 5)
 BACKUP_LABEL = save_backup.BEFORE_REPAIR
 RECORDS_PER_FILE = 2000                       # vf1logs.cpp kRecordsPerFile
 STATISTICS_HEADER = "VF FAMILY STATISTICS v1 game=1"   # docs/FAMILY_STATISTICS.md, the state file's first line
-LOGS = gen.PATCHER_FOLDER                    # "Virtual Families 1 Patcher" (each slot's own folder)
 
 # The ranges the game's own setters keep each value in (docs/vf1-save-format.md section 2.7, VERIFIED in the
 # vanilla exe): (offset in CVillagerState, what it is, lowest, highest). The six needs and moods have the same
@@ -353,6 +352,11 @@ def _rel(folder: Path, path: Path) -> str:
         return str(path)
 
 
+def _history_label(folder: Path, slot: int) -> str:
+    """The Family History log in the report: its folder, below the save folder."""
+    return _rel(folder, history.history_folder(folder, slot))
+
+
 def _names(values, limit: int = 12) -> str:
     values = list(values)
     more = T("log_tools.and_more", " and {count} more", count=len(values) - limit) if len(values) > limit else ""
@@ -538,7 +542,7 @@ def _looks(e) -> list[tuple[str, str, str]]:
 
 def _check_history(report: Report, folder: Path, slot: int) -> tuple[_Log | None, Repair | None]:
     paths = history.files(folder, slot)
-    label_root = f"{LOGS}\\Save {slot}\\Logs\\Family History"
+    label_root = _history_label(folder, slot)
     # A log, or a folder on its way, that is a link is never read (vf1_family_history.links): said as the reason,
     # not as a missing log.
     linked = history.links(folder, slot)
@@ -625,9 +629,9 @@ def family_part(entries: list) -> list:
     return entries[start:]
 
 
-def _check_history_against_save(report: Report, slot: int, log: _Log, save) -> None:
+def _check_history_against_save(report: Report, folder: Path, slot: int, log: _Log, save) -> None:
     label = T("log_tools.file_against_save", "{folder} (against the save)",
-              folder=f"{LOGS}\\Save {slot}\\Logs\\Family History")
+              folder=_history_label(folder, slot))
     part = family_part(log.entries)
     numbers: dict[tuple[str, int], int] = {}
     for e in log.entries:
@@ -818,7 +822,9 @@ def _check_sidecars(report: Report, folder: Path, slot: int, saves: dict[int, by
                                             "for this save; it is left as it is.", what=what,
                                             save=save_path(folder, number).name))
         for where in layout.kind_folders(folder, kind, slot):
-            aside = sorted(p.name for p in lp.glob(where, f"{save_format.SAVE_PREFIX}{slot}.ldw.unreadable-*.dat"))
+            aside = sorted(p.name for p in lp.glob(where, "*.unreadable-*.dat")
+                           if (layout.long_name(folder, p, kind) or "").casefold().startswith(
+                               f"{save_format.SAVE_PREFIX}{slot}.ldw.".casefold()))
             if aside:
                 report.add(_rel(folder, where), "NOTE", T(
                     "log_tools.set_aside_earlier", "{count} damaged file(s) set aside earlier are kept, never deleted: "
@@ -879,8 +885,8 @@ def _check_last_names(report: Report, folder: Path, slot: int) -> None:
 
 
 def _check_statistics(report: Report, folder: Path, slot: int) -> None:
-    root = gen.slot_root(folder, slot) / "Statistics"
-    state, table = root / "Family Statistics.dat", root / "Family Statistics.txt"
+    state, table = (layout.slot_place(folder, slot, "Statistics", f"Family Statistics{end}") for end in (".dat", ".txt"))
+    root = state.parent
     label = _rel(folder, state)
     try:
         raw = _read(state)
@@ -889,8 +895,8 @@ def _check_statistics(report: Report, folder: Path, slot: int) -> None:
         return
     if raw is None:
         if lp.long_path(table).is_file():
-            report.add(label, "NOTE", T("log_tools.statistics_missing", "is not there beside Family Statistics.txt; the "
-                                        "game writes it again at its next save."))
+            report.add(label, "NOTE", T("log_tools.statistics_missing", "is not there beside {file}; the "
+                                        "game writes it again at its next save.", file=table.name))
         return
     first = raw.split(b"\n", 1)[0].rstrip(b"\r").decode("utf-8", errors="replace")
     if first != STATISTICS_HEADER:
@@ -899,7 +905,7 @@ def _check_statistics(report: Report, folder: Path, slot: int) -> None:
                                     "statistics again."))
     else:
         report.add(label, "OK", T("log_tools.statistics_ok", "the state file's version line is right."))
-    left = sorted(p.name for p in lp.glob(root, "*.tmp"))
+    left = sorted(p.name for p in lp.glob(root, f"{state.stem}*.tmp"))
     if left:
         report.add(_rel(folder, root), "NOTE", T("log_tools.statistics_tmp", "{count} temporary file(s) left by a save "
                                                  "that was cut off: {names}; the game never reads them.",
@@ -907,7 +913,7 @@ def _check_statistics(report: Report, folder: Path, slot: int) -> None:
 
 
 def _check_slot_ini(report: Report, folder: Path, slot: int) -> None:
-    path = layout.older_place(folder, "", f"Slot {slot}.ini")        # never moves (vf1_save_layout)
+    path = layout.route(layout.older_place(folder, "", f"Slot {slot}.ini"))
     label = _rel(folder, path)
     try:
         raw = _read(path)
@@ -1013,7 +1019,7 @@ def _kind_history(ctx: Context) -> Repair | None:
     if ctx.log is not None and ctx.save is not None:
         book = vf1_names.Book(ctx.folder)
         whole = save_format.with_whole_names(ctx.save, lambda s: book.full(ctx.slot, s))
-        _check_history_against_save(ctx.report, ctx.slot, ctx.log, whole)
+        _check_history_against_save(ctx.report, ctx.folder, ctx.slot, ctx.log, whole)
     return cut
 
 
@@ -1049,7 +1055,7 @@ def _kind_cut_names(ctx: Context) -> Repair | None:
     whole name the Family History log keeps."""
     import vf1_cut_names as cut_names
     label = T("log_tools.file_cut_names", "{folder} (names the Details screen cut short)",
-              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+              folder=_history_label(ctx.folder, ctx.slot))
     if ctx.save is None:
         ctx.notes[cut_names.KIND_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
@@ -1250,7 +1256,8 @@ def plan_missing_deaths(save, entries: list, whole_of) -> tuple[list[MissingDeat
     recorded: dict[tuple[str, str], list[str]] = {}
     for e in part:
         if e.kind == "Death":
-            recorded.setdefault((e.get("Name", ""), e.get("Sex", "")), []).append((e.get("Head") or "").strip())
+            recorded.setdefault((whole_of(e.get("Name", "")), e.get("Sex", "")), []).append(
+                (e.get("Head") or "").strip())      # whole: an older log has a long name's short form
     groups: dict[tuple[str, str], list[MissingDeath]] = {}
     for d in revive.dead_in_tree(save):
         if revive._alive(save, d):           # alive again (Revive), or a namesake with their looks: not proved dead
@@ -1297,7 +1304,7 @@ def _log_behind_a_link(ctx: Context, kind_id: str) -> bool:
 
 def _kind_missing_deaths(ctx: Context) -> Repair | None:
     label = T("log_tools.file_death_records", "{folder} (Death records)",
-              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+              folder=_history_label(ctx.folder, ctx.slot))
     if ctx.save is None:
         ctx.notes[MISSING_DEATHS_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
@@ -1348,7 +1355,7 @@ MISSING_JOINS_ADDS = W("log_tools.adds.missing_joins", "Add birth, arrival and m
 def _kind_missing_joins(ctx: Context) -> Repair | None:
     import vf1_missing_joins as joins
     label = T("log_tools.file_join_records", "{folder} (Birth, Arrived and Marriage records)",
-              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+              folder=_history_label(ctx.folder, ctx.slot))
     if ctx.save is None:
         ctx.notes[MISSING_JOINS_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
@@ -1463,7 +1470,7 @@ RENAMED_ADDS = W("log_tools.adds.logged_renames", "Add renamed records for famil
 def _kind_renamed(ctx: Context) -> Repair | None:
     import vf1_retro_renames as retro
     label = T("log_tools.file_renamed_records", "{folder} (Renamed records)",
-              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+              folder=_history_label(ctx.folder, ctx.slot))
     if ctx.save is None:
         ctx.notes[RENAMED_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
@@ -1698,8 +1705,12 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
     the two, "Don't know" adds nothing and asks again. Never guessed: when namesakes share her name and looks, the
     player is asked which Death record is hers, as VV asks ("more than one record with her name and looks says she
     died"), with one "Yes" per record; a namesake who died before her Conception is not her, and the one her "Lost
-    before birth" record follows is hers."""
+    before birth" record follows is hers. A log written before its names were whole has a long name's short form: it is
+    read as the whole name (as vf1_family_history.read reads it)."""
     answers = answers or {}
+
+    def looks_key(name, sub_or_entry) -> tuple[str, str, str]:
+        return _looks_key(whole_of(name or ""), sub_or_entry)
     records = _log_records(texts)
     start = 0
     for i, rec in enumerate(records):
@@ -1730,8 +1741,8 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             mother = e.sub("Mother")
             father = e.sub("Father")
             known = e.get("Father") not in (None, "", "(unknown)") and "Head" in father and "Body" in father
-            open_[_looks_key(e.get("Mother"), mother)] = (
-                (e.get("Father"), father["Head"].strip(), father["Body"].strip()) if known else None,
+            open_[looks_key(e.get("Mother"), mother)] = (
+                (whole_of(e.get("Father")), father["Head"].strip(), father["Body"].strip()) if known else None,
                 _lost_count(e.get("Babies Nursing")), _whole_years(mother.get("Age at conception")), e.when)
         elif e.kind == "Birth" and not e.backfilled:   # one recorded afterwards does not say when it was
             # A man who carried a woman's baby is its Birth's Father (vf1logs.dll's parents by their sex), while his
@@ -1740,24 +1751,24 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
             father = e.get("Father") or ""
             carried = f"Carried by {father}, who is male (named as the Father;"
             if father and any(label == "Note" and value.startswith(carried) for label, value, _sub in e.fields):
-                open_.pop(_looks_key(father, e.sub("Father")), None)
+                open_.pop(looks_key(father, e.sub("Father")), None)
             else:
-                open_.pop(_looks_key(e.get("Mother"), e.sub("Mother")), None)
+                open_.pop(looks_key(e.get("Mother"), e.sub("Mother")), None)
         elif e.kind == "Divorce":
             for label in ("Family member", "Divorced"):
-                open_.pop(_looks_key(e.get(label), e.sub(label)), None)
+                open_.pop(looks_key(e.get(label), e.sub(label)), None)
         elif e.kind == "Left Home":
-            open_.pop(_looks_key(e.get("Name"), e), None)
+            open_.pop(looks_key(e.get("Name"), e), None)
         elif e.kind == "Appearance changed" and e.get("Old head") is not None and e.get("New head") is not None:
-            old = (e.get("Name") or "", e.get("Old head", "").strip(), (e.get("Old body") or "").strip())
+            old = (whole_of(e.get("Name") or ""), e.get("Old head", "").strip(), (e.get("Old body") or "").strip())
             if old in open_:
                 open_[(old[0], e.get("New head", "").strip(), (e.get("New body") or "").strip())] = open_.pop(old)
         elif e.kind == LOST_KIND:
-            death = last_death.get(_looks_key(e.get("Mother"), e.sub("Mother")))
+            death = last_death.get(looks_key(e.get("Mother"), e.sub("Mother")))
             if death is not None:
                 recorded.add(id(death))
         elif e.kind == "Death":
-            key = _looks_key(e.get("Name"), e)
+            key = looks_key(e.get("Name"), e)
             deaths.setdefault(key, []).append(rec)
             last_death[key] = rec
             if key in open_ and not e.backfilled:
@@ -1798,11 +1809,14 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
         the same record asked either way (Codex on #320); a Yes naming a record no longer hers is no answer."""
         father, when = (conceived[id(base)][0], conceived[id(base)][3]) if base is not None else (None, "(unknown)")
         who = (key[0], _qid_number(key[1]), _qid_number(key[2]))
-        qid = f"{LOST_QID}|{who!r}|conceived {when}|died " + ", ".join(str(r.entry.when) for r in every)
+        asked = f"|conceived {when}|died " + ", ".join(str(r.entry.when) for r in every)
+        qid = f"{LOST_QID}|{who!r}{asked}"
         place = {id(r): i for i, r in enumerate(every)}
         question = LostQuestion(qid, recs, *key, babies, father, [died_at(r) for r in every], why,
                                 [place[id(r)] for r in recs])
-        answer = answers.get(question.qid)
+        # an answer kept while the question still named her by the short form her record has
+        logged = (every[0].entry.get("Name") or "", *who[1:])
+        answer = answers.get(qid, answers.get(f"{LOST_QID}|{logged!r}{asked}"))
         rec = question.chosen(answer)
         if rec is not None:
             line, lost = not rec.nursing, id(rec) not in recorded
@@ -1826,7 +1840,7 @@ def plan_lost_babies(texts: list[str], villagers, whole_of,
     for rec in part:
         if id(rec) not in conceived:
             continue
-        key = _looks_key(rec.entry.get("Name"), rec.entry)
+        key = looks_key(rec.entry.get("Name"), rec.entry)
         # Her Nursing line alone does not close it: only her Lost before birth record does, as a Birth or a Lost before
         # birth record closes the Virtual Villagers patcher's (plan_lost), so a kept Yes still adds a lost one (Codex
         # on VF2 #773).
@@ -1899,7 +1913,7 @@ def lost_babies_files(raws: list[bytes], planned: list[LostBabies], number: int)
 
 def _kind_lost_babies(ctx: Context) -> Repair | None:
     label = T("log_tools.file_lost_babies", "{folder} (babies lost with their mother)",
-              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+              folder=_history_label(ctx.folder, ctx.slot))
     if ctx.save is None:
         ctx.notes[LOST_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None

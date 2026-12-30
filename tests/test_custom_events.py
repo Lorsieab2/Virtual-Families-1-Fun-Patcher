@@ -151,10 +151,12 @@ def test_the_example_file_is_an_example_and_off():
     text = files[0].read_text(encoding="utf-8")
     assert text.startswith("# EXAMPLE FILE")
     events = ce.load_folder(EXAMPLE_DIR)
-    assert len(events) == 1 and events[0].ok and events[0].example and not events[0].enabled
+    assert len(events) == 2 and all(e.ok and e.example and not e.enabled for e in events)
+    assert events[1].kind == "email" and [len(p.choices) for p in events[1].pages] == [3, 2]
     data, report = ce.compile_events(events)
     assert data.decode().strip() == ce.FORMAT_LINE and report == [
-        "Example Custom Event (example, off).txt: Example Event: off (Enabled: no)"]
+        "Example Custom Event (example, off).txt: Example Event: off (Enabled: no)",
+        "Example Custom Event (example, off).txt: The Mystery Parcel: off (Enabled: no)"]
     assert ce.default_folder() == EXAMPLE_DIR
 
 
@@ -258,7 +260,7 @@ def test_stock_filters_empty_the_list_once_and_never_add_to_it():
 def test_the_effect_numbers_and_the_symptoms_agree_with_the_dll():
     enum = re.search(r"enum \{ CE_MONEY = 1, ([^}]*)\}", INC).group(1)
     names = ["CE_MONEY"] + [n.strip() for n in enum.split(",") if n.strip()]
-    player = {k: v for k, v in ce.EFFECT_CODES.items() if k != "presentation"}   # after More Events' own 15..19
+    player = {k: v for k, v in ce.EFFECT_CODES.items() if v <= 14}   # the rest have their own enums
     assert [n[3:].lower() for n in names] == list(player)
     assert list(player.values()) == list(range(1, len(names) + 1))
     assert "enum { CE_PRESENTATION = CE_WEATHER + 1 };" in INC and ce.EFFECT_CODES["presentation"] == 20
@@ -275,12 +277,12 @@ def test_the_upgrades_menu_plays_a_picked_event_after_the_store_closes():
     assert 'EnableWindow(GetDlgItem(dlg, ID_UP_CUSTOM), SettingOn(L"CustomEvents", true));' in CPP
     assert "static int CustomEventCost() { return PickAnEventCost(); }" in INC      # free cheats, Prices slider
     # at your own risk (VV's caption and advice line), Cancel by default, on top
-    risk = INC.split("static bool CeRiskOk(HWND owner) {", 1)[1].split("\n}\n", 1)[0]
+    risk = INC.split("static bool CeRiskOk(HWND owner, bool body, bool family) {", 1)[1].split("\n}\n", 1)[0]
     assert "MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST) == IDOK" in risk
     assert 'TR(L"Custom Event: do at your own risk")' in risk
-    assert 'L"%ls\\r\\n\\r\\n%ls"' in risk and "Continue at your own risk!" in risk
+    assert 'L"%ls%ls%ls\\r\\n\\r\\n%ls"' in risk and "Continue at your own risk!" in risk
     # the event itself is the game's own popup (ingame_popup.inc), whose text scrolls; never a window of the DLL's
-    assert "IgRun(scene, gCeTitle, &gCeFirst, person, false, CeAnswer)" in INC
+    assert "IgRun(scene, gCeTitle, &gCeFirst, email ? -1 : person, email, CeAnswer, CeManyAnswers)" in INC
     assert handler.count("LeaveFullscreen") == 1                          # the Upgrades menu's own windows only
     assert "DialogBoxIndirectParamW" not in INC.split("// ---- the Custom Event window on")[0]
 
@@ -302,7 +304,7 @@ def test_buying_follows_the_area_1_order():
     assert show.index("CurrentMoney() < price") < show.index("NotEnoughMoney(owner, price)") \
         < show.index("CeWriterTemplate()") < show.index("CeBuy(")
     buy = INC.split("static bool CeBuy(HWND owner, int index, int who) {", 1)[1].split("\n}\n", 1)[0]
-    assert buy.index("CeKeptOutBy(ev)") < buy.index("CeRiskOk(owner)") < buy.index("AskOkCancel(owner, s, ")
+    assert buy.index("CeKeptOutBy(ev)") < buy.index("CeRiskOk(owner, body, family)") < buy.index("AskOkCancel(owner, s, ")
     assert 'TR(L"Do you want to buy Custom Event for $%d?")' in buy
     assert 'L"%ls\\r\\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));' in buy     # VV's one CR LF
     assert 'TR(L"Custom Event"))' in buy
@@ -495,9 +497,9 @@ int wmain(int argc, wchar_t **argv) {
 '''
 
 
-def _written_harness(tmp_path) -> Path:
+def _written_harness(tmp_path, harness=WRITTEN_HARNESS) -> Path:
     src = tmp_path / "written.cpp"
-    src.write_text(WRITTEN_HARNESS.replace("@SOURCE@", (ROOT / "native" / "vf1fun" / "vf1fun.cpp").as_posix()),
+    src.write_text(harness.replace("@SOURCE@", (ROOT / "native" / "vf1fun" / "vf1fun.cpp").as_posix()),
                    encoding="utf-8")
     exe = tmp_path / "written.exe"
     script = tmp_path / "build_written.bat"
@@ -511,6 +513,91 @@ def _written_harness(tmp_path) -> Path:
                            env=dict(os.environ, PATH=f"{installer};{os.environ.get('PATH', '')}"))
     assert build.returncode == 0, build.stdout + build.stderr
     return exe
+
+
+# Queue event keeps an e-mail's fingerprint, and the next start looks for the same one among the events read back.
+FINGERPRINT_HARNESS = r'''
+#include "@SOURCE@"
+static int Print(const wchar_t *title, const wchar_t *text) {
+    CeDraft d;
+    CeDraftFrom(d, 0);
+    CeEvent e;
+    if (!CeEventFromDraft(d, title, text, e)) return 0;
+    CeDraftFree(d);
+    if (!CeCommitWritten(0, &e)) return 0;
+    return CeFingerprint(gCustomEvents[0]);
+}
+int wmain(int argc, wchar_t **argv) {
+    swprintf(SettingsPath, MAX_PATH, L"%ls\\settings.ini", argv[1]);
+    swprintf(gCeWrittenFile, MAX_PATH, L"%ls\\Written Events.dat", argv[1]);
+    LoadCustomEvents();
+    static const wchar_t *const kWords[] = {
+        L"Plain words", L"One\ttab", L"Two\t\t tabs  and   spaces", L"A line\r\nand\nanother\rone", L"back\\\\slash \\t",
+        L"\xE000 private \xF8FF", L"half \xD83D", L"\xDE00 half", L"\xD83D\xDE00 whole", L"\xD83D\xD83D\xDE00\xDE00",
+        L"\xD83D\r\xDE00", L"\xD83D\t\xDE00", L" ends \t", L"\x00A0\x2028\xFEFF\xFFFF\x0B\x0C\x01" };
+    for (int i = 0; i < sizeof kWords / sizeof *kWords; ++i)
+        for (int where = 0; where < 2; ++where) {
+            const int before = Print(where ? L"T" : kWords[i], where ? kWords[i] : L"x");
+            gCustomEventsLoaded = false;
+            gCustomEventCount = gCompiledEventCount = 0;
+            LoadCustomEvents();                                      // the next start of the game
+            printf("%d %d %s\n", i, where, before && gCustomEventCount == 1 && CeFindEvent(before) == 0 ? "found" : "LOST");
+            CeCommitWritten(0, 0);
+        }
+    printf("%u\n", (unsigned)Print(L"Plain", L"Two\r\nlines"));
+    return 0;
+}
+'''
+
+
+@pytest.mark.skipif(os.name != "nt" or not VCVARS.is_file(), reason="needs the MSVC toolchain (vcvars32.bat)")
+def test_a_written_event_is_found_again_after_a_restart(tmp_path):
+    """Whatever the title or the text holds: a tab, line breaks, halves of a surrogate pair, private letters."""
+    exe = _written_harness(tmp_path, FINGERPRINT_HARNESS)
+    done = subprocess.run([str(exe), str(tmp_path)], capture_output=True, text=True, timeout=60)
+    *lines, plain = done.stdout.splitlines()
+    assert len(lines) == 28 and [line for line in lines if not line.endswith("found")] == []
+    h = 2166136261                                         # ordinary words: the number the waiting e-mails already have
+    for c in (*map(ord, "Plain"), 0xFFFF, *map(ord, "Two\nlines")):
+        h = (h ^ c) * 16777619 & 0xFFFFFFFF
+    assert int(plain) == h
+
+
+# A result and the page it leads to, each `argv[1]` times `argv[2]`, as the popup is given them: the bytes of its text,
+# its line breaks, and (a text of line breaks only) its lines.
+POPUP_TEXT_HARNESS = r'''
+#include "@SOURCE@"
+static int OneEach(void *, const char *, int n) { return n > 4 ? 100 : 10; }
+int wmain(int argc, wchar_t **argv) {
+    static IgContent c;
+    static int starts[IG_MAX_LINES], lens[IG_MAX_LINES];
+    int n = _wtoi(argv[1]), w = (int)wcslen(argv[2]);
+    wchar_t *s = (wchar_t *)calloc((size_t)n * w + 1, sizeof(wchar_t));
+    for (int i = 0; i < n; ++i) memcpy(s + i * w, argv[2], w * sizeof(wchar_t));
+    if (CeLetters(s) > CE_MAX_TEXT) return 2;
+    CePopup p;
+    CeCompose(p, L"Title", s, s, -1, 0);
+    CeContent(p, &c);
+    int bytes = (int)strlen(c.text), breaks = 0;
+    for (int i = 0; i < bytes; ++i) breaks += c.text[i] == '\n';
+    printf("%d %d %d\n", bytes, breaks, breaks < bytes ? 0 : IgWrapText(c.text, 16, OneEach, 0, starts, lens, IG_MAX_LINES));
+    return 0;
+}
+'''
+
+
+@pytest.mark.skipif(os.name != "nt" or not VCVARS.is_file(), reason="needs the MSVC toolchain (vcvars32.bat)")
+def test_a_result_and_its_next_page_are_shown_whole_at_the_longest(tmp_path):
+    exe = _written_harness(tmp_path, POPUP_TEXT_HARNESS)
+
+    def shown(letter, n):
+        run = subprocess.run([str(exe), str(n), letter], capture_output=True, timeout=60)
+        assert run.returncode == 0, run.stderr
+        return [int(v) for v in run.stdout.split()]
+    assert shown("\u6c49", 12000)[0] == 72002                    # the review's case: Chinese, 3 bytes each
+    assert shown("\U00020000", ce.MAX_TEXT)[0] == 8 * ce.MAX_TEXT + 2
+    bytes_, breaks, lines = shown("\n", ce.MAX_TEXT)
+    assert bytes_ == breaks == 2 * ce.MAX_TEXT + 2 and lines == breaks + 1
 
 
 @pytest.fixture(scope="module")

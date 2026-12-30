@@ -49,8 +49,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    village, on their own page (the game's Trophies screen is
                    fixed). Not included: pets, behaviors, holidays and
                    furniture.
-  Special Upgrades Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid
-                   and a Gardener. Buying asks OK / Cancel first ("Do you
+  Special Upgrades Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid,
+                   a Gardener, and the Money and Food Doublers ($500,000
+                   each: salaries, or the food of grocery bags and the
+                   School Fund-raiser, doubled). Buying asks OK / Cancel first ("Do you
                    want to buy Food Club for $10,000?"), then says "Not
                    enough money." or "Food Club completed."; buying one
                    again removes it (no refund).
@@ -91,22 +93,33 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    shows how. Click Enable/Disable Patches after each
                    change. Or write it in the game: the Custom Event
                    window opens on the editor (an event title, its
-                   description, up to 4 answers, each with its outcomes,
-                   chances and effects, and the family member in the
-                   picture). Queue event saves it beside your saves, so
+                   description, popup or email, up to 7 answers, each
+                   with its outcomes, chances and effects, and the
+                   family member in the picture). Queue event saves it beside your saves, so
                    patching again keeps it, and buys it. Cancel keeps
                    what you wrote for next time. From the library...
                    lists every event to play, edit or delete; Not in
                    this game... says what a Virtual Villagers event can
                    do that this game cannot. An event written in the
                    game has one page; pages that branch are written in
-                   the folder. It pops up as soon as the Upgrades menu
-                   is closed; its text scrolls, so it is never cut.
-                   Custom events never change how often the game's own
-                   events come. A file's event can also change a family
+                   the folder. A popup shows as soon as the Upgrades menu
+                   is closed; its text scrolls, so it is never cut. An
+                   email waits on the computer, with its answers. The
+                   keys 1 to 7 pick an answer; Enter or Esc is OK.
+                   With More Events on, the folder's events also happen
+                   on their own while "My custom events also come by
+                   themselves" is ticked in Custom Events' Settings
+                   window (it is at first); the ones written in the game
+                   come only when you pick them. A file's event can also change a family
                    member's gender presentation (Presentation: other or
                    own), with Change Sex and Gender Presentation on; such
-                   an event starts with Version: 2.
+                   an event starts with Version: 2. With the same patch
+                   on, Sex change: yes changes the person's sex, as
+                   Change sex does; that event starts with Version: 3.
+                   An email, more than 4 answers, and changes to a like,
+                   a dislike, the age, the first name or the hairstyle,
+                   a new child, a collectible or a tray item start with
+                   Version: 3 too. The game's own editor offers them all.
   More Events      (patch More Events, off by default; Owner's Defaults
                    ticks it) the owner's 68 new Random Events: 29 letters
                    in the inbox and 39 popups. The Family Trip, Milestone
@@ -172,9 +185,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    content out of the game's own events and your custom
                    ones. Content Notes (on in Owner's Defaults only) start a
                    custom event about a sensitive subject with a short note.
-  Family           Enable Same-Sex Marriage (each family its own, off until
-                   ticked: every marriage candidate is then the same sex
-                   as your family member); Allow Reroll of Marriage
+  Family           Marriage candidates (each family its own): Opposite sex
+                   (the default), Same sex (every candidate is the same
+                   sex as your family member) or Either (the same or the
+                   opposite sex, 50% each); Allow Reroll of Marriage
                    Candidates (Reject shows another one); Force Marriage
                    Email; Divorce Spouse (spouse leaves; WARNING:
                    permanently removes the spouse from the Family Tree and
@@ -448,12 +462,18 @@ beside Done on a family member's Details screen opens Villager Upgrades, as
 in Virtual Villagers. Each row asks "Do you want to buy ... for $N?" first.
 Change Appearance ($5,000) then opens a preview: pick a head and an outfit,
 the head look (Auto, Young or Old, or Random for Young or Old), Random head,
-Random body, the skin tone with Reset to birth tone (needs Skin Tones),
+Random body, Head by hair color (Black, Brown, Red / Ginger, Blonde, Other: a
+head with that hair), the skin tone with Reset to birth tone (needs Skin Tones),
 Gender presentation and Change sex... (need Change Sex and Gender
 Presentation), Undo changes and Reset to original (needs Original Looks).
 OK charges once, only if the head, outfit or head look changed; the skin tone
-and gender presentation are free. Cancel changes nothing. Not yet tested in a
-running game.
+and gender presentation are free. Cancel changes nothing. For the whole
+family: Grant Running to All Family Members and All Family Members are Exactly
+18 ($1,000,000 each), paid once and only if someone changed, and Change
+Appearance for All ($450,000): heads and outfits for the men and the women,
+everyone's heads by hair color or at random, random outfits, the head look and
+the skin tone. OK charges once, only if someone's head, outfit or head look
+changed; a skin tone alone is free. Not yet tested in a running game.
 
 Big Game Window (1024x768) (on by default): the game's window opens at
 1024x768 (the Virtual Villagers games' size) instead of 800x600, about the

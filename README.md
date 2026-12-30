@@ -46,7 +46,17 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Health Plan, Lucky Rock) plus a Maid and a Gardener who keep the house and
   yard clean. Each asks the Virtual Villagers Fun Patcher's question first ("Do you want to buy Food Club for
   $10,000? Press OK to confirm, or Cancel."), then says "Not enough money." or "Food Club completed."; buying one
-  again removes it (no refund), as in VF2.
+  again removes it (no refund), as in VF2. With them (the owner, 2026-12-13) the Virtual Villagers Fun Patcher's Tech
+  and Food Point Doublers in money: the **Money Doubler** ($500,000) doubles every salary payment and the pay for each
+  job done, and the **Food Doubler** ($500,000) the food of every grocery bag put in the kitchen and of the School
+  Fund-raiser (VV's scope: purchases, cheats, events and rewards are never doubled, except the career pay a Random Event gives,
+  which is a salary; after the Difficulty Sliders).
+  Each shows VV's picture (104, 105) beside the Buy button and VV's checkmark on it while owned; an owned one's button
+  reads Remove, which asks first ("Remove Money Doubler? It is not refunded, and you can buy it again later.") and
+  then says "Money Doubler was removed. No refund was issued.". Owned per save in `Slot N.ini` (`MoneyDoubler`, `FoodDoubler`; a save from before them owns neither),
+  and on the Owned Upgrades window. The four calls they use (`0x48BDD4`, `0x48F657`, `0x446E70`, `0x419C8A`) are
+  the Salary Payouts and Food Gained sliders' own, checked against the vanilla bytes and taken only once a Doubler is
+  owned.
 - **Services** (with Special Upgrades, on by default): Virtual Families 2's store
   services and upgrades at VF2's prices. Pick a family member and an item; the
   price is shown for that family member, and a family that cannot afford it is
@@ -67,7 +77,15 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   - Career Change, $1,200, adults: a new career at random (VF1's 108), at
     Beginner.
 - **Family** (Cheat Upgrades):
-  - Enable Same-Sex Marriage, and Allow Reroll of Marriage Candidates;
+  - **Marriage candidates: Opposite sex / Same sex / Either** (each family its
+    own; Opposite sex, the game's own, until changed, also in Owner's
+    Defaults): Same sex makes every candidate the head's own sex, Either the
+    same or the opposite sex, 50% each, rolled again for each candidate
+    (Reject with Allow Reroll too). Each change is a Cheat record in the
+    Family History log. It replaces the old Enable Same-Sex Marriage box, and
+    a save it ticked reads as Same sex (owner item #11, the Virtual Villagers
+    Fun Patcher's couples of any sex as a choice);
+  - Allow Reroll of Marriage Candidates;
   - Force Marriage Email, and Divorce Spouse (spouse leaves);
   - next pregnancy one-shots: boys or girls, singleton, twins or triplets, and
     Force Successful Pregnancy (also needs Free and Guaranteed Cheats);
@@ -77,7 +95,10 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   - **Spawn outside child in house (male / female)**: a child from outside,
     age 2-13, optional name, with no parents and the game's random look, added
     to the Family Tree as adopted; what the game's own Little Visitor event's
-    Adopt choice does, without its popup;
+    Adopt choice does, without its popup. A refused Spawn button (no family,
+    no room for another child, an age outside 2-13, no parent in the house,
+    the house is full) says why and writes a "Purchase refused" record in the
+    Family History log: the button, the age typed and the reason;
   - Adopt New Person (only after "your family has been lost"; opens the game's
     own Adoption screen), which keeps your money and the Family Tree;
   - Evict Family (everyone leaves the house): resets the Family Tree and starts
@@ -101,7 +122,7 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   - **Owned Upgrades...**: a tick box for every one-time upgrade the family can
     own: the 15 Home Improvements, the Anti-spam Software and (with Add visible
     mobile version purchases) the Brokerage Account, Food Club, Health Plan,
-    Lucky Rock, Maid and Gardener. Ticked means owned; the boxes open showing
+    Lucky Rock, Maid, Gardener, Money Doubler and Food Doubler. Ticked means owned; the boxes open showing
     what the family owns now. Apply asks first (Yes / No, No the default): each
     upgrade turned off on its own, "Remove X? It is not refunded, and you can
     buy it again later.", and once it is gone "X was removed. No refund was
@@ -176,34 +197,52 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   yourself in plain text files in the patcher's **Custom Events** folder
   (beside How to Use.txt; the example file there is off and only shows the
   format). The Virtual Villagers Fun Patcher's Custom Island Events: an event
-  has a title, its text, up to 4 choices, random outcomes with weights, and
-  pages that branch (never in a loop), with only effects the game's own Random
+  has a title, its text, up to 7 answers, random outcomes with weights, and
+  pages that branch (never in a loop). It is a popup, or with `Kind: email` an
+  e-mail that waits on the computer with its answers (`Subject:` and `From:`
+  are its two lines there). Its effects are those the game's own Random
   Events already have (money, food, happiness, health, energy, fed, allergies
   or an upset stomach, a cure, a career promotion, house mess, weeds,
-  cleaning), plus the Virtual Villagers patcher's gender presentation:
+  cleaning); `Like:`, `Dislike:`, `Age:`, `Rename:` and `Hairstyle:` for the
+  event's person; `Adopt:` and `Child:` (a new child), `Collectible:` and
+  `Tray item:`; and the Virtual Villagers patcher's gender presentation:
   `Presentation: other` dresses the person in the other sex's style (the
   recorded sex stays) and `Presentation: own` brings their own style back,
   through Change Sex and Gender Presentation (without that row the change is
   not made and the outcome says so; Content Filter F27 drops such an
   outcome). An outcome with `If: presentation available` comes only while
-  that row is on, and another outcome of its choice comes otherwise. An event
-  with either line has `Version: 2` under its `Event:` line, so an older
+  that row is on, and another outcome of its choice comes otherwise. `Sex
+  change: yes` changes the sex the game keeps for the event's person, exactly
+  as Change sex does (a pregnancy goes on; the popup says "<name> is now
+  female." or "male."), with the same row, filter and `If:` as the
+  presentation. An event with a presentation or an `If:` has `Version: 2`
+  under its `Event:` line, and one with a sex change or anything else new here
+  (an e-mail, more than 4 answers, the effects from `Like:` on, `Natural:`,
+  `Draw weight:`) `Version: 3`, so an older
   patcher leaves it out instead of reading it wrongly. The
   patcher checks every file at Enable/Disable Patches (the
   row's **Settings...** window lists each event and why one is not used) and
   compiles the accepted ones into the game. The picked one pops up as soon as
   the Upgrades menu is closed, for $2,000 (Pick an Event's price; free with
   Free and Guaranteed Cheats). Its popups are the game's own event popups whose
-  text **scrolls**, so long text is never cut. As in the Virtual Villagers patcher,
-  a custom event happens only when you pick it and is never part of the
-  game's random draw, so the game's own events keep exactly their odds. An
-  event that lowers health or sets the food to 0 asks "Do this at your own
-  risk?" first (Cancel is the default); health never goes below 1.
+  text **scrolls**, so long text is never cut; the keys 1 to 7 pick an answer,
+  and Enter or Esc is OK. With More Events on, **My custom events also come
+  by themselves** (the row's Settings... window, ticked at first;
+  `--custom-events-natural on` on the command line, where it is off) puts the
+  folder's events in More Events' own draw: an event with a bigger `Draw
+  weight:` (1 to 10,000) comes more often, `Natural: no` keeps one out, and
+  events written in the game come only when you pick them. The game's own
+  events keep their odds among themselves. An
+  event that lowers health, sets the food to 0 or changes a family member or
+  the family for good (`Age:`, `Rename:`, `Sex change:`, `Adopt:`, `Child:`)
+  asks "Do this at your own risk?" first (Cancel is the default) when you pick
+  it, but not when it comes by itself (`Natural: no` keeps it from coming so);
+  health never goes below 1.
   - **Write an event in the game** (the Virtual Villagers patcher's Custom
     Island Event window): Custom Events... opens the **Custom Event** window on
     the editor: the **Event title** (a character counter, at most 60), the
-    **Description** (`{name}` is the family member in the picture), up to 4
-    answers and **Family member in the picture** (Random, or anyone at home).
+    **Description** (`{name}` is the family member in the picture), **Popup**
+    or **Email**, up to 7 answers and **Family member in the picture** (Random, or anyone at home).
     Each answer has its button words and 1 to 8 outcomes with their chances
     (1 to 1,000); each outcome has its result words and up to 16 effects, the
     same effects, ranges and refusals as a file's (0 is refused where it
@@ -220,8 +259,7 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     **Not offered:** note naming what was
     not loaded and why. **Not in this game...** lists what a Virtual Villagers
     event can do that Virtual Families 1 cannot. Written events are saved in
-    `Documents\LDW\<game>\Virtual Families 1 Patcher Data\Custom Events\Written
-    Events.dat` (in the same format the patcher compiles; the old `Written
+    `Documents\LDW\<game>\Patcher\Events\Written.dat` (in the same format the patcher compiles; the old `Written
     Custom Events.dat` is copied there once and kept), so patching again keeps
     them. They have one page: pages that branch are written in the folder.
 - **More Events** (patch More Events, off by default; Owner's Defaults and
@@ -373,7 +411,7 @@ Six settings change the base game on their own (plus the optional ones below):
   Decorate tab and holds up to 512 items (the Decorate tab's number) plus the two gloves: drag it from an empty place or
   turn the mouse wheel over it. A purchase with the shown places full goes into the list's first empty place. The
   save stays the original game's (the eight places shown); the rest is kept in `vf1slots.dll`'s file beside the save
-  (Virtual Families 1 Patcher Data\Item Slots), which the slot tools carry.
+  (Patcher\Save <N>\Item Slots.dat), which the slot tools carry.
 - **Behavior Label Variants** (optional): the caption under a villager varies, using the VF2 patcher's own captions,
   for TV, reading, the web, video games, board games, homework, the sandbox, the flower boxes, naps (with the
   sit-down captions), the pool, career work and private adult romantic time. At the computer, browsing the web
@@ -388,7 +426,7 @@ Six settings change the base game on their own (plus the optional ones below):
   game checked for a dog instead of a turtle), and each outfit bought keeps its
   own picture in the tray and puts on that outfit (the original game showed and
   put on the last one bought for every outfit of a kind; the pictures are kept in
-  `Virtual Families 1 Patcher Data\Outfits` beside each save, and the save is not changed).
+  `Patcher\Save <N>\Outfits.dat` beside each save, and the save is not changed).
   The bank no longer closes the game for a family with $0.42 or less whose members earn no
   pay: the original game's Next 7 Days chart divided by 0 there (0x415392); now it draws its
   bars empty, and every other chart is drawn exactly as before (`tests/test_bank_chart_fix.py`
@@ -408,8 +446,7 @@ Six settings change the base game on their own (plus the optional ones below):
   Generation. Twins and triplets never take a family past 28 (27 children: a
   twin or triplet pregnancy has one baby; 26: a triplet pregnancy has two), and
   the normal chances are unchanged while there is room. Children 7 to 28 are
-  remembered in a small file beside each save (`Virtual Families 1 Patcher
-  Data\Children`); the save file itself is not changed. Virtual Families 1 natively keeps up to 6 children per generation in its Family Tree, and a household holds at most 30 villagers (2 parents and 28 children). This patch keeps children 7 to 28 in a separate file beside the save, so they never overwrite Family Tree entries; storing more than 6 children in the Family Tree itself would overwrite its entries and glitch the game. Experimental: not yet tested in a running game. Back up your saves before using it.
+  remembered in a small file beside each save (`Patcher\Save <N>\Children.dat`); the save file itself is not changed. Virtual Families 1 natively keeps up to 6 children per generation in its Family Tree, and a household holds at most 30 villagers (2 parents and 28 children). This patch keeps children 7 to 28 in a separate file beside the save, so they never overwrite Family Tree entries; storing more than 6 children in the Family Tree itself would overwrite its entries and glitch the game. Experimental: not yet tested in a running game. Back up your saves before using it.
   It is its own DLL, `vf1kids.dll`, installed only while the setting is on.
   **Not live tested yet** -- see `docs/UP_TO_28_CHILDREN.md`.
 
@@ -423,15 +460,13 @@ Six settings change the base game on their own (plus the optional ones below):
   player sees, and once a game day a "Daily changes" record for each family member whose health or sickness changed on
   its own (the Virtual Villagers Fun Patcher's; a time skip is one record). A change of looks (an "Appearance
   changed" record: Change Appearance, a skin tone, gender presentation, Change sex, Reset to original) is written at
-  the family's next save, as the Virtual Villagers Fun Patcher writes it, so the log never runs ahead of the save. One file per save slot, `Virtual Families 1 Patcher\Save N\Logs\Family History\Family History
-  <k>.txt`, rolling every 2000 records. An existing family gets what its Family Tree holds, marked "backfilled, no
+  the family's next save, as the Virtual Villagers Fun Patcher writes it, so the log never runs ahead of the save. One file per save slot, `Patcher\Save N\Logs\History <k>.txt`, rolling every 2000 records. An existing family gets what its Family Tree holds, marked "backfilled, no
   date", once; a new family or Start Over clears that slot's folder (Backups and pictures kept); Evict Family keeps it. Its own
   DLL, `vf1logs.dll`; every hook is emulated from a live caller. **Not live tested yet** -- see
   `docs/FAMILY_HISTORY.md`.
 
 - **Family Statistics** (a Main Patch, on by default; **requires the Family History Log**): at every save of a
-  family slot, a plain text file beside the save, `Virtual Families 1 Patcher\Save N\Statistics\Family
-  Statistics.txt` -- the Virtual Villagers Fun Patcher's Village Statistics for a family game. Now: the family
+  family slot, a plain text file beside the save, `Patcher\Save N\Statistics.txt` -- the Virtual Villagers Fun Patcher's Village Statistics for a family game. Now: the family
   members at home, the oldest of them, the current generation. Counted from the family's own Family History log:
   generations begun, babies conceived, babies born (single births, twins, triplets), marriages (remarriages,
   same-sex marriages), divorces, who joined and how, who left home and why, deaths by cause, the oldest age at
@@ -453,7 +488,7 @@ Six settings change the base game on their own (plus the optional ones below):
   the Virtual Villagers patcher's arrivals (any name from the list once every one is taken). A typed name with a last name in it is kept; a last name is
   added only when the whole name fits (18 bytes, what the game keeps of a name, or 1,200 with a Unicode setting
   on). The rules live in
-  `Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat`, set in the Tools tab's **Last Names...**
+  `Patcher\Save <N>\Last Names.dat`, set in the Tools tab's **Last Names...**
   window, which also gives living family members a last name in the save and every log (with a backup). Its own
   DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
 
@@ -474,7 +509,7 @@ Six settings change the base game on their own (plus the optional ones below):
   C / (S + C), S the game's own list; it uses none of the game's random numbers and changes nobody who is already there.
   A line `racing = running` gives the word the effect of the game's own "running"; a word with no effect is only shown.
   The save only ever holds the game's own numbers: a stand-in with that effect, or one no code of the game asks about.
-  Who has which word is kept in `<save folder>\Virtual Families 1 Patcher\Save N\Data\Custom Likes\Custom Likes - Save N.dat`,
+  Who has which word is kept in `<save folder>\Patcher\Save N\Custom Likes.dat`,
   which follows renames, Next Generation and Revive as the looks files do. The text routines the Details and Adoption
   screens and the Family Tree use (0x481E20, 0x481420) show the player's word, and so does the Family History
   log when a like or dislike changes. Other tools that read the save's numbers alone show the stand-in. See `native/shared/custom_likes.h`, the same file as the Virtual Families 2 patcher's.
@@ -485,8 +520,7 @@ Six settings change the base game on their own (plus the optional ones below):
   family member takes the next number as it is named ("Chip Kenobi" is born "Chip Kenobi II"; with a Chip Kenobi I
   and III at home, IV), right after its last name, so the Family Tree, the Family History log and Skin Tones see the
   numbered name. A number is never given twice: every number given, and every number Repair Saves & Logs' Number
-  duplicate names gives, is kept in `Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1
-  Number Names - Save <N>.dat`. The namesake who already had the name becomes "I" at the next Repair Saves & Logs;
+  duplicate names gives, is kept in `Patcher\Save <N>\Number Names.dat`. The namesake who already had the name becomes "I" at the next Repair Saves & Logs;
   a name too long for the game or one already numbered is left for Repair Saves & Logs; a 7th to 28th child (Up to 28
   Children) is numbered too, through the game's ChangeName as its last name is. Each save's own setting is Repair Saves &
   Logs' **Number family members who share a name automatically** tick (the file's `auto` line, as the Virtual
@@ -512,9 +546,7 @@ Six settings change the base game on their own (plus the optional ones below):
   field (`CVillager +2A38h`) and the current generation's own Family Tree entries (valid, slot, name); the head and
   body numbers, name, skills, career, marriage and parent records stay; a pregnant family member stays pregnant (the
   delivery reads no sex); babies follow the game's own rule (the Matriarch and Patriarch are found by the field; no
-  gate added or removed). The birth sex and the presentation flag are kept in `Virtual Families 1 Patcher\Save
-  N\Data\Gender Presentation\Gender Presentation - Save N.dat`, each change in `...\Data\Sex Changes\Sex Changes - Save
-  N.txt`, and an "Appearance changed" record (How: Change sex; a presentation change adds VV's "Old gender
+  gate added or removed). The birth sex and the presentation flag are kept in `Patcher\Save N\Gender.dat`, each change in `Patcher\Save N\Sex Changes.txt`, and an "Appearance changed" record (How: Change sex; a presentation change adds VV's "Old gender
   presentation" / "New gender presentation" lines) with the Family History Log on; the Family Tree Maker reads the
   Sex Changes file and those records so a person keeps one place whichever sex a record shows (`vf1_sex_changes.py`); Up to 28 Children,
   Revive a Family Member and Original Looks follow through `VvfpFamilyMemberSexChanged`, Skin Tones through its own
@@ -525,8 +557,7 @@ Six settings change the base game on their own (plus the optional ones below):
   **Not live tested yet.**
 
 - **Original Looks** (a Main Patch, on by default; Reset to original needs Cheat Upgrades): keeps each family
-  member's first-seen sex, head and body (not the skin tone) in `Virtual Families 1 Patcher\Save N\Data\Original
-  Looks\Original Looks - Save N.dat` (a look the game itself gives is folded in; the patcher's own changes are not)
+  member's first-seen sex, head and body (not the skin tone) in `Patcher\Save N\Original Looks.dat` (a look the game itself gives is folded in; the patcher's own changes are not)
   for Villager Cheats' "Reset to original", free: the original head and body, gender presentation off and the sex
   back through Change sex, then Skin Tones' reset to the birth tone (`VF1Skin_ToneReset` when Skin Tones has
   it, else its own `VF1Skin_Reset`); one "Appearance changed" record (How: Reset to original). Copy, Move and Delete
@@ -538,10 +569,26 @@ Six settings change the base game on their own (plus the optional ones below):
   Details screen opens Villager Upgrades for the family member shown, with VV1's rows and prices in money: Grant
   Youth ($50,000: 35 years younger, at least 5, a grown-up at least 18, never older), Grant Running ($40,000: the
   Running like, its dislike removed), Set Age to 18 ($50,000) and Change Appearance ($5,000: a picker with a live
-  preview from the game's own sheets and the head look Auto / Young / Old; charged once, only on an OK that changes
-  something). Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
-  free; every upgrade is written to the Family History log. The head look is kept in `Virtual Families 1 Patcher\Save
-  N\Data\Head Look\Head Look - Save N.dat` by its own DLL, `vf1headlook.dll`, which splices the game's three
+  preview from the game's own sheets, the head look Auto / Young / Old and VV's Head by hair color buttons (Black,
+  Brown, Red / Ginger, Blonde, Other: a head of the drawn sex with that hair, from the game's 50 heads of each sex
+  sorted by their hair in `details_upgrades.inc` kDuHair); charged once, only on an OK that changes something). Under them, for the whole family (the owner, 2026-12-13: VV's Tech screen rows), Grant Running to All
+  Family Members ($1,000,000: VV2's ApplyVV2RunningToAll, every living family member's Running dislike removed and
+  the like given where a like place is free) and All Family Members are Exactly 18 ($1,000,000: VV2's ApplyVV2AgeToAll,
+  the age moved to 18), paid once and only when someone changed, with VV2's result words; and Change Appearance for
+  All ($450,000: VV2's dialog 214 without its masks: for men and for women a Body and a Head cycler, each with "No
+  change" first; the family-wide Heads, Off / Random (by sex) / All Black / Brown / Red / Ginger / Blonde / Other Hair,
+  by Change Appearance's hair groups, and Bodies, Off / Random; the Head look rows, Leave as is / Auto / Young / Old /
+  Random; the Skin tone list; Undo changes and Reset to original. VV's price question first; OK plans every living
+  family member's look, warns once about head genetics, and pays once, only when someone's head, outfit or head look
+  changed; a skin tone alone is free. It writes only through the looks writers Change Appearance uses (the record with
+  Original Looks' patcher change, the family tree and Last Names, Head Look's file, Skin Tones' file): no file of its
+  own. One record for each family member changed and one for the purchase); then Choose Time Skip
+  Amount. Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
+  free; every upgrade is written to the Family History log (a whole-family row: a record for each family member it
+  changed and one for the purchase). Each row has VV's picture beside it and VV's checkmark
+  badge, which VV shows only on an owned doubler, so it stays hidden here: the icons are VV's own, byte for byte
+  (`native/vf1fun/origins`, built in by `native/vf1fun/vf1fun.rc`; `data/origins_icons_source.json`). The head look
+  is kept in `Patcher\Save N\Head Look.dat` by its own DLL, `vf1headlook.dll`, which splices the game's three
   compares of the age with 45 years (DrawVillager 0x48B5AE, the portrait 0x486CD2, the Random Event picture
   0x486DF3; pinned in `native/vf1headlook/vf1headlook_sites.h`, checked by `tests/test_details_upgrades.py`).
   **Not live tested yet.**
@@ -665,8 +712,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
   (the Virtual Villagers Fun Patcher's lists; the owner, 2026-11-11: scroll bars everywhere). For now:
   - **Back Up Saves:** copies the modded game's save folder
     (`Documents\LDW\Virtual Families - Modded`: the `Virtual Families<N>.ldw` slot saves, plus the patcher's own
-    `Virtual Families 1 Patcher Data` folder with each save's Slot files and the Children
-    and Outfits files) into a new `Backups\Backup <date and time>` folder inside it. The save folders are found
+    `Patcher` folder with a folder for each save: its settings, Children, Outfits and other files; an older save folder
+    has them in `Virtual Families 1 Patcher Data`) into a new `Backups\<date and time>` folder inside it. The save folders are found
     automatically (Documents is read from Windows, so a OneDrive-redirected Documents works). A running game is
     paused for the copy and resumed; every copy is checked against the original (size and SHA-256); an existing
     backup is never replaced, and a copy that fails is kept as `... INCOMPLETE` and never offered for restore.
@@ -676,19 +723,19 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     file that matched its family save is re-matched to the paused copy (as Copy Player Slot does), so a restored
     backup keeps every extra child, including those who left home or died; one that did not match is copied as
     it is. A file whose place in the backup would be 260 characters or more (a deep save folder) is kept under a
-    short name in the backup's `Long Paths (Fun Patcher)` folder, its place named in that folder's
-    `Long Paths Index.txt` (as the Virtual Villagers Fun Patcher does); Restore Saves, the Backups window, Delete
+    short name in the backup's `Patcher Long` folder, its place named in that folder's
+    `Index.txt` (as the Virtual Villagers Fun Patcher does); Restore Saves, the Backups window, Delete
     Player Slot and Repair Saves & Logs read it there, and a restore puts it back at its own place.
     Back up before Start Over: with the Family History Log on, Start Over wipes everything the patcher kept for
-    that save slot, in `Virtual Families 1 Patcher\Save <N>`: its logs, statistics, data (the looks too) and its
+    that save slot, in `Patcher\Save <N>`: its logs, statistics, data (the looks too) and its
     Family Tree files (the tree file, page and report). It keeps the slot's Backups folder, the before-repair backups
     (in the save folder's Backups) and every picture: the tree pictures, exported and pasted ones too.
   - **Restore Saves:** lists the backups (newest first) and puts one back, the whole folder or one save slot.
-    One save slot means the slot's saves, its `Slot <N>.ini`, Children and Outfits files and its
-    `Virtual Families 1 Patcher\Save <N>` folder (Family History log, Family Tree files), so they all go back
+    One save slot means the slot's saves and its `Patcher\Save <N>` folder (its settings, Children, Outfits and
+    other files, Family History log, Family Tree files), so they all go back
     together.
     The game must be closed. It shows exactly which files will be replaced, added and removed, **asks you to
-    confirm**, and first backs up your current saves as `Backup <date> (before restore)`; if the restore fails
+    confirm**, and first backs up your current saves as `<date> Before Restore`; if the restore fails
     part-way every file is put back. **Delete Backup...** removes a backup you no longer want (it asks first).
   - **Backups...** (Tools tab, beside Check Saves & Logs, as the Virtual Villagers Fun Patcher's Backups... button)
     and **Details...** (in Restore Saves, for the backup chosen there, and under each backup Back Up Saves made): the
@@ -717,14 +764,14 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     name such as "Mary Ann" is a last name. The
     changed names show in red bold and nothing is written until Save; a changed last name renames the person in the
     save, its older copies, every data file, every Family History file and the family tree, only while the game is
-    closed and after a `(before last names)` backup (`docs/LAST_NAMES.md`).
+    closed and after a `Before Names` backup (`docs/LAST_NAMES.md`).
   - **Rename Family...:** renames a family in a closed game's saves (the game must not be running). Pick a save
     slot and type the new name (1 to 1,200 bytes, refused, never cut; a name longer than the save's 19 bytes is
     kept there as its short form and whole in the slot's Names file, `docs/UNICODE_TEXT.md`; the window says so, and
     what the game then shows). It writes the verified
     family-name field of the slot save (and of its two older autosave copies when they hold the old name) and the
     slot-menu name in `Virtual Families0.ldw` (`docs/vf1-save-format.md`), first backing up everything as
-    `Backup <date> (before rename)`; every file is checked after writing and put back if anything fails. A family
+    `<date> Before Rename`; every file is checked after writing and put back if anything fails. A family
     with a Family History log gets one `Family Renamed` record in its newest file (old files keep their name).
     The slot's Children files that matched the renamed saves are re-matched to them (as Copy Player Slot does),
     so the game keeps every extra child (7 to 28) on the next load; one that did not match is left as it is. The
@@ -738,7 +785,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     generation against the save's), the Names file, the Up to 28 Children / Revive / Skin Tones files (readable,
     describing the save beside them), the Last Names file, Family Statistics' state file, `Slot <N>.ini` and
     `ldwLog.txt`; each line OK, WRONG, NOTE or UNCHECKED. Repair, only with the game closed and after a
-    `Backup <date> (before repair)`, offers what can be put right safely, as a checklist: end a cut-off Family
+    `<date> Before Repair`, offers what can be put right safely, as a checklist: end a cut-off Family
     History record, set a damaged sidecar aside as `.unreadable-<k>.dat` (as its DLL does), add a long name's lost
     Names line when the log proves the whole name, and set out-of-range values to the nearest end of the range
     (the sidecars re-matched to the changed save). Every file is written through a temporary file and read back;
@@ -752,21 +799,20 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     lists each contradiction (someone gone with no Death, Left Home or Divorce record, a rename or a sex change
     with no record, a Family History file missing from the run, records dated after the save) as a question, with the
     Virtual Villagers patcher's question ids and choices. The report is
-    `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`
+    `Patcher\Save <N>\Logs\Reconciliation.txt`
     (Copy / Move / Delete only read; Copy and Move leave it out). The modules are `patcher/vf1_reconcile.py` and `vf1_reconcile_view.py`,
     tested in `tests/test_reconcile.py`.
   - **Asking the player, and Answered questions** (the Virtual Villagers patcher's Repair Saves & Logs questions and
     `vv_answered_questions.py`): Repair Saves & Logs' checklist asks the reconciliation's questions (**Answer the
     questions...**: each with its choices and "Don't know (leave it)", chosen until another is picked). When Repair is
     pressed, any answer other than "Don't know" is kept in
-    `Virtual Families 1 Patcher\Save <N>\Data\Log Checks\Virtual Families 1 Log Decisions - Save <N>.json` (the
+    `Patcher\Save <N>\Log Decisions.json` (the
     Virtual Villagers patcher's Log Decisions format, kind `reconcile`) and the question is not asked again: the
     reconciliation shows it as a note, "You answered: ...". **Answered questions...** lists every answer kept, newest
     first, with its date and whether it matches a question now; an answer may be changed or cleared (asked again).
     One answer is carried out as the Virtual Villagers patcher carries it out (the owner's answer to Q59,
     2026-12-14; its `vv_log_tools.approve_repair` and `vv_reconcile.remember` / `give_names_back`): "<the record's
-    name> is right (give the name back)" to a rename question. Then the save folder is backed up first ("(before
-    last names)"), and a living family member gets the name back in the save, its older copies, the data files
+    name> is right (give the name back)" to a rename question. Then the save folder is backed up first ("Before Names"), and a living family member gets the name back in the save, its older copies, the data files
     matched to them, every Family History line naming them with their looks (and one "Last names given" record, How
     "Repair Saves & Logs (your answer: the name given back)"), the Family Tree Maker's files, the Names file and the
     Last Names file (Family Members Have Last Names' renames, `vf1_last_names.give_last_names`). Someone who is not
@@ -877,7 +923,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
   - **Write Family Roster...** (Tools tab, beside Save Folder...; also the Family Tree Maker's Tools > Write Family
     Roster; the owner's #40, the Virtual Villagers patcher's Village Population roster): writes, only when asked, one
     text file listing the family members living at home in the chosen save:
-    `Virtual Families 1 Patcher\Save <N>\Logs\Family Roster\Family Roster.txt` (UTF-8, Windows line ends; more than
+    `Patcher\Save <N>\Logs\Roster.txt` (UTF-8, Windows line ends; more than
     256 people go on in `Family Roster 2.txt` and so on, and higher-numbered files a larger family left are
     deleted). Only the living, as the Virtual Villagers roster (its `living_villager`): the dead, those who left home
     (college, Boarding School, The Talent Scout) or the house (Divorce Spouse) and babies not yet born are left out;
@@ -895,10 +941,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     each start (`theGameState::Load` 0x4247C0). A slot that holds a family is replaced; the Yes / No question then
     starts "Save <N> holds the <old name> family. It will be replaced by a copy of ..." (No is the default: Return
     and Escape answer No). A slot is the game's `Virtual Families<N>.ldw` and its two older copies `<N+20>` / `<N+40>`, the
-    patcher's `Slot <N>.ini`, `Children\Virtual Families<n>.ldw.dat` and `Outfits\Virtual Families<n>.ldw.dat`
-    (and their `.unreadable-<k>.dat`) in `Virtual Families 1 Patcher Data`, and the `Virtual Families 1
-    Patcher\Save <N>` folder (Family History log, Family Tree files): all are copied with the target's numbers.
-    Not copied: a time skip under way (Choose Time Skip Amount's `Time Skip\Virtual Families<n>.ldw.dat`; an empty
+    patcher's
+    `Patcher\Save <N>` folder (its settings, Children, Outfits and other files with their `.unreadable-<k>.dat`,
+    Family History log, Family Tree files) and the same files in an older save folder's longer places: all are copied with the target's numbers.
+    Not copied: a time skip under way (Choose Time Skip Amount's `Time Skip.dat`; an empty
     record, with no skip under way, is copied), like the paid-for Event Mail: the skip goes on in the source slot
     and the copy starts with none, so it is never lived or paid for twice; the message and the Run Log say so.
     The new name goes into the copied save (and an older copy holding the old name) and into the target's
@@ -908,9 +954,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     pictures need no change. The generated tree page and pictures, the reconciliation report
     (`Logs\Reconciliation`, written again when a family window shows the slot; the Run Log says it was left out)
     and the slot's `Backups` are not copied. It
-    backs up first as `Backup <date> (before copy)`, refuses while the game runs, then moves everything already
+    backs up first as `<date> Before Copy`, refuses while the game runs, then moves everything already
     in the target (a replaced family's save, `<N+20>` / `<N+40>`, sidecars and `Save <N>` folder, or what a family
-    deleted in the game left) into `Backups\Replaced by copy <date> - Save <N> - <old name>\` keeping their paths
+    deleted in the game left) into `Backups\<date> Replaced Save <N>\` keeping their paths
     (never deleted; Restore Saves never lists that folder), writes every file through a temporary file, the slot
     menu last, reads everything back, and moves everything back if anything fails. Module
     `patcher/vf1_copy_slot.py`, tests `tests/test_copy_slot.py`.
@@ -923,12 +969,12 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Moved` record (`Moved from: Save <S>`, `Moved to: Save <T>`, `Family: <name>`; a slot with no log gets
     none). The slot menu gets the family's name and in-use flag for
     the target and the source's flag cleared (what the game's own Delete Family does). It backs up first as
-    `Backup <date> (before move)`, lists every file (No is the default), sets a target's files aside in
-    `Backups\Replaced by move <date> - Save <N> - <old name>\`, renames every file (never over another), refuses if
+    `<date> Before Move`, lists every file (No is the default), sets a target's files aside in
+    `Backups\<date> Replaced Save <N>\`, renames every file (never over another), refuses if
     anything changed after the player confirmed, verifies, and puts everything back on any failure
     (`patcher/vf1_move_slot.py`, `tests/test_move_slot.py`). **Delete** sends every file of one slot (Move's list, the Time Skip files
     included) -- in the save
-    folder, inside every whole-folder backup, and the slot's own `Replaced by copy/move ... - Save <N> - ...` folders
+    folder, inside every whole-folder backup, and the slot's own `<date> Replaced Save <N>` folders
     -- to the Recycle Bin (`SHFileOperationW` with `FOF_ALLOWUNDO`), keeping pictures, after the list and a second
     Yes / No; it makes no backup and clears only the slot's in-use flag, last (`patcher/vf1_delete_slot.py`,
     `tests/test_delete_slot.py`). It is fast (the Virtual Villagers patcher's PR #876): one Recycle Bin call for each
@@ -943,7 +989,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     was paused just before it saved; Normal as if the paused family were unpaused now, so the clock carries on from
     where it stopped and each living villager's ageing stamp is set to now, exactly as the paused game's two-second
     update keeps it (0x489E6B): the paused time is never aged in. Any other speed is refused, as is an unpause that
-    would have removed a dead body meanwhile. It backs up first as `Backup <date> (before speed change)`, writes
+    would have removed a dead body meanwhile. It backs up first as `<date> Before Speed`, writes
     only the slot save, reads it back, checks that no other byte changed and puts it back if anything fails. It
     writes no log. The slot's Children files that matched the save are re-matched to it (as Copy Player Slot
     does), so the game keeps every extra child on the next load; one that did not match is left as it is. The
@@ -1179,7 +1225,7 @@ The save tools live in `patcher/vf1_save_backup.py` (no Tk; tested with temporar
 
 Data the game itself does not track (the purchases, the Family page's choices, each tray outfit's picture)
 is kept per save slot in the patcher's own files under
-`Documents\LDW\<exe name>\Virtual Families 1 Patcher Data`, never inside the
+`Documents\LDW\<exe name>\Patcher`, never inside the
 game's records.
 
 ## How it works

@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
+import time
 import unittest
 
 import pytest
@@ -317,6 +318,15 @@ def test_a_file_that_is_not_the_game_is_refused(tmp_path):
     assert ts.find_vanilla_exe([tmp_path]) is None
 
 
+def test_a_long_line_is_searched_for_an_address_in_step_with_its_length():
+    """200,000 letters with no address: from every letter on, this took minutes."""
+    start = time.perf_counter()
+    assert not tf.contains_email("a" * 200_000)
+    assert tf.contains_email("a" * 200_000 + " bob@example.com")
+    assert tf.contains_email("(bob.k@example.com") and tf.contains_email("bob [at] example [dot] com")
+    assert time.perf_counter() - start < 5
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -449,7 +459,8 @@ def test_the_format_lines_come_from_the_programs_own_calls():
     patch = {e.english: e for e in ts.patch_entries()}
     assert patch["Food now: %d"].is_format is True
     assert patch["Money now: $%.0f        Interest rate now: %.1f%%"].is_format is True
-    assert patch["There is no family yet."].is_format is True                           # swprintf(s, 200, TR(...))
+    assert patch["Your family has been lost. You can adopt a new person."].is_format is True   # swprintf(s, 200, TR(...))
+    assert patch["There is no family yet."].is_format is False                          # copied, and shown as it is
     broker = next(e for t, e in patch.items() if t.startswith("Upgrade your broker"))
     assert broker.is_format is False
     assert ts.is_format_key(broker.key) is False and ts.is_format_key("other/x~12345678") is None

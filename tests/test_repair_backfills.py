@@ -26,6 +26,7 @@ import pytest
 import vf1_genealogy as gen
 import vf1_log_tools as lt
 import vf1_revive_backfill as rb
+import vf1_save as vs
 import vf1_save_backup as sb
 import vf1_text
 from test_vf1_save import build_save, family_record, peep, villager_record
@@ -274,6 +275,36 @@ def test_the_save_proves_it_the_line_goes_before_her_head_and_the_record_after_h
     assert new == raw.replace(b"  Cause of death: Disease\r\n", b"  Cause of death: Disease\r\n"
                               + ZOE_LINE.encode("utf-8") + b"\r\n") + vf1_text.encode(BACKFILLED_LOST)
     assert plan(vf1_text.decode_lines(new), [dead(ZOE, 500, 2)]) == ([], []), "never twice"
+
+
+def test_an_older_logs_short_name_is_read_as_the_whole_one():
+    """A log from before its names were whole has a long name's short form, as the save has; the save's name is read
+    whole, so the log's is too. The record itself keeps its own words."""
+    whole, short = "Bartholomea Christophersen", "Bartholomea Chr..."
+    book = {short: whole}
+    text = "Family: T (Save 1)\r\n" + conception(1, short, 25) + mother_death(1, short, 26)
+
+    def planned(villagers, answers=None):
+        return lt.plan_lost_babies([text], villagers, lambda s: book.get(s, s), answers)
+    found, notes, asked = planned([dead(short, 500, 2)])
+    assert [(p.name, p.babies, p.line, p.lost) for p in found] == [(whole, 2, True, True)] and not notes and not asked
+    new = lt.lost_babies_files([text.encode("utf-8")], found, 1)[0].decode("utf-8")
+    assert f"  Name: {short}\r\n" in new and f"Lost before birth 1\r\n  Mother: {whole}\r\n" in new
+    found, notes, asked = planned([dead(short)])
+    assert not found and not asked and notes, "the save says she was not expecting"
+    [question] = planned([])[2]                             # an answer kept under the short form still counts
+    [found] = planned([], {question.qid.replace(whole, short): question.yes(lt.E)})[0]
+    assert found.answer
+
+
+def test_an_older_logs_short_name_has_its_death_record_already(folder):
+    save = vs.parse_save((folder / "Virtual Families1.ldw").read_bytes())
+    missing, _notes = lt.plan_missing_deaths(save, [], lambda s: s)
+    assert missing
+    person = missing[0]
+    log = lt.history.entries(lt.death_records([], [person]).replace("\r\n", "\n"))
+    again, _notes = lt.plan_missing_deaths(save, log, lambda s: f"Whole {s}" if s == person.name else s)
+    assert person.name not in [p.name for p in again] and f"Whole {person.name}" not in [p.name for p in again]
 
 
 def test_the_record_goes_between_her_death_and_the_next_record():
@@ -804,7 +835,7 @@ def test_found_rows_are_ticked_and_repaired(app, folder):
     assert "Add revive records of family members who died with none made: 1 decided" in shown
     checklist._vf1_start()
     assert b"[backfilled, no date] Death 1\r\n" in log.read_bytes() and rb.sidecar_path(folder, 1).exists()
-    assert app.shown[-1][0] == "showinfo" and "(before repair)" in app.shown[-1][1][1]
+    assert app.shown[-1][0] == "showinfo" and "Before Repair" in app.shown[-1][1][1]
 
 
 def test_a_long_preview_shows_eight_lines_and_the_whole_list_on_request(app, folder, monkeypatch):

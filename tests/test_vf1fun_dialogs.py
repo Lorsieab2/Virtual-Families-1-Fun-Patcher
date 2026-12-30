@@ -25,10 +25,32 @@ import pytest
 
 from conftest import ROOT
 
+from vf1_game_mechanics_family import LIKE_WORDS
+
 SOURCE = ROOT / "native" / "vf1fun" / "vf1fun.cpp"
 VCVARS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat")
 
 HARNESS = r'''
+// the game's likes and dislikes lists (strings 0x45B, 0x45C), as vf1tr.dll gives their English: no game runs here
+// (the DLL's own system headers first, so the two names below change only its code)
+#define WIN32_LEAN_AND_MEAN
+#define ISOLATION_AWARE_ENABLED 1
+#include <windows.h>
+#include <commctrl.h>
+#include <stdio.h>
+#include <string.h>
+#include <shlobj.h>
+static const char *__cdecl HarnessEnglish(int id) { return id == 0x45B || id == 0x45C ? "@LIKES@" : 0; }
+static HMODULE WINAPI HarnessModule(const wchar_t *name) {
+    HMODULE m = GetModuleHandleW(name);
+    return !m && name && !wcscmp(name, L"vf1tr.dll") ? (HMODULE)1 : m;
+}
+static FARPROC WINAPI HarnessProc(HMODULE m, const char *name) {
+    if (m == (HMODULE)1) return strcmp(name, "VF1Tr_English") ? 0 : (FARPROC)HarnessEnglish;
+    return GetProcAddress(m, name);
+}
+#define GetModuleHandleW HarnessModule
+#define GetProcAddress HarnessProc
 #include "@SOURCE@"
 #include <io.h>
 #include <fcntl.h>
@@ -46,6 +68,7 @@ static const Page kPages[] = {
     { "Custom Events: the library", CustomEventsTemplate }, { "Custom Event", CeWriterTemplate },
     { "Answer", CeAnswerTemplate }, { "Not in this game", CeNotHereTemplate }, { "Outcome", CeOutcomeTemplate }, { "Choose Time Skip Amount", TimeSkipTemplate },
     { "Villager Upgrades", DuTemplate }, { "Change Appearance", DuPickTemplate },
+    { "Change Appearance for All", DuAllTemplate },
 };
 
 struct Ctl { short x, y, cx, cy; WORD id, cls; };
@@ -354,13 +377,14 @@ static void OwnedEffectStub(const OwnedRow *r, bool on) {
     if (gOwnedCallCount < 64) { gOwnedCalls[gOwnedCallCount][0] = r ? (int)(r - kOwnedRows) : -1; gOwnedCalls[gOwnedCallCount++][1] = on; }
 }
 static int Owned() {
-    CHECK(kOwnedCount == 22, "%d rows, not 22", kOwnedCount);
+    CHECK(kOwnedCount == 24, "%d rows, not 24", kOwnedCount);
     for (int i = 0; i < 15; ++i)
         CHECK(kOwnedRows[i].kind == OU_HOME && kOwnedRows[i].item == 66 + i, "row %d is not Home Improvement %d", i, 66 + i);
     CHECK(kOwnedRows[15].kind == OU_ANTISPAM && kOwnedRows[15].item == 47, "row 15 is not the Anti-spam Software");
-    int VillageState::*specials[6] = { &VillageState::brokerage, &VillageState::foodClub, &VillageState::healthPlan,
-                                       &VillageState::luckyRock, &VillageState::maid, &VillageState::gardener };
-    for (int i = 0; i < 6; ++i)
+    int VillageState::*specials[8] = { &VillageState::brokerage, &VillageState::foodClub, &VillageState::healthPlan,
+                                       &VillageState::luckyRock, &VillageState::maid, &VillageState::gardener,
+                                       &VillageState::moneyDoubler, &VillageState::foodDoubler };
+    for (int i = 0; i < 8; ++i)
         CHECK(kOwnedRows[16 + i].kind == OU_SPECIAL && kOwnedRows[16 + i].field == specials[i], "special row %d", i);
     CHECK(OwnedHomeOffset(66) == 0x2C && OwnedHomeOffset(68) == 0x4C && OwnedHomeOffset(72) == 0x8C &&
           OwnedHomeOffset(80) == 0x10C, "the Home Improvement bytes are not gs+0x2C..0x10C");
@@ -369,9 +393,9 @@ static int Owned() {
     gs[0x4C] = 1; gs[0x1CC] = 1;                                   // Air Purifier, Anti-spam Software
     VillageState v = {}; v.priceMultiplier = 1; v.healthPlan = 1; v.bankRate = 11;
     gVillage = v;
-    bool have[22];
-    for (int i = 0; i < 22; ++i) have[i] = OwnedRead(kOwnedRows[i], gs);
-    for (int i = 0; i < 22; ++i) {
+    bool have[24];
+    for (int i = 0; i < 24; ++i) have[i] = OwnedRead(kOwnedRows[i], gs);
+    for (int i = 0; i < 24; ++i) {
         bool want = i == 2 || i == 15 || i == 16 || i == 18;   // Air Purifier, Anti-spam, Brokerage (11%), Health Plan
         CHECK(have[i] == want, "row %d reads %d", i, have[i]);
     }
@@ -380,9 +404,9 @@ static int Owned() {
     gVillage.bankRate = 11;
     gOwnedEffect = OwnedEffectStub;
     gOwnedTell = OwnedTellStub;
-    bool shown[22], want[22];
-    wchar_t names[22][128];
-    for (int i = 0; i < 22; ++i) { shown[i] = true; want[i] = have[i]; swprintf(names[i], 128, L"<row %d>", i); }
+    bool shown[24], want[24];
+    wchar_t names[24][128];
+    for (int i = 0; i < 24; ++i) { shown[i] = true; want[i] = have[i]; swprintf(names[i], 128, L"<row %d>", i); }
     want[0] = true;   // Flat Screen TV on
     want[2] = false;  // Air Purifier off
     want[15] = false; // Anti-spam off
@@ -432,14 +456,14 @@ static int Owned() {
     for (int k = 0; k < 7 && k < gOwnedCallCount; ++k)
         CHECK(gOwnedCalls[k][0] == calls[k][0] && gOwnedCalls[k][1] == calls[k][1], "game call %d: row %d on %d", k,
               gOwnedCalls[k][0], gOwnedCalls[k][1]);
-    for (int i = 0; i < 22; ++i) CHECK(OwnedRead(kOwnedRows[i], gs) == want[i], "row %d does not read as applied", i);
+    for (int i = 0; i < 24; ++i) CHECK(OwnedRead(kOwnedRows[i], gs) == want[i], "row %d does not read as applied", i);
     // The Brokerage Account from 1%: bought as often as it takes (3, 5, 7, 9, 11%)
-    for (int i = 0; i < 22; ++i) want[i] = OwnedRead(kOwnedRows[i], gs);
+    for (int i = 0; i < 24; ++i) want[i] = OwnedRead(kOwnedRows[i], gs);
     want[16] = true;
     CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub) && gVillage.bankRate == 11 && gVillage.brokerage == 1,
           "Brokerage on from 1%%: rate %d", gVillage.bankRate);
     // A row not shown (Special Upgrades off) is never changed; turning off A Box of Tools and Parts says so
-    for (int i = 0; i < 22; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = kOwnedRows[i].kind != OU_SPECIAL; }
+    for (int i = 0; i < 24; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = kOwnedRows[i].kind != OU_SPECIAL; }
     gs[OwnedHomeOffset(69)] = 1;
     want[3] = false; want[21] = true;                               // tools off, Gardener (hidden) on
     gOwnedCallCount = 0;
@@ -472,7 +496,7 @@ static int Owned() {
           "the Anti-spam row ignores Free and Guaranteed Cheats");
     CHECK(OwnedRowShown(kOwnedRows[0], false, false) && !OwnedRowShown(kOwnedRows[16], false, true) &&
           OwnedRowShown(kOwnedRows[16], true, false), "the Home Improvement / Special Upgrades rows' visibility");
-    for (int i = 0; i < 22; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = OwnedRowShown(kOwnedRows[i], true, false); }
+    for (int i = 0; i < 24; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = OwnedRowShown(kOwnedRows[i], true, false); }
     gs[0x1CC] = 0; want[15] = true; want[0] = !want[0];          // Anti-spam (hidden) on, and one shown change
     CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub) && gs[0x1CC] == 0 && !wcsstr(gOwnedAsked, L"<row 15>"),
           "the Anti-spam Software was turned on without Free and Guaranteed Cheats");
@@ -514,7 +538,8 @@ static bool SameFile(const wchar_t *a, const wchar_t *b) {
 // the real Custom Event window, driven from a timer inside its own modal loop: the boxes filled, a family member
 // picked in "Family member in the picture:" (its row; -1: left as it is), then a button
 static const wchar_t *gPokeTitle, *gPokeText;
-static int gPokeButton, gPokeWhoRow = -1, gWhoRows;
+static const wchar_t *gPokeSubject, *gPokeFrom;       // set: Email is picked and these are typed
+static int gPokeButton, gPokeWhoRow = -1, gWhoRows, gPokeEmail;
 static wchar_t gWhoRow1[64];
 static BOOL CALLBACK FindDialog(HWND w, LPARAM p) {
     wchar_t cls[16]; GetClassNameW(w, cls, 16);
@@ -529,6 +554,15 @@ static void CALLBACK Poke(HWND, UINT, UINT_PTR id, DWORD) {
     SetWindowPos(dlg, 0, -20000, -20000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     if (gPokeTitle) SetDlgItemTextW(dlg, ID_WE_TITLE, gPokeTitle);
     if (gPokeText) SetDlgItemTextW(dlg, ID_WE_TEXT, gPokeText);
+    gPokeEmail = IsWindowEnabled(GetDlgItem(dlg, ID_WE_SUBJECT)) ? 1 : 0;   // what the draft opened as
+    if (gPokeSubject) {
+        CheckRadioButton(dlg, ID_WE_POPUP, ID_WE_EMAIL, ID_WE_EMAIL);
+        SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(ID_WE_EMAIL, BN_CLICKED), (LPARAM)GetDlgItem(dlg, ID_WE_EMAIL));
+        if (IsWindowEnabled(GetDlgItem(dlg, ID_WE_SUBJECT)) && IsWindowEnabled(GetDlgItem(dlg, ID_WE_FROM)))
+            gPokeEmail |= 2;                                                 // the boxes open with Email
+        SetDlgItemTextW(dlg, ID_WE_SUBJECT, gPokeSubject);
+        SetDlgItemTextW(dlg, ID_WE_FROM, gPokeFrom);
+    }
     gWhoRows = (int)SendDlgItemMessageW(dlg, ID_WE_WHO, CB_GETCOUNT, 0, 0);
     gWhoRow1[0] = 0;
     if (gWhoRows > 1) SendDlgItemMessageW(dlg, ID_WE_WHO, CB_GETLBTEXT, 1, (LPARAM)gWhoRow1);
@@ -551,7 +585,49 @@ static int DriveWriter(int index, const wchar_t *title, const wchar_t *text, int
     return (int)DialogBoxIndirectParamW(Module, CeWriterTemplate().Get(), 0, CeWriterProc, 0) - 1;
 }
 
+// The Outcome window itself: for every effect of its list, no box that shows lies on another, and Add Effect puts the
+// effect of the boxes in the list.
+static void OutcomeKinds() {
+    CeOutcome o;
+    CeOutcomeNew(o);
+    gTrEnglish = true;                                   // the likes' English words: the game's own list is not here
+    HWND dlg = CreateDialogIndirectParamW(Module, CeOutcomeTemplate().Get(), 0, CeOutcomeProc, (LPARAM)&o);
+    CHECK(dlg != 0, "no Outcome window");
+    if (!dlg) return;
+    const int kinds = (int)SendDlgItemMessageW(dlg, ID_WO_KIND, CB_GETCOUNT, 0, 0);
+    CHECK(kinds == 14 + 2 + 9, "%d effects offered", kinds);
+    static const int kBoxes[] = { ID_WO_KIND, ID_WO_FROM, ID_WO_TO, ID_WO_TO_LABEL, ID_WO_NAME, ID_WO_AMOUNT_LABEL,
+                                  ID_WO_WHO, ID_WO_SICK, ID_WO_CHOICE_LABEL, ID_WO_HINT };
+    for (int row = 0; row < kinds; ++row) {
+        SendDlgItemMessageW(dlg, ID_WO_KIND, CB_SETCURSEL, row, 0);
+        SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(ID_WO_KIND, CBN_SELCHANGE), 0);
+        const int code = CeComboValue(dlg, ID_WO_KIND);
+        CHECK(((GetWindowLongW(GetDlgItem(dlg, ID_WO_NAME), GWL_STYLE) & WS_VISIBLE) != 0) == (code == CE_RENAME),
+              "effect %d and the name box", code);
+        for (int a : kBoxes) for (int b : kBoxes) {
+            if (a >= b) continue;
+            HWND wa = GetDlgItem(dlg, a), wb = GetDlgItem(dlg, b);
+            if (!(GetWindowLongW(wa, GWL_STYLE) & GetWindowLongW(wb, GWL_STYLE) & WS_VISIBLE)) continue;
+            RECT ra, rb, both;
+            GetWindowRect(wa, &ra); GetWindowRect(wb, &rb);
+            CHECK(!IntersectRect(&both, &ra, &rb), "effect %d: box %d lies on box %d", code, a, b);
+        }
+        if (!CeIsNewEffect(code)) continue;
+        SetDlgItemTextW(dlg, ID_WO_FROM, L"5");
+        SetDlgItemTextW(dlg, ID_WO_NAME, L" Maya ");
+        const int before = o.effectCount;
+        SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(ID_WO_ADD, BN_CLICKED), 0);
+        CHECK(o.effectCount == before + 1 && o.effects[before].code == code, "effect %d was not added", code);
+        CHECK(code != CE_RENAME || !wcscmp(o.effects[before].name, L"Maya"), "the name");
+        CHECK(CeNewEffectValid(o.effects[before]), "effect %d as added cannot be read back", code);
+    }
+    DestroyWindow(dlg);
+    gTrEnglish = false;
+    CeOutcomeFree(o);
+}
+
 static int Writer(const char *folder) {
+    OutcomeKinds();
     wchar_t dir[MAX_PATH], written[MAX_PATH], kept[MAX_PATH];
     MultiByteToWideChar(CP_ACP, 0, folder, -1, dir, MAX_PATH);
     swprintf(SettingsPath, MAX_PATH, L"%ls\\settings.ini", dir);   // Custom Events.dat beside it: the compiled one
@@ -587,6 +663,18 @@ static int Writer(const char *folder) {
         // the gender presentation: the Style box (1 the other style, 0 their own), for the event's person; F27 refuses it
         { CE_PRESENTATION, L"", L"", 0, 1, 0, true }, { CE_PRESENTATION, L"", L"", 0, 0, 0, true },
         { CE_PRESENTATION, L"", L"", 0, 2, 0, false }, { CE_PRESENTATION, L"", L"", 0, 1, 1u << 26, false },
+        // the sex change: nothing to pick, for the event's person whatever the Who box says; F27 refuses it
+        { CE_SEX_CHANGE, L"", L"", 0, 6, 0, true }, { CE_SEX_CHANGE, L"5", L"", 1, 1, 0, true },
+        { CE_SEX_CHANGE, L"", L"", 0, 6, 1u << 26, false }, { CE_HAIR, L"", L"", 0, 0, 0, false },
+        // a like and a dislike by their place, years more or an age, a child's age and sex
+        { CE_LIKE, L"", L"", 0, 0, 0, true }, { CE_LIKE, L"", L"", 0, 9999, 0, false }, { CE_DISLIKE, L"", L"", 1, 3, 0, true },
+        { CE_AGE, L"-35", L"", 0, 0, 0, true }, { CE_AGE, L"0", L"", 0, 0, 0, false }, { CE_AGE, L"36", L"", 0, 0, 0, false },
+        { CE_AGE, L"", L"", 0, 0, 0, false }, { CE_AGE, L"4", L"", 0, 1, 0, false }, { CE_AGE, L"75", L"", 0, 1, 0, true },
+        { CE_AGE, L"76", L"", 0, 1, 0, false }, { CE_RENAME, L"", L"", 0, 0, 0, true },
+        { CE_ADOPT, L"2", L"", 0, 2, 0, true }, { CE_ADOPT, L"1", L"", 0, 2, 0, false }, { CE_CHILD, L"14", L"", 0, 0, 0, false },
+        { CE_CHILD, L"13", L"", 0, 1, 0, true }, { CE_NEW_HAIR, L"", L"", 0, 0, 0, true },
+        { CE_NEW_HAIR, L"", L"", 0, 0, 1u << 26, false }, { CE_GIVE_COLLECTIBLE, L"", L"", 0, 0, 0, true },
+        { CE_GIVE_TRAY_ITEM, L"", L"", 0, 0, 0, true }, { CE_RENAME + 1, L"", L"", 0, 0, 0, false },
     };
     int k = 0;
     for (const Box &b : kBoxes) {
@@ -594,7 +682,7 @@ static int Writer(const char *folder) {
         bool ok = CeEffectFromBoxes(b.code, b.from, b.to, b.who, b.sick, b.filters, &x, &why);
         CHECK(ok == b.ok, "box %d (effect %d '%ls' to '%ls'): %d", k, b.code, b.from, b.to, ok);
         CHECK(ok == (why == 0), "box %d: a reason only when refused", k);
-        CHECK(ok || (why && (wcsstr(why, L" to ") || wcsstr(why, L"F08") || wcsstr(why, L"Pick") ||
+        CHECK(ok || (why && (wcsstr(why, L" to ") || wcsstr(why, L"F08") || wcsstr(why, L"F27") || wcsstr(why, L"Pick") ||
                              wcsstr(why, L"not an effect"))), "box %d: the reason names no range", k);
         ++k;
     }
@@ -691,7 +779,8 @@ static int Writer(const char *folder) {
                                  Fx(CE_PROMOTE, L"", L"", 1, 0), Fx(CE_ENERGY, L"-5", L"", 0, 0),
                                  Fx(CE_FED, L"+7", L"", 1, 0), Fx(CE_FOOD, L"-20", L"30", 0, 0),
                                  Fx(CE_SICK, L"", L"", 1, 6),
-                                 Fx(CE_PRESENTATION, L"", L"", 0, 1), Fx(CE_PRESENTATION, L"", L"", 0, 0) };
+                                 Fx(CE_PRESENTATION, L"", L"", 0, 1), Fx(CE_PRESENTATION, L"", L"", 0, 0),
+                                 Fx(CE_SEX_CHANGE, L"", L"", 0, 6) };
     for (const CeEffect &e : rightFx) r.effects[r.effectCount++] = e;
     const wchar_t *words1 = L"Hello {name}.\r\n\r\nA second paragraph with a \\ backslash and Zoë 日本語.";
     CHECK(CeDraftProblem(L"Written in the game", words1, w1, 0) == 0, "event 1 is refused");
@@ -779,6 +868,18 @@ static int Writer(const char *folder) {
     CHECK(gCeKept.index == -1, "the draft still points at the deleted event");
     CHECK(SameFile(written, kept), "the file after the delete");
     CHECK(SameFile(bak, before), "the copy kept before the delete");
+    CeKeptReset();
+    // an e-mail made in the real window: saved with its subject and sender, opened again as an e-mail
+    gPokeSubject = L"  Hello {there}  ";
+    gPokeFrom = L"Zoë";
+    CHECK(DriveWriter(-1, L"By e-mail", L"Dear {name}.", IDOK) == 4 && gPokeEmail == 2, "the e-mail: %d", gPokeEmail);
+    gPokeSubject = gPokeFrom = 0;
+    swprintf(before, MAX_PATH, L"%ls\\with an e-mail.dat", dir);
+    CopyFileW(written, before, FALSE);
+    CHECK(CeIsEmail(gCustomEvents[4]) && !wcscmp(gCustomEvents[4].subject, L"Hello {there}") &&
+          !wcscmp(gCustomEvents[4].from, L"Zoë") && !CeIsEmail(gCustomEvents[3]), "the e-mail as it was read back");
+    CHECK(DriveWriter(4, 0, 0, IDCANCEL) == -1 && gPokeEmail == 1 && !CeKeptUnsaved(), "the e-mail opened again");
+    CHECK(CeDeleteNow(4) == 0 && SameFile(written, kept), "the file after the e-mail's delete");
     CeKeptReset();
     // the old file's one-time copy to Custom Events\Written Events.dat, the old file kept
     wchar_t data[MAX_PATH], old[MAX_PATH], now[MAX_PATH];
@@ -908,6 +1009,8 @@ static Fit FitKind(const DlgItem &c) {
     return FIT_NONE;
 }
 static bool IsGroup(const DlgItem &c) { return c.cls == BUTTON && (c.style & 0xF) == BS_GROUPBOX; }
+// VV's upgrade row: its checkmark badge sits on the row's picture (vv1_origins_icons.rc dialog 202), two icons
+static bool IsIcon(const DlgItem &c) { return c.cls == STATIC && (c.style & SS_TYPEMASK) == SS_ICON; }
 
 struct Px { int l, t, r, b; };
 static bool Overlap(const Px &a, const Px &b) { return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; }
@@ -998,6 +1101,8 @@ static void CheckPage(const char *name, Template &t) {
                     ++gOverlapChecks;
                     if (!Overlap(px[i], px[j])) continue;
                     if ((IsGroup(c[i]) && Holds(px[i], px[j])) || (IsGroup(c[j]) && Holds(px[j], px[i]))) continue;
+                    if (IsIcon(c[i]) && IsIcon(c[j])) continue;   // a row's badge on its picture
+                    if (c[i].id == ID_WO_NAME || c[j].id == ID_WO_NAME) continue;   // one or the other: OutcomeKinds
                     CHECK(false, "%s at %d DPI: control id %d (\"%s\") %d,%d-%d,%d overlaps control id %d (\"%s\") %d,%d-%d,%d",
                           p.name, dpi, (short)c[i].id, Utf8(c[i].text), px[i].l, px[i].t, px[i].r, px[i].b,
                           (short)c[j].id, Utf8(c[j].text), px[j].l, px[j].t, px[j].r, px[j].b);
@@ -1123,14 +1228,23 @@ static void RuntimeTexts() {
     RuntimeFit("Custom Events: the library", CustomEventsTemplate, ID_CE_NOTE, s);
     for (int code = CE_MONEY; code <= CE_PRESENTATION; ++code)
         RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(code));
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SEX_CHANGE));
+    for (int code = CE_LIKE; code <= CE_GIVE_TRAY_ITEM; ++code)
+        if (CeIsNewEffect(code)) RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(code));
+    static const wchar_t *const kLabels[] = { L"Sickness:", L"Style:", L"Like:", L"Dislike:", L"How:", L"Child:" };
+    for (const wchar_t *label : kLabels) RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_CHOICE_LABEL, Tr(label));
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_AMOUNT_LABEL, TR(L"Name:"));
     gContentFilters |= kCeSickFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SICK));
     gContentFilters &= ~kCeSickFilter;
     gContentFilters |= kCeLastingFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_PRESENTATION));
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SEX_CHANGE));
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_NEW_HAIR));
     gContentFilters &= ~kCeLastingFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"The OK button has this one outcome."));
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"How likely it is, against the answer's other outcomes."));
+    for (int email = 0; email < 2; ++email) RuntimeFit("Custom Event", CeWriterTemplate, ID_WE_NOTE, CeHowNote(email != 0));
     RuntimeFit("Choose Time Skip Amount", TimeSkipTemplate, ID_TS_NOTE,
                L"The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally "
                L"after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It costs "
@@ -1140,10 +1254,12 @@ static void RuntimeTexts() {
                   L"after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It is "
                   L"free: Free and Guaranteed Cheats is on. Keep the game running (not paused) until it is done."));
     RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_WHO, kName);
-    for (int row = 0; row < DU_ROWS; ++row) RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_COST + row, L"$2,000,000");
+    for (int row = 0; row < DU_ROWS; ++row) RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_COST + row, L"$10,000,000");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_HEAD_NUM, L"Hairstyle 999");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_BODY_NUM, L"Outfit 999");
     RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_PRICE, L"OK charges $2,000,000. Cancel changes nothing.");
+    RuntimeFit("Change Appearance for All", DuAllTemplate, du_all::ID_PRICE,
+               L"OK charges $4,500,000. Cancel changes nothing.");
     RuntimeFit("Patcher Achievements", AchievementsTemplate, ID_PA_LIST + 1, L"12 of 12 unlocked");
     RuntimeFit("Villager Cheats", VillagerCheatsTemplate, ID_VC_SEXNOW, L"Sex: Female");
     RuntimeFit("Story / Cheat Upgrades", StoryTemplate, ID_ST_PICK, TR(L"Pick an Event (free)..."));
@@ -1259,6 +1375,35 @@ static int Shots(const char *folder) {
     return 0;
 }
 
+// "icons": the Villager Upgrades window as the game opens it (its own procedure, vf1fun.rc linked in): every row shows
+// VV's picture for it, and its checkmark badge is there but hidden (VV shows it only on an owned doubler).
+static int Icons() {
+    Module = GetModuleHandleW(0);
+    HWND dlg = CreateDialogIndirectParamW(Module, DuTemplate().Get(), 0, DuProc, 0);
+    CHECK(dlg != 0, "Villager Upgrades: CreateDialogIndirectParamW failed (%lu)", GetLastError());
+    if (!dlg) return 1;
+    HICON check = (HICON)LoadImageW(Module, MAKEINTRESOURCEW(DU_ICON_CHECK), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED);
+    CHECK(check != 0, "the checkmark icon 109 is not in the build");
+    for (int row = 0; row < DU_ROWS; ++row) {
+        HICON want = (HICON)LoadImageW(Module, MAKEINTRESOURCEW(kDuRows[row].icon), IMAGE_ICON, 0, 0,
+                                       LR_DEFAULTSIZE | LR_SHARED);
+        HWND pic = GetDlgItem(dlg, ID_DU_ICON + row), badge = GetDlgItem(dlg, ID_DU_CHECK + row);
+        HICON shown = (HICON)SendMessageW(pic, STM_GETICON, 0, 0);
+        CHECK(want != 0 && shown == want, "row %d: picture %p, not icon %d (%p)", row, (void *)shown, kDuRows[row].icon,
+              (void *)want);
+        CHECK((HICON)SendMessageW(badge, STM_GETICON, 0, 0) == check, "row %d: the badge is not the checkmark", row);
+        bool picShown = (GetWindowLongW(pic, GWL_STYLE) & WS_VISIBLE) != 0;      // the window itself is not shown
+        bool badgeShown = (GetWindowLongW(badge, GWL_STYLE) & WS_VISIBLE) != 0;
+        CHECK(picShown && !badgeShown, "row %d: picture shown %d, badge shown %d", row, picShown, badgeShown);
+        RECT r; GetWindowRect(pic, &r);
+        CHECK(r.right - r.left == GetSystemMetrics(SM_CXICON) && r.bottom - r.top == GetSystemMetrics(SM_CYICON),
+              "row %d: the picture is %ldx%ld, not the system's icon size", row, r.right - r.left, r.bottom - r.top);
+        printf("row %d: icon %d shown, badge hidden\n", row, kDuRows[row].icon);
+    }
+    DestroyWindow(dlg);
+    return gFail ? 1 : 0;
+}
+
 // "writer": this program again ("writer-run"), started suspended, with the game's villager slots made at their address
 // before it runs (once it runs, its heaps may sit there); its exit code is this one's, its output goes to the same place.
 static int WriterInChild() {
@@ -1296,6 +1441,7 @@ int main(int argc, char **argv) {
     if (!strcmp(mode, "namebox")) return NameBox();
     if (!strcmp(mode, "story")) return Story();
     if (!strcmp(mode, "owned")) return Owned();
+    if (!strcmp(mode, "icons")) return Icons();
     return 2;
 }
 '''
@@ -1309,13 +1455,16 @@ SKIP_WITHOUT_TOOLCHAIN = pytest.mark.skipif(
 def harness_exe(tmp_path_factory):
     tmp_path = tmp_path_factory.mktemp("fun_dialogs")
     src = tmp_path / "dialogs_harness.cpp"
-    src.write_text(HARNESS.replace("@SOURCE@", SOURCE.as_posix()), encoding="utf-8")
+    src.write_text(HARNESS.replace("@SOURCE@", SOURCE.as_posix()).replace("@LIKES@", ", ".join(LIKE_WORDS)), encoding="utf-8")
     exe = tmp_path / "dialogs_harness.exe"
     script = tmp_path / "build_harness.bat"
+    rc = SOURCE.parent / "vf1fun.rc"                                  # the upgrade-row icons, as native/build.bat
+    res = tmp_path / "vf1fun.res"
     script.write_text(
         "@echo off\r\n"
         f'call "{VCVARS}" >nul || exit /b 1\r\n'
-        f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W3 /utf-8 "{src}" /Fo"{tmp_path}\\\\" /Fe"{exe}" '
+        f'rc /nologo /i "{rc.parent}" /fo"{res}" "{rc}" || exit /b 1\r\n'
+        f'cl /nologo /DVF1_TEST_DOCUMENTS_ROOT /O2 /MT /EHsc /W3 /utf-8 "{src}" "{res}" /Fo"{tmp_path}\\\\" /Fe"{exe}" '
         # the harness away from the game's villager slots (0x5B8898...), which the writer case makes at their address
         "/link /BASE:0x10000000 /DYNAMICBASE:NO user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib /MANIFEST:EMBED "
         "\"/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' "
@@ -1338,9 +1487,20 @@ def run_case(exe, mode):
 @SKIP_WITHOUT_TOOLCHAIN
 def test_every_page_shows_every_control_inside_it_at_100_125_and_150_percent(harness_exe):
     out = run_case(harness_exe, "layout")
-    assert "Family: 33 controls" in out and "Revive a Family Member: 5 controls" in out
+    # Family: 36 since Marriage candidates (owner item #11) put a label and three choices where one box was
+    assert "Family: 36 controls" in out and "Revive a Family Member: 5 controls" in out
     for page in ("Choose Time Skip Amount", "Villager Upgrades", "Change Appearance", "Time Controls"):
         assert f"{page}: " in out, page
+
+
+@SKIP_WITHOUT_TOOLCHAIN
+def test_villager_upgrades_rows_show_vvs_pictures_and_a_hidden_checkmark(harness_exe):
+    """The owner (2026-12-13): VV's icon and checkmark beside each upgrade. The window as the game opens it: each row's
+    picture is VV's icon for it (vf1fun.rc), at the system's icon size as VV's ICON statement; the badge holds VV's
+    checkmark and is hidden, as VV hides it on every Villager Upgrades row."""
+    out = run_case(harness_exe, "icons")
+    for row, icon in enumerate((106, 108, 106, 106, 108, 106)):   # the whole family's: 108, 106
+        assert f"row {row}: icon {icon} shown, badge hidden" in out, out
 
 
 @SKIP_WITHOUT_TOOLCHAIN
@@ -1349,7 +1509,7 @@ def test_no_control_overlaps_another_and_every_text_fits_at_100_125_and_150_perc
     144 DPI: no two controls share a pixel (a control inside a group box that holds all of it excepted), no control
     is cut off by the window's edge, and every text the template gives a control fits it in the dialog's own font."""
     out = run_case(harness_exe, "overlap")
-    assert "overlap: 24 pages" in out, out
+    assert "overlap: 25 pages" in out, out
 
 
 def _has_segoe_ui_historic():
@@ -1425,10 +1585,10 @@ def test_story_page_links_to_the_existing_pages_and_writes_only_the_villager_che
 @SKIP_WITHOUT_TOOLCHAIN
 def test_owned_upgrades_reads_and_writes_the_games_own_records_and_no_writes_nothing(harness_exe):
     """Owned Upgrades (the owner, 2026-12-03): every one-time upgrade with a tick box that reads what the family owns
-    (the 15 Home Improvements' bytes gs+0x2C..0x10C, the Anti-spam Software's gs+0x1CC, the six Special Upgrades in
+    (the 15 Home Improvements' bytes gs+0x2C..0x10C, the Anti-spam Software's gs+0x1CC, the eight Special Upgrades in
     Slot N.ini); Yes writes exactly those records (the Brokerage Account bought or removed as the Special Upgrades page
     does), No writes nothing, and the question lists every change and what cannot be fully undone."""
-    assert "owned: 22 rows" in run_case(harness_exe, "owned")
+    assert "owned: 24 rows" in run_case(harness_exe, "owned")
 
 
 def test_owned_upgrades_is_a_button_on_the_story_page_and_its_text_is_translated():
@@ -1517,7 +1677,7 @@ def test_story_health_zero_asks_yes_no_first_and_no_writes_nothing():
 COMPILED_TEXT = "Event: From the folder\nText: Folder words.\nChoice: Fine\n"
 WRITTEN_TEXT = """\
 Event: Written in the game
-Version: 2
+Version: 3
 Text: Hello {name}.
 
     A second paragraph with a \\ backslash and Zoë 日本語.
@@ -1543,6 +1703,7 @@ Choice: Go right
     Sick: allergies everyone
     Presentation: other
     Presentation: own
+    Sex change: yes
 
 Event: A quiet one
 Text: Nothing much happens.
@@ -1592,6 +1753,10 @@ def test_an_event_written_in_the_game_is_saved_exactly_as_the_patcher_compiles_i
     data, _ = ce.compile_events(written)
     assert (tmp_path / "after three.dat").read_bytes() == data
     assert (tmp_path / "Written Events.dat").read_bytes() == data
+    mail = "\nEvent: By e-mail\nVersion: 3\nKind: email\nSubject: Hello {there}\nFrom: Zoë\nText: Dear {name}.\n"
+    with_mail = ce.parse(WRITTEN_TEXT + mail, "w.txt")
+    assert with_mail[3].problems == []
+    assert (tmp_path / "with an e-mail.dat").read_bytes() == ce.compile_events(with_mail)[0]
     assert (tmp_path / "Written Events.dat.before delete 1.bak").is_file()
     assert (tmp_path / "Patcher Data" / "Written Custom Events.dat").read_bytes() == data   # the old file kept
     assert (tmp_path / "Patcher Data" / "Custom Events" / "Written Events.dat").read_bytes() == data
@@ -1611,8 +1776,7 @@ def test_the_custom_events_windows_are_vvs_with_cancel_and_save_beside_the_saves
         assert 'IDCANCEL, TR_N(L"Cancel"));' in body, name
     body = events.split("static Template &PickEventTemplate() {", 1)[1].split("\n}\n", 1)[0]
     assert 'IDCANCEL, TR_N(L"Cancel"));' in body and "ES_READONLY" in body and "ID_PE_DESC" in body
-    assert 'wcscat_s(out, cap, L"\\\\Custom Events");' in inc
-    assert 'wcscat_s(out, cap, L"\\\\Written Events.dat");' in inc
+    assert 'wcscat_s(out, cap, L"\\\\Custom Events\\\\Written Events.dat");\n    PlaceFile(out, cap, make);' in inc
     assert "PatcherDataFolder(out, cap, make)" in inc and "static bool PatcherDataFolder(" in features
     assert "MoveFileExW(tempAt, pathAt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)" in inc   # long forms
     # the patcher's limits, the same numbers
@@ -1620,7 +1784,7 @@ def test_the_custom_events_windows_are_vvs_with_cancel_and_save_beside_the_saves
     for name, value in (("TITLE", ce.MAX_TITLE), ("CHOICE", ce.MAX_CHOICE), ("TEXT", ce.MAX_TEXT),
                         ("MONEY", ce.MAX_MONEY), ("FOOD", ce.MAX_FOOD), ("WEIGHT", ce.MAX_WEIGHT), ("MESS", ce.MAX_MESS)):
         assert f"CE_MAX_{name} = {value}" in inc, name
-    assert "CE_MAX_CHOICES = 4" in inc and "CE_MAX_OUTCOMES = 8" in inc and "CE_MAX_EFFECTS = 16" in inc
+    assert "CE_MAX_CHOICES = 7" in inc and "CE_MAX_OUTCOMES = 8" in inc and "CE_MAX_EFFECTS = 16" in inc
     assert f"kCeSickFilter = 1u << {ce.FILTER_IDS.index('F08')};" in inc
 
 

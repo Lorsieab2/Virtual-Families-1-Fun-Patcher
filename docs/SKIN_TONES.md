@@ -139,7 +139,7 @@ the same in both Virtual Families patchers:
   Ebony, Reset to birth tone), then Apply. The game must be closed. It changes the one file the game uses for that
   save (the save's own, else its previous save's N+20 file that names it, else its own file of the same family:
   `AfterLoad`'s order), every entry of the chosen person, the tone bytes and the checksum only. The save folder is
-  backed up first ("(before skin tones)"), the file is swapped in, read back and put back on any failure, and each
+  backed up first ("Before Tones"), the file is swapped in, read back and put back on any failure, and each
   change is an "Appearance changed" record ("How: Skin Tones window") when the family has a log
   (`patcher/vf1_skin_tones.py`, `tests/test_skin_tones_tool.py`, `tests/test_skin_tones_window.py`).
 - The same window's **By generation** (the owner, 2026-12-07: "and allow changing skin tones in the family tree. per
@@ -194,7 +194,7 @@ before and newcomers get their tone when first seen. Every route, each proved (`
 | Route | Where | Proof |
 |---|---|---|
 | Adoption certificate's candidate; Try Again; Adopt New Person; a new family | CAdoptionScene::GeneratePeepCandidate's call 0x4365A7 | emulated through its own call instruction: a tone at once; 44 re-rolls of the same name in the same slot roll again |
-| Marriage proposal's suitor; Reject with Allow Reroll; Same-Sex Marriage | CDatingScene::GeneratePeepCandidate's call 0x43845F (vf1fun's CandidateSpawnWrapper there calls the wrapper too) | emulated, the same |
+| Marriage proposal's suitor; Reject with Allow Reroll; Marriage candidates (Same sex, Either) | CDatingScene::GeneratePeepCandidate's call 0x43845F (vf1fun's CandidateSpawnWrapper there calls the wrapper too) | emulated, the same |
 | The Little Visitor 1 and 2 (Random Events 49 and 50), choice A | ImpactGame's calls 0x418812, 0x4188C2 | the REAL ImpactGame emulated; the tone is saved with the child |
 | vf1fun: Adopt Outside Child, the Family page's "Spawn outside child in house", the store's Adoption Services (the cheat menu's adoption) | family.inc `AdoptOutsideChild` calls 0x48BC60 itself; services.inc `SV_ADOPTION` and family_page.inc call it | emulated through the wrapper; the source calls checked |
 | The title screen's background family | CIntroPage2::Enter's call 0x44CAE6 | emulated |
@@ -274,7 +274,7 @@ checks) and uses a mask only when the game's sheet file is the very file it was 
 
 ## The file
 
-`<save folder>\Virtual Families 1 Patcher Data\Skin Tones\<save file>.dat`, the Children file's header (tag
+`<save folder>\Patcher\Save <N>\Skin Tones[ <n>].dat`, the Children file's header (tag
 `VF1SKIN`), up to 400 entries of 64 bytes: slot (-1 when not in the house), sex, the stored name, the tone (0 none,
 1..10, 15 Default/Base Game), the birth tone (low four bits; the top bits hold an unborn twin's or triplet's Twins
 and triplets outcome, 1..3, 0 for everyone else), head and body as last seen, two Family Tree places and a person number. Written

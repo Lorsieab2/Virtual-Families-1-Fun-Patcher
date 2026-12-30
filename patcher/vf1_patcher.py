@@ -1567,6 +1567,15 @@ def with_more_events_replace_percent(data: bytes, percent: int | None) -> bytes:
                               MORE_EVENTS_REPLACE_COMMENT)
 
 
+def with_custom_events_natural(data: bytes, choice: str | None) -> bytes:
+    """settings.ini with "My custom events also come by themselves" written ("on" / "off"; None: kept as it is)."""
+    if choice is None:
+        return data
+    return render_ini_section(data, vf1_more_events.REPLACE_SECTION,
+                              {vf1_more_events.CUSTOM_NATURAL_KEY: 1 if choice == "on" else 0},
+                              MORE_EVENTS_REPLACE_COMMENT)
+
+
 def read_ini_section(data: bytes | None, section: str) -> dict[str, str]:
     """The keys of one section, as GetPrivateProfileString would see them (first wins)."""
     if not data:
@@ -1875,6 +1884,18 @@ def _planned_writes(settings: dict[str, PatchSetting], effective: set[str], mani
     return writes, removes
 
 
+def _chosen_font_file(output_dir: Path) -> tuple[str, bytes] | None:
+    """The Unicode Font tool's own font file in the modded folder: (its path there, its bytes), or None. settings.ini
+    [UnicodeFont] File= names it, a plain file name (vf1_unicode_font.write_choice)."""
+    ini = output_dir / SETTINGS_REL
+    name = read_ini_section(ini.read_bytes() if ini.is_file() else None, "UnicodeFont").get("File", "")
+    if not name or name in (".", "..") or name != Path(name).name:
+        return None
+    rel = f"{PATCHER_FOLDER}/Unicode Font/{name}"
+    path = resolve_under(output_dir, rel)
+    return (rel, path.read_bytes()) if path.is_file() else None
+
+
 def apply_manifest(args: argparse.Namespace) -> int:
     """Build a modded folder from the vanilla folder, or reconfigure an existing one.
 
@@ -1976,14 +1997,15 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_ini = ini_path.read_bytes() if ini_path.is_file() else None
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_more_events_replace_percent(
+            writes[SETTINGS_REL] = with_custom_events_natural(with_more_events_replace_percent(
                 with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
-                picture_fit), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
+                picture_fit), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None)),
+                getattr(args, "custom_events_natural", None))
             sharp_ini = sharp_picture_ini_payload(args, effective, output_dir, writes[SETTINGS_REL])
             if sharp_ini is not None:
                 writes[SHARP_PICTURE_INI_REL] = sharp_ini
@@ -2029,6 +2051,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_choice_path = output_dir / SAVE_FOLDER_CHOICE_REL
             if old_choice_path.is_file():
                 writes[SAVE_FOLDER_CHOICE_REL] = old_choice_path.read_bytes()
+            # So is the font file they picked in Unicode Font (settings.ini keeps naming it).
+            font = _chosen_font_file(output_dir)
+            if font is not None:
+                writes[font[0]] = font[1]
             # And its logs, as they were: everything is logged, and a rebuild must not lose what was.
             for log_rel in (SAVE_FOLDER_SWITCH_LOG_REL, SAVE_FOLDER_LOG_REL):
                 old_log_path = output_dir / log_rel
@@ -2037,14 +2063,15 @@ def apply_manifest(args: argparse.Namespace) -> int:
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_more_events_replace_percent(
+            writes[SETTINGS_REL] = with_custom_events_natural(with_more_events_replace_percent(
                 with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
-                picture_fit), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
+                picture_fit), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None)),
+                getattr(args, "custom_events_natural", None))
             sharp_ini = sharp_picture_ini_payload(args, effective, output_dir, writes[SETTINGS_REL])
             if sharp_ini is not None:
                 writes[SHARP_PICTURE_INI_REL] = sharp_ini
@@ -2296,6 +2323,37 @@ def list_manifest_settings(args: argparse.Namespace) -> int:
     return 0
 
 
+def _restore_hd_art(args: argparse.Namespace, game_dir: Path) -> None:
+    """After Restore Backup: HD Graphics' art for the scale the restored "Sharp Picture.ini" holds, made again from the
+    patcher's own art as every run makes it (apply_manifest; the art is not in a reconfiguration's backup), and the
+    art of any other scale removed. The files are restored by now, so a problem here is only said."""
+    ini = resolve_under(game_dir, SHARP_PICTURE_INI_REL)
+    scale = sharp_picture_hd(ini.read_bytes()) if ini.is_file() else 0
+    folder = resolve_under(game_dir, HD_ART_REL)
+    if not scale and not folder.is_dir():
+        return
+    try:
+        problem = ""
+        if scale and hd_art_missing(scale):
+            problem = hd_art_not_downloaded(scale, hd_art_missing(scale))
+        elif scale and hd_art_problem(scale):
+            problem = hd_art_problem(scale)
+        elif scale and not hd_art_pack_file(scale) and hd_art_source(scale) is None:
+            problem = f"this patcher has no {scale}x HD art"
+        if problem:
+            for k in (2, 4):
+                if k != scale and (folder / f"{k}x").is_dir():
+                    lp.remove_tree(folder / f"{k}x")
+            if not (folder / f"{scale}x" / "index.txt").is_file():
+                emit_progress(args, f"HD Graphics: the {scale}x art was not put back: {problem}")
+            return
+        if scale:
+            emit_progress(args, f"HD Graphics: putting the {scale}x art back. This can take a few minutes...")
+        install_hd_art(game_dir, scale)
+    except Exception as exc:  # noqa: BLE001 -- the restore itself is done
+        emit_progress(args, f"HD Graphics: the art could not be put back ({exc}). Patch again to install it.")
+
+
 def restore_backup(args: argparse.Namespace) -> int:
     backup_dir = long_path(args.backup_dir).resolve()
     backup_manifest_path = backup_dir / BACKUP_MANIFEST
@@ -2364,6 +2422,7 @@ def restore_backup(args: argparse.Namespace) -> int:
                 target.unlink()
                 removed = True
             restored.append({"file_path": rel_path, "removed": removed, "existed": False})
+    _restore_hd_art(args, game_dir)
     log = {
         "action": "restore",
         "status": "success",
@@ -2495,7 +2554,8 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  the same way. Whatever the folder held before is removed first.",
         "- HD Graphics Disabled, Sharp Full Screen Picture unticked, or no art for that scale: the run removes",
         f"  {HD_ART_REL.replace('/', chr(92))}\\2x and \\4x, then the HD Art folder when it is empty; changing the",
-        "  scale removes the other scale's folder. HD Art is not in the run's backup: every run makes it again.",
+        "  scale removes the other scale's folder. With only a modded folder selected, HD Art is not in the run's",
+        "  backup: every run makes it again, and so does Restore Backup, for the scale it puts back.",
         "- HD Graphics draws on the graphics card and writes no game file. A big sheet of the game's own (the family's bodies)",
         "  is copied to the card in bands of at most 2 MB, so it needs no single large piece of the game's 2 GB of memory. A",
         "  picture there is no memory for is named in HD Graphics Log.txt and tried again at its next draw.",
@@ -2534,12 +2594,29 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  and the Run Log.",
         "- A backup's long files (Back Up Saves, and the backup every save tool makes first): a file whose place in",
         "  the new backup would be 260 characters or more (a deep save folder) is copied instead into the backup's",
-        "  \"Long Paths (Fun Patcher)\" folder under a short name (\"<n> <its name, at most 40 letters>\"), and that",
-        "  folder's \"Long Paths Index.txt\" names its place in the save folder (one line each: the short name, a tab,",
+        "  \"Patcher Long\" folder under a short name (\"<n> <its name, at most 30 letters>\"), and that",
+        "  folder's \"Index.txt\" names its place in the save folder (one line each: the short name, a tab,",
         "  the place). Restore Saves, the Backups window, the backups' game speed, Delete Player Slot and Repair",
         "  Saves & Logs read it there, and a restore puts it back at its own place. An index line that names",
         "  anything but a file in that folder, or a place outside the save folder, is ignored. The Virtual",
         "  Villagers Fun Patcher's rule (its src/vv_save_backup.py).",
+        "",
+        "Short file names in the save folder (when a game is patched, and Move Files to Save Folders...)",
+        "-----------------------------------------------------------------------------------------------",
+        "- The patcher's own files in a save folder have short names, so no path is too long for Windows:",
+        "  Patcher\\Save <N>\\<Kind>.dat (Children, Outfits, Skin Tones, Revive, Item Slots, Event Mail, Time Skip,",
+        "  Last Names, Number Names, Original Looks, Gender, Head Look, Custom Likes, Daily Changes, Statistics),",
+        "  \"<Kind> <N+20>.dat\" and \"<Kind> <N+40>.dat\" for the older copies of the save, Names.txt, Settings.ini,",
+        "  Family Tree.tree, Tree Edits.json, Log Decisions.json, Logs\\History <k>.txt, Logs\\Roster.txt,",
+        "  Logs\\Reconciliation.txt, and Patcher\\Events\\Written.dat for the Custom Events written in the game.",
+        "- The longer places named below (Virtual Families 1 Patcher\\Save <N>\\... and Virtual Families 1 Patcher",
+        "  Data\\...) are where the same files were before. They are still read: a file is read and written where it",
+        "  is, and the one written last is used when it is in two places.",
+        "- The move: only while the game is closed. First copies the whole save folder into",
+        "  Backups\\<date> Before Tidy. Then copies each file to its short name, reads it back, and only when",
+        "  every copy is right deletes the old one; if anything fails, every file is put back. Nothing is moved while a",
+        "  patched game that uses the same save folder has DLLs from before the short names, or through a link. The",
+        "  game's own files and the backups are never touched. The Run Log lists every file.",
         "",
         "Backups window, Details... (Tools tab, only when you use it)",
         "------------------------------------------------------------",
@@ -2555,7 +2632,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  names that are one first name and whose last names you gave yourself),",
         "  through a temporary file, then reads it back. A file there that is not a Last Names file is left alone.",
         "- Changing a living family member's last name: only while the game is closed. First copies the whole save",
-        "  folder into Backups\\Backup <date> (before last names). Then rewrites, each through a temporary file beside it",
+        "  folder into Backups\\<date> Before Names. Then rewrites, each through a temporary file beside it",
         "  and read back: the person's name in Virtual Families<N>.ldw (and <N+20>, <N+40>): their own name, their",
         "  Family Tree entries and their name in their children's and a pregnant mother's records; their entry in",
         "  the Children and Skin Tones files (the Children, Revive, Skin Tones and Time Skip files re-matched to the",
@@ -2584,7 +2661,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  never written over; a name given back is kept there too, as an answered_alias entry), and the Run Log lists",
         "  each. Every answer kept, changed or cleared is also written in a Repaired record at the end of the slot's",
         "  Family History log (game closed). \"<name> is right (give the name back)\" (since 2026-12-14, as the",
-        "  Virtual Villagers patcher; game closed; Repair's one backup, \"(before repair)\"): a living family member gets",
+        "  Virtual Villagers patcher; game closed; Repair's one backup, \"Before Repair\"): a living family member gets",
         "  the name back in the save and its older copies, the Names and Last Names files, the Family History log (each",
         "  line naming them with their looks, and one Last names given record), the Up to 28 Children, Revive and Skin",
         "  Tones files and the Family Tree Maker's files; anyone else in the Family History log (never a Death or Left",
@@ -2598,7 +2675,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  it to the Family History log, as Repair Saves & Logs does below (backup first, game closed), and only then",
         "  is the answer kept in the file above; \"Don't know\" writes nothing.",
         "- Repair Saves & Logs: only while the game is closed, and only what you tick. First copies the whole save folder",
-        "  into Backups\\Backup <date> (before repair). Then, each through a temporary file beside it and read back: ends",
+        "  into Backups\\<date> Before Repair. Then, each through a temporary file beside it and read back: ends",
         "  a cut-off line at the end of a Family History file (NUL bytes at its end taken off); moves a damaged",
         "  Children, Revive or Skin Tones file beside itself as <name>.unreadable-<k>.dat (never deleted); adds lines",
         "  to the slot's Names file for long names the Family History log proves; sets values outside the game's own",
@@ -2639,9 +2716,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "--------------------------------------------------",
         "- Only while the game is closed. Into any slot but the family's own: one with no Virtual Families<N>.ldw is",
         "  empty, as the game sees it; one that holds a family is replaced only after you answer Yes.",
-        "- First copies the whole save folder into Backups\\Backup <date> (before copy).",
+        "- First copies the whole save folder into Backups\\<date> Before Copy.",
         "- Then moves everything already in that slot (a replaced family's files, or what a deleted family left) into",
-        "  Backups\\Replaced by copy <date> - Save <N> - <old name>\\, keeping their paths. Never deletes them.",
+        "  Backups\\<date> Replaced Save <N>\\, keeping their paths. Never deletes them.",
         "- Writes the copied slot's files, each through a temporary file beside it, then reads it back:",
         "  Virtual Families<N>.ldw (and <N+20>, <N+40> when the family has them) with the new family name,",
         "  Virtual Families 1 Patcher Data\\Slot <N>.ini, ...\\Children\\, ...\\Revive\\, ...\\Skin Tones\\,",
@@ -2651,8 +2728,8 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  window shows the slot); the Run Log says it was left out.",
         "- Changes in Virtual Families0.ldw only the new slot's name and its in-use flag, last.",
         "- Never writes the family it copies or any other slot. If anything fails, every file is put back.",
-        "- Move (only when you choose it): first copies the whole save folder into Backups\\Backup <date> (before move),",
-        "  moves what the target slot held into Backups\\Replaced by move <date> - Save <N> - <old name>\\, then moves",
+        "- Move (only when you choose it): first copies the whole save folder into Backups\\<date> Before Move,",
+        "  moves what the target slot held into Backups\\<date> Replaced Save <N>\\, then moves",
         "  (renames, never over another file) every file of the family's slot to the target slot's names: the three",
         "  Virtual Families<n>.ldw, Slot <N>.ini, the Children, Outfits and Names files, and the whole",
         "  Virtual Families 1 Patcher\\Save <N>\\ folder but its Logs\\Reconciliation: that old report is sent to the",
@@ -2910,6 +2987,9 @@ def build_parser() -> argparse.ArgumentParser:
                                 "the graphics card with its art made 2x or 4x, written to \"Sharp Picture.ini\" with "
                                 "the art for that scale (needs Sharp Full Screen Picture's DLL in the build). Default: "
                                 "kept as it is.")
+    apply_cmd.add_argument("--custom-events-natural", choices=("on", "off"), default=None,
+                           help="Custom Events: whether your custom events also come by themselves, in More Events' "
+                                "draw (needs More Events). Default: kept as it is (off in a new folder).")
     apply_cmd.add_argument("--more-events-replace-percent", type=_replace_percent_argument, default=None,
                            metavar="PERCENT",
                            help="More Events: the chance, 0 to 100 in steps of 5, that a natural Random Event is one of "

@@ -82,8 +82,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-import vf1_genealogy as gen
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 from vf1_window_text import E, T
 
 KIND = "reconcile"                  # vf1_reconcile.DECISION_KIND: the Virtual Villagers patcher's kind
@@ -95,8 +95,9 @@ SHORT = 160                         # a question's words in a Run Log line, at m
 
 
 def path(folder: Path, slot: int) -> Path:
-    """<save folder>\\Virtual Families 1 Patcher\\Save <N>\\Data\\Log Checks\\<NAME>."""
-    return gen.slot_root(Path(folder), slot) / "Data" / FOLDER / NAME.format(slot=slot)
+    """<save folder>\\Patcher\\Save <N>\\Log Decisions.json, or its longer place "Virtual Families 1 Patcher\\
+    Save <N>\\Data\\Log Checks\\<NAME>" (vf1_save_layout.slot_place)."""
+    return layout.slot_place(folder, slot, "Data", FOLDER, NAME.format(slot=slot))
 
 
 def dont_know(answer: str | None) -> bool:

@@ -400,6 +400,40 @@ static int is_patch_format(unsigned int hash) {
     return 0;
 }
 
+/* The least a conversion writes (its width) and the digits or letters its precision asks for or allows; one the
+   program gives at run time ('*'), or a text with no precision, counts as past any number. */
+static void conv_spec(const tt_conv *c, int *width, int *precision) {
+    const int any = 1 << 20;
+    int text = c->type == 's' || c->type == 'S';
+    int j = 1, v = 0;
+    while (j < c->n && (c->s[j] == '-' || c->s[j] == '+' || c->s[j] == ' ' || c->s[j] == '#' || c->s[j] == '0')) ++j;
+    if (c->s[j] == '*') { v = any; ++j; }
+    else for (; j < c->n && tt_is_digit((unsigned char)c->s[j]); ++j) if (v < any) v = v * 10 + (c->s[j] - '0');
+    *width = v;
+    *precision = text ? 2 * any : c->number ? 1 : 6;
+    if (c->s[j] != '.') return;
+    ++j;
+    v = 0;
+    if (c->s[j] == '*') v = any;
+    else for (; j < c->n && tt_is_digit((unsigned char)c->s[j]); ++j) if (v < any) v = v * 10 + (c->s[j] - '0');
+    *precision = v;
+}
+
+/* A FORMAT line's conversions write no more than the English's: -1 when a width or precision is larger, else the
+   bytes its conversions are shorter by as written, which its other words may not take ("%5d" as "%d"). */
+static int conv_room(void) {
+    int k, spare = 0;
+    for (k = 0; k < tmpl_english.nconv; ++k) {
+        const tt_conv *e = &tmpl_english.conv[k], *t = &tmpl_translation.conv[k];
+        int ew, ep, tw, tp;
+        conv_spec(e, &ew, &ep);
+        conv_spec(t, &tw, &tp);
+        if (tw > ew || tp > ep) return -1;
+        if (t->n < e->n) spare += e->n - t->n;
+    }
+    return spare;
+}
+
 /* A FORMAT line: its translation with every plain '%' as "%%" (a new text), parsed again; 0 when it cannot be. */
 static int escape_row(row *r) {
     char *esc;
@@ -630,6 +664,7 @@ static int read_rows(const char *text, int n) {
                 log_refused(line_no, "the placeholders or choices do not match the English");
                 continue;
             }
+            if (conv_room() < 0) { log_refused(line_no, "a number's or text's width is larger than the English's"); continue; }
             r->patch = 1;
             r->has_conv = tmpl_english.nconv > 0;
             r->size = measure(r->translation, r->translation_n, &tmpl_translation);
@@ -665,7 +700,8 @@ static int read_rows(const char *text, int n) {
             log_refused(line_no, "the placeholders or choices do not match the English");
             continue;
         }
-        if (measure(r->translation, r->translation_n, &tmpl_translation) > room(v, r->english_n)) {
+        if (conv_room() < 0) { log_refused(line_no, "a number's or text's width is larger than the English's"); continue; }
+        if (measure(r->translation, r->translation_n, &tmpl_translation) + conv_room() > room(v, r->english_n)) {
             log_refused(line_no, "too long for its space");
             continue;
         }

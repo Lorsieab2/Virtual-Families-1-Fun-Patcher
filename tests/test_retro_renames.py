@@ -14,8 +14,10 @@ import pytest
 
 import vf1_genealogy as gen
 import vf1_log_tools as lt
+import vf1_names
 import vf1_retro_renames as retro
 import vf1_save_backup as sb
+import vf1_save_layout
 from test_vf1_save import build_save, family_record, peep, villager_record
 
 NOW = datetime(2026, 12, 8, 12, 0, 0)
@@ -83,7 +85,7 @@ def row(folder: Path):
 def renamed(tmp_path):
     """Ann is "Ann Smith" now; a backup from a day before holds her as "Ann"; Bob is Bob in both."""
     folder = make_folder(tmp_path, save({0: "Ann Smith", 1: "Bob"}))
-    backup(folder, "Backup 2026-12-01 10-00-00 (before last names)", save({0: "Ann", 1: "Bob"}, earlier=DAY))
+    backup(folder, "2026-12-01 10-00-00 Before Names", save({0: "Ann", 1: "Bob"}, earlier=DAY))
     return folder
 
 
@@ -104,7 +106,7 @@ def test_a_rename_a_backup_proves_gets_one_record_marked_recorded_afterwards(ren
         "[backfilled, no date] Renamed 1\r\n"
         "  Old name: Ann\r\n  New name: Ann Smith\r\n  Age: (unknown)\r\n  Sex: Female\r\n  Head: 43\r\n"
         "  Body: 3\r\n  Generation: 1\r\n"
-        "  Note: Recorded afterwards (Ann in Backups\\Backup 2026-12-01 10-00-00 (before last names)\\Virtual "
+        "  Note: Recorded afterwards (Ann in Backups\\2026-12-01 10-00-00 Before Names\\Virtual "
         "Families1.ldw, saved ")
     assert ("aged 30; Ann Smith in Virtual Families1.ldw, saved " in added
             and ", aged 30: the same sex, head, body, voice and parents' looks; when the name changed is not known, "
@@ -127,8 +129,8 @@ def test_the_games_own_older_copy_proves_it_too(tmp_path):
 
 def test_a_chain_of_renames_gives_each_change_once_oldest_first(tmp_path):
     folder = make_folder(tmp_path, save({0: "Ann Rua", 1: "Bob"}))
-    backup(folder, "Backup 2026-12-01 10-00-00", save({0: "Ann", 1: "Bob"}, earlier=2 * DAY))
-    backup(folder, "Backup 2026-12-02 10-00-00", save({0: "Ann Moana", 1: "Bob"}, earlier=DAY))
+    backup(folder, "2026-12-01 10-00-00", save({0: "Ann", 1: "Bob"}, earlier=2 * DAY))
+    backup(folder, "2026-12-02 10-00-00", save({0: "Ann Moana", 1: "Bob"}, earlier=DAY))
     log = write_log(folder)
     assert [line.split(" (")[0] for line in fix_of(folder).lines] == ["Ann -> Ann Moana", "Ann Moana -> Ann Rua"]
     lt.repair(folder, 1, {lt.RENAMED_ID}, processes=Processes(), now=NOW)
@@ -182,7 +184,7 @@ NEVER = {
 def test_never_a_guess(tmp_path, label):
     now, then = NEVER[label]
     folder = make_folder(tmp_path, save(**now))
-    backup(folder, "Backup 2026-12-01 10-00-00", save(**then))
+    backup(folder, "2026-12-01 10-00-00", save(**then))
     write_log(folder)
     assert fix_of(folder) is None
 
@@ -196,9 +198,31 @@ def test_an_old_name_a_later_record_names_is_someone_elses(renamed):
 
 def test_a_short_form_with_no_whole_name_is_never_compared(tmp_path):
     folder = make_folder(tmp_path, save({0: "Annabelle Smi...", 1: "Bob"}))
-    backup(folder, "Backup 2026-12-01 10-00-00", save({0: "Annabelle", 1: "Bob"}, earlier=DAY))
+    backup(folder, "2026-12-01 10-00-00", save({0: "Annabelle", 1: "Bob"}, earlier=DAY))
     write_log(folder)
     assert fix_of(folder) is None
+
+
+@pytest.mark.parametrize("save_too", (False, True))
+def test_a_backups_names_file_in_its_long_paths_folder_is_read(tmp_path, save_too):
+    """A deep backup keeps a long file under a short name in its Long Paths folder: its Names file is found there, so
+    a short form in its save is still the whole name (whether or not its save went there as well)."""
+    whole, short = "Annabelle Longlastname", "Annabelle Longl..."
+    folder = make_folder(tmp_path, save({0: "Ann Smith", 1: "Bob"}))
+    path = backup(folder, "2026-12-01 10-00-00", save({0: short, 1: "Bob"}, earlier=DAY))
+    write_log(folder)
+    assert fix_of(folder) is None, "a short form with no whole name is never compared"
+    long = path.parent / sb.LONG_PATHS
+    long.mkdir()
+    names = vf1_save_layout.older_place("", vf1_names.FOLDER, vf1_names.file_name(1))
+    (long / "1 names.txt").write_bytes(vf1_names.render([vf1_names.Entry(short, vf1_names.MEMBER_ROOM, whole)]))
+    index = f"1 names.txt\t{names}\r\n"
+    if save_too:
+        path.rename(long / "2 save.ldw")
+        index += f"2 save.ldw\t{path.name}\r\n"
+    (long / sb.LONG_PATHS_INDEX).write_text(index, encoding="utf-8", newline="")
+    assert [(c.before.name, c.after.name) for c in retro.find(folder, 1, [])[0]] == [(whole, "Ann Smith")]
+    assert fix_of(folder) is not None
 
 
 def test_no_log_means_no_records(renamed):
@@ -217,7 +241,7 @@ def test_with_last_names_given_in_the_same_repair(tmp_path):
     (folder / "Virtual Families1.ldw").write_bytes(now)
     then = bytearray(now.replace(b"Kit Lyons", b"Kit\0\0\0\0\0\0"))
     struct.pack_into("<q", then, 8, struct.unpack_from("<q", then, 8)[0] - DAY)
-    backup(folder, "Backup 2026-12-01 10-00-00", bytes(then))
+    backup(folder, "2026-12-01 10-00-00", bytes(then))
     log = log_path(folder)
     log.write_bytes(HISTORY.encode("utf-8"))
     assert [c.split(" (")[0] for c in fix_of(folder).lines] == ["Kit -> Kit Lyons"]

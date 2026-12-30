@@ -29,6 +29,8 @@ native/shared/install_sites.h -text
 # The Virtual Villagers patcher's shared both-scroll-bars helper (patcher/scroll_both.py), byte for byte: its SHA-256
 # is checked against data/scroll_both_tk_source.json (tests/test_scroll_both_tk_source.py)
 patcher/scroll_both.py -text
+# The Virtual Villagers patcher's upgrade-row icons, byte for byte (data/origins_icons_source.json; tests/test_origins_icons.py)
+native/vf1fun/origins/** -text
 # Shared translations are listed in translations/manifest.json by exact-byte SHA-256, and Download from
 # GitHub... refuses a file whose hash differs; never let autocrlf rewrite their line endings.
 translations/**/*.tsv -text
@@ -48,3 +50,5 @@ tests/test_hd_art_pack.py -text
 # The launchers' Python finder (CRLF) and its test: one source for both Virtual Families patchers, byte for byte
 patcher/find_python.bat -text
 tests/test_find_python.py -text
+# Custom Events as compiled before format version 3, compared byte for byte (tests/test_custom_events_v3.py)
+tests/fixtures/custom_events_before_v3/** -text

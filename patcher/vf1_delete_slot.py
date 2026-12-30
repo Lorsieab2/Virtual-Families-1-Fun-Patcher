@@ -12,10 +12,10 @@ What goes (Move Player Slot's list, patcher/vf1_move_slot.py slot_everything, so
       Time Skip files of S, S+20 and S+40 in "Virtual Families 1 Patcher Data" (vf1_copy_slot.DATA_FOLDERS);
       everything in "Virtual Families 1 Patcher\\Save <S>" (the Family History log, the Family Tree Maker's files
       and its Backups folder).
-    * In every whole-folder backup in "Backups" (a "Backup <date> ..." folder, or a copy that stopped part-way):
+    * In every whole-folder backup in "Backups" (a "<date> ..." folder, or a copy that stopped part-way):
       only that slot's files, found the same way inside the backup (its Long Paths folder too: a long file kept
       under a short name, vf1_save_backup.long_places, is the slot's by its own place), so every other slot of every
-      backup can still be restored. And the slot's own "Replaced by copy/move <date> - Save <S> - ..." folders.
+      backup can still be restored. And the slot's own "<date> Replaced Save <S>" folders.
     NOT recycled: pictures (.png, .jpg, .jpeg, .bmp, .gif) -- the owner: "NOT images". They stay where they are and
     the list shows them as kept.
     (The Virtual Villagers patcher also keeps the lines of its "Copies Index" files for the recycled repair copies,
@@ -57,6 +57,7 @@ import vf1_long_paths as lp
 import vf1_move_slot as ms
 import vf1_rename_family as rename
 import vf1_save_backup as save_backup
+import vf1_save_layout as layout
 from vf1_window_text import T, W
 
 TITLE = W("delete_slot.title", "Delete Player Slot")
@@ -67,8 +68,11 @@ LEFT_SHOWN = 25                  # the files still there that the message names 
 # measured 2026-11-25: ~0.2 s a folder whatever it holds, ~5 ms a file), so only a folder of at least that many of
 # the slot's files goes whole (the owner approved one Recycle Bin entry per such folder).
 WHOLE_FOLDER_FROM = 30
-# vf1_copy_slot.set_aside_folder's names: "Replaced by copy|move <YYYY-MM-DD HH-MM-SS> - Save <N> - <old name>".
-_ASIDE = re.compile(r"^Replaced by (?:copy|move) \d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2} - Save ([1-5]) - ", re.IGNORECASE)
+# vf1_copy_slot.set_aside_folder's names, "<YYYY-MM-DD HH-MM-SS> Replaced Save <N>", and the ones made before the short
+# names, "Replaced by copy|move <YYYY-MM-DD HH-MM-SS> - Save <N> - <old name>".
+_STAMP = r"\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}"
+_ASIDE = re.compile(rf"^(?:Replaced by (?:copy|move) {_STAMP} - Save (?P<old>[1-5]) - |"
+                    rf"{_STAMP}(?: \d+)? Replaced Save (?P<new>[1-5])$)", re.IGNORECASE)
 
 
 class DeleteError(cs.CopyError):
@@ -152,12 +156,12 @@ def _discover(root: Path, slot: int, where: str, links: list[Path] | None = None
                 logical[str(stored).casefold()] = relative
     for path in sorted(found.values(), key=lambda p: str(p).casefold()):
         (group.pictures if is_picture(logical.get(str(path).casefold(), path)) else group.files).append(path)
-    group.folders = [cs.slot_root(root, slot)]
+    group.folders = layout.slot_roots(root, slot)
     return group
 
 
 def _set_aside_groups(folder: Path, slot: int, links: list[Path] | None = None) -> list[Group]:
-    """The slot's own "Replaced by copy/move <date> - Save <S> - ..." folders in Backups (never a link, nor anything
+    """The slot's own "<date> Replaced Save <S>" folders (older: "Replaced by copy/move <date> - Save <S> - ...") in Backups (never a link, nor anything
     in one: each link met is added to ``links`` when given)."""
     backups = folder / save_backup.BACKUPS_FOLDER
     out: list[Group] = []
@@ -165,7 +169,7 @@ def _set_aside_groups(folder: Path, slot: int, links: list[Path] | None = None) 
         return out
     for entry in sorted(lp.iterdir(backups), key=lambda p: p.name.casefold()):
         match = _ASIDE.match(entry.name)
-        if not match or int(match.group(1)) != slot:
+        if not match or int(match["old"] or match["new"]) != slot:
             continue
         if cs._linked(backups, Path(entry.name), links) or not lp.long_path(entry).is_dir():
             continue
@@ -183,7 +187,7 @@ def _snapshots(folder: Path, links: list[Path] | None = None) -> list[Path]:
     if cs._linked(folder, Path(save_backup.BACKUPS_FOLDER), links) or not lp.long_path(backups).is_dir():
         return []
     return [entry for entry in sorted(lp.iterdir(backups), key=lambda p: p.name.casefold())
-            if not entry.name.casefold().startswith("replaced by ")
+            if not entry.name.casefold().startswith("replaced by ") and not _ASIDE.match(entry.name)
             and not cs._linked(backups, Path(entry.name), links) and lp.long_path(entry).is_dir()]
 
 
@@ -408,6 +412,9 @@ def _recycle_items(root: Path | None, files: list[Path]) -> list[tuple[Path, lis
         place = path
         for depth in range(1, len(parts or ())):
             folder = prefix + os.sep.join(parts[:depth])
+            # the "Patcher" folder itself always stays: the save folder uses the short names while it is there
+            if depth == 1 and layout.is_short(parts[0]):
+                continue
             if ancestors[folder.casefold()] >= WHOLE_FOLDER_FROM and is_whole(folder):
                 place = Path(folder)
                 break

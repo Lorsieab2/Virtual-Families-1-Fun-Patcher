@@ -860,8 +860,8 @@ def open_family_tree(app, build=None, folders: list[Path] | None = None):
         T("tree.pick_intro", "Draws the chosen family's tree from its save (the game's own Family Tree, up to six "
           "children a generation, and children 7 to 28 when Up to 28 Children keeps them), and lets you mark and edit "
           "it.  The save is only read unless you ask Number duplicate names to number them there too (it asks first, "
-          "and backs the save folder up): your marks and edits, and the .tree file, are kept in Virtual Families 1 "
-          "Patcher\\Save <N>\\Data\\Family Tree beside the save.  Export as Picture saves the tree where you "
+          "and backs the save folder up): your marks and edits, and the .tree file, are kept in "
+          "Patcher\\Save <N> beside the save.  Export as Picture saves the tree where you "
           "choose."),
         T("tree.open_tree_maker", "Open Family Tree Maker"), lambda dialog, folder, game, info, title, images:
         _open_editor(app, dialog, folder, game, info, title, images),
@@ -4998,7 +4998,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 T("tree.number_names_ask", "Duplicate names are numbered on the tree, {order} (change it under "
                   "\"Number duplicates in this order\" on the Faces & Text tab).\n\nAlso number them in the game's "
                   "save and logs?  The game must be closed; the tree is saved and the save folder is backed up first, "
-                  "as Repair Saves & Logs does (\"Backup <date> (before repair)\").\n\nCancel leaves the save and the "
+                  "as Repair Saves & Logs does (\"<date> Before Repair\").\n\nCancel leaves the save and the "
                   "logs as they are.", order=order),
                 parent=self):
             self.status.set(tree_only)
@@ -6153,8 +6153,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 pass
 
     def _trees_folder(self) -> Path | None:
-        """The patcher's own folder for this save's tree, Virtual Families 1 Patcher\\Save <N>\\Data\\Family Tree
-        beside the save (made when first needed); None when it cannot be made, or a link is on the way to it (no
+        """The patcher's own folder for this save's exported trees, vf1_family_tree.data_folder, beside the save (made when first needed); None when it cannot be made, or a link is on the way to it (no
         folder is ever made through one: vf1_long_paths.link_in_the_way)."""
         folder = ft.data_folder(self.folder, self.slot)
         if lp.link_in_the_way(self.folder, [folder]) is not None:
@@ -6167,13 +6166,20 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
     def _tree_name(self) -> str:
         tribe = "".join(ch for ch in (self.village.tribe or "Family") if ch not in '\\/:*?"<>|')
-        return f"{tribe} (Save {self.slot}) family tree {datetime.now():%Y-%m-%d %H-%M-%S}"
+        return f"{tribe[:12].strip()} {datetime.now():%Y-%m-%d %H-%M-%S}"       # short: the whole path has a limit
 
     def _tree_file(self) -> Path | None:
-        """The editable tree file, one per save: Virtual Families 1 Family Tree - Save <N>.tree in the patcher's
-        own folder for the save (it also keeps every member the tree has seen: vf1_tree_memory)."""
-        folder = self._trees_folder()
-        return vf1_tree_memory.tree_file(self.folder, self.slot) if folder else None
+        """The editable tree file, one per save, in the patcher's own folder for the save, made when first needed (it
+        also keeps every member the tree has seen: vf1_tree_memory); None when that folder cannot be made, or a link is
+        on the way to it."""
+        path = vf1_tree_memory.tree_file(self.folder, self.slot)
+        if lp.link_in_the_way(self.folder, [path.parent]) is not None:
+            return None
+        try:
+            lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return None
+        return path
 
     def _link_refused(self, paths: list[Path | None]) -> bool:
         """True (and the player told) when a link is on the way to the tree file or the edits file: neither is written

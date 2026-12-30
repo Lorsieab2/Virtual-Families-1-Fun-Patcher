@@ -73,6 +73,8 @@ TOOLS_GAME_TITLE = W("gui.tools_game_title", "Virtual Families")
 # The Tools tab tool that records family members who died before Revive was on (the same name in the Virtual
 # Families 2 patcher; the owner, 2026-12-02: "rename to make it clearer").
 REVIVE_EARLIER_TITLE = W("gui.revive_earlier_title", "Add Earlier Deaths to Revive")
+# vf1_short_names: the short file names in the save folder.
+MOVE_FILES_TITLE = W("short_names.title", "Move Files to Save Folders")
 # Repair Saves & Logs' checklist (the Virtual Villagers patcher's): the gray of its notes, and the lines a row shows
 # before "... and N more" and Show the list...
 GRAY_NOTE = "#555555"
@@ -835,6 +837,29 @@ def save_more_events_replace_percent(percent: int, settings_path: Path | None = 
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+# Custom Events' own switch, in its Settings... window: on by default, as the Virtual Villagers patcher's "Install my
+# player events when patching"; kept in the local settings file ("custom_events_natural"). Works while More Events is on.
+CUSTOM_EVENTS_NATURAL = W("gui.custom_events_natural", "My custom events also come by themselves")
+CUSTOM_EVENTS_NATURAL_NOTE = W(
+    "gui.custom_events_natural_note",
+    "More Events then draws from its own events and the ones in this folder; an event with a bigger draw weight comes "
+    "more often. Events written in the game, and events with \"Natural: no\", come only when you pick them. An event "
+    "that lowers health, sets the food to 0 or changes a family member or the family for good can then come up without "
+    "asking \"at your own risk\" first; \"Natural: no\" in its file keeps it out. Patch again after a change.")
+NEEDS_MORE_EVENTS = W("gui.needs_more_events", "Needs More Events.")
+
+
+def load_custom_events_natural(settings_path: Path | None = None) -> bool:
+    return _load_settings_file(settings_path or local_settings_path()).get("custom_events_natural") is not False
+
+
+def save_custom_events_natural(on: bool, settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["custom_events_natural"] = bool(on)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def build_apply_namespace(
     *,
     game_dir: str,
@@ -857,6 +882,7 @@ def build_apply_namespace(
     sharp_picture_hd: int | None = None,
     check_logs_automatically: bool | None = None,
     more_events_replace_percent: int | None = None,
+    custom_events_natural: bool | None = None,
 ) -> Namespace:
     settings = settings or {}
     selected_settings = selected_settings or set()
@@ -911,6 +937,8 @@ def build_apply_namespace(
         # More Events' replacement chance (0..100, steps of 5); None keeps what the folder already holds.
         more_events_replace_percent=None if more_events_replace_percent is None
         else more_events.replace_percent(more_events_replace_percent),
+        # My custom events also come by themselves: "on" / "off"; None keeps what the folder already holds.
+        custom_events_natural=(None if custom_events_natural is None else "on" if custom_events_natural else "off"),
     )
 
 
@@ -1441,7 +1469,7 @@ def copy_prompt_text(source_name: str | None, source: int, target: int, new_name
         return T("gui.copy_prompt_replace",
                  "Save {target} holds the {old} family. It will be replaced by a copy of {source_name} "
                  "(Save {source}), named {new_name}. The whole save folder ({folder}) is backed up first, and "
-                 "{old}'s files are kept in Backups\\Replaced by copy <date>. Replace it?",
+                 "{old}'s files are kept in Backups\\<date> Replaced Save {target}. Replace it?",
                  target=target, old=old_text, source_name=source_text, source=source, new_name=new_name,
                  folder=folder)
     return T("gui.copy_prompt_empty",
@@ -1462,7 +1490,7 @@ def move_replace_text(folder: Path, source_name: str, source: int, target: int, 
     return T("gui.move_replace",
              "Save {target} holds the {old_name} family. It will be replaced by {source_name}, moved from Save "
              "{source} with all its files. The whole save folder ({folder}) is backed up first, and {old_name}'s "
-             "files are kept in Backups\\{replaced} <date>. Replace it?",
+             "files are kept in Backups\\<date> {replaced} {target}. Replace it?",
              target=target, old_name=old_name, source_name=source_name, source=source, folder=folder,
              replaced=move_slot.REPLACED)
 
@@ -1477,11 +1505,11 @@ def move_prompt_text(folder: Path, plan: move_slot.Plan) -> str:
     if plan.removals:
         if plan.overwritten is None:
             text += " " + T("gui.move_prompt_leftovers",
-                            "Leftover files from an earlier family in Save {target} are kept in Backups\\{replaced} "
-                            "<date>.", target=plan.target, replaced=move_slot.REPLACED)
+                            "Leftover files from an earlier family in Save {target} are kept in Backups\\<date> "
+                            "{replaced} {target}.", target=plan.target, replaced=move_slot.REPLACED)
         else:
             text += " " + T("gui.move_prompt_set_aside",
-                            "The files in Save {target} are kept in Backups\\{replaced} <date>.",
+                            "The files in Save {target} are kept in Backups\\<date> {replaced} {target}.",
                             target=plan.target, replaced=move_slot.REPLACED)
     if plan.moved_record is not None:
         text += " " + T("gui.move_prompt_record",
@@ -1493,7 +1521,7 @@ def move_prompt_text(folder: Path, plan: move_slot.Plan) -> str:
 
 def move_preview_lines(plan: move_slot.Plan) -> list[str]:
     """The list under the move's question: each file moved (old -> new), then each file set aside."""
-    return plan.preview() + [T("gui.move_kept_in", "Kept in Backups\\{replaced} <date>:  {path}",
+    return plan.preview() + [T("gui.move_kept_in", "Kept in Backups\\<date> {replaced} {target}:  {path}", target=plan.target,
                                replaced=move_slot.REPLACED, path=path) for path in plan.removals]
 
 
@@ -1505,11 +1533,11 @@ def backups_words(backups: int, asides: int) -> str:
     if backups:
         parts.append(T("gui.delete_backups_words",
                        "this slot's copies inside {count} earlier backup(s) of the save folder, even a backup made "
-                       "when the slot held an older family, and a move's \"(before move)\" backup", count=backups))
+                       "when the slot held an older family, and a move's \"Before Move\" backup", count=backups))
     if asides:
         parts.append(T("gui.delete_asides_words",
-                       "{count} folder(s) of files a copy or a move set aside from this slot (Backups\\Replaced by "
-                       "...), a move's undo copy", count=asides))
+                       "{count} folder(s) of files a copy or a move set aside from this slot (Backups\\<date> "
+                       "Replaced Save ...), a move's undo copy", count=asides))
     if not parts:
         return ""
     if len(parts) == 2:
@@ -1581,7 +1609,8 @@ class VF1PatcherGUI:
         self._help_windows: dict[str, tk.Toplevel] = {}
         self._help_titles: dict[str, str] = {}          # a patch's guide key -> its name in the window
         # Skin Tones' Preferred skin tone (written to settings.ini [SkinTones] by Enable/Disable Patches)
-        self.skin_tone_preference_var = tk.StringVar(value=T(SKIN_TONE_PREFERENCES[0]))
+        self._skin_tone_labels = self._skin_tone_choices()      # the drop-down's words as they were last filled in
+        self.skin_tone_preference_var = tk.StringVar(value=self._skin_tone_labels[0])
         self.skin_tone_random_on_var = tk.BooleanVar(value=False)       # [SkinTones] RandomInheritance, 0 = off
         self.skin_tone_random_var = tk.IntVar(value=SKIN_TONE_RANDOM_START)
         # [SkinTones] TwinsSame / TwinsInherit / TwinsRandom, 0..100 each
@@ -1634,6 +1663,8 @@ class VF1PatcherGUI:
         self.check_logs_var = tk.BooleanVar(master=self.root, value=load_check_logs_automatically())
         # More Events' replacement chance (0..100, steps of 5), kept in the local settings file.
         self.more_events_replace_var = tk.IntVar(master=self.root, value=load_more_events_replace_percent())
+        self.custom_natural_var = tk.BooleanVar(master=self.root, value=load_custom_events_natural())
+        self.custom_natural_var.trace_add("write", lambda *_args: self._save_custom_natural())
         saved_filters = load_content_filter_settings()
         self.content_filter_vars = {f: tk.BooleanVar(master=self.root, value=f in saved_filters)
                                     for f in custom_events.FILTER_IDS}
@@ -2141,6 +2172,7 @@ class VF1PatcherGUI:
             existing.focus_set()
             return existing
         self._load_skin_tone_preference()
+        self._show_skin_tone_preference(self.skin_tone_preference())       # in the window's language now
         title = (setting_label(self.settings[SKIN_TONES_ID]) if SKIN_TONES_ID in self.settings
                  else T("gui.skin_tones", "Skin Tones"))
         dialog, frame = self._scrolling_dialog(T("gui.settings_window_title", "{patch} - Settings", patch=title))
@@ -2150,7 +2182,7 @@ class VF1PatcherGUI:
         line = ttk.Frame(frame)
         line.pack(fill="x", anchor="w")
         ttk.Label(line, text=T("gui.preferred_skin_tone", "Preferred skin tone:")).pack(side="left")
-        box = ttk.Combobox(line, textvariable=self.skin_tone_preference_var, values=self._skin_tone_choices(),
+        box = ttk.Combobox(line, textvariable=self.skin_tone_preference_var, values=self._skin_tone_labels,
                            state="readonly", width=18)
         box.pack(side="left", padx=(8, 0))
         self._help_button(line, "skin_tone_preference").pack(side="left", padx=(4, 0))
@@ -2256,7 +2288,7 @@ class VF1PatcherGUI:
             data = None
         current = patcher.skin_tone_preference(data)
         chance = patcher.skin_tone_random(data)
-        self.skin_tone_preference_var.set(self._skin_tone_choices()[SKIN_TONE_PREFERENCE_VALUES.index(current)])
+        self._show_skin_tone_preference(current)
         self.skin_tone_random_on_var.set(chance > 0)
         self.skin_tone_random_var.set(chance or SKIN_TONE_RANDOM_START)
         for var, value in zip(self.skin_tone_twins_vars, patcher.skin_tone_twins(data)):
@@ -2280,10 +2312,19 @@ class VF1PatcherGUI:
         """The Preferred skin tone drop-down's words, in SKIN_TONE_PREFERENCES' order (as the window shows them)."""
         return [T(choice) for choice in SKIN_TONE_PREFERENCES]
 
+    def _show_skin_tone_preference(self, preference: int) -> None:
+        """The drop-down at this tone, in the window's language now; its Settings window, when open, lists the same
+        words. skin_tone_preference reads the tone back by them, whatever language is chosen since."""
+        self._skin_tone_labels = self._skin_tone_choices()
+        dialog = self._skin_tone_window
+        if dialog is not None and hasattr(dialog, "preference_box") and dialog.winfo_exists():
+            dialog.preference_box.configure(values=self._skin_tone_labels)
+        self.skin_tone_preference_var.set(self._skin_tone_labels[SKIN_TONE_PREFERENCE_VALUES.index(preference)])
+
     def skin_tone_preference(self) -> int:
         """0 for No preference, else the tone: 1..10, or 15 for Default/Base Game."""
         value = self.skin_tone_preference_var.get()
-        choices = self._skin_tone_choices()
+        choices = self._skin_tone_labels
         return SKIN_TONE_PREFERENCE_VALUES[choices.index(value)] if value in choices else 0
 
     def skin_tone_random(self) -> int:
@@ -2299,7 +2340,7 @@ class VF1PatcherGUI:
                                 twins: tuple[int, int, int] = patcher.SKIN_TONE_TWINS_DEFAULT) -> None:
         """A preset's Skin Tones settings: the Preferred skin tone, Random inheritance (0 off) and Twins and triplets'
         three weights."""
-        self.skin_tone_preference_var.set(self._skin_tone_choices()[SKIN_TONE_PREFERENCE_VALUES.index(preference)])
+        self._show_skin_tone_preference(preference)
         self.skin_tone_random_on_var.set(random_percent > 0)
         self.skin_tone_random_var.set(random_percent or SKIN_TONE_RANDOM_START)
         for var, value in zip(self.skin_tone_twins_vars, twins):
@@ -2453,6 +2494,7 @@ class VF1PatcherGUI:
         self._set_picture_hd(patcher.SHARP_PICTURE_HD_DEFAULT)   # HD Graphics Disabled (the owner, 2026-12-11)
         self._set_skin_tone_settings(0, 0, patcher.SKIN_TONE_TWINS_DEFAULT)   # No preference, off, 100 / 0 / 0
         self._set_more_events_replace(more_events.REPLACE_PERCENT_DEFAULT)
+        self.custom_natural_var.set(True)                        # saved by its trace
 
     def _reset_upscaling(self) -> None:
         """Default Patches and Owner's Defaults put the Upscaling tab back to Picture size Off (the owner, 2026-12-12:
@@ -2491,6 +2533,7 @@ class VF1PatcherGUI:
         self._set_skin_tone_settings(0, SKIN_TONE_OWNERS_RANDOM, patcher.SKIN_TONE_TWINS_OWNERS_DEFAULT)
         # More Events' replacement chance at 50 (the owner, 2026-12-05: "Slider, 50% in OD").
         self._set_more_events_replace(more_events.REPLACE_PERCENT_OWNERS_DEFAULT)
+        self.custom_natural_var.set(True)                        # my custom events also come by themselves
 
     def select_difficulty_preset(self, name: str) -> None:
         """Easy, Normal or Hard: all eleven Difficulty Sliders set to the preset's numbers (saved at once, as the
@@ -2748,6 +2791,7 @@ class VF1PatcherGUI:
                 sharp_picture_hd=self.picture_hd(),
                 check_logs_automatically=self.check_logs_var.get(),
                 more_events_replace_percent=self.more_events_replace_percent(),
+                custom_events_natural=bool(self.custom_natural_var.get()),
             )
         except patcher.PatchError as exc:
             self._set_error(str(exc))
@@ -2923,6 +2967,7 @@ class VF1PatcherGUI:
             self.status_var.set(T("gui.run_complete", "{label} complete.", label=self._run_label(label)))
             self._save_current_paths()
             if summary and not dry_run:
+                self._move_files_after_patch(summary)
                 self._show_apply_success(summary)
         else:
             self.status_var.set(T("gui.run_failed", "{label} failed.", label=self._run_label(label)))
@@ -3090,6 +3135,10 @@ class VF1PatcherGUI:
         self._path_link_row(paths, 0, T("gui.vanilla_path", "Vanilla Game Folder Path"), vanilla_dir)
         self._path_link_row(paths, 1, T("gui.modified_path", "Modified Game Folder Path"), output_dir)
         self._path_link_row(paths, 2, T("gui.modified_saves_path", "Modified Game Saves Folder Path"), save_dir)
+        if summary.get("save_files_note"):
+            ttk.Label(paths, text=T("gui.save_files_note", "The patcher's files there: {note}",
+                                    note=summary["save_files_note"]), wraplength=720, justify="left").grid(
+                row=3, column=0, columnspan=2, sticky="w")
 
         ttk.Label(body, text=T("gui.modified_file_log", "Modified file log:"), style="Section.TLabelframe.Label").grid(
             row=6, column=0, sticky="w", pady=(12, 0))
@@ -3542,6 +3591,7 @@ class VF1PatcherGUI:
         line.bind("<Destroy>", forget, add="+")
 
         def close() -> None:
+            commit()                        # a number typed and not yet taken
             self._more_events_window = None
             dialog.destroy()
 
@@ -3554,6 +3604,10 @@ class VF1PatcherGUI:
         dialog.scale, dialog.box, dialog.commit = scale, box, commit
         self._hold(dialog)
         return dialog
+
+    def _save_custom_natural(self) -> None:
+        with contextlib.suppress(OSError, TypeError, ValueError, tk.TclError):
+            save_custom_events_natural(bool(self.custom_natural_var.get()))
 
     def open_custom_events_window(self) -> tk.Toplevel:
         """Custom Events' Settings window: the Custom Events folder, every event found there and what the patcher
@@ -3592,6 +3646,13 @@ class VF1PatcherGUI:
                 os.startfile(str(folder))  # type: ignore[attr-defined]
 
         check()
+        more_on = self.setting_vars.get(MORE_EVENTS_ID) is not None and bool(self.setting_vars[MORE_EVENTS_ID].get())
+        natural = ttk.Checkbutton(frame, text=T(CUSTOM_EVENTS_NATURAL), variable=self.custom_natural_var,
+                                  state="normal" if more_on else "disabled")
+        natural.pack(anchor="w", pady=(10, 0))
+        ttk.Label(frame, text=T(CUSTOM_EVENTS_NATURAL_NOTE) if more_on else T(NEEDS_MORE_EVENTS), wraplength=560,
+                  justify="left", foreground="#555555").pack(anchor="w", padx=(20, 0))
+        dialog.natural_check = natural
         # The Virtual Villagers patcher's Custom Island Event Library button, with its "?", in the patch's Settings
         # window; the list above is checked again when the library closes.
         library = ttk.Frame(frame)
@@ -4139,7 +4200,9 @@ class VF1PatcherGUI:
                       (T("gui.link.family_roster", "Write Family Roster..."), self.write_family_roster,
                        "family_roster"),
                       # The Virtual Villagers patcher's Custom Stuff...: the player's own names.
-                      (T("gui.link.custom_stuff", "Custom Stuff..."), self.custom_stuff, "custom_stuff")))
+                      (T("gui.link.custom_stuff", "Custom Stuff..."), self.custom_stuff, "custom_stuff"),
+                      # The patcher's files in the save folder under their short names.
+                      (T("gui.link.ellipsis", "{tool}...", tool=T(MOVE_FILES_TITLE)), self.move_files, "move_files")))
         # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
         # The check box's words wrap in a narrow window, so its "?" always has its room.
         check_logs_row = ttk.Frame(box)
@@ -4302,7 +4365,7 @@ class VF1PatcherGUI:
         ttk.Label(
             frame,
             text=T("gui.backup_intro",
-                   "Each folder is copied into a new dated folder inside it: <save folder>\\Backups\\Backup <date and "
+                   "Each folder is copied into a new dated folder inside it: <save folder>\\Backups\\<date and "
                    "time>, with the patcher's own files for each save ({data_folder}). If the "
                    "game is running it is paused for the copy and then resumes by itself. This game saves when you "
                    "quit normally and autosaves every 10 real-life minutes while running (even paused), so a backup "
@@ -4487,7 +4550,7 @@ class VF1PatcherGUI:
             frame,
             text=T("gui.restore_intro",
                    "Newest first. The game must be closed: quit it from its own menu before restoring. Your saves as "
-                   "they are now are backed up first, as \"Backup <date> (before restore)\", so a restore can be "
+                   "they are now are backed up first, as \"<date> Before Restore\", so a restore can be "
                    "undone."),
             wraplength=700, justify="left",
         ).pack(anchor="w", pady=(4, 8))
@@ -4712,7 +4775,7 @@ class VF1PatcherGUI:
                    "Changes the family's name inside its save. The game must be closed: it saves by itself every 10 "
                    "minutes and when you quit it, "
                    "which would put the old name back. The save folder is backed up first, into <save folder>\\Backups"
-                   "\\Backup <date and time> (before rename), and the family's Family History log gets one line "
+                   "\\<date and time> Before Rename, and the family's Family History log gets one line "
                    "noting the new name."),
             wraplength=560, justify="left",
         ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
@@ -4899,7 +4962,7 @@ class VF1PatcherGUI:
             intro = T("gui.repair_logs_intro",
                       "Puts right what is confirmed wrong in a family's save and the patcher's files for it, where that "
                       "can be done safely: you tick what to repair. The game must be closed. The save folder is backed "
-                      "up first, into <save folder>\\Backups\\Backup <date and time> (before repair).")
+                      "up first, into <save folder>\\Backups\\<date and time> Before Repair.")
         else:
             intro = T("gui.check_logs_intro",
                       "Checks every log and data file the patcher keeps for one family against its save, and shows "
@@ -5025,8 +5088,8 @@ class VF1PatcherGUI:
                                 "Writes one text file listing the family members living at home in the chosen save "
                                 "(only the living, as the Virtual Villagers roster; the departed stay in the logs and on "
                                 "the family tree): name, age, sex, head and body, parents, spouse, career, skin tone and "
-                                "whether they were revived. It goes in <save folder>\\Virtual Families 1 Patcher\\Save "
-                                "<N>\\Logs\\Family Roster, replacing the one written before. The save is only read, so "
+                                "whether they were revived. It goes in <save folder>\\Patcher\\Save <N>\\Logs, as "
+                                "Roster.txt, replacing the one written before. The save is only read, so "
                                 "the game may be running."),
                   wraplength=560, justify="left").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
         folder_var = tk.StringVar()
@@ -5302,7 +5365,7 @@ class VF1PatcherGUI:
         ttk.Label(frame, text=f"{folder.name}\n{_who(info)}: {result.summary}", font=("Segoe UI", 10, "bold"),
                   wraplength=640, justify="left").pack(anchor="w")
         ttk.Label(frame, text=T("gui.repair_intro", "Tick what to repair. The save folder is backed up first, into "
-                                "<save folder>\\Backups\\Backup <date and time> (before repair); if anything fails, "
+                                "<save folder>\\Backups\\<date and time> Before Repair; if anything fails, "
                                 "every file is put back."),
                   wraplength=640, justify="left").pack(anchor="w", pady=(4, 8))
         ticks: list[tuple[str, tk.BooleanVar]] = []
@@ -5476,6 +5539,9 @@ class VF1PatcherGUI:
             if asked and not questions_button.winfo_ismapped():
                 questions_button.pack(side="left", before=answered_button)
                 answered_button.pack_configure(padx=(8, 0))
+            elif not asked:
+                questions_button.pack_forget()
+                answered_button.pack_configure(padx=(0, 0))
 
         ttk.Label(frame, text=T("gui.answered_rule", "A question you leave at \"Don't know\" changes nothing and is "
                                 "asked again; any other answer is kept and not asked again ({count} answered before, "
@@ -5866,9 +5932,20 @@ class VF1PatcherGUI:
         body = ttk.Frame(frame)
         body.pack(anchor="w", fill="x")
         asked_again = state.setdefault("asked_again", set())
-        choices = {r.ident: tk.StringVar(master=window, value=r.shown(state["changed"].get(r.ident, r.answer)))
+
+        def pending(row) -> str:
+            """The answer Repair would keep now: one changed here, or chosen since in Answer the questions."""
+            if row.ident in asked_again:
+                return answers.get(row.live.qid, row.answer)
+            return state["changed"].get(row.ident, row.answer)
+
+        def cleared_now(row) -> bool:
+            return (answered_questions.dont_know(pending(row)) if row.ident in asked_again
+                    else row.ident in state["cleared"])
+
+        choices = {r.ident: tk.StringVar(master=window, value=r.shown(r.answer if cleared_now(r) else pending(r)))
                    for r in rows}
-        clears = {r.ident: tk.BooleanVar(master=window, value=r.ident in state["cleared"]) for r in rows}
+        clears = {r.ident: tk.BooleanVar(master=window, value=cleared_now(r)) for r in rows}
         page = {"n": 0}
         pages = max(1, (len(rows) + answered_questions.PAGE - 1) // answered_questions.PAGE)
         page_label = ttk.Label(nav)
@@ -5931,6 +6008,11 @@ class VF1PatcherGUI:
                     asked_again.add(row.ident)
                     if cleared:
                         state["cleared"].add(row.ident)
+                elif row.ident in asked_again:
+                    # Back to the answer kept: no longer asked again, and nothing is pending for it.
+                    asked[:] = [q for q in asked if q.qid != row.live.qid]
+                    answers.pop(row.live.qid, None)
+                    asked_again.discard(row.ident)
                 elif cleared:
                     state["cleared"].add(row.ident)
                 elif row.options and new != row.answer:
@@ -5996,7 +6078,7 @@ class VF1PatcherGUI:
                    "gave someone yourself is never marked. The changed names show in red bold; nothing is written "
                    "until you press Save. Changing a last name renames that person in the save, in every log and in "
                    "the family tree. The game must be closed for a rename: the save folder is backed up first, into "
-                   "<save folder>\\Backups\\Backup <date and time> (before last names)."),
+                   "<save folder>\\Backups\\<date and time> Before Names."),
             wraplength=640, justify="left",
         ).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 10))
         folder_var = tk.StringVar()
@@ -6879,9 +6961,9 @@ class VF1PatcherGUI:
                    "it (its Family History log, Family Tree files, Children, Outfits and Slot files). The family you "
                    "copy is not changed. The game must be closed: it saves by itself every 10 minutes and when you "
                    "quit it, which would write over the new slot. The save folder is backed up first, into <save "
-                   "folder>\\Backups\\Backup <date and time> (before copy). A slot with no save file is empty, as the "
+                   "folder>\\Backups\\<date and time> Before Copy. A slot with no save file is empty, as the "
                    "game sees it. Copying into a slot that holds a family replaces that family (you are asked first); "
-                   "its files are kept in Backups\\Replaced by copy <date>.")
+                   "its files are kept in Backups\\<date> Replaced Save <N>.")
             + " " + T("gui.copy_intro_time_skip",
                       "A time skip under way is not copied: it goes on in its own slot, so it is never lived or paid "
                       "for twice, and the message after the copy says so. Move and Delete take it with the slot.")
@@ -7379,8 +7461,8 @@ class VF1PatcherGUI:
                 "everyone in the family tree, the dead too, a generation at a time or one by one; their "
                 "children and grandchildren then follow by the inheritance rule. Changed tones show in red bold; "
                 "nothing is written until you press Apply. The game must be closed: it writes the tones itself when "
-                "it saves. The save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> "
-                "(before skin tones), and the family's Family History log notes each change."
+                "it saves. The save folder is backed up first, into <save folder>\\Backups\\<date and time> "
+                "Before Tones, and the family's Family History log notes each change."
             ),
             wraplength=560, justify="left",
         ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
@@ -7901,6 +7983,115 @@ class VF1PatcherGUI:
         self._hold(dialog)
         return outcomes
 
+    # ------------------------------------------------------------------ Move Files to Save Folders
+
+    def _installed_copies(self) -> list[Path]:
+        """The patched games the patcher knows: the output and game folders, and those beside them."""
+        import vf1_short_names
+        return vf1_short_names.installed_copies(clean_path_text(v.get()) for v in (
+            self.output_dir_var, self.game_dir_var, self.output_parent_dir_var))
+
+    def move_files(self) -> tk.Toplevel | None:
+        """Move Files to Save Folders: pick save folders, then move the patcher's files in each to their short names
+        (vf1_short_names.move)."""
+        title = T(MOVE_FILES_TITLE)
+        documents, folders = self._save_folders()
+        if documents is None:
+            messagebox.showerror(title, T("gui.no_documents", "Windows did not report where your Documents folder is, "
+                                          "so the save folders cannot be found."))
+            return None
+        if not folders:
+            messagebox.showinfo(
+                title,
+                T("gui.no_save_folders_for_game", "No modded save folders were found for {game} in {folder}.\n\nA "
+                  "modded game makes its save folder the first time it is played.", game=T(TOOLS_GAME_TITLE),
+                  folder=documents / "LDW"))
+            return None
+        dialog, frame = self._scrolling_dialog(title)
+        ttk.Label(frame, text=T("gui.move_files_choose", "Choose the save folders:"),
+                  font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(
+            frame,
+            text=T("gui.move_files_intro",
+                   "Moves the patcher's own files in each save folder to short names (Patcher\\Save <N>), so their "
+                   "paths are never too long for Windows. The game's own files and your backups are not touched. Quit "
+                   "the game first. The save folder is backed up first, and every file is checked before the old one "
+                   "goes. Patching a game does this by itself."),
+            wraplength=640, justify="left",
+        ).pack(anchor="w", pady=(4, 10))
+        choices: list[tuple[Path, tk.BooleanVar]] = []
+        for folder in folders:
+            var = tk.BooleanVar(value=save_backup.is_patcher_save_folder(folder.name))
+            ttk.Checkbutton(frame, text=folder.name, variable=var).pack(anchor="w", padx=(14, 0))
+            choices.append((folder, var))
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+
+        def start() -> None:
+            chosen = [folder for folder, var in choices if var.get()]
+            if not chosen:
+                messagebox.showinfo(title, T("gui.tick_one_folder", "Tick at least one save folder."), parent=dialog)
+                return
+            dialog.destroy()
+            self._run_move_files(chosen)
+
+        ttk.Button(buttons, text=T("gui.move_files_button", "Move Files"), command=start).pack(side="left")
+        ttk.Button(buttons, text=T("gui.cancel", "Cancel"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog._vf1_choices = choices  # type: ignore[attr-defined]
+        dialog._vf1_start = start  # type: ignore[attr-defined]
+        self._hold(dialog)
+        return dialog
+
+    def _move_files_in(self, folder: Path, copies: list[Path], patching: bool = False) -> tuple[str, bool]:
+        """(What happened in one save folder, as the windows say it; whether it went well); the Run Log lists it."""
+        import vf1_short_names
+        self._remember_dll_folders()
+        run = vf1_short_names.when_patching if patching else vf1_short_names.move
+        try:
+            result = self._run_with_wait(T("gui.move_files_wait", "Moving the patcher's files to their short names…"),
+                                         lambda: run(folder, copies))
+        except (vf1_short_names.MoveError, OSError, ValueError) as exc:
+            text = T("gui.move_files_not", "Not moved: {error}", error=patcher.shown_path(exc))
+            self._append_log(f"Move Files to Save Folders: {folder}: {text}\n")
+            return text, False
+        for line in result.log_lines():
+            self._append_log(line + "\n")
+        if result.moved:
+            text = T("gui.move_files_done", "{count} file(s) moved to short names. The backup from before: {backup}.",
+                     count=len(result.moved), backup=result.backup.name)
+        else:
+            text = T("gui.move_files_none", "Every file has its short name already.")
+        if result.links:
+            text += " " + T("gui.move_files_links", "{count} file(s) stay where they are: their short place is behind "
+                            "a link (the Run Log lists them).", count=len(result.links))
+        return text, True
+
+    def _run_move_files(self, folders: list[Path]) -> list[tuple[Path, str, bool]]:
+        """Move the chosen save folders' files, then say what happened in each."""
+        copies = self._installed_copies()
+        outcomes = [(folder, *self._move_files_in(folder, copies)) for folder in folders]
+        title = T(MOVE_FILES_TITLE)
+        self.status_var.set(T("gui.move_files_status", "{tool}: {count} save folder(s) done.", tool=title,
+                              count=sum(good for _folder, _text, good in outcomes)))
+        dialog, frame = self._scrolling_dialog(title)
+        for folder, text, good in outcomes:
+            ttk.Label(frame, text=folder.name, font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(8, 0))
+            ttk.Label(frame, text=text, wraplength=640, justify="left",
+                      **({} if good else {"foreground": "#a01010"})).pack(anchor="w", padx=(14, 0))
+        ttk.Button(frame, text=T("gui.close", "Close"), command=dialog.destroy).pack(pady=(16, 0))
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog._vf1_outcomes = outcomes  # type: ignore[attr-defined]
+        self._hold(dialog)
+        return outcomes
+
+    def _move_files_after_patch(self, summary: dict[str, object]) -> None:
+        """The game just patched: its save folder's files get their short names, and the finished window says so."""
+        folder = str(summary.get("modded_save_dir", ""))
+        if folder and Path(folder).parent.parent.is_dir():
+            text, _good = self._move_files_in(Path(folder), self._installed_copies(), patching=True)
+            summary["save_files_note"] = text
+
     # ------------------------------------------------------------------ Game Speed
 
     def game_speed(self) -> tk.Toplevel | None:
@@ -7929,7 +8120,7 @@ class VF1PatcherGUI:
             text=T("gui.game_speed_intro",
                    "Sets a family's game speed inside its save. The game must be closed: it saves by itself every 10 "
                    "minutes and when you quit it, which would put the old speed back. The save folder is backed up "
-                   "first, into <save folder>\\Backups\\Backup <date and time> (before speed change). Paused works as "
+                   "first, into <save folder>\\Backups\\<date and time> Before Speed. Paused works as "
                    "if you paused just before the game last saved; Normal as if you unpaused it now, so the paused "
                    "time is never aged in. Time Controls' Slow, Fast, 5x and 10x are not offered: the game never "
                    "keeps them in a save and always loads a family at Normal (or Paused)."),

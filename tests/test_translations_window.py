@@ -296,6 +296,41 @@ def test_editor_autosave_progress_filter_and_person_choice(window):
     editor.close()
 
 
+def test_editor_never_saves_an_email_address(window, monkeypatch):
+    """The line with an email address stays in the editor as typed and in the file as it was; every other line is
+    saved, and Close asks before it leaves the line."""
+    editor = window.open_editor(window.test["path"])
+    path, saves = window.test["path"], []
+    editor.on_save = saves.append
+
+    def type_in(english, text):
+        iid = next(i for i, r in editor.visible.items() if r.english.startswith(english))
+        editor.tree.selection_set(iid)
+        editor.show_row()
+        editor.translation_text.delete("1.0", "end")
+        editor.translation_text.insert("1.0", text)
+        editor.changed()
+
+    done = next(r for r in editor.file.rows if r.translation)
+    before = done.translation
+    type_in(done.english, "Écrivez à me@example.com")
+    type_in("Continue", "Continuer")
+    editor.save()
+    saved = tfmt.parse_bytes(path.read_bytes(), "vf1").translations()
+    assert b"@example" not in path.read_bytes() and saves == [path]
+    assert saved[done.key] == before and "Continuer" in saved.values()
+    assert done.translation == "Écrivez à me@example.com" and editor.dirty
+    assert editor.saved.get() == f"Saved {path.name}, but not 1 line(s) with an email address."
+    asked = []
+    monkeypatch.setattr(tw.messagebox, "askokcancel", lambda _t, words, **_k: asked.append(words))      # Cancel
+    editor.close()
+    assert len(asked) == 1 and tfmt.EMAIL_MESSAGE in asked[0] and editor.window.winfo_exists()
+    type_in(done.english, "Fini")
+    editor.close()
+    assert len(asked) == 1 and not editor.window.winfo_exists()
+    assert tfmt.parse_bytes(path.read_bytes(), "vf1").translations()[done.key] == "Fini"
+
+
 def test_editor_warns_with_the_real_width_and_wraps_to_fit(window, vanilla_dir):
     """Nothing runs off the screen: the editor measures the translation with the game's own fonts and says how wide
     a line is when it is wider than the screen; Wrap to fit breaks it (vf1_screen_edge)."""
@@ -697,3 +732,12 @@ def test_the_drive_question_asked_early_is_not_asked_again(tmp_path, fresh_drive
     tr.prepare_recycle_bin(tmp_path, lambda root: 5).join(10)       # no error escapes the early question
     with pytest.raises(tr.RecycleBinUnavailable):
         tr.check_recycle_bins([tmp_path / "a.txt"], lambda root: 5)
+
+
+def test_a_second_edit_shows_the_open_editor(window):
+    path = window.test["path"]
+    first = window.open_editor(path)
+    assert window.open_editor(path) is first and window.editors == [first]
+    first.close()
+    again = window.open_editor(path)                          # closed: a new one
+    assert again is not first and window.editors == [again]

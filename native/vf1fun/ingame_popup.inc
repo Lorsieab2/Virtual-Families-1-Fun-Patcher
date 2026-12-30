@@ -32,11 +32,15 @@
 //   * the dialog gets a copy of its vtable with two entries of this DLL's: the body draw (+0x30: the game's own draws
 //     the portrait and the title, then this DLL draws the visible lines of the text with the game's own text draw
 //     0x409450, in the dialog's font and colour) and the click handler (+0x0C);
-//   * a text taller than its box scrolls: the family tree's own arrow buttons (arrowup.png / arrowdown.png, ids 6 / 7)
+//   * a text taller than its box scrolls: the family tree's own arrow buttons (arrowup.png / arrowdown.png, ids 20 / 21)
 //     beside it, and the mouse wheel (an SDL event watch while the popup is up). Nothing is ever cut: every line is
 //     reachable. A word wider than the box is broken between characters (the game's wrapper would loop for ever);
-//   * up to four answers, one column, as the game places its two (1.5 button heights apart); answers 3 and 4 are
-//     buttons made exactly as the constructor makes its own (ids 4, 5). An answer is only noted in the click; the
+//   * keys: 1 to 7 pick an answer while answers show, Enter and Esc press OK while OK shows (the same event watch; taken
+//     at the next draw);
+//   * up to seven answers, one column, as the game places its two (1.5 button heights apart); answers 3 to 7 are
+//     buttons made exactly as the constructor makes its own (ids 4 to 8). A page of more than four answers that leaves
+//     the text's box too short is laid out again without the portrait, and if that is not enough, its buttons say A,
+//     B, C... and the answers' words follow the text (IgLetter). An answer is only noted in the click; the
 //     buttons are taken off and the outcome put in at the next draw (never add or take buttons inside a click, VV's
 //     rule). OK ends the event.
 //   * every game call made from here first checks the bytes this file relies on (IgReady): anything not stock and
@@ -44,10 +48,16 @@
 
 struct IgContent;
 typedef bool (*IgAnswerFn)(int k, IgContent *next);   // the answer's outcome: false = the event ends at once
+typedef bool (*IgPageFn)(int k, IgContent *page);     // the event's page `k` of many answers: false = no more
 
-enum { IG_TEXT_BYTES = 65536, IG_LABEL_BYTES = 512, IG_TITLE_BYTES = 512, IG_MAX_CHOICES = 4, IG_MAX_LINES = 8192,
+// The text's room: a result and the next page's text together, each up to CE_MAX_TEXT (20,000) letters of 4 bytes
+// (160,002), and the rest for the names put in; a line for every one of those letters.
+enum { IG_TEXT_BYTES = 262144, IG_LABEL_BYTES = 512, IG_TITLE_BYTES = 512, IG_MAX_CHOICES = 7, IG_MAX_LINES = 40960,
        IG_MAX_HINTS = 40, IG_DLG_BYTES = 0x900 };
-enum { IG_ID_OK = 1, IG_ID_CHOICE = 2, IG_ID_UP = 6, IG_ID_DOWN = 7 };
+enum { IG_ID_OK = 1, IG_ID_CHOICE = 2, IG_ID_UP = 20, IG_ID_DOWN = 21 };
+static_assert(IG_ID_CHOICE + IG_MAX_CHOICES <= IG_ID_UP);   // no two buttons share an id
+// An event with a page of more answers than this makes room for them (IgRun); every other event as it always was.
+enum { IG_FEW_CHOICES = 4 };
 // An answer's label: as many lines as it needs (never cut); its room from the button's sides; the answer button's
 // width before the dialog is made (ultra_wide_button.png; the real width is read from the button when laid out).
 enum { IG_LABEL_LINES = 32, IG_LABEL_PAD = 12, IG_ANSWER_WIDTH = 405 };
@@ -163,15 +173,17 @@ static struct {
     void *tallGrid[IG_MAX_CHOICES];
     int lineHeight, wrapFull, textX, textTop, textWidth, boxHeight;
     int lineStart[IG_MAX_LINES], lineBytes[IG_MAX_LINES], lineCount, firstLine, visibleLines;
-    void *extra[IG_MAX_CHOICES];             // answers this file made (3 and 4; all four when the game made none)
+    void *extra[IG_MAX_CHOICES];             // answers this file made (3 and on; all of them when the game made none)
     void *arrows[2];
     bool arrowsOn, choicesOn, okOn;
     int pendingAnswer;                       // -1 none
     int pendingScroll;                       // lines (arrows)
     volatile LONG wheel;                     // notches (SDL), up positive
+    volatile LONG key;                       // the button id a pressed key stands for (0: none), for the next draw
     bool closeNow;
     int borrowedId;
     int shrink;                              // px the room is cut by: the panel came out past the screen's bottom
+    int grow;                                // px more than measured: the first page's text did not fit (IgBuildFit)
     struct { int id, unused; const char *text, *override; } entry;   // the borrowed id's entry (the table's layout)
     char placeholder[2048];
 } gIg;
@@ -205,7 +217,7 @@ static int IgBytes(const wchar_t *w, char *out, int cap) {
         cps[n++] = c;
     }
     int bytes = EncodeStored(cps, n, enc);
-    if (bytes > cap - 1) {                   // never in practice (64 KB); a cut never splits a character
+    if (bytes > cap - 1) {                   // never in practice (IG_TEXT_BYTES); a cut never splits a character
         bytes = cap - 1;
         while (bytes > 0 && (enc[bytes] & 0xC0) == 0x80) --bytes;
     }
@@ -276,6 +288,7 @@ static int __fastcall IgEvTextId(void *, void *) {
         int h = top + IgTitleExtra() + gIg.hints[k].lines * gIg.lineHeight + IgHintBottom(gIg.hints[k], bh, okh);
         if (h > need) need = h;
     }
+    need += gIg.grow;
     int cap = screen - 24;
     if (need > cap) need = cap;
     need -= gIg.shrink;                      // the second build (IgRun): the game measures its lines a little taller
@@ -413,6 +426,30 @@ static void IgTakeButtonsOff() {
     gIg.choicesOn = gIg.okOn = false;
 }
 
+// The least the text's box is laid out with: three lines, or both arrows.
+static int IgMinBox() { return 3 * gIg.lineHeight > IG_MIN_BOX ? 3 * gIg.lineHeight : IG_MIN_BOX; }
+
+// The answers' words moved into the text, "A: words" a line each, and the buttons A, B, C...: what a page of many
+// answers with long words does when even close together they leave the text no box. False: no room in the text.
+static bool IgLetter(IgContent &c) {
+    size_t used = strlen(c.text), need = 2;
+    for (int k = 0; k < c.choices; ++k) need += strlen(c.labels[k]) + 4;
+    if (used + need + 1 > IG_TEXT_BYTES) return false;
+    char *o = c.text + used;
+    if (used) *o++ = '\n';                   // an empty line between the event's words and the answers'
+    for (int k = 0; k < c.choices; ++k) {
+        if (o != c.text) *o++ = '\n';
+        *o++ = (char)('A' + k); *o++ = ':'; *o++ = ' ';
+        size_t n = strlen(c.labels[k]);
+        memcpy(o, c.labels[k], n);
+        o += n;
+        c.labels[k][0] = (char)('A' + k);
+        c.labels[k][1] = 0;
+    }
+    *o = 0;
+    return true;
+}
+
 // Lays out gIg.shown: the text's box under the title, its lines, the arrows when it scrolls, and its answers (or OK)
 // as the constructor places them (half a button apart, a button below the last), right under the text (IgLift): a
 // text shorter than its box never leaves the answers far below it (the owner, 2026-12-08: "fix the giant white space").
@@ -446,7 +483,16 @@ static void IgLayout() {
             if (lines > 1) gIg.labelLines[k] = lines;   // drawn over the button by IgDialogOver, every line
         }
         room = IgAnswersRoom(slots, n, bh, okh);
-        int minBox = 3 * gIg.lineHeight > IG_MIN_BOX ? 3 * gIg.lineHeight : IG_MIN_BOX;
+        int minBox = IgMinBox();
+        if (n > IG_FEW_CHOICES && IgPanelTop() + h - IgAnswersRoomGap(slots, n, bh, okh, 4) - gIg.textTop < minBox
+            && IgLetter(gIg.shown)) {
+            for (int k = 0; k < n; ++k) {             // one line each now
+                IgLabelWrap(gIg.shown.labels[k], IG_ANSWER_WIDTH, k);
+                gIg.labelLines[k] = 0;
+                slots[k] = bh;
+            }
+            room = IgAnswersRoom(slots, n, bh, okh);
+        }
         int box = IgPanelTop() + h - room - gIg.textTop;
         if (box < minBox) {
             gap = bh / 2 - (minBox - box + n - 1) / n;
@@ -569,6 +615,8 @@ static void IgDrawTitle() {
 
 static void __fastcall IgDialogDraw(void *dlg, void *) {
     if (dlg != gIg.dlg) { IgDialogBody(dlg); return; }
+    int key = (int)InterlockedExchange(&gIg.key, 0);
+    if (key) IgDialogMessage(dlg, 0, MessageButtonClicked, key);   // as a click on that button, if it shows now
     if (gIg.pendingAnswer >= 0) {
         int k = gIg.pendingAnswer;
         IgTakeButtonsOff();
@@ -627,13 +675,26 @@ static void __fastcall IgDialogOver(void *dlg, void *) {
     }
 }
 
-// ---- the mouse wheel (SDL2's event watch while a popup is up: the game never reads the wheel)
+// ---- the mouse wheel and the keys (SDL2's event watch while a popup is up: the game reads neither in a dialog)
+
+// The button a pressed key stands for, by its place on the keyboard (SDL scan codes, the number pad's too): 1 to 7 the
+// answers, Enter and Esc OK; 0 any other key.
+static int IgKeyButton(int scan) {
+    if (scan >= 30 && scan < 30 + IG_MAX_CHOICES) return IG_ID_CHOICE + scan - 30;
+    if (scan >= 89 && scan < 89 + IG_MAX_CHOICES) return IG_ID_CHOICE + scan - 89;
+    return scan == 40 || scan == 88 || scan == 41 ? IG_ID_OK : 0;
+}
+
 typedef int (__cdecl *IgWatchFn)(void *userdata, void *event);
 typedef void (__cdecl *IgAddWatchFn)(IgWatchFn filter, void *userdata);
 static int __cdecl IgWheelWatch(void *, void *event) {
     const unsigned char *e = (const unsigned char *)event;
     if (gIg.active && e && *(const unsigned *)e == 0x403u)   // SDL_MOUSEWHEEL; y at +20
         InterlockedExchangeAdd(&gIg.wheel, *(const int *)(e + 20));
+    if (gIg.active && e && *(const unsigned *)e == 0x300u && !e[13]) {   // SDL_KEYDOWN, not a held key's repeat (+13)
+        int button = IgKeyButton(*(const int *)(e + 16));
+        if (button) InterlockedExchange(&gIg.key, button);
+    }
     return 1;
 }
 
@@ -664,11 +725,13 @@ static bool IgMeasureReady() {
     return gIg.impl && gIg.font;
 }
 
-static void IgHintAdd(const IgContent &c) {
+// Content the panel is sized for; `most` caps its text's lines (0: only as the screen does).
+static void IgHintAdd(const IgContent &c, int most = 0) {
     if (gIg.hintCount >= IG_MAX_HINTS) return;
     IgHint &hint = gIg.hints[gIg.hintCount];
     hint.lines = IgWrapText(c.text, gIg.wrapFull, &IgMeasureIn, gIg.font, 0, 0,
-                            gIg.hintLineCap > 0 ? gIg.hintLineCap : IG_MAX_LINES);
+                            most > 0 ? most : gIg.hintLineCap > 0 ? gIg.hintLineCap : IG_MAX_LINES);
+    if (most > 0 && hint.lines > most) hint.lines = most;
     hint.choices = c.choices < IG_MAX_CHOICES ? c.choices : IG_MAX_CHOICES;
     for (int k = 0; k < hint.choices; ++k) hint.labelLines[k] = IgLabelWrap(c.labels[k], IG_ANSWER_WIDTH, -1);
     ++gIg.hintCount;
@@ -705,16 +768,118 @@ static bool IgCanShow(void *scene, int person) {
     return !gIg.active && scene && IgReady() && (person < 0 || VillagerPresent(person)) && IgFreeStringId() != 0;
 }
 
+// The dialog built in gIgDialog, its panel on the screen. False: the game did not make it.
+static bool IgBuild() {
+    bool shown = false;
+    gIg.shrink = 0;
+    // The panel grows in steps (its art's rows). An e-mail's, or one without a portrait, may need more than one cut
+    // to lose a row: its top went past the screen's.
+    const int builds = gIg.email || gIg.person < 0 ? 4 : 2;
+    for (int build = 0; build < builds; ++build) {
+        memset(gIgDialog, 0, sizeof gIgDialog);
+        IgStringSlots[gIg.borrowedId] = &gIg.entry;
+        shown = IgConstruct() && gIgDialog[0x4C] == 1;
+        // live #163: the game measures the room's blank lines a little taller than this file's line height, so a
+        // panel sized to the screen came out past its bottom (its art is made at that size). Built once more with
+        // the room cut by what went past, the panel then fits; the text scrolls, nothing is cut.
+        int over = shown ? *(int *)(gIgDialog + 0x20) - (IgWindowHeight(IgWindow()) - 4) : 0;
+        if (build + 1 >= builds || over <= 0) break;
+        __try {
+            IgDialogDtor(gIgDialog);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        gIg.shrink += over;
+    }
+    return shown;
+}
+
+// The built dialog's title, text box and font taken over.
+static void IgTakeOver() {
+    unsigned char *d = gIgDialog;
+    // the title the game draws (a pointer: never copied); a wrapped one is drawn by IgDrawTitle, the game's empty
+    *(const char **)(d + 0x54) = gIg.titleLines > 1 ? "" : gIg.title;
+    d[0x58] = 0;                                      // the game's text field stays empty: this file draws it
+    if (*(void **)(d + 0x838)) *(int *)(d + 0x848) += IgTitleExtra();   // the portrait under a wrapped title
+    gIg.colour = *(unsigned *)(d + 0x834);
+    gIg.font = *(void **)(d + 0x82C);
+    gIg.textX = *(int *)(d + 0x854);
+    // the game's own text top (below the portrait's row), moved down by a wrapped title's lines; without a person
+    // the game puts it on the title's line (tests/test_ingame_popup.py runs the constructor), so it is never above
+    // two lines below the title's last line
+    gIg.textTop = *(int *)(d + 0x858) + IgTitleExtra();
+    int least = *(int *)(d + 0x850) + (gIg.titleLines + 1) * gIg.lineHeight;
+    if (gIg.textTop < least) gIg.textTop = least;
+    // and should it still reach past the screen's bottom, the answers, OK and the text's box are laid out in what
+    // the screen shows (the text scrolls; nothing is cut)
+    int screenBottom = IgWindowHeight(IgWindow()) - 4;
+    if (screenBottom > IgPanelTop() + 0x100 && *(int *)(d + 0x20) > screenBottom) *(int *)(d + 0x20) = screenBottom;
+}
+
+// Every page's answers leave its text a box under this dialog's title and portrait: many answers the least one, a few
+// at least one line (less, and the answers sat on the text; anything more is laid out as it always was).
+static bool IgAnswersFit() {
+    int bh = IgButtonHeight(IgAnswerButton(0)), okh = IgButtonHeight(*(void **)(gIgDialog + 0x868));
+    if (bh <= 0) bh = 37;
+    for (int h = 0; h < gIg.hintCount; ++h) {
+        const IgHint &hint = gIg.hints[h];
+        if (hint.choices < 1) continue;
+        int slots[IG_MAX_CHOICES];
+        for (int k = 0; k < hint.choices; ++k) slots[k] = IgAnswerSlot(hint.labelLines[k], gIg.labelHeight, bh);
+        int box = IgPanelTop() + IgPanelHeight() - IgAnswersRoomGap(slots, hint.choices, bh, okh, 4) - gIg.textTop;
+        if (box < (hint.choices > IG_FEW_CHOICES ? IgMinBox() : gIg.lineHeight)) return false;
+    }
+    return true;
+}
+
+// How many px the first page's text needs beyond its box, laid out as IgLayout does (0 or less: it fits, no arrows).
+static int IgTextShort() {
+    int bh = IgButtonHeight(IgAnswerButton(0)), okh = IgButtonHeight(*(void **)(gIgDialog + 0x868));
+    if (bh <= 0) bh = 37;
+    const IgHint &hint = gIg.hints[0];
+    int slots[IG_MAX_CHOICES];
+    for (int k = 0; k < hint.choices; ++k) slots[k] = IgAnswerSlot(hint.labelLines[k], gIg.labelHeight, bh);
+    const int below = IgPanelTop() + IgPanelHeight() - gIg.textTop;
+    int box = below - IgAnswersRoom(slots, hint.choices, bh, okh);
+    if (hint.choices > 0 && box < IgMinBox()) {             // the answers come closer
+        box = below - IgAnswersRoomGap(slots, hint.choices, bh, okh, 4);
+        if (box > IgMinBox()) box = IgMinBox();
+    }
+    return hint.lines * gIg.lineHeight - box;
+}
+
+// The dialog built and taken over. The panel grows in steps (its art's rows) and can come out a little lower than its
+// text needs: it is then built taller, as far as the screen lets it, before the text is given the arrows.
+static bool IgBuildFit() {
+    gIg.grow = 0;
+    if (!IgBuild()) return false;
+    IgTakeOver();
+    for (int more = 0; more < 4; ++more) {
+        const int lacks = IgTextShort();
+        if (lacks <= 0 || IgPanelHeight() >= IgWindowHeight(IgWindow()) - 64) break;       // it fits, or no step is left
+        __try {
+            IgDialogDtor(gIgDialog);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        gIg.grow += lacks > gIg.lineHeight ? lacks : gIg.lineHeight;
+        if (!IgBuild()) return false;
+        IgTakeOver();
+    }
+    return true;
+}
+
 // Shows `first` in the game's popup over `scene` (titled `title`, the person's portrait unless an e-mail), and runs it
 // to its end: `answer` makes each answer's outcome. False when it could not be shown (nothing happened, the caller
-// gives the money back or lets the game's own event come).
-static bool IgRun(void *scene, const char *title, const IgContent *first, int person, bool email, IgAnswerFn answer) {
+// gives the money back or lets the game's own event come). `many` gives the event's later pages of more than
+// IG_FEW_CHOICES answers, one after another, so the panel has room for them (0: it has none).
+static bool IgRun(void *scene, const char *title, const IgContent *first, int person, bool email, IgAnswerFn answer,
+                  IgPageFn many = 0) {
     if (gIg.active || !scene || !IgReady() || (person >= 0 && !VillagerPresent(person))) return false;
     if (!IgMeasureReady()) return false;
     // The panel is sized for the first page and its answers (capped to the screen): no room is kept empty for a
     // longer outcome (the owner, 2026-12-08: "fix the giant white space"); an outcome longer than the box scrolls.
     gIg.hintCount = 0;
     IgHintAdd(*first);
+    for (int k = 0; many && many(k, &gIg.next); ++k) IgHintAdd(gIg.next, (IgMinBox() + gIg.lineHeight - 1) / gIg.lineHeight);
     gIg.borrowedId = IgFreeStringId();
     if (!gIg.borrowedId) return false;
     IgBuildEventVtable();
@@ -736,47 +901,23 @@ static bool IgRun(void *scene, const char *title, const IgContent *first, int pe
     gIg.pendingAnswer = -1;
     gIg.pendingScroll = 0;
     gIg.wheel = 0;
+    gIg.key = 0;
     gIg.placeholder[0] = 0;
     gIg.entry.id = gIg.borrowedId;
     gIg.entry.unused = 0;
     gIg.entry.text = gIg.placeholder;
     gIg.entry.override = 0;
-    gIg.shrink = 0;
-    bool shown = false;
-    for (int build = 0; build < 2; ++build) {
-        memset(gIgDialog, 0, sizeof gIgDialog);
-        IgStringSlots[gIg.borrowedId] = &gIg.entry;
-        shown = IgConstruct() && gIgDialog[0x4C] == 1;
-        // live #163: the game measures the room's blank lines a little taller than this file's line height, so a
-        // panel sized to the screen came out past its bottom (its art is made at that size). Built once more with
-        // the room cut by what went past, the panel then fits; the text scrolls, nothing is cut.
-        int over = shown ? *(int *)(gIgDialog + 0x20) - (IgWindowHeight(IgWindow()) - 4) : 0;
-        if (build > 0 || over <= 0) break;
+    bool shown = IgBuildFit();
+    if (shown && !email && person >= 0 && !IgAnswersFit()) {   // again, without the portrait
         __try {
             IgDialogDtor(gIgDialog);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
-        gIg.shrink = over;
+        gIg.person = -1;
+        shown = IgBuildFit();
     }
     if (shown) {
         unsigned char *d = gIgDialog;
-        // the title the game draws (a pointer: never copied); a wrapped one is drawn by IgDrawTitle, the game's empty
-        *(const char **)(d + 0x54) = gIg.titleLines > 1 ? "" : gIg.title;
-        d[0x58] = 0;                                      // the game's text field stays empty: this file draws it
-        if (*(void **)(d + 0x838)) *(int *)(d + 0x848) += IgTitleExtra();   // the portrait under a wrapped title
-        gIg.colour = *(unsigned *)(d + 0x834);
-        gIg.font = *(void **)(d + 0x82C);
-        gIg.textX = *(int *)(d + 0x854);
-        // the game's own text top (below the portrait's row), moved down by a wrapped title's lines; without a person
-        // the game puts it on the title's line (tests/test_ingame_popup.py runs the constructor), so it is never above
-        // two lines below the title's last line
-        gIg.textTop = *(int *)(d + 0x858) + IgTitleExtra();
-        int least = *(int *)(d + 0x850) + (gIg.titleLines + 1) * gIg.lineHeight;
-        if (gIg.textTop < least) gIg.textTop = least;
-        // and should it still reach past the screen's bottom, the answers, OK and the text's box are laid out in what
-        // the screen shows (the text scrolls; nothing is cut)
-        int screenBottom = IgWindowHeight(IgWindow()) - 4;
-        if (screenBottom > IgPanelTop() + 0x100 && *(int *)(d + 0x20) > screenBottom) *(int *)(d + 0x20) = screenBottom;
         for (int k = 0; k < IgDialogSlots; ++k) gIgDialogVtable[k] = ((void **)IgDialogVtable)[k];
         gIgDialogVtable[3] = (void *)&IgDialogMessage;
         gIgDialogVtable[7] = (void *)&IgDialogOver;

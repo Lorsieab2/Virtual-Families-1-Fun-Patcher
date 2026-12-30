@@ -1,6 +1,6 @@
 // family_page.inc -- the Upgrades menu's Family page. Included after family.inc.
 
-enum { ID_FA_STATUS = 700, ID_FA_SAMESEX, ID_FA_REROLL, ID_FA_EMAIL, ID_FA_DIVORCE,
+enum { ID_FA_STATUS = 700, ID_FA_CAND_OPPOSITE, ID_FA_CAND_SAME, ID_FA_CAND_EITHER, ID_FA_REROLL, ID_FA_EMAIL, ID_FA_DIVORCE,
        ID_FA_FORCE, ID_FA_ANYGENDER, ID_FA_MALE, ID_FA_FEMALE, ID_FA_ANYCOUNT, ID_FA_SINGLE, ID_FA_TWINS,
        ID_FA_TRIPLETS, ID_FA_NAME, ID_FA_AGE, ID_FA_CHILD_BOY, ID_FA_CHILD_GIRL, ID_FA_ADOPT_BOY, ID_FA_ADOPT_GIRL,
        ID_FA_NEWPERSON, ID_FA_EVICT, ID_FA_REVIVE };
@@ -12,14 +12,14 @@ static void RefreshFamily(HWND dlg) {
     if (GameOver())
         swprintf(s, 200, TR(L"Your family has been lost. You can adopt a new person."));
     else if (!CurrentFamily())
-        swprintf(s, 200, TR(L"There is no family yet."));
+        wcsncpy_s(s, 200, TR(L"There is no family yet."), _TRUNCATE);   // also shown as it is elsewhere: no printf format
     else
         swprintf(s, 200, TR(L"Family: %ls%ls%ls        Children: %d of %d%s"), a >= 0 ? NameW(VillagerName(a), 0x19) : TR(L"(gone)"),
                  b >= 0 ? TR(L" and ") : L"", b >= 0 ? NameW(VillagerName(b), 0x19) : L"",
                  KidsChildren ? KidsChildren() : 6 - EmptyOffspringSlots(FamilyTree), KidsLimit ? KidsLimit() : 6,
                  Pregnant(a) || Pregnant(b) ? TR(L"        Expecting") : L"");
     SetDlgItemTextW(dlg, ID_FA_STATUS, s);
-    CheckDlgButton(dlg, ID_FA_SAMESEX, gVillage.sameSex ? BST_CHECKED : BST_UNCHECKED);
+    CheckRadioButton(dlg, ID_FA_CAND_OPPOSITE, ID_FA_CAND_EITHER, ID_FA_CAND_OPPOSITE + SavedCandidates(gVillage.sameSex));
     CheckDlgButton(dlg, ID_FA_REROLL, gVillage.reroll ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(dlg, ID_FA_FORCE, (gVillage.armed & ARM_FORCE) ? BST_CHECKED : BST_UNCHECKED);
     int g = (gVillage.armed & ARM_MALE) ? ID_FA_MALE : (gVillage.armed & ARM_FEMALE) ? ID_FA_FEMALE : ID_FA_ANYGENDER;
@@ -168,6 +168,49 @@ static void ReadArmed(HWND dlg) {
     gVillage.armed = m;
 }
 
+// Marriage candidates (owner item #11): the radio button now checked becomes the family's choice, and each change is
+// written to the Family History log as a Cheat record ("Marriage candidates: Opposite sex -> Either").
+static const wchar_t *const kCandidateWords[] = { LOG_EN(L"Opposite sex"), LOG_EN(L"Same sex"), LOG_EN(L"Either") };
+static void ReadCandidates(HWND dlg, int id) {
+    if (IsDlgButtonChecked(dlg, id) != BST_CHECKED) return;
+    int before = SavedCandidates(gVillage.sameSex), now = id - ID_FA_CAND_OPPOSITE;
+    if (now == before) return;
+    gVillage.sameSex = now;
+    if (LogOn()) {
+        wchar_t lines[120];
+        swprintf(lines, 120, LOG_EN(L"Marriage candidates: %ls -> %ls\n"), kCandidateWords[before], kCandidateWords[now]);
+        LogCheat(-1, LOG_EN(L"Family: Marriage, Babies and Children"), lines);
+    }
+}
+
+// A refused Spawn button in the Family History log (the main PC on item #12, 2026-12-13: everything is logged): one
+// "Purchase refused" record (LogPurchase, as a story purchase that could not be bought) with the button's English
+// name, the Age box as typed ("(blank)" when empty), a price of $0 (free: nothing charged) and the refusal in English.
+// `problem` is what SpawnChild / AdoptOutsideChild returned (0 when the child was put in the house: then nothing is
+// written here; vf1logs writes its "Arrived"): the refusal as shown, matched back to its English (the log's words).
+static void LogSpawnRefused(int id, const wchar_t *age, const wchar_t *problem) {
+    if (!problem) return;
+    static const wchar_t *const kRefusals[] = {
+        LOG_EN(L"There is no family yet."), LOG_EN(L"This family already has six children."),
+        LOG_EN(L"This family has no room for another child (28 at most)."), LOG_EN(L"Enter an age from 2 to 13."),
+        LOG_EN(L"A child needs at least one parent in the house."), LOG_EN(L"The house is full.") };
+    const wchar_t *english = problem;    // a refusal not listed here: as shown
+    for (const wchar_t *refusal : kRefusals)
+        if (!wcscmp(problem, Tr(refusal))) english = refusal;
+    const wchar_t *button = id == ID_FA_CHILD_BOY ? LOG_EN(L"Spawn child in house (male)")
+                          : id == ID_FA_CHILD_GIRL ? LOG_EN(L"Spawn child in house (female)")
+                          : id == ID_FA_ADOPT_BOY ? LOG_EN(L"Spawn outside child in house (male)")
+                          : LOG_EN(L"Spawn outside child in house (female)");
+    wchar_t typed[16] = L"";
+    int n = 0;
+    for (const wchar_t *s = age; s && *s && n < 15; ++s) typed[n++] = *s >= 0x20 ? *s : L'?';
+    while (n > 0 && typed[n - 1] == L' ') --n;
+    typed[n] = 0;
+    wchar_t detail[48];
+    swprintf(detail, 48, LOG_EN(L"Age typed: %ls"), n ? typed : LOG_EN(L"(blank)"));
+    LogPurchase(PURCHASE_REFUSED, button, detail, 0, english);
+}
+
 static void Report(HWND dlg, const wchar_t *problem, const wchar_t *done) {
     if (problem || done) Message(dlg, problem ? problem : done);
     RefreshFamily(dlg);
@@ -190,7 +233,7 @@ static INT_PTR CALLBACK FamilyProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         wchar_t name[VF1_NAME_BOX_BYTES + 1];
         GetDlgItemTextW(dlg, ID_FA_NAME, name, VF1_NAME_BOX_BYTES + 1);
         switch (id) {
-        case ID_FA_SAMESEX: gVillage.sameSex = IsDlgButtonChecked(dlg, id) == BST_CHECKED; break;
+        case ID_FA_CAND_OPPOSITE: case ID_FA_CAND_SAME: case ID_FA_CAND_EITHER: ReadCandidates(dlg, id); break;
         case ID_FA_REROLL: gVillage.reroll = IsDlgButtonChecked(dlg, id) == BST_CHECKED; break;
         case ID_FA_FORCE: case ID_FA_ANYGENDER: case ID_FA_MALE: case ID_FA_FEMALE:
         case ID_FA_ANYCOUNT: case ID_FA_SINGLE: case ID_FA_TWINS: case ID_FA_TRIPLETS:
@@ -206,13 +249,17 @@ static INT_PTR CALLBACK FamilyProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         case ID_FA_CHILD_BOY: case ID_FA_CHILD_GIRL: {
             wchar_t age[8];
             GetDlgItemTextW(dlg, ID_FA_AGE, age, 8);
-            Report(dlg, SpawnChild(id == ID_FA_CHILD_GIRL ? 1 : 0, _wtoi(age), name), 0);
+            const wchar_t *problem = SpawnChild(id == ID_FA_CHILD_GIRL ? 1 : 0, _wtoi(age), name);
+            LogSpawnRefused(id, age, problem);   // logged first: the record does not wait for the box to be closed
+            Report(dlg, problem, 0);
             break;
         }
         case ID_FA_ADOPT_BOY: case ID_FA_ADOPT_GIRL: {
             wchar_t age[8];
             GetDlgItemTextW(dlg, ID_FA_AGE, age, 8);
-            Report(dlg, AdoptOutsideChild(id == ID_FA_ADOPT_GIRL ? 1 : 0, _wtoi(age), name), 0);
+            const wchar_t *problem = AdoptOutsideChild(id == ID_FA_ADOPT_GIRL ? 1 : 0, _wtoi(age), name);
+            LogSpawnRefused(id, age, problem);
+            Report(dlg, problem, 0);
             break;
         }
         case ID_FA_NEWPERSON:
@@ -251,8 +298,12 @@ static Template &FamilyTemplate() {
     // two lines tall: two long names, the children and "Expecting" wrap to a second line at 100%, 125% and 150%
     t.Item(STATIC, SS_LEFT, 10, 6, 280, 16, ID_FA_STATUS, L"");
     t.Item(BUTTON, BS_GROUPBOX, 6, 24, 288, 62, -1, TR_N(L"Marriage"));
-    t.Item(BUTTON, check, 14, 36, 260, 12, ID_FA_SAMESEX, TR_N(L"Enable Same-Sex Marriage"));
-    t.Item(BUTTON, check, 14, 50, 260, 12, ID_FA_REROLL, TR_N(L"Allow Reroll of Marriage Candidates (Reject shows another)"));
+    // Marriage candidates (owner item #11, the Virtual Villagers Fun Patcher's "any sex" couples as a choice)
+    t.Item(STATIC, SS_LEFT, 14, 37, 80, 12, -1, TR_N(L"Marriage candidates:"));
+    t.Item(BUTTON, radio | WS_GROUP | WS_TABSTOP, 96, 36, 62, 12, ID_FA_CAND_OPPOSITE, TR_N(L"Opposite sex"));
+    t.Item(BUTTON, radio, 160, 36, 52, 12, ID_FA_CAND_SAME, TR_N(L"Same sex"));
+    t.Item(BUTTON, radio, 214, 36, 44, 12, ID_FA_CAND_EITHER, TR_N(L"Either"));
+    t.Item(BUTTON, check | WS_GROUP, 14, 50, 260, 12, ID_FA_REROLL, TR_N(L"Allow Reroll of Marriage Candidates (Reject shows another)"));
     t.Item(BUTTON, push, 14, 65, 130, 16, ID_FA_EMAIL, TR_N(L"Force Marriage Email"));
     t.Item(BUTTON, push, 152, 65, 134, 16, ID_FA_DIVORCE, TR_N(L"Divorce Spouse (spouse leaves)..."));
     t.Item(BUTTON, BS_GROUPBOX, 6, 90, 288, 74, -1, TR_N(L"Next pregnancy (stays set until a pregnancy succeeds)"));
@@ -266,7 +317,7 @@ static Template &FamilyTemplate() {
     t.Item(BUTTON, radio, 114, 134, 56, 12, ID_FA_SINGLE, TR_N(L"Singleton"));
     t.Item(BUTTON, radio, 172, 134, 48, 12, ID_FA_TWINS, TR_N(L"Twins"));
     t.Item(BUTTON, radio, 222, 134, 60, 12, ID_FA_TRIPLETS, TR_N(L"Triplets"));
-    t.Item(STATIC, SS_LEFT | WS_GROUP, 14, 149, 274, 12, -1, TR_N(L"Twins and triplets need free child places (6 per family)."));
+    t.Item(STATIC, SS_LEFT | WS_GROUP, 14, 149, 274, 12, -1, TR_N(L"Twins and triplets need free child places."));
     // Each button that adds or removes a person says how, in brackets (the owner, 2026-11-01). Both Spawn rows
     // put the child straight into the house; no game event, e-mail or popup is shown:
     //   Spawn child in house          the couple's own child (their names as parents, an inherited look)

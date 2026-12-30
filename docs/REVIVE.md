@@ -59,12 +59,16 @@ owner's decisions of 2026-11-26 (one per line below). Not yet tested in a runnin
   **Clicking them** opens the game's own person window, as clicking a tree person does: the row's click (0x4393E0, its
   only call 0x439B64) is the game's own first; when it hits nobody and the click is on their frame (the game's own
   test one step lower: the frame's rectangle, then its pixels), the same dialog (0x416CF0, DoModal, 0x4172E0) is shown
-  with their record (their tree entry at death, with their name, looks and slot now).
+  with their record (their tree entry at death, with their name, looks and slot now). A parent widowed more than once
+  may have several late spouses back: each is drawn, and clicked, one parent step below the one before.
+- **Another name** (the Details screen, a new last name): a revived person is known by their name, and under a new one
+  by their voice, name index, looks, parents, likes and dislikes as last seen; the snapshot then takes the new name.
+  Somebody else in their old slot is never taken for them.
 - **Family History**: a `Revived <n>` record (docs/FAMILY_HISTORY.md); the Death record is never rewritten.
 
 ## The snapshot file
 
-`<save folder>\Virtual Families 1 Patcher Data\Revive\Virtual Families<n>.ldw.dat`, one per save FILE (N, N+20,
+`<save folder>\Patcher\Save <N>\Revive[ <n>].dat`, one per save FILE (N, N+20,
 N+40), never a new save field. The Up to 28 Children file's header (vf1kids.cpp) with its own tag: `VF1REVV\0`,
 version 1, `VF1V101\0`, file size, the FNV-1a 64 hash and size of the save it was written with, generations, parent
 1's slot and sex, the entry count (at most 64), the entries (2,256 bytes each), the FNV-1a 64 of everything before

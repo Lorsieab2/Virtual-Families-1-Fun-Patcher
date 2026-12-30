@@ -1763,3 +1763,44 @@ def test_the_window_shape_top_row_png_box_and_help(tk_root, game, tmp_path, monk
                 help_window.destroy()
     finally:
         maker.close()
+
+
+def test_another_save_clears_the_last_ones_picture(tk_root, game, tmp_path, monkeypatch):
+    """A folder with no family, or one whose list has nobody picked yet: no picture, and Save PNG... saves none."""
+    folder, empty = tmp_path / "saves", tmp_path / "empty"
+    _family_save(folder)
+    empty.mkdir()
+    maker, said, _asked = _saving_window(tk_root, monkeypatch, [folder], game)
+    try:
+        for other in (empty, folder):
+            maker.choose_save_folder(str(folder))
+            _pick_first(maker)
+            assert maker.shown["save"] and maker.save_preview["canvas"].find_all()
+            maker.choose_save_folder(str(other))
+            assert "save" not in maker.shown and not maker.save_preview["canvas"].find_all()
+            said.clear()
+            assert maker.save_png("save", str(tmp_path / "x.png")) is None
+            assert said == [("info", "Picture Studio", "Pick a picture first.")]
+        assert not (tmp_path / "x.png").exists()
+    finally:
+        maker.close()
+
+
+def test_a_long_folder_name_keeps_its_number(tmp_path, monkeypatch):
+    """The number is added after a long name is cut to 80, so a taken name always leads to a new one."""
+    made = [pm.PictureMaker._new_folder(tmp_path, "N" * 100)]
+    monkeypatch.setattr(pm.pi, "safe_file_name", _at_most(pm.pi.safe_file_name, 50))     # a loop fails, never hangs
+    made += [pm.PictureMaker._new_folder(tmp_path, "N" * 100) for _ in range(2)]
+    assert [p.name for p in made] == ["N" * 80, "N" * 76 + " (2)", "N" * 76 + " (3)"]
+    assert pm.PictureMaker._new_folder(tmp_path, "Picture").name == "Picture"
+    assert pm.PictureMaker._new_folder(tmp_path, "Picture").name == "Picture (2)"
+
+
+def _at_most(function, calls):
+    left = [calls]
+
+    def limited(*args, **kwargs):
+        left[0] -= 1
+        assert left[0] >= 0, "called again and again"
+        return function(*args, **kwargs)
+    return limited

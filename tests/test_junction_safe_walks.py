@@ -370,7 +370,7 @@ def test_move_slot_never_moves_or_empties_through_a_link(linked, outside):
 def test_delete_slot_never_deletes_through_a_link(linked, outside, junction):
     backup = sb.copy_save_folder(linked, NOW).backup_folder
     junction(backup / rf.LOGS_ROOT / "Save 1" / "Linked", outside)
-    junction(linked / sb.BACKUPS_FOLDER / "Backup 2026-10-30 10-00-00", outside)
+    junction(linked / sb.BACKUPS_FOLDER / "2026-10-30 10-00-00", outside)
     before = contents(outside)
     plan = ds.plan_delete(linked, 1)
     assert no_outside_file(plan.files + plan.pictures)
@@ -380,7 +380,7 @@ def test_delete_slot_never_deletes_through_a_link(linked, outside, junction):
     assert result.problem is None or "260 characters" in result.problem
     assert no_outside_file(result.recycled + result.not_recycled)
     assert relative(linked, result.links) >= {f"{SAVE1.as_posix()}/Logs/Linked", f"{SAVE1.as_posix()}/Data/Loop",
-                                              f"{sb.BACKUPS_FOLDER}/Backup 2026-10-30 10-00-00"}
+                                              f"{sb.BACKUPS_FOLDER}/2026-10-30 10-00-00"}
     assert lp.is_link(linked / SAVE1 / "Logs" / "Linked")
     assert contents(outside) == before                               # its empty folder too
 
@@ -406,7 +406,7 @@ def test_save_folder_copy_never_copies_through_a_link(linked, outside, tmp_path)
 
 def test_the_readers_and_backfills_never_read_through_a_link(save, outside, junction):
     backup = sb.copy_save_folder(save, NOW).backup_folder
-    linked_backup = junction(save / sb.BACKUPS_FOLDER / "Backup 2026-10-30 10-00-00", outside)
+    linked_backup = junction(save / sb.BACKUPS_FOLDER / "2026-10-30 10-00-00", outside)
     logs = save / SAVE1 / "Logs"
     junction(logs / "Linked", outside)
     assert "Linked" not in bd.logs_in(save, 1) and bd.logs_in(save, 1)

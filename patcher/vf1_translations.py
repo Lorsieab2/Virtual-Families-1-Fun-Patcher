@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import threading
@@ -160,6 +161,16 @@ def install_file(source: Path, game: str, entries: list[tfmt.Entry] | None = Non
     folder.mkdir(parents=True, exist_ok=True)
     if target.exists() and target.resolve() == source.resolve():
         return target, report
+    new_translator = parsed.translator.strip() if not tfmt.contains_email(parsed.translator) else ""
+    # Another person's translation of the same language is kept beside the new one, which has its credit in its name.
+    credited = tfmt.file_name(tfmt.GAME_TITLES[game], f"{language} (by {new_translator})" if new_translator
+                              else language)
+    old = read_info(target, game) if target.exists() else None
+    if target.name.casefold() in taken_names(folder) and (
+            old is None or not is_update(old, language, parsed.code.strip(), new_translator)):
+        # That name is someone else's: an earlier version of this very translation may be here under its own.
+        target = earlier_copy(folder, game, (target.name, credited), language, parsed.code.strip(),
+                              new_translator) or target
     if target.exists():
         try:
             same_bytes = target.read_bytes() == data
@@ -168,7 +179,6 @@ def install_file(source: Path, game: str, entries: list[tfmt.Entry] | None = Non
         if same_bytes:
             return target, report
         old = read_info(target, game)
-        new_translator = parsed.translator.strip() if not tfmt.contains_email(parsed.translator) else ""
         if old is not None and is_update(old, language, parsed.code.strip(), new_translator):
             # The same person's newer version: the old one goes to the Recycle Bin, never deleted for good.
             try:
@@ -179,15 +189,25 @@ def install_file(source: Path, game: str, entries: list[tfmt.Entry] | None = Non
                                            file=target.name, error=exc)) from None
         else:
             # Another person's translation of the same language (or one that cannot be read): keep both.
-            wanted = tfmt.file_name(tfmt.GAME_TITLES[game], f"{language} (by {new_translator})" if new_translator
-                                    else language)
-            target = folder / free_name(wanted, taken_names(folder))
+            target = folder / free_name(credited, taken_names(folder))
     elif target.name.casefold() in taken_names(folder):
         # Not in the player's folder, but a translation that came with the patcher or from GitHub has that
         # name: the player's file gets a name of its own.
         target = folder / free_name(target.name, taken_names(folder))
     shutil.copyfile(source, target)
     return target, report
+
+
+def earlier_copy(folder: Path, game: str, names, language: str, code: str, translator: str) -> Path | None:
+    """The same translation (is_update) added before under a name of its own, one of `names` or that with " (2)",
+    " (3)"... (free_name), or None. The player's own copy of a shipped translation (own_copy_path) is never one."""
+    wanted = re.compile("|".join(re.escape(Path(name).stem) + r"(?: \(\d+\))?" for name in names), re.IGNORECASE)
+    for path in sorted(folder.glob("*.txt")):
+        if wanted.fullmatch(path.stem):
+            old = read_info(path, game)
+            if old is not None and is_update(old, language, code, translator):
+                return path
+    return None
 
 
 def same_person(a: str, b: str) -> bool:

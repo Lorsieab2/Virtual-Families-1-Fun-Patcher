@@ -24,10 +24,12 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <stddef.h>
 #include <intrin.h>
 
 #include "vf1logs_sites.h"
 #include "../common/long_path.h"   // every file call on a save's path, past MAX_PATH too (a deep save folder)
+#include "../common/save_route.h"  // where a file of the slot is: its longer place or its short name
 #include "../vf1stats/family_stats_live.h"   // what this DLL hands the statistics companion, vf1stats.dll, at a save
 #include "../vf1text/text_rule.inc"   // the per-sequence read rule: a name is written to the log as UTF-8
 #pragma warning(disable: 4505)        // text_rule.inc: only Utf8At, SingleCp and Utf8Put are used here
@@ -435,8 +437,10 @@ static bool Absent(DWORD error) { return error == ERROR_FILE_NOT_FOUND || error 
 
 // ================================================================ the Family History files
 static char ReadBuffer[0x100000];
-static char Line[0x4000];
-static char Body[0x4000];
+// A record's lines, and the whole record with its heading and a new file's header (one more name). A whole name is up to
+// 3 * 1200 bytes in UTF-8 (kNameBytes, below) and a remarriage's record writes five.
+static char Body[0x10000];
+static char Line[sizeof(Body) + 0x2000];
 
 static const unsigned kRecordsPerFile = 2000;
 static const unsigned kMaxFiles = 4096;
@@ -556,7 +560,9 @@ static bool HistoryFile(int slot, unsigned number, char *out, unsigned cap) {
     t.Init(out, cap);
     if (!SlotRoot(slot, t)) return false;
     t.S("\\Logs\\Family History\\Family History ").U(number).S(".txt");
-    return t.n + 8 < cap;
+    if (t.n + 8 >= cap) return false;
+    vf1_route_place(out, cap);
+    return true;
 }
 
 // "Family: <name> (Save <N>)" -- the header every file opens with (the Virtual Villagers logs'
@@ -802,6 +808,7 @@ static bool gReleasingHeld;
 
 static bool HoldUntilSave(int slot, const char *lines) {
     unsigned n = Length(lines) + 1;
+    if (!NextSave) return false;           // SaveHook is not installed (PlanHooks): no save would write it
     if (HeldCount >= kHeldRecords || n > kHeldBytes - HeldUsed) return false;
     Copy(HeldText + HeldUsed, lines, n);
     Held[HeldCount].slot = slot;
@@ -963,35 +970,75 @@ enum { TURN_NONE = 0, TURN_EVICTED = 1, TURN_STARTED_OVER = 2 };
 static char Kept[0x1000];
 static unsigned KeptLength;
 
-static int LastTurn(int slot) {
-    char path[kLogsPathCap];
-    int turn = TURN_NONE;
-    KeptLength = 0;
-    for (unsigned k = 1; k <= kMaxFiles && HistoryFile(slot, k, path, sizeof(path)) && Exists(path); ++k) {
-        unsigned got = 0;
-        if (!ReadWhole(path, &got)) continue;
-        for (unsigned i = 0; i < got; ++i) {
-            if ((i && ReadBuffer[i - 1] != '\n') || ReadBuffer[i] != '[') continue;
-            unsigned j = i;
-            while (j < got && ReadBuffer[j] != ']' && ReadBuffer[j] != '\n') ++j;
-            j += 2;
-            if (j >= got) continue;
-            const char *kind = ReadBuffer + j;
-            bool evict = StartsWith(kind, "Evict Family "), over = StartsWith(kind, "Start Over ");
-            if (!evict && !over && !StartsWith(kind, "Generation ") && !StartsWith(kind, "New Generation ")) continue;
-            turn = evict ? TURN_EVICTED : over ? TURN_STARTED_OVER : TURN_NONE;
-            KeptLength = 0;
-            if (over) {                                   // the record: its heading up to the next heading
-                unsigned end = i + 1;
-                while (end < got && !(ReadBuffer[end - 1] == '\n' && ReadBuffer[end] == '[')) ++end;
-                if (end - i < sizeof(Kept)) {
-                    Copy(Kept, ReadBuffer + i, end - i);
-                    KeptLength = end - i;
-                }
+// The records of the first `got` bytes of ReadBuffer: what they say last happened, into `turn` (and Kept).
+static void TurnIn(unsigned got, int &turn) {
+    for (unsigned i = 0; i < got; ++i) {
+        if ((i && ReadBuffer[i - 1] != '\n') || ReadBuffer[i] != '[') continue;
+        unsigned j = i;
+        while (j < got && ReadBuffer[j] != ']' && ReadBuffer[j] != '\n') ++j;
+        j += 2;
+        if (j >= got) continue;
+        const char *kind = ReadBuffer + j;
+        bool evict = StartsWith(kind, "Evict Family "), over = StartsWith(kind, "Start Over ");
+        if (!evict && !over && !StartsWith(kind, "Generation ") && !StartsWith(kind, "New Generation ")) continue;
+        turn = evict ? TURN_EVICTED : over ? TURN_STARTED_OVER : TURN_NONE;
+        KeptLength = 0;
+        if (over) {                                   // the record: its heading up to the next heading
+            unsigned end = i + 1;
+            while (end < got && !(ReadBuffer[end - 1] == '\n' && ReadBuffer[end] == '[')) ++end;
+            if (end - i < sizeof(Kept)) {
+                Copy(Kept, ReadBuffer + i, end - i);
+                KeptLength = end - i;
             }
         }
     }
-    return turn;
+}
+
+// The whole of one file, however long (a file ends at 2000 records, not at a size), a buffer at a time: each time the
+// records before the last heading, which is kept with what follows it. False when it could not all be read.
+static bool TurnInFile(const char *path, int &turn) {
+    HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        LogFailed("A Family History file could not be read", path, GetLastError());
+        return false;
+    }
+    unsigned have = 0;
+    bool whole = false;
+    for (;;) {
+        DWORD n = 0;
+        if (!ReadFile(h, ReadBuffer + have, sizeof(ReadBuffer) - 1 - have, &n, 0)) {
+            LogFailed("A Family History file could not be read", path, GetLastError());
+            break;
+        }
+        have += n;
+        ReadBuffer[have] = 0;
+        if (!n) {
+            TurnIn(have, turn);
+            whole = true;
+            break;
+        }
+        if (have < sizeof(ReadBuffer) - 1) continue;
+        unsigned last = have - 1;
+        while (last && !(ReadBuffer[last] == '[' && ReadBuffer[last - 1] == '\n')) --last;
+        if (!last) break;                             // one record as long as the buffer: not a log of ours
+        TurnIn(last, turn);
+        Copy(ReadBuffer, ReadBuffer + last, have - last);
+        have -= last;
+    }
+    CloseHandle(h);
+    return whole;
+}
+
+// `whole`: every file was read to its end, so nothing else in the log says otherwise; TURN_NONE when not.
+static int LastTurn(int slot, bool &whole) {
+    char path[kLogsPathCap];
+    int turn = TURN_NONE;
+    whole = true;
+    KeptLength = 0;
+    for (unsigned k = 1; k <= kMaxFiles && HistoryFile(slot, k, path, sizeof(path)) && Exists(path); ++k)
+        if (!TurnInFile(path, turn)) whole = false;
+    return whole ? turn : TURN_NONE;
 }
 
 // ================================================================ Daily changes
@@ -1034,7 +1081,8 @@ static int LastTurn(int slot) {
 // from then on, never written as "Became sick" or "Recovered". (A game Random Event's illness, Allergy Season, The
 // Power Failure, is not in its record: the day tells it.)
 static const unsigned kDailyMagic = 'V' | 'F' << 8 | 'D' << 16 | (unsigned)'1' << 24;   // "VFD1"
-static const unsigned kDailyVersion = 1u;
+static const unsigned kDailyVersion = 2u;         // 1: entries without `parts` (DailyRead still takes one)
+static const unsigned kDailyParts = 7;
 static const unsigned kDailySeconds = 86400u;     // VV's DAILY_SECONDS (cod_daily.inc 65)
 static const unsigned kDailyEvents = 8;
 static const unsigned kDailyGone = 32;
@@ -1059,10 +1107,12 @@ struct DailyEntry {
     SYSTEMTIME from;              // when the day began for them
     DailyEvent events[kDailyEvents];
     unsigned early;               // a feature changed the health that day: the day's part before it,
-    int earlyFrom, earlyTo;       // earlyFrom -> earlyTo
+    int earlyFrom, earlyTo;       // earlyFrom -> earlyTo (and `parts`, between that feature and the later ones)
     int seenHealth, seenSick;     // as last seen
     Person seen;                  // ... and who they were then (name, age, sex, head, body)
     SYSTEMTIME goneAt;            // when the look found them gone
+    unsigned partCount;           // version 2, from here: the day's parts between one feature's change and the next,
+    struct { int from, to; } parts[kDailyParts];   // each from where a feature left the health to where the next found it
 };
 // The file: this header, then one entry per household slot (LOGS_HOUSEHOLD_SLOTS).
 struct DailyHeader {
@@ -1088,6 +1138,7 @@ static struct {
     DailyHeader head;
     DailyEntry e[LOGS_HOUSEHOLD_SLOTS];
 } DailyFile;
+static const unsigned kDailyEntry1 = offsetof(DailyEntry, partCount);    // a version 1 entry's size
 static DailyEntry DailyEnded[LOGS_HOUSEHOLD_SLOTS];
 static unsigned char DailyEndedWrite[LOGS_HOUSEHOLD_SLOTS];
 
@@ -1189,8 +1240,14 @@ static void DailyFeature(int s, bool sickness, bool given, int was, int now) {
             e.earlyFrom = e.health;
             e.earlyTo = was;
             e.health = now;
+        } else if (e.health == was || e.partCount < kDailyParts) {    // a later feature that day
+            if (e.health != was) {
+                e.parts[e.partCount].from = e.health;
+                e.parts[e.partCount++].to = was;
+            }
+            e.health = now;
         } else {
-            e.health += now - was;           // a second feature that day
+            e.health += now - was;           // more than are kept: the change alone
         }
     }
     e.seenHealth = health;
@@ -1212,7 +1269,7 @@ static void DailyFeatureAll(bool sickness) {
 
 // Anything to say about `e` (health `health` now, or as last seen).
 static bool DailyChanged(const DailyEntry &e, int health) {
-    if (e.more || e.health != health || (e.early && e.earlyFrom != e.earlyTo)) return true;
+    if (e.more || e.partCount || e.health != health || (e.early && e.earlyFrom != e.earlyTo)) return true;
     for (unsigned k = 0; k < e.count; ++k)
         if (e.events[k].what == DAILY_SICK || e.events[k].what == DAILY_WELL) return true;   // a feature's is not
     return false;
@@ -1242,6 +1299,8 @@ static void DailyRecord(int slot, const DailyEntry &e, const Person &p, int heal
     t.S("  Head: ").I(p.head).NL();
     t.S("  Body: ").I(p.body).NL();
     if (e.early && e.earlyFrom != e.earlyTo) t.S("  Health: ").I(e.earlyFrom).S(" -> ").I(e.earlyTo).NL();
+    for (unsigned k = 0; k < e.partCount; ++k)
+        t.S("  Health: ").I(e.parts[k].from).S(" -> ").I(e.parts[k].to).NL();
     if (e.health != health) t.S("  Health: ").I(e.health).S(" -> ").I(health).NL();
     for (unsigned k = 0; k < e.count; ++k) {
         const DailyEvent &ev = e.events[k];
@@ -1267,7 +1326,9 @@ static bool DailyPath(int slot, char *out, unsigned cap, bool temporary) {
     if (!SlotRoot(slot, t)) return false;
     t.S("\\Daily Changes\\Daily Changes.dat");
     if (temporary) t.S(".tmp");
-    return t.n + 8 < cap;
+    if (t.n + 8 >= cap) return false;
+    vf1_route_place(out, cap);
+    return true;
 }
 
 // The kept days, written whole beside the last (a temporary file moved over it: never half written).
@@ -1296,17 +1357,14 @@ static bool DailyPublish(int slot) {
     return true;
 }
 
-// A load of `slot`: its days as its last save kept them.
-static void DailyLoaded(int slot) {
-    DailyForget();
-    Daily.slot = slot;
-    char path[kLogsPathCap];
-    if (!DailyPath(slot, path, sizeof(path), false)) return;
+// The file at `path` into DailyFile, a version 1 file's entries made version 2's. False when there is none, or it is not
+// a whole file of ours.
+static bool DailyRead(const char *path) {
     HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) {
         DWORD error = GetLastError();
         if (!Absent(error)) LogFailed("The Daily Changes file could not be read", path, error);
-        return;
+        return false;
     }
     DWORD got = 0;
     BOOL ok = ReadFile(h, &DailyFile, sizeof(DailyFile), &got, 0);
@@ -1314,13 +1372,34 @@ static void DailyLoaded(int slot) {
     DWORD more = 0;
     if (ok && got == sizeof(DailyFile)) ok = ReadFile(h, &extra, 1, &more, 0) && more == 0;
     CloseHandle(h);
+    DailyHeader &head = DailyFile.head;
+    if (!ok || got < sizeof(head) || head.magic != kDailyMagic || head.game != 1 || head.count != LOGS_HOUSEHOLD_SLOTS ||
+        head.skip > 1)
+        return false;
+    if (head.version == 1 && got == sizeof(head) + kDailyEntry1 * LOGS_HOUSEHOLD_SLOTS) {
+        for (unsigned s = LOGS_HOUSEHOLD_SLOTS; s-- > 0;) {        // from the last: each moves up, never over one unread
+            static unsigned char one[kDailyEntry1];
+            Copy(one, (const unsigned char *)DailyFile.e + s * kDailyEntry1, kDailyEntry1);
+            Zero(&DailyFile.e[s], sizeof(DailyEntry));
+            Copy(&DailyFile.e[s], one, kDailyEntry1);
+        }
+        head.version = kDailyVersion;
+        return true;
+    }
+    return head.version == kDailyVersion && got == sizeof(DailyFile);
+}
+
+// A load of `slot`: its days as its last save kept them.
+static void DailyLoaded(int slot) {
+    DailyForget();
+    Daily.slot = slot;
+    char path[kLogsPathCap];
+    if (!DailyPath(slot, path, sizeof(path), false)) return;
+    if (!DailyRead(path)) return;                    // none, or not ours: the next save begins the days again
     const DailyHeader &head = DailyFile.head;
-    if (!ok || got != sizeof(DailyFile) || head.magic != kDailyMagic || head.version != kDailyVersion ||
-        head.game != 1 || head.count != LOGS_HOUSEHOLD_SLOTS || head.skip > 1)
-        return;                                      // not a file of ours: the next save begins the days again
     for (int s = 0; s < (int)LOGS_HOUSEHOLD_SLOTS; ++s) {
         const DailyEntry &k = DailyFile.e[s];
-        if (k.count > kDailyEvents || (k.flags & ~DAILY_ARRIVED) || k.early > 1) return;
+        if (k.count > kDailyEvents || (k.flags & ~DAILY_ARRIVED) || k.early > 1 || k.partCount > kDailyParts) return;
         for (unsigned n = 0; n < k.count; ++n)
             if (k.events[n].what < DAILY_SICK || k.events[n].what > DAILY_SET_WELL) return;
     }
@@ -1420,19 +1499,9 @@ static void DailySaved(int slot) {
 static void DailyMarkFile(int slot, bool on) {
     char path[kLogsPathCap];
     if (!DailyPath(slot, path, sizeof(path), false)) return;
-    HANDLE h = vf2_long_CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) {                 // no save kept days yet: the first save writes the flag
-        DWORD error = GetLastError();
-        if (!Absent(error)) LogFailed("The Daily Changes file could not be read", path, error);
-        return;
-    }
-    DWORD got = 0;
-    BOOL ok = ReadFile(h, &DailyFile, sizeof(DailyFile), &got, 0);
-    CloseHandle(h);
+    if (!DailyRead(path)) return;                    // no save kept days yet: the first save writes the flag
     DailyHeader &head = DailyFile.head;
-    if (!ok || got != sizeof(DailyFile) || head.magic != kDailyMagic || head.version != kDailyVersion ||
-        head.skip == (on ? 1u : 0u))
-        return;
+    if (head.skip == (on ? 1u : 0u)) return;
     head.skip = on ? 1u : 0u;
     DailyPublish(slot);
 }
@@ -1471,13 +1540,23 @@ static void DailySkipRecord(int slot, const char *kind, const wchar_t *lines) {
 //     PICTURE_TYPES): the tree pictures in Family Tree ("Virtual Families 1 Family Tree - Save <N>.png" and its
 //     " - Page <k>.png"), the pictures Export as Picture saves in Data\Family Tree (its first folder) and the pasted
 //     pictures the tree shows, Data\Family Tree\Pictures\Pasted <date>.png.
+//   * the files the looks DLLs and the Statistics DLL set aside, never deleted by them: a store they could not read,
+//     "Data\<Kind>\<Kind> - Save <N>.other-<k>.dat" (vf1looks/looks_common.h RenameAside; Original Looks, Gender
+//     Presentation, Head Look), and the statistics of an earlier family or a damaged state,
+//     "Statistics\Family Statistics.previous-family-<stamp>-<k>.dat" (and .txt) and
+//     "Statistics\Family Statistics.unreadable-<stamp>-<k>.dat" (vf1stats/family_stats.h FsMoveAside), each matched
+//     by its folder of the slot folder and its whole name only (AsideLooks, AsideStatistics); the live files go.
+// The short layout's folder, "Patcher\Save <slot>" (../common/save_route.h), is wiped with it (`shorter`): there the
+// files directly in it that the longer layouts keep outside the slot's folder stay too (vf1_route_wipe_keeps).
 // Everything else goes: the logs, the statistics, every data file (the .tree file and the tree's edits too) and the
 // tree's page and report (.html, .txt). A link or junction is never followed or deleted (as VV's). A folder that
 // still holds something kept stays (RemoveDirectory refuses it). What it did is counted, for the record that says so
 // (`backups`: the slot folder's own Backups folder was there and kept; `deeper`: a Backups folder further down was;
-// `root`: the slot folder's path length, set by the outermost DeleteTree; `refused`: nothing was wiped, the slot
-// folder or a folder above it being a link, WipeFolder).
-static struct { unsigned removed, pictures, failed, backups, deeper, root, refused; } Wiped;
+// `looks`, `stats`: the set-aside looks and statistics files kept; `root`: the slot folder's path length, set by the
+// outermost DeleteTree; `refused`: nothing was wiped, the slot folder or a folder above it being a link, WipeFolder, or
+// the slot's history not read whole, WipeSlot).
+static struct { unsigned removed, pictures, failed, backups, deeper, looks, stats, root, refused, shorter; } Wiped;
+enum { REFUSED_LINK = 1, REFUSED_UNREAD = 2 };      // Wiped.refused
 
 static bool EndsWithText(const char *name, const char *tail) {
     unsigned n = Length(name), t = Length(tail);
@@ -1487,6 +1566,84 @@ static bool EndsWithText(const char *name, const char *tail) {
 static bool IsPicture(const char *name) {
     return EndsWithText(name, ".png") || EndsWithText(name, ".jpg") || EndsWithText(name, ".jpeg")
         || EndsWithText(name, ".bmp") || EndsWithText(name, ".gif");
+}
+
+static char LowerAscii(char c) { return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c; }
+
+// Whether `s` begins with `head`, any case (ASCII).
+static bool HeadIgnoringCase(const char *s, const char *head) {
+    for (; *head; ++s, ++head)
+        if (LowerAscii(*s) != LowerAscii(*head)) return false;
+    return true;
+}
+
+static bool SameIgnoringCase(const char *a, const char *b) { return HeadIgnoringCase(a, b) && !a[Length(b)]; }
+
+// The length of the decimal number `s` begins with, as RenameAside and FsMoveAside write one (no leading zero but
+// "0" itself), at most `most` digits; 0 when there is none.
+static unsigned NumberAt(const char *s, unsigned most) {
+    unsigned n = 0;
+    while (s[n] >= '0' && s[n] <= '9') ++n;
+    return n == 0 || n > most || (n > 1 && s[0] == '0') ? 0 : n;
+}
+
+// A looks store RenameAside set aside: `name` in the folder `path` (`len` characters) is
+// "<slot folder>\Data\<Kind>\<Kind> - Save <1-5>.other-<1-999>.dat", any case.
+static bool AsideLooks(const char *path, unsigned len, const char *name) {
+    static const char *const kinds[] = { "Original Looks", "Gender Presentation", "Head Look" };
+    static const char data[] = "\\Data\\";
+    const unsigned d = sizeof(data) - 1;
+    if (len <= Wiped.root + d || !HeadIgnoringCase(path + Wiped.root, data)) return false;
+    for (unsigned k = 0; k < sizeof(kinds) / sizeof(kinds[0]); ++k) {
+        const unsigned n = Length(kinds[k]);
+        if (len != Wiped.root + d + n || !SameIgnoringCase(path + Wiped.root + d, kinds[k])) continue;
+        if (!HeadIgnoringCase(name, kinds[k]) || !HeadIgnoringCase(name + n, " - Save ")) return false;
+        const char *s = name + n + 8;
+        if (*s < '1' || *s > '5' || !HeadIgnoringCase(s + 1, ".other-")) return false;
+        s += 8;
+        const unsigned m = NumberAt(s, 3);
+        return m && *s != '0' && SameIgnoringCase(s + m, ".dat");
+    }
+    return false;
+}
+
+// A statistics file FsMoveAside set aside: `name` in the folder `path` (`len` characters) is
+// "<slot folder>\Statistics\Family Statistics.previous-family-<stamp>-<0-999>.dat" (or .txt) or
+// "...\Family Statistics.unreadable-<stamp>-<0-999>.dat", any case.
+static bool IsAsideStatistics(const char *name, const char *head);
+
+static bool AsideStatistics(const char *path, unsigned len, const char *name) {
+    static const char folder[] = "\\Statistics";
+    if (len != Wiped.root + sizeof(folder) - 1 || !SameIgnoringCase(path + Wiped.root, folder)) return false;
+    return IsAsideStatistics(name, "Family Statistics.");
+}
+
+static bool IsAsideStatistics(const char *name, const char *head) {
+    if (!HeadIgnoringCase(name, head)) return false;
+    const char *s = name + Length(head);
+    const bool unreadable = HeadIgnoringCase(s, "unreadable-");
+    if (unreadable) s += 11;
+    else if (HeadIgnoringCase(s, "previous-family-")) s += 16;
+    else if (HeadIgnoringCase(s, "previous-")) s += 9;          // beside its short name
+    else return false;
+    unsigned m = NumberAt(s, 20);                      // the stamp, GetTickCount64
+    if (!m || s[m] != '-') return false;
+    s += m + 1;
+    m = NumberAt(s, 3);
+    if (!m) return false;
+    return SameIgnoringCase(s + m, ".dat") || (!unreadable && SameIgnoringCase(s + m, ".txt"));
+}
+
+// The same for `name`, a file directly in the short layout's slot folder ("Patcher\Save <S>"): "<Kind>.other-<k>.dat".
+static bool AsideLooksShort(const char *name) {
+    static const char *const kinds[] = { "Original Looks", "Gender", "Head Look" };
+    for (unsigned k = 0; k < sizeof(kinds) / sizeof(kinds[0]); ++k) {
+        if (!HeadIgnoringCase(name, kinds[k]) || !HeadIgnoringCase(name + Length(kinds[k]), ".other-")) continue;
+        const char *s = name + Length(kinds[k]) + 7;
+        const unsigned m = NumberAt(s, 3);
+        return m && *s != '0' && SameIgnoringCase(s + m, ".dat");
+    }
+    return false;
 }
 
 static void DeleteTree(char *path, unsigned len, unsigned cap) {
@@ -1513,6 +1670,13 @@ static void DeleteTree(char *path, unsigned len, unsigned cap) {
             continue;
         }
         if (!dir && IsPicture(name)) { ++Wiped.pictures; continue; }
+        if (!dir && Wiped.shorter && len == Wiped.root) {
+            if (vf1_route_wipe_keeps(name)) continue;      // the settings and the kinds' files: no wipe reaches them
+            if (AsideLooksShort(name)) { ++Wiped.looks; continue; }
+            if (IsAsideStatistics(name, "Statistics.")) { ++Wiped.stats; continue; }
+        }
+        if (!dir && AsideLooks(path, len, name)) { ++Wiped.looks; continue; }
+        if (!dir && AsideStatistics(path, len, name)) { ++Wiped.stats; continue; }
         unsigned n = Length(name);
         if (len + 1 + n + 1 >= cap) continue;
         path[len] = '\\';
@@ -1553,7 +1717,8 @@ static bool IsLinkFolder(const char *path, unsigned n) {
     // "\\?\C:\..." or "\\?\UNC\server\share\...": the one shared long form (../common/long_path.h vf2_long_form)
     if (!vf2_long_form(path, n, wide, VF2_LONG_ROOM)) return true;
     DWORD a = GetFileAttributesW(wide);
-    if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
+    if (a == INVALID_FILE_ATTRIBUTES) return !Absent(GetLastError());   // not there: nothing to wipe through
+    if (!(a & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
     WIN32_FIND_DATAW found;
     HANDLE h = FindFirstFileW(wide, &found);           // the folder's own entry: its reparse tag in dwReserved0
     if (h == INVALID_HANDLE_VALUE) return true;
@@ -1579,33 +1744,48 @@ static char WipeRefusedAt[kLogsPathCap];
 // The wipe of the folder `path` (`len` characters, the save folder its first `keep`): DeleteTree, or, when the folder
 // or one above it is a link, nothing at all, with a line in vf1logs.log naming that folder (and Wiped.refused for the
 // record). False when refused.
-static bool WipeFolder(char *path, unsigned len, unsigned keep, unsigned cap) {
+static bool WipeRefused(const char *path, unsigned len, unsigned keep) {
     unsigned link = LinkOnTheWay(path, len, keep);
-    if (link) {
-        unsigned n = link < sizeof(WipeRefusedAt) ? link : (unsigned)sizeof(WipeRefusedAt) - 1;
-        Copy(WipeRefusedAt, path, n);
-        WipeRefusedAt[n] = 0;
-        Wiped.refused = 1;
-        char line[sizeof(WipeRefusedAt) + 128];
-        Text t;
-        t.Init(line, sizeof(line));
-        t.S("Wipe refused (nothing deleted): this folder is a link (a junction or a symbolic link) to another place: ")
-            .S(WipeRefusedAt);
-        Log(line);
-        return false;
-    }
+    if (!link) return false;
+    unsigned n = link < sizeof(WipeRefusedAt) ? link : (unsigned)sizeof(WipeRefusedAt) - 1;
+    Copy(WipeRefusedAt, path, n);
+    WipeRefusedAt[n] = 0;
+    Wiped.refused = REFUSED_LINK;
+    char line[sizeof(WipeRefusedAt) + 128];
+    Text t;
+    t.Init(line, sizeof(line));
+    t.S("Wipe refused (nothing deleted): this folder is a link (a junction or a symbolic link) to another place: ")
+        .S(WipeRefusedAt);
+    Log(line);
+    return true;
+}
+
+static bool WipeFolder(char *path, unsigned len, unsigned keep, unsigned cap) {
+    if (WipeRefused(path, len, keep)) return false;
     DeleteTree(path, len, cap);
     return true;
 }
 
-static void WipeSlot(int slot) {
-    char path[kLogsPathCap];
-    Text t;
+// `readable` false: the slot's history could not be read whole, so an eviction in it may be missed: nothing is deleted.
+static void WipeSlot(int slot, bool readable = true) {
+    static char path[kLogsPathCap], shorter[kLogsPathCap];
+    char folder[MAX_PATH];
+    Text t, s;
     t.Init(path, sizeof(path));
+    s.Init(shorter, sizeof(shorter));
     Zero(&Wiped, sizeof(Wiped));
-    if (!SlotRoot(slot, t)) return;
+    if (!SlotRoot(slot, t) || !SaveFolder(folder, sizeof(folder))) return;
     // SlotRoot: <save folder>Virtual Families 1 Patcher\Save <1-5>
-    WipeFolder(path, t.n, t.n - (unsigned)(sizeof(kSaves) - 1) - 1, sizeof(path));
+    const unsigned keep = Length(folder) - 1;
+    s.S(folder).S(VF1_ROUTE_SHORT).S("\\Save ").U((unsigned)slot);
+    if (!readable) {
+        Wiped.refused = REFUSED_UNREAD;
+        Log("Wipe refused (nothing deleted): the slot's Family History could not be read whole");
+    } else if (!WipeRefused(shorter, s.n, keep) && WipeFolder(path, t.n, keep, sizeof(path))) {
+        Wiped.root = 0;
+        Wiped.shorter = 1;
+        WipeFolder(shorter, s.n, keep, sizeof(shorter));
+    }
     HistoryForget();
     if (slot == Daily.slot) DailyForget();        // its Daily Changes file went with the folder
     ReleaseHeld(slot, false);                     // its waiting "Appearance changed" records went with its history
@@ -1614,24 +1794,42 @@ static void WipeSlot(int slot) {
 
 // What the last WipeSlot removed and kept, as a record's lines (the Start Over record; a new family's first record
 // when an earlier family's files were there): "  Removed: <n> files (...)"; "  Kept: " with the Backups folder when
-// the slot folder has one, else "a Backups folder" when only a deeper one was kept, and "<k> pictures" (every kept
-// picture) when any, left out when nothing was kept; and
+// the slot folder has one, else "a Backups folder" when only a deeper one was kept, "<k> pictures" (every kept
+// picture) when any, and "<k> set-aside looks files" and "<k> set-aside statistics files" when any, joined with ", "
+// and a last " and ", left out when nothing was kept; and
 // "  Not removed: <f> files (in use or read-only)" when any could not be deleted, or "  Not removed: everything (...)"
-// when the wipe was refused (WipeFolder: a link).
+// when the wipe was refused (WipeFolder: a link; WipeSlot: a history not read whole).
+// The separator before the next of `parts` things the Kept line names (`said` of them named so far).
+static void KeptNext(Text &t, unsigned &said, unsigned parts) {
+    if (said) t.S(said + 1 == parts ? " and " : ", ");
+    ++said;
+}
+
 static void WipedLines(Text &t) {
     t.S("  Removed: ").U(Wiped.removed).S(Wiped.removed == 1 ? " file" : " files")
         .S(" (the logs, the statistics, the data, and the Family Tree page and report)").NL();
-    if (Wiped.backups || Wiped.deeper || Wiped.pictures) {
+    if (Wiped.backups || Wiped.deeper || Wiped.pictures || Wiped.looks || Wiped.stats) {
+        const unsigned parts = (Wiped.backups || Wiped.deeper ? 1u : 0u) + (Wiped.pictures ? 1u : 0u) +
+                               (Wiped.looks ? 1u : 0u) + (Wiped.stats ? 1u : 0u);
+        unsigned said = 0;
         t.S("  Kept: ");
+        if (Wiped.backups || Wiped.deeper) KeptNext(t, said, parts);
         if (Wiped.backups) t.S("the Backups folder");
         else if (Wiped.deeper) t.S("a Backups folder");
-        if ((Wiped.backups || Wiped.deeper) && Wiped.pictures) t.S(" and ");
+        if (Wiped.pictures) KeptNext(t, said, parts);
         if (Wiped.pictures) t.U(Wiped.pictures).S(Wiped.pictures == 1 ? " picture" : " pictures");
+        if (Wiped.looks) KeptNext(t, said, parts);
+        if (Wiped.looks) t.U(Wiped.looks).S(Wiped.looks == 1 ? " set-aside looks file" : " set-aside looks files");
+        if (Wiped.stats) KeptNext(t, said, parts);
+        if (Wiped.stats) t.U(Wiped.stats).S(Wiped.stats == 1 ? " set-aside statistics file" :
+                                                               " set-aside statistics files");
         t.NL();
     }
     if (Wiped.failed) t.S("  Not removed: ").U(Wiped.failed).S(Wiped.failed == 1 ? " file" : " files")
                           .S(" (in use or read-only)").NL();
-    if (Wiped.refused) t.S("  Not removed: everything (the slot's folder, or a folder above it, is a link to another "
+    if (Wiped.refused == REFUSED_UNREAD)
+        t.S("  Not removed: everything (the slot's Family History could not be read whole)").NL();
+    else if (Wiped.refused) t.S("  Not removed: everything (the slot's folder, or a folder above it, is a link to another "
                            "place: a junction or a symbolic link is never wiped through)").NL();
 }
 
@@ -1941,20 +2139,21 @@ static void OnGeneration(const unsigned char *v, int peep, int before) {
     const char *how;
     bool evicted = false, cleared = false;
     if (before == 0) {
-        int turn = LastTurn(slot);
+        bool whole;
+        int turn = LastTurn(slot, whole);
         if (turn == TURN_EVICTED) {
             how = "Founder (after the eviction)";    // the evicted family's records stay; this family's follow
             evicted = true;
         } else {
             // A brand-new family in this slot (a new game, or after Start Over): the folder is the new family's.
             // After Start Over its own record (written then, with its date) opens the new log.
-            WipeSlot(slot);
+            WipeSlot(slot, whole);
             // an earlier family's files (not after Start Over, whose own record already says what went): said
             cleared = turn != TURN_STARTED_OVER && (Wiped.removed || Wiped.failed || Wiped.refused);
-            CreateLog(slot);
             char path[kLogsPathCap];
-            if (turn == TURN_STARTED_OVER && KeptLength && HistoryFile(slot, 1, path, sizeof(path)) &&
-                Append(path, Kept, KeptLength))
+            bool gone = HistoryFile(slot, 1, path, sizeof(path)) && !Exists(path);   // else the record is still in it
+            CreateLog(slot);
+            if (turn == TURN_STARTED_OVER && KeptLength && gone && Append(path, Kept, KeptLength))
                 ++VF1Logs_Status.records;
             how = "Founder (adopted and started the family)";
         }
@@ -3034,6 +3233,9 @@ static bool ForeignEntry(unsigned va) {
     return *(const unsigned char *)va == 0xE9 && !InExe(JumpTarget(va));
 }
 
+// Inside the event dialog's handler, "Random Events Scale With Money" (vf1fun.dll, native/vf1fun/money_events.inc, loaded
+// first) replaces these 8 bytes with its jump. It only changes the event's amounts after its result text, and goes back
+// to the instruction after them, so the log's own reading of the dialog stands: that jump is let through, nothing else.
 static bool PinsMatch() {
     if ((unsigned)GetModuleHandleW(0) != 0x400000u) return false;
     unsigned end = ImageEnd();
@@ -3042,8 +3244,13 @@ static bool PinsMatch() {
         if (p.va < 0x401000u || p.va + p.len > end) return false;
         const unsigned char *live = (const unsigned char *)p.va;
         unsigned from = ForeignEntry(p.va) ? 5u : 0u;
-        for (unsigned k = from; k < p.len; ++k)
+        for (unsigned k = from; k < p.len; ++k) {
+            if (p.va + k == LOGS_MONEY_SCALE_SITE && k + LOGS_MONEY_SCALE_LEN <= p.len && ForeignEntry(LOGS_MONEY_SCALE_SITE)) {
+                k += LOGS_MONEY_SCALE_LEN - 1;
+                continue;
+            }
             if (!p.mask[k] && live[k] != p.bytes[k]) return false;
+        }
     }
     return true;
 }

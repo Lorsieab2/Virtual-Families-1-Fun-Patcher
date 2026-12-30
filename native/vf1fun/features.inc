@@ -48,13 +48,23 @@ struct VillageState {
     int brokerage, foodClub, healthPlan, luckyRock, maid, gardener;
     int priceMultiplier;          // 1, 2, 5 or 100
     unsigned foodClubLast;        // CGameTime::Seconds of the last delivery
-    int sameSex, reroll;          // Enable Same-Sex Marriage, Allow Reroll of Marriage Candidates
+    int sameSex, reroll;          // Marriage candidates (CANDIDATES_*), Allow Reroll of Marriage Candidates
     int armed;                    // pregnancy one-shots (family.inc ARM_*)
     unsigned achievements;        // patcher_achievements.inc: one bit per unlocked milestone
     int bankRate;                 // the family's bank interest in percent, as the Brokerage Account leaves it; 0 = the game's 10%
     unsigned maidNext, gardenerNext;  // CGameTime::Seconds of the Maid's / Gardener's next visit (VF2's hourly timers)
+    int moneyDoubler, foodDoubler;    // the Special Upgrades' Money and Food Doublers (sliders.inc); a save from before
+                                      // them has neither line: not owned
 };
 static VillageState gVillage = { 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0 };
+// Marriage candidates, kept as SameSexMarriage (owner item #11). 0 and 1 are the old Enable Same-Sex Marriage box's
+// unticked and ticked, read exactly as before; 2 is new. An older vf1fun.dll reads 2 as ticked (Same sex), as it reads
+// any value but 0.
+enum { CANDIDATES_OPPOSITE = 0, CANDIDATES_SAME = 1, CANDIDATES_EITHER = 2 };
+static int SavedCandidates(int saved) {
+    if (saved == CANDIDATES_OPPOSITE || saved == CANDIDATES_EITHER) return saved;
+    return CANDIDATES_SAME;   // 1, and any other value an older DLL also read as ticked
+}
 static int gAdoptionMode;         // family.inc: an Evict or Adopt New Person in progress
 
 typedef unsigned (__thiscall *SecondsFn)(void *time);
@@ -78,11 +88,24 @@ static bool PatcherDataFolder(wchar_t *out, int cap, bool make) {
     return true;
 }
 
+// `path`, a file's one long place, becomes the place it is kept at now (its short name once short names are in use:
+// ../common/save_route.h), its folders made when `make`.
+static void PlaceFile(wchar_t *path, int cap, bool make) {
+    vf1_route_place_w(path, (unsigned)cap);
+    if (!make) return;
+    char ansi[VF1_ROUTE_CAP];
+    BOOL lost = FALSE;
+    int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path, -1, ansi, sizeof ansi, 0, &lost);
+    if (n > 0 && !lost) vf1_route_make_parents(ansi);
+}
+
+// "Slot <S>.ini" there, or its short place, "Patcher\Save <S>\Settings.ini".
 static bool SidecarPath(int slot, wchar_t *out, int cap) {
-    if (!PatcherDataFolder(out, cap, true))
+    if (!PatcherDataFolder(out, cap, false))
         return false;
     size_t len = wcslen(out);
     swprintf(out + len, cap - len, L"\\Slot %d.ini", slot);
+    PlaceFile(out, cap, true);
     return true;
 }
 
@@ -98,7 +121,7 @@ static void LoadVillageState(int slot) {
         v.gardener = GetPrivateProfileIntW(L"Village", L"Gardener", 0, path);
         v.priceMultiplier = GetPrivateProfileIntW(L"Village", L"PriceMultiplier", 1, path);
         v.foodClubLast = (unsigned)GetPrivateProfileIntW(L"Village", L"FoodClubLastDelivery", 0, path);
-        v.sameSex = GetPrivateProfileIntW(L"Village", L"SameSexMarriage", 0, path);
+        v.sameSex = SavedCandidates(GetPrivateProfileIntW(L"Village", L"SameSexMarriage", 0, path));
         v.reroll = GetPrivateProfileIntW(L"Village", L"RerollMarriageCandidates", 0, path);
         v.armed = GetPrivateProfileIntW(L"Village", L"NextPregnancy", 0, path) & 63;
         v.achievements = (unsigned)GetPrivateProfileIntW(L"Village", L"PatcherAchievements", 0, path) & 0xFFF;
@@ -106,6 +129,8 @@ static void LoadVillageState(int slot) {
         if (v.bankRate < 0 || v.bankRate > 11) v.bankRate = 0;
         v.maidNext = (unsigned)GetPrivateProfileIntW(L"Village", L"MaidNextVisit", 0, path);
         v.gardenerNext = (unsigned)GetPrivateProfileIntW(L"Village", L"GardenerNextVisit", 0, path);
+        v.moneyDoubler = GetPrivateProfileIntW(L"Village", L"MoneyDoubler", 0, path) != 0;
+        v.foodDoubler = GetPrivateProfileIntW(L"Village", L"FoodDoubler", 0, path) != 0;
     }
     if (v.priceMultiplier != 2 && v.priceMultiplier != 5 && v.priceMultiplier != 100)
         v.priceMultiplier = 1;
@@ -125,14 +150,15 @@ static void SaveVillageState(int slot) {
         { L"NextPregnancy", (unsigned)gVillage.armed }, { L"PatcherAchievements", gVillage.achievements },
         { L"BankInterestPercent", (unsigned)gVillage.bankRate },
         { L"MaidNextVisit", gVillage.maidNext }, { L"GardenerNextVisit", gVillage.gardenerNext },
+        { L"MoneyDoubler", (unsigned)gVillage.moneyDoubler }, { L"FoodDoubler", (unsigned)gVillage.foodDoubler },
     };
-    // the whole [Village] section in one write (this is its only writer), not 15 rewrites of the file per save
+    // the whole [Village] section in one write (this is its only writer), not 17 rewrites of the file per save
     wchar_t section[1024];
     int used = 0;
     for (int i = 0; i < (int)(sizeof rows / sizeof rows[0]); ++i) {
         swprintf(s, 32, L"%u", rows[i].value);
         int n = swprintf(section + used, 1024 - used - 1, L"%s=%s", rows[i].key, s);
-        if (n < 0) {   // never: the 15 rows fit in a few hundred characters; one key at a time then, as before
+        if (n < 0) {   // never: the 17 rows fit in a few hundred characters; one key at a time then, as before
             for (int k = 0; k < (int)(sizeof rows / sizeof rows[0]); ++k) {
                 swprintf(s, 32, L"%u", rows[k].value);
                 WritePrivateProfileStringW(L"Village", rows[k].key, s, path);
@@ -355,9 +381,11 @@ static void CheatInterestChanged(float percent) {
     ApplyEffectiveInterest();
 }
 
+static void InstallDoublerSites();   // sliders.inc: the Money and Food Doublers' calls, once one is owned
 static void ApplyVillageEffects() {
     ApplyLuckyRock();
     ApplyEffectiveInterest();
+    if (gVillage.moneyDoubler || gVillage.foodDoubler) InstallDoublerSites();
 }
 
 // ---------------------------------------------------------------- house mess

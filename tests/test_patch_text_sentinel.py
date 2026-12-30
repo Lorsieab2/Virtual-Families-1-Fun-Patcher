@@ -49,7 +49,7 @@ PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMa
          "OwnedUpgradesTemplate",
          "CustomEventsTemplate", "CeWriterTemplate", "CeAnswerTemplate", "CeOutcomeTemplate", "CeNotHereTemplate",
          "DuTemplate",
-         "DuPickTemplate", "TimeSkipTemplate"]
+         "DuPickTemplate", "DuAllTemplate", "TimeSkipTemplate"]
 
 
 def test_every_page_template_is_in_the_list():
@@ -362,6 +362,8 @@ def emu(harness_dll, sentinels):
         "GetTickCount": lambda emu: (12345, 0), "IsDlgButtonChecked": lambda emu: (0, 8),
         "VirtualProtect": virtual_protect, "FlushInstructionCache": lambda emu: (1, 12),
         "GetCurrentProcess": lambda emu: (0xFFFFFFFF, 0), "GetModuleFileNameW": module_file,
+        "LoadImageW": lambda emu: (0x5000 + emu.arg(1), 24),           # a Doubler's picture and checkmark
+        "SendDlgItemMessageW": lambda emu: (0, 20),                     # STM_SETICON (DuSetIcon)
     })
     name = e.alloc(64)
     e.write(name, GAME_ITEM_NAME.encode("utf-8") + b"\0")
@@ -431,7 +433,7 @@ def test_the_lists_and_descriptions_are_their_tables_sentinels(emu, sentinels):
     for k in range(8):                                     # each service picked once: its description
         emu.cursel = k
         emu.call(emu.dll_export("T_Services"))
-    for k in range(6):
+    for k in range(8):                                     # the six Special Upgrades and the two Doublers
         emu.cursel = k
         emu.call(emu.dll_export("T_Purchases"))
     emu.call(emu.dll_export("T_Achievements"))
@@ -653,7 +655,7 @@ def test_every_marked_line_is_translated_where_it_is_shown(emu, sentinels):
     for k in range(8):
         e.cursel = k
         e.call(e.dll_export("T_Services"))
-    for k in range(6):
+    for k in range(8):                                  # the six Special Upgrades and the two Doublers
         e.cursel = k
         e.call(e.dll_export("T_Purchases"))
     e.call(e.dll_export("T_Achievements"))

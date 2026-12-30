@@ -417,6 +417,48 @@ def test_the_unicode_font_window(app, vanilla_dir, tmp_path):
         window.close()
 
 
+def test_the_window_previews_a_folder_the_patcher_made(app, vanilla_dir, tmp_path):
+    """A modded folder has no "Virtual Families.exe", only the patched copy, whatever it was named: its fonts are drawn
+    all the same."""
+    folder = tmp_path / "modded"
+    (folder / vp.PATCHER_FOLDER).mkdir(parents=True)
+    (folder / "Images").mkdir()
+    (folder / "A tool.exe").write_bytes(b"MZ not the game")
+    (folder / "My Family.exe").write_bytes(vp.patch_executable((vanilla_dir / gf.EXE_NAME).read_bytes()))
+    for name in gf.GAME_FONTS:
+        (folder / "Images" / f"{name}.png").write_bytes((vanilla_dir / "Images" / f"{name}.png").read_bytes())
+    (folder / vp.PATCHER_FOLDER / vp.SETTINGS_INI).write_bytes(b"[Patches]\r\nUseUnicodeFont=1\r\n")
+    assert gf.game_exe(folder).name == "My Family.exe" and gf.game_exe(tmp_path) is None
+    window = uf.open_window(app.root, game_folders=[folder])
+    try:
+        window.quiet = True
+        assert len(window._photos) == 4
+    finally:
+        window.close()
+
+
+def test_the_preview_draws_with_the_name_the_game_gets(monkeypatch, vanilla_dir):
+    """A localized name is saved as the name Windows reports for it, so the preview draws with that one too."""
+    if not gdi.AVAILABLE:
+        pytest.skip("needs Windows")
+    resolve = gdi.resolve_face
+    monkeypatch.setattr(gdi, "resolve_face", lambda face, file=None: "Arial" if face == CHINESE_FACE
+                        else resolve(face, file))
+    drawn = [(label.split(" at ")[1], picture.width) for label, picture in uf.preview(vanilla_dir, CHINESE_FACE)]
+    assert drawn == [(label.split(" at ")[1], picture.width) for label, picture in uf.preview(vanilla_dir, "Arial")]
+    names = []
+    monkeypatch.setattr(gf.GameFont, "with_unicode_font", _spy(gf.GameFont.with_unicode_font, names))
+    uf.preview(vanilla_dir, CHINESE_FACE)
+    assert set(names) == {"Arial"}
+
+
+def _spy(function, names):
+    def with_unicode_font(self, face, *args, **kwargs):
+        names.append(face)
+        return function(self, face, *args, **kwargs)
+    return with_unicode_font
+
+
 def test_the_game_text_tool_previews_use_unicode_font(app, vanilla_dir):
     """Game Text (Picture Studio's Text tab) previews the text in the chosen Unicode font's face."""
     import vf1_picture_maker as pm

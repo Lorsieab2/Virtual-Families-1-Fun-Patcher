@@ -44,6 +44,7 @@ FORGED = (
     "Backups.\\x",
     "Backups \\x",
     "Long Paths (Fun Patcher)\\x",
+    "Patcher Long\\x",
     "long paths (fun patcher)\\x",
     "LONG PATHS (FUN PATCHER)/x",
     "x.txt:stream",

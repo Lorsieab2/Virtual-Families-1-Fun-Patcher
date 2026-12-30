@@ -13,10 +13,11 @@ name: Accept translation
 #    patcher/translation_format.py; nothing in the file is ever executed), and writes it into the
 #    checkout as translations/<language code>.tsv (or <code>-<credit>.tsv when that language is already
 #    there), credited to the typed credit name only. Then it regenerates translations/manifest.json with
-#    it (scripts/translation_record.py) and keeps both as the run's "translation-issue-<N>" download,
-#    with pr_title.txt, pr_body.md ("Closes #<N>"), commit_message.txt and the scan report, and comments
-#    the run's link on the issue. A maintainer opens the pull request from that download. A refusal
-#    comments the problems and takes the label off.
+#    it (scripts/translation_record.py; a file that record leaves out is refused) and keeps both as the
+#    run's "translation-issue-<N>" download, with pr_title.txt, pr_body.md ("Closes #<N>"),
+#    commit_message.txt and the scan report, and comments the run's link on the issue. A
+#    maintainer opens the pull request from that download. A refusal comments the problems and takes the
+#    label off.
 #
 # This workflow pushes NOTHING and opens no pull request. It used to commit the file on a branch, push it
 # and open the pull request, which the repository's branch ruleset refuses (it restricts creating and
@@ -34,8 +35,9 @@ name: Accept translation
 # The file kept is exactly the bytes that were scanned: writing the credit name changes the
 # attachment, so the WRITTEN file is scanned too (accept_translation.py scan-written), and only a
 # file whose SHA-256 is that scan's is kept. A stale run never acts: a newer accept run for the same
-# issue cancels it (concurrency, cancel-in-progress), and just before the download is kept the issue
-# is read again (accept_translation.py recheck): edited, unlabelled or closed means nothing is kept.
+# issue cancels it (concurrency, cancel-in-progress), and just before the download is kept, after every
+# scan, the issue is read again (accept_translation.py recheck): edited, unlabelled or closed means
+# nothing is kept.
 # Labels other than accept-translation get a group of their own, so they never cancel a real run.
 
 on:
@@ -166,6 +168,29 @@ jobs:
           cp -- "$WORK/pr_title.txt" "$WORK/pr_body.md" "$WORK/commit_message.txt" "$RUNNER_TEMP/final/scan.md" "$out/"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
+      - name: Scan again and regenerate the manifest
+        if: steps.gather.outputs.changed == 'true'
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: python -I scripts/translation_record.py
+
+      - name: Add the manifest to the download
+        if: steps.gather.outputs.changed == 'true'
+        env:
+          WORK: ${{ runner.temp }}/translation
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r path; do
+            # The record's own scan has the last word: a file it left out is refused, never kept or called passed.
+            if ! grep -qF "\"${path#translations/}\": {" translations/manifest.json; then
+              echo "::error::${path} is not in the regenerated manifest (the record step's log says why); nothing is kept"
+              printf 'The translation was left out of the record of clean files (the last VirusTotal scan did not call it clean, or the validator refused it), so nothing was kept. The maintainer will look at the run: %s\n' "$RUN_URL" > "$WORK/comment.md"
+              exit 1
+            fi
+          done < "$WORK/checked.txt"
+          cp -- translations/manifest.json "$WORK/checked/translations/manifest.json"
+
       - name: Read the issue again (it must still ask for exactly what was checked)
         if: steps.gather.outputs.changed == 'true'
         env:
@@ -178,25 +203,6 @@ jobs:
             printf 'The issue changed while the translation was being checked (it was edited, unlabelled or closed), so nothing was kept. Add the accept-translation label again to check it as it is now.\n' > "$WORK/comment.md"
             exit 1
           fi
-
-      - name: Scan again and regenerate the manifest
-        if: steps.gather.outputs.changed == 'true'
-        env:
-          VT_API_KEY: ${{ secrets.VT_API_KEY }}
-        run: python -I scripts/translation_record.py
-
-      - name: Add the manifest to the download
-        if: steps.gather.outputs.changed == 'true'
-        env:
-          WORK: ${{ runner.temp }}/translation
-        run: |
-          set -euo pipefail
-          cp -- translations/manifest.json "$WORK/checked/translations/manifest.json"
-          while IFS= read -r path; do
-            if ! grep -qF "\"${path#translations/}\": {" translations/manifest.json; then
-              echo "::warning::${path} is not in the regenerated manifest (the record step's log says why); Translation rescan will flag the manifest after the merge"
-            fi
-          done < "$WORK/checked.txt"
 
       - name: Keep the checked files
         if: steps.gather.outputs.changed == 'true'

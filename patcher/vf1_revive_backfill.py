@@ -375,18 +375,20 @@ def _saved_at(save: vf1_save.VF1Save) -> datetime:
 
 def dead_in_log(entries: list[history_log.Entry], save: vf1_save.VF1Save, stored_of) -> list[Dead]:
     """The log's Death records of the family in `save` made before it was saved (a backfilled one has no date and is
-    taken), of people not alive in it. Only the records after the last eviction belong to this family."""
+    taken), of people not alive in it. Only the records after the last eviction (or Start Over) before the save was made
+    belong to this family; what follows a later one is another family's."""
     tree = _tree_bytes(save)
     out = []
     when_saved = _saved_at(save)
     for e in entries:
-        if e.kind == "Evict Family":
+        when = _log_when(e.when)
+        later = when is not None and when > when_saved
+        if e.kind in ("Evict Family", "Start Over"):
+            if later:
+                break
             out = []
             continue
-        if e.kind != "Death":
-            continue
-        when = _log_when(e.when)
-        if when is not None and when > when_saved:
+        if e.kind != "Death" or later:
             continue
         g = e.generation() or 0
         if not 1 <= g <= len(save.family_records):
@@ -453,23 +455,25 @@ def _read_save(path: Path, source: int) -> SaveFile | None:
         return None
 
 
-def _who(d: Dead, villagers) -> vf1_save.Villager | None:
+def _who(d: Dead, villagers, dead: bool) -> vf1_save.Villager | None:
     """The one of ``villagers`` that is ``d``: the same name, sex and head (what never changes in a life). The body
     is only a tiebreak, then the age at death the log gives: the Family Tree keeps the body it had when the person
     was entered, and a body (or an outfit's) changes as they grow (the end-to-end check, 2026-11-27: an heir dead in
-    the house was missed from her own record)."""
+    the house was missed from her own record). A record whose age cannot be theirs is a namesake's, even when it is
+    the only one: a ``dead`` one of another age than the age at death the log gives, or a living one already older."""
     found = [v for v in villagers if v.name and v.name == d.name and v.sex == d.sex
              and (d.head is None or v.head == d.head)]
+    if d.age_years is not None:
+        found = [v for v in found if (v.age_units // UNITS_PER_YEAR == d.age_years if dead
+                                      else v.age_units // UNITS_PER_YEAR <= d.age_years)]
     if len(found) > 1 and d.body is not None and any(v.body == d.body for v in found):
         found = [v for v in found if v.body == d.body]
-    if len(found) > 1 and d.age_years is not None and any(v.age_units // UNITS_PER_YEAR == d.age_years for v in found):
-        found = [v for v in found if v.age_units // UNITS_PER_YEAR == d.age_years]
     return found[0] if found else None
 
 
 def _stale(save: vf1_save.VF1Save, d: Dead) -> vf1_save.Villager | None:
     """The dead person's own record, still in the save: health 0, matching who they were (_who)."""
-    return _who(d, [v for v in save.villagers if v.health <= 0])
+    return _who(d, [v for v in save.villagers if v.health <= 0], True)
 
 
 def best_source(d: Dead, here: SaveFile, others: list[SaveFile]) -> tuple[vf1_save.Villager | None, int, bool]:
@@ -484,7 +488,7 @@ def best_source(d: Dead, here: SaveFile, others: list[SaveFile]) -> tuple[vf1_sa
         if v is not None:
             return v, o.source, True
     for o in older:
-        v = _who(d, [v for v in o.save.villagers if v.present and v.health > 0])
+        v = _who(d, [v for v in o.save.villagers if v.present and v.health > 0], False)
         if v is not None:
             return v, o.source, False
     return None, SOURCE_TREE if d.peep is not None else SOURCE_LOG, False
@@ -607,7 +611,7 @@ def plan_folder(folder: Path, slots=range(1, 6)) -> FolderResult:
 # ---------------------------------------------------------------------------------------------- writing
 def _replace(path: Path, data: bytes) -> None:
     lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    temp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:12]}.tmp")
     try:
         with open(lp.long_path(temp), "wb") as f:
             f.write(data)
@@ -627,14 +631,19 @@ def apply_folder(result: FolderResult, now: datetime | None = None, writer=_repl
     if not result.planned:
         return result
     stamp = (now or datetime.now()).strftime("%Y-%m-%d %H-%M-%S")
-    # several saves' copies in one folder: never moved (vf1_save_layout), so always in the older layout's Revive
-    backup = layout.older_place(result.folder, FOLDER, f"Before Backfill {stamp}")
+    # several saves' copies in one folder: "Patcher\Backfill <date>", or "Before Backfill <date>" in the older
+    # layout's Revive (vf1_save_layout.layout_place)
+    copies = layout.older_place("", FOLDER, f"Before Backfill {stamp}")
+
+    def copy_of(name: str) -> Path:
+        return result.folder / layout.layout_place(result.folder, copies / name)
+
     done: list[Planned] = []
     try:
         for p in result.planned:
             if p.old is not None:
-                lp.long_path(backup).mkdir(parents=True, exist_ok=True)
-                kept = backup / p.path.name
+                kept = copy_of(layout.key(p.path.relative_to(result.folder)).name)
+                lp.long_path(kept.parent).mkdir(parents=True, exist_ok=True)
                 shutil.copy2(lp.long_path(p.path), lp.long_path(kept))
                 if lp.long_path(kept).read_bytes() != p.old:
                     raise BackfillError(T("revive_backfill.copy_not_read_back", "the copy of {file} did not read back",

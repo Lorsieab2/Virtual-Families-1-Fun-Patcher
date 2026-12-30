@@ -34,6 +34,7 @@ from pathlib import Path
 import vf1_genealogy as gen
 import vf1_long_paths as lp
 import vf1_save
+import vf1_save_layout as layout
 
 FORMAT = "Virtual Families 1 Patcher family tree"
 MEMORY_VERSION = 1
@@ -41,7 +42,21 @@ TREE_FOLDER = "Family Tree"
 
 
 def tree_file(folder: Path, slot: int) -> Path:
-    return gen.slot_root(folder, slot) / "Data" / TREE_FOLDER / f"Virtual Families 1 Family Tree - Save {slot}.tree"
+    """The slot's tree file, where the router says it is (vf1_save_layout.slot_place)."""
+    return layout.slot_place(folder, slot, "Data", TREE_FOLDER, f"Virtual Families 1 Family Tree - Save {slot}.tree")
+
+
+def edits_file(folder: Path, slot: int) -> Path:
+    """The slot's edits file, the same way."""
+    return layout.slot_place(folder, slot, "Data", TREE_FOLDER,
+                             f"Virtual Families 1 Family Tree Edits - Save {slot}.json")
+
+
+def _kept(folder: Path, path: Path, stamp: str) -> Path:
+    """Where an earlier family's tree or edits file at ``path`` is kept: beside it, "Old Tree <date>.tree" in the short
+    layout, else its name and " (earlier family, kept <date>)"."""
+    return Path(folder) / layout.renamed(path.relative_to(folder), lambda long: long.with_name(
+        f"{long.stem} (earlier family, kept {stamp}){long.suffix}"))
 
 
 def read_tree_file(path: Path) -> dict:
@@ -91,6 +106,27 @@ def same_family(old: dict, new: dict) -> bool:
         return True                      # the founder died childless; the spouse took their place (ReportDeath)
     a, b = old.get("children") or [], new.get("children") or []
     return bool(a) and a == b[:len(a)]
+
+
+def _same_founder(memory: dict, save: vf1_save.VF1Save, fid: dict, now: dict) -> bool:
+    """The remembered founder, renamed or with new looks and no children to know the family by (same_family says no):
+    still beside the same spouse; or alive in the same villager slot with the same sex and the same name or the same
+    looks, in a save no earlier than the one they were last seen in. A slot and a sex alone prove nothing: a new
+    family's founder has the first slot too."""
+    old = memory.get("family") or {}
+    was, is_ = old.get("founder"), fid.get("founder")
+    if not was or not is_ or was[1] != is_[1]:
+        return False
+    if old.get("spouse") and old["spouse"] == fid.get("spouse"):
+        return True
+    seen = next((m for m in memory["list"] if m.get("seat") == "g1.p1" and not m.get("displaced")), None)
+    slot = save.family_records[0].parent1.slot
+    if seen is None or seen.get("state") != "alive" or slot < 0 or seen.get("slot") != slot:
+        return False
+    last = (seen.get("last_seen") or {}).get("game_seconds")
+    if last is None or now["game_seconds"] < last:
+        return False
+    return was[0] == is_[0] or was[2:] == is_[2:]
 
 
 def _same(member: dict, p: gen.Person) -> bool:
@@ -160,16 +196,18 @@ def remember(folder: Path, slot: int, save: vf1_save.VF1Save, village: gen.Villa
     memory = data.get("members") if isinstance(data.get("members"), dict) else {}
     now = clock(save)
     fid = family_id(save)
-    if memory.get("list") and not same_family(memory.get("family") or {}, fid) and not write:
+    another = (bool(memory.get("list")) and not same_family(memory.get("family") or {}, fid)
+               and not _same_founder(memory, save, fid, now))
+    if another and not write:
         data, memory = {}, {}
-    elif memory.get("list") and not same_family(memory.get("family") or {}, fid):
+    elif another:
         # Another family in this slot (a new family, or Start Over): a fresh memory; the old file is kept.
         stamp = datetime.now().strftime("%Y-%m-%d %H-%M-%S")
-        backup = path.with_name(f"{path.stem} (earlier family, kept {stamp}){path.suffix}")
+        backup = _kept(folder, path, stamp)
         lp.long_path(path).replace(lp.long_path(backup))
-        edits = path.parent / f"Virtual Families 1 Family Tree Edits - Save {slot}.json"
+        edits = edits_file(folder, slot)
         if lp.long_path(edits).is_file():
-            lp.long_path(edits).replace(lp.long_path(edits.with_name(f"{edits.stem} (earlier family, kept {stamp}){edits.suffix}")))
+            lp.long_path(edits).replace(lp.long_path(_kept(folder, edits, stamp)))
         notes.append(f"This save holds a new family, so the tree starts afresh; the earlier family's tree file is "
                      f"kept as {backup.name}.")
         data, memory = {}, {}

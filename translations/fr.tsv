@@ -1679,7 +1679,9 @@ patch/vf1fun.this_button_will_evict_your_current_family_and_reset_the_fam~754945
 patch/vf1fun.evict_family~a013cb9a	Evict Family	Expulser la famille	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.family_marriage_babies_and_children~8720906b	Family: Marriage, Babies and Children	Famille : mariage, bébés et enfants	vf1fun: a patcher window or message in the game; at most 111 letters
 patch/vf1fun.marriage~826a4390	Marriage	Mariage	vf1fun: a patcher window or message in the game; at most 80 letters
-patch/vf1fun.enable_same_sex_marriage~c43a0cfb	Enable Same-Sex Marriage	Autoriser le mariage entre personnes de même sexe	vf1fun: a patcher window or message in the game; at most 80 letters
+patch/vf1fun.marriage_candidates~e8a1e683	Marriage candidates:	Candidats au mariage :	vf1fun: a patcher window or message in the game; at most 80 letters
+patch/vf1fun.opposite_sex~259a5c46	Opposite sex	Sexe opposé	vf1fun: a patcher window or message in the game; at most 80 letters
+patch/vf1fun.same_sex~8ee9faf8	Same sex	Même sexe	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.allow_reroll_of_marriage_candidates_reject_shows_another~94d7d9b1	Allow Reroll of Marriage Candidates (Reject shows another)	Permettre de relancer les prétendants (Refuser en propose un autre)	vf1fun: a patcher window or message in the game; at most 174 letters
 patch/vf1fun.force_marriage_email~61fb1af2	Force Marriage Email	Forcer l’e-mail de mariage	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.divorce_spouse_spouse_leaves~493a6087	Divorce Spouse (spouse leaves)...	Divorcer (le conjoint s’en va)...	vf1fun: a patcher window or message in the game; at most 99 letters
@@ -1692,7 +1694,7 @@ patch/vf1fun.any~2b505597	Any	Au hasard	vf1fun: a patcher window or message in t
 patch/vf1fun.singleton~a15ece67	Singleton	Un seul	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.twins~41dc94ac	Twins	Jumeaux	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.triplets~d2389bf5	Triplets	Triplés	vf1fun: a patcher window or message in the game; at most 80 letters
-patch/vf1fun.twins_and_triplets_need_free_child_places_6_per_family~7f745c6a	Twins and triplets need free child places (6 per family).	Les jumeaux et les triplés demandent des places d’enfant libres (6 par famille).	vf1fun: a patcher window or message in the game; at most 171 letters
+patch/vf1fun.twins_and_triplets_need_free_child_places~1dba5a62	Twins and triplets need free child places.	Les jumeaux et les triplés demandent des places d’enfant libres.	vf1fun: a patcher window or message in the game; at most 171 letters
 patch/vf1fun.add_children_age_2_13~cfde5a88	Add children (age 2-13)	Ajouter des enfants (2 à 13 ans)	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.name_optional~07d51fed	Name (optional):	Nom (facultatif) :	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.age_2_13~ac998af3	Age 2-13:	Âge (2-13) :	vf1fun: a patcher window or message in the game; at most 80 letters

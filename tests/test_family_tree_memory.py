@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 import vf1_family_history as fh
 import vf1_genealogy as gen
 import vf1_tree_memory as mem
@@ -122,6 +124,42 @@ def test_a_new_family_starts_a_fresh_tree_file_and_keeps_the_old_one(tmp_path):
     assert [p.name for p in v.people.values()] == ["Zoe"] and any("new family" in n for n in v.notes)
     kept = [p.name for p in mem.tree_file(tmp_path, 1).parent.iterdir()]
     assert any("earlier family" in name for name in kept)
+
+
+@pytest.mark.parametrize("name, looks, spouse", [("Anne", 1, None), ("Ann", 8, None), ("Anne", 8, "Dan")])
+def test_a_childless_founder_renamed_or_with_new_looks_is_the_same_family(tmp_path, name, looks, spouse):
+    """Ann, whose divorced Bob only the tree remembers, is renamed or given other looks before any child: Bob and the
+    edits stay. With both changed, the spouse still beside her says it is her."""
+    save(tmp_path, {0: villager_record(**ANN), 1: villager_record(**BOB)},
+         [family_record(p_ann(), peep("Bob", head=2, body=2, slot=1), [])])
+    now = {0: villager_record(**ANN), 1: villager_record(**BOB, present=0)}
+    second = bytes(peep("", used=0, slot=-1))
+    if spouse:
+        now[3], second = villager_record(**DAN), peep("Dan", head=3, body=3, slot=3)
+    save(tmp_path, now, [family_record(p_ann(), second, [])])
+    edits = mem.tree_file(tmp_path, 1).parent / "Virtual Families 1 Family Tree Edits - Save 1.json"
+    edits.write_text("{}", encoding="utf-8")
+    now[0] = villager_record(**{**ANN, "name": name, "head": looks})
+    v = save(tmp_path, now, [family_record(peep(name, sex=1, head=looks, body=1, slot=0, index=-1), second, [])])
+    assert {p.name for p in v.people.values()} == {name, "Bob"} | ({spouse} if spouse else set())
+    assert by_name(v, "Bob").event == "Divorce Spouse" and edits.is_file()
+    assert not any("earlier family" in p.name for p in edits.parent.iterdir())
+
+
+@pytest.mark.parametrize("change", ("slot", "sex", "earlier"))
+def test_a_founder_only_alike_starts_a_new_family(tmp_path, change):
+    """The same looks under another name are not enough: another villager slot, another sex, or a save earlier than
+    the one the founder was last seen in, is a new family as before."""
+    save(tmp_path, {0: villager_record(**ANN)}, [family_record(p_ann(), bytes(peep("", used=0)), [])])
+    if change == "earlier":
+        path = mem.tree_file(tmp_path, 1)
+        data = json.loads(path.read_text("utf-8"))
+        data["members"]["list"][0]["last_seen"]["game_seconds"] += 10 ** 9
+        path.write_text(json.dumps(data), encoding="utf-8")
+    slot, sex = 2 if change == "slot" else 0, 0 if change == "sex" else 1
+    v = save(tmp_path, {slot: villager_record(**{**ANN, "name": "Zoe", "sex": sex})},
+             [family_record(peep("Zoe", sex=sex, head=1, body=1, slot=slot, index=-1), bytes(peep("", used=0)), [])])
+    assert [p.name for p in v.people.values()] == ["Zoe"] and any("new family" in n for n in v.notes)
 
 
 def test_remembering_never_writes_the_save_and_keeps_the_edits(tmp_path):
@@ -270,12 +308,48 @@ def test_a_spouse_who_died_before_any_child_is_kept_and_drawn_as_the_spouse(tmp_
     bob = by_name(v, "Bob")
     assert bob.gone == "died" and bob.cause == "Old age" and bob.years == 23 and bob.generation == 1
     assert bob.seat.startswith("g1.p2#log") and bob.partner == by_name(v, "Ann").id
+    assert (bob.head, bob.body) == (2, 2) and not any("looks are not known" in u for u in bob.unknowns)
     assert labels(v, "Bob") == ["Husband 1", "Deceased: Old age"]
     lay = ft.layout(v, ft.Edits())
     sc = ft.scene(lay, "VF1", {})
     couples = [i for i in sc.items if isinstance(i, ft.Line) and getattr(i, "name", "") == "couple"] or \
         [f for f in lay.families if {f.father, f.mother} == {bob.id, by_name(v, "Ann").id} and f.couple_y]
     assert couples, "the childless couple has its line"
+
+
+FOUNDER_DIED = "Family: Testfamily (Save 1)\r\n" + "".join([
+    rec("2026-10-20 10:05:00", "Marriage 1", *who("Family member", "Ann", "Female", 21), *who("Married", "Bob", "Male", 22, 2, 2),
+        "  Current spouse of Ann: Bob", "  Generation: 1"),
+    rec("2026-10-20 11:00:00", "Death 1", "  Name: Ann", "  Age at death: 30", "  Sex: Female", "  Cause of death: Old age",
+        "  Head: 1", "  Body: 9", "  Family role: Parent", "  Generation: 1", "  Current spouse of Bob: (none)")])
+
+
+def promoted(tmp_path):
+    """Bob in the founder's place, as ReportDeath leaves him (test_the_save_alone_says_who_married_into_...)."""
+    (tmp_path / "Virtual Families1.ldw").write_bytes(build_save(
+        {1: villager_record(**BOB)}, [family_record(peep("Bob", head=2, body=2, slot=1, index=0),
+                                                    bytes(peep("", used=0)), [])]))
+    return gen.load_village(tmp_path, gen.GAME, 1)
+
+
+def test_a_founder_who_died_before_the_tree_was_opened_is_the_logs(tmp_path):
+    import vf1_number_names as nn
+    history_folder(tmp_path, FOUNDER_DIED)
+    v = promoted(tmp_path)
+    ann, bob = by_name(v, "Ann"), by_name(v, "Bob")
+    assert (ann.head, ann.body, ann.sex) == (1, 9, "Female"), "as she looked last"
+    assert ann.gone == "died" and ann.cause == "Old age" and ann.years == 30 and ann.how == "Founder"
+    assert ann.generation == bob.generation == 1 and bob.partner == ann.id and ann.number < bob.number
+    assert labels(v, "Ann")[0] == "Founder" and labels(v, "Bob") == ["Husband 1"]
+    assert not any("no longer names" in u for u in bob.unknowns)
+    assert nn._key(ann) is None, "a rename by looks would miss her Marriage record: she keeps her name"
+
+
+def test_a_founder_is_made_from_the_log_only_when_their_own_death_is_recorded(tmp_path):
+    history_folder(tmp_path, FOUNDER_DIED.replace("Family role: Parent", "Family role: Child"))
+    v = promoted(tmp_path)
+    assert [p.name for p in v.people.values()] == ["Bob"]
+    assert "no longer names" in by_name(v, "Bob").unknowns[0]
 
 
 def test_a_same_sex_marriage_labels_each_spouse_by_their_own_sex(tmp_path):

@@ -162,7 +162,7 @@ def write(path: Path, entries: list[Entry]) -> None:
         old = []
     data = render(merged(old, list(entries)))
     lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:12]}.tmp")
     try:
         with open(lp.long_path(tmp), "xb") as handle:
             handle.write(data)
@@ -217,19 +217,58 @@ def full_name(stored: str, entries) -> str:
     return stored
 
 
-class Book:
-    """Every slot's Names file in one save folder: what the readers show, and what the tools write."""
+def names_as_stored(folder: Path) -> set[str]:
+    """Every name the folder's saves (the older autosave copies too) and their Up to 28 Children files store that ends
+    in ``NAME_MARK``: a short form, or a name typed that way, which no Names file line tells of. A file that cannot be
+    read gives none."""
+    import vf1_genealogy as genealogy
+    import vf1_save as save_format
+    out: set[str] = set()
 
-    def __init__(self, folder: Path):
+    def note(stored: str) -> str:
+        if stored.endswith(MARK):
+            out.add(stored)
+        return stored
+    for number in (slot + extra for extra in (0, 20, 40) for slot in range(1, 6)):
+        name = f"{save_format.SAVE_PREFIX}{number}.ldw"
+        try:
+            save = save_format.parse_save(lp.long_path(Path(folder) / name).read_bytes())
+        except (OSError, ValueError, IndexError, save_format.SaveFormatError):
+            continue
+        save_format.with_whole_names(save, note)
+        try:
+            data = lp.long_path(layout.place(folder, genealogy.CHILDREN_KIND, f"{name}.dat")).read_bytes()
+        except OSError:
+            continue
+        children = genealogy.read_children_sidecar(data)
+        for child in children.children if children is not None else ():
+            note(child.name)
+    return out
+
+
+class Book:
+    """Every slot's Names file in one save folder: what the readers show, and what the tools write.  For a backup,
+    ``stored``: its long files' places (vf1_save_backup.long_places), so a Names file kept in its Long Paths folder is
+    read there, and ``live``: the save folder it is of (vf1_save_layout.place)."""
+
+    def __init__(self, folder: Path, stored: dict[Path, Path] | None = None, live: Path | None = None):
         self.folder = Path(folder)
-        self.slots: dict[int, list[Entry]] = {s: read_slot(self.folder, s) for s in range(1, 6)}
+        self.slots: dict[int, list[Entry]] = {
+            s: read(layout.place(self.folder, FOLDER, file_name(s), stored, live)) for s in range(1, 6)}
+        self._stored: set[str] | None = None        # names_as_stored, read when a short form is made
 
     def taken(self) -> dict[str, str]:
-        """Every short form of every slot (a family name's short form shows in the slot menu beside the others')."""
+        """Every short form of every slot (a family name's short form shows in the slot menu beside the others'), and
+        every other name in the saves that looks like one, as itself (names_as_stored): a new short form equal to it
+        would show the new name in its place."""
         out: dict[str, str] = {}
         for slot in range(1, 6):
             for e in self.slots[slot]:
                 out.setdefault(e.short, e.full)
+        if self._stored is None:
+            self._stored = names_as_stored(self.folder)
+        for name in sorted(self._stored):
+            out.setdefault(name, name)
         return out
 
     def full(self, slot: int, stored: str) -> str:

@@ -495,8 +495,9 @@ static Entry *Newcomer(int slot) {
             return &e;
         }
     for (int t = 0; t < (int)SKIN_HOUSEHOLD_SLOTS; ++t) {
-        if (t == slot || !Exists(t)) continue;
+        // (the original may be hidden by now: the Next Generation accept hides everybody but the heir's adult copy)
         const unsigned char *o = Villager(t);
+        if (t == slot || !o[SKIN_VILLAGER_NAME]) continue;
         if (I32(o, SKIN_VILLAGER_HEAD) != I32(v, SKIN_VILLAGER_HEAD) || I32(o, SKIN_VILLAGER_BODY) != I32(v, SKIN_VILLAGER_BODY))
             continue;
         Entry *source = SlotPerson(t);

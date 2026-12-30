@@ -443,6 +443,20 @@ def test_open_edit_save_and_the_status(window, dialogs):
     assert "the patcher puts it in the game" in library.status.cget("text")
 
 
+def test_open_opens_the_event_chosen_even_when_saving_first_moves_the_list(window, dialogs):
+    """Yes to "Save them before..." may add a file that sorts first: the event chosen still opens, not the one now at
+    its place in the list."""
+    library = window.library
+    library.new()
+    dialogs.answers["yes_no_cancel"] = True
+    save_as = library.save_as
+    library.save_as = lambda: save_as("A")
+    library.event_box.current(1)
+    library.open_selected()
+    assert [e.file for e in library.library] == ["A.txt", "My Events.txt", "My Events.txt"]
+    assert library.ev.title == "The Lost Kite"
+
+
 def test_a_weight_edited_changes_the_chances(window):
     library = window.library
     library.event_box.current(1)
@@ -553,6 +567,54 @@ def test_yes_saves_before_leaving_and_a_save_not_made_stays(window, dialogs, mon
     library.title_var.set("Not kept")
     library.close()
     assert window.winfo_exists() and library.dirty and library.ev.title == "Not kept"
+
+
+def test_how_an_event_comes_is_picked_and_saved(window, dialogs):
+    library = window.library
+    library.event_box.current(0)
+    library.open_selected()
+    states = lambda: [str(entry.cget("state")) for entry in library.email_entries]   # noqa: E731
+    assert library.kind_var.get() == "popup" and states() == ["disabled"] * 2 and not library.dirty
+    library.kind_var.set("email")
+    library._header_changed()
+    library.subject_var.set("Cakes!")
+    library.from_var.set("The school")
+    assert states() == ["normal"] * 2 and library.dirty
+    library.save()
+    text = (library.folder / "My Events.txt").read_text(encoding="utf-8")
+    assert "Version: 3\nKind: email\nSubject: Cakes!\nFrom: The school\n" in text and text.count("Version: 3") == 1
+    # a popup again: no e-mail lines, the words still in the boxes for the next time
+    library.kind_var.set("popup")
+    library._header_changed()
+    assert states() == ["disabled"] * 2 and library.subject_var.get() == "Cakes!"
+    assert library.ev.subject == library.ev.sender == "" and lib.check_event(library.ev) == []
+    library.kind_var.set("email")
+    library._header_changed()
+    assert (library.ev.subject, library.ev.sender) == ("Cakes!", "The school")
+    library.subject_var.set("s" * 61)
+    assert any("60" in p.words for p in lib.check_event(library.ev))
+    library.new()
+    assert library.kind_var.get() == "popup" and library.subject_var.get() == ""
+
+
+def test_a_page_takes_seven_buttons_and_says_the_picture_may_go(window, dialogs, monkeypatch):
+    library = window.library
+    library.new()
+    notes = lambda: [w.cget("text") for w in library.fit_frame.winfo_children()      # noqa: E731
+                     if w.winfo_class() == "TLabel" and w.cget("text") == "Many answers may hide the picture."]
+    while len(library.ev.pages[0].choices) < 4 or not library.ev.pages[0].choices[0].label:
+        library.select_part((0,))
+        library.add_button()
+    library.select_part((0,))
+    assert notes() == []
+    while len(library.ev.pages[0].choices) < ce.MAX_CHOICES:
+        library.select_part((0,))
+        library.add_button()
+    library.select_part((0,))
+    assert len(notes()) == 1 and lib.check_event(library.ev) == [] and not dialogs
+    assert "Version: 3" in lib.write_event(library.ev).text
+    library.add_button()                                              # the eighth: refused
+    assert len(library.ev.pages[0].choices) == 7 and dialogs == ["A page has at most 7 buttons."]
 
 
 def test_save_keeps_a_backup_and_every_change_is_logged(window, dialogs, monkeypatch):
@@ -743,8 +805,8 @@ def test_a_button_in_custom_events_settings_and_a_tools_link_each_with_its_guide
 # pin of tests/test_custom_event_library.py in the Virtual Families 2 patcher, which has this same test). A change to
 # the library there changes that pin: port the change here, then update both values. When the Virtual Families 2
 # patcher gets its window-text lookup and the same converted library, the two hashes are one again.
-TWIN_SHA256 = "dcaa3f4c1051d43d9b6fcaee1596705c665ccf89d3b23a73ca6e68e6e7645196"
-VF2_LAST_SYNCED_SHA256 = "89539dbef2d2f32bb2cbbd8d7b04d3f7e388b461bc6664f205a81ebfb110ec07"
+TWIN_SHA256 = "936f476927efc1af03773251fd950ccffe258e7875a54a9da1c06f81fd8e8011"
+VF2_LAST_SYNCED_SHA256 = "a03dd6a5e6dff4f70268e4ed54521ea80a333114dc75f78db7b894b0cdf11beb"
 
 
 def twin_text(text: str) -> str:

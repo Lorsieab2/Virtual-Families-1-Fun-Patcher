@@ -53,13 +53,14 @@ from pathlib import Path
 import vf1_family_history
 import vf1_genealogy as gen
 import vf1_long_paths as lp
+import vf1_save_layout as layout
 
 FOLDER = "Family Roster"                  # Save <N>\Logs\Family Roster
 FILE_STEM = "Family Roster"
 PEOPLE_PER_FILE = 256                     # the Virtual Villagers roster's VILLAGERS_PER_FILE
 TITLE = f"{gen.GAME_TITLE} Family Roster"
 NEWLINE = "\r\n"
-_NUMBERED = re.compile(r"^Family Roster (\d+)\.txt$", re.IGNORECASE)
+_NUMBERED = re.compile(r"^(?:Family )?Roster (\d+)\.txt$", re.IGNORECASE)
 
 
 @dataclass
@@ -75,14 +76,15 @@ class Written:
 
 
 def roster_folder(folder: Path, slot: int) -> Path:
-    """<save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster."""
-    return gen.slot_root(Path(folder), slot) / "Logs" / FOLDER
+    """The folder of the slot's roster: <save folder>\\Patcher\\Save <N>\\Logs, or its longer place "Virtual Families 1
+    Patcher\\Save <N>\\Logs\\Family Roster"."""
+    return roster_path(folder, slot).parent
 
 
 def roster_path(folder: Path, slot: int, number: int = 1) -> Path:
     """File ``number`` of the roster: "Family Roster.txt", then "Family Roster 2.txt", "Family Roster 3.txt" ..."""
     name = f"{FILE_STEM}.txt" if number == 1 else f"{FILE_STEM} {number}.txt"
-    return roster_folder(folder, slot) / name
+    return layout.slot_place(folder, slot, "Logs", FOLDER, name)
 
 
 # ---------------------------------------------------------------------------------------------- what is read
@@ -327,8 +329,9 @@ def write_roster(folder: Path, slot: int, when: datetime | None = None,
     texts = roster_texts(village, revived_ids(folder, slot, village), when or datetime.now())
     target = roster_folder(folder, slot)
     with _GATE:
-        lp.long_path(target).mkdir(parents=True, exist_ok=True)
         paths = [roster_path(folder, slot, k) for k in range(1, len(texts) + 1)]
+        for path in paths:
+            lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
         publish(paths, texts)
         removed = []
         for old in lp.iterdir(target):
