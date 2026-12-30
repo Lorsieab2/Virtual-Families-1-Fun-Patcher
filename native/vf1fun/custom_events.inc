@@ -21,8 +21,8 @@
 // The event's person ({name}, "person" effects) is a family member at home, drawn with this DLL's own random numbers,
 // as are an outcome among several and an amount "5 to 50": the game's rand() is never called more often.
 // Effects (EFFECT_CODES): only what the game's own events or the patcher's proven cheats already do, through the same
-// code: MoneyAdjust, FoodAdjust (clamps at 0), the Villager Cheats' stat fields (kept in 0..100; health never below
-// 1, so no event kills), SetSymptom 2 / 6 (the Power Failure's and Allergy Season's), CureVillager, PromoteVillager
+// code: MoneyAdjust, FoodAdjust (clamps at 0), the Villager Cheats' stat fields (kept in 0..100; lowering health stops at
+// 1, so only an event that sets health to 0 kills: CE_HEALTH_SET, by the game's own SetHealth), SetSymptom 2 / 6 (the Power Failure's and Allergy Season's), CureVillager, PromoteVillager
 // (Professional Career Training's AdvanceCareer, only someone with a career), SpawnMess (The Blowing Trash's slots),
 // SpawnWeedsInYard (The Free Lawn Service's), CleanHouse / CleanGarden (Housekeeping / Landscaping Services).
 // A gender presentation (CE_PRESENTATION, the Virtual Villagers patcher's effect "presentation", code 23: the
@@ -125,7 +125,12 @@ enum { CE_SEX_CHANGE = CE_HAIR + 1 };
 // collectible and a tray item (as CE_COLLECTIBLE, CE_TRAY_ITEM). 27 is the Virtual Families 2 patcher's sex change.
 enum { CE_LIKE = CE_SEX_CHANGE + 1, CE_DISLIKE, CE_AGE, CE_RENAME, CE_NEW_HAIR = CE_RENAME + 2, CE_ADOPT, CE_CHILD,
        CE_GIVE_COLLECTIBLE, CE_GIVE_TRAY_ITEM };
-static bool CeIsNewEffect(int code) { return code >= CE_LIKE && code <= CE_GIVE_TRAY_ITEM && code != CE_RENAME + 1; }
+// A stat set to a number, 0 to 100 (vf1_custom_events.EFFECT_CODES "happiness_set" ..), for the event's person or everyone.
+// Health 0 is a death (CeKills): the owner, 2026-12-30.
+enum { CE_HAPPINESS_SET = CE_GIVE_TRAY_ITEM + 1, CE_HEALTH_SET, CE_ENERGY_SET, CE_FED_SET };
+static bool CeIsStatSet(int code) { return code >= CE_HAPPINESS_SET && code <= CE_FED_SET; }
+static bool CeIsNewEffect(int code) { return code >= CE_LIKE && code <= CE_FED_SET && code != CE_RENAME + 1; }
+static void CeSetHealth(int person, int health);   // custom_event_effects.inc: the game's own SetHealth
 enum { CE_MAX_AGE_CHANGE = 35, CE_AGE_SET_LOW = 5, CE_AGE_SET_HIGH = 75, CE_CHILD_LOW = 2, CE_CHILD_HIGH = 13 };
 // custom_event_effects.inc: the change made (once), and its line
 static bool CeMadeByCode(int code);           // CE_LIKE .. CE_RENAME, CE_ADOPT, CE_CHILD: the ones with their own code
@@ -309,6 +314,9 @@ static const wchar_t *CeFileAmountProblem(const CeEffect &x) {
 
 // A version 3 effect as vf1_custom_events._effect_3 makes it (its Content Filter apart: CeEffectValid).
 static bool CeNewEffectValid(const CeEffect &x) {
+    if (CeIsStatSet(x.code))
+        return (x.target == CE_TARGET_PERSON || x.target == CE_TARGET_EVERYONE) && !x.name[0] && !x.b
+            && x.a >= 0 && x.a <= 100;
     if (x.target != CE_TARGET_PERSON || (x.name[0] && x.code != CE_RENAME)) return false;
     switch (x.code) {
     case CE_LIKE: case CE_DISLIKE: return x.a >= 0 && x.a < CeLikeCount() && !x.b;
@@ -669,12 +677,16 @@ static bool CeHairMake(int person) {
 static void CeApplyToVillager(const CeEffect &x, int i) {
     switch (x.code) {
     case CE_HAPPINESS: *Stat(i, STAT_HAPPINESS) = ClampStat(*Stat(i, STAT_HAPPINESS) + x.a, 0); break;
-    case CE_HEALTH: *Stat(i, STAT_HEALTH) = ClampStat(*Stat(i, STAT_HEALTH) + x.a, 1); break;   // never kills
+    case CE_HEALTH: *Stat(i, STAT_HEALTH) = ClampStat(*Stat(i, STAT_HEALTH) + x.a, 1); break;   // lowering never kills
     case CE_ENERGY: *Stat(i, STAT_ENERGY) = ClampStat(*Stat(i, STAT_ENERGY) + x.a, 0); break;
     case CE_FED: *Stat(i, STAT_HUNGER) = ClampStat(*Stat(i, STAT_HUNGER) - x.a, 1); break;      // Fed = 100 - hunger
     case CE_SICK: if (x.a == 2 || x.a == 6) SetSymptom(Villager(i) + 0x2AD4, x.a); break;
     case CE_CURE: CureVillager(i); break;
     case CE_PROMOTE: if (HasCareer(i)) PromoteVillager(i); break;
+    case CE_HAPPINESS_SET: *Stat(i, STAT_HAPPINESS) = ClampStat(x.a, 0); break;
+    case CE_HEALTH_SET: CeSetHealth(i, ClampStat(x.a, 0)); break;                               // 0: they die
+    case CE_ENERGY_SET: *Stat(i, STAT_ENERGY) = ClampStat(x.a, 0); break;
+    case CE_FED_SET: *Stat(i, STAT_HUNGER) = 100 - ClampStat(x.a, 0); break;
     }
 }
 
@@ -759,6 +771,15 @@ static const wchar_t *const gCeWhoLines[3][3] = {        // [sick, cure, promote
       TR_N(L"Everyone else with a career is promoted.") },
 };
 
+static const wchar_t *const gCeSetLines[4][2] = {        // [happiness, health, energy, fed][person, everyone]
+    { TR_N(L"{name}'s happiness is now %d."), TR_N(L"Everyone's happiness is now %d.") },
+    { TR_N(L"{name}'s health is now %d."), TR_N(L"Everyone's health is now %d.") },
+    { TR_N(L"{name}'s energy is now %d."), TR_N(L"Everyone's energy is now %d.") },
+    { TR_N(L"{name}'s Fed is now %d."), TR_N(L"Everyone's Fed is now %d.") },
+};
+// Health set to 0: how the game marks a death (its own old age's SetHealth(0, 2)).
+static bool CeKills(const CeEffect &x) { return x.code == CE_HEALTH_SET && x.a == 0; }
+
 // Whether an effect on family members (CeApply's target) reaches anyone now.
 static bool CeReachesAnyone(const CeEffect &x, int person) {
     for (int i = 0; i < VillagerSlots; ++i) {
@@ -796,6 +817,11 @@ static void CeEffectLine(const CeEffect &x, int person, wchar_t *out, int cap) {
         CeLinef(out, cap, Tr(gCeStatLines[stat][who][sign]), size);
         return;
     }
+    case CE_HAPPINESS_SET: case CE_HEALTH_SET: case CE_ENERGY_SET: case CE_FED_SET:
+        if (!CeReachesAnyone(x, person)) return;
+        if (CeKills(x)) CeLineCopy(out, cap, who ? TR(L"Everyone dies.") : TR(L"{name} dies."));
+        else CeLinef(out, cap, Tr(gCeSetLines[x.code - CE_HAPPINESS_SET][who ? 1 : 0]), n);
+        return;
     case CE_SICK: case CE_CURE: case CE_PROMOTE:
         if (x.code == CE_SICK && x.a != 2 && x.a != 6) return;   // CeApplyToVillager's two symptoms only
         if (!CeReachesAnyone(x, person)) return;
@@ -920,7 +946,8 @@ static void CeLinesFor(CeEffect *fx, int n, int person, bool draw, wchar_t *text
 }
 
 static void CeApplyAll(const CeEffect *fx, int n, int person) {
-    for (int k = 0; k < n; ++k) CeApply(fx[k], person);
+    for (int k = 0; k < n; ++k) if (!CeKills(fx[k])) CeApply(fx[k], person);
+    for (int k = 0; k < n; ++k) if (CeKills(fx[k])) CeApply(fx[k], person);   // last: the others are for the living
 }
 
 static bool CeEndsNoEffect(const wchar_t *s) {
@@ -1051,8 +1078,9 @@ static void CeCompose(CePopup &p, const wchar_t *title, const wchar_t *before, c
     p.owned[0] = a;
     p.text = p.owned[0] ? p.owned[0] : L"";
     for (int k = 0; page && k < page->choiceCount && k < CE_MAX_CHOICES; ++k) {
-        if (gCeMore) p.labels[k] = p.owned[1 + k] = CeWithName(Tr(page->choices[k].label), person);
-        else p.labels[k] = page->choices[k].label;
+        const wchar_t *label = page->choices[k].label;      // {name} in it is the person's, as in the text
+        p.labels[k] = p.owned[1 + k] = CeWithName(gCeMore ? Tr(label) : label, person);
+        if (!p.labels[k]) p.labels[k] = label;
     }
 }
 
@@ -1374,6 +1402,7 @@ enum { CE_MAX_TITLE = 60, CE_MAX_CHOICE = 60, CE_MAX_TEXT = 20000, CE_MAX_MONEY 
        CE_MAX_WEIGHT = 1000, CE_MAX_MESS = 15 };
 static_assert(kCeFileMaxMoney == CE_MAX_MONEY && kCeFileMaxFood == CE_MAX_FOOD);   // the loader checks these limits
 static const unsigned kCeSickFilter = 1u << 7;   // F08, Serious illness and medical emergencies (EFFECT_FILTERS)
+static const unsigned kCeDeathFilter = 1u << 0 | 1u << 2;   // F01, Child and baby deaths, and F03, All deaths in events (a health of 0)
 static const unsigned kCeLastingFilter = 1u << 26;   // F27, Lasting changes to a villager (EFFECT_FILTERS presentation, sex_change)
 
 // ---- text
@@ -1486,6 +1515,10 @@ static const wchar_t *CeKindName(int code) {
     case CE_CHILD: return TR(L"A child of the couple");
     case CE_GIVE_COLLECTIBLE: return TR(L"A collectible");
     case CE_GIVE_TRAY_ITEM: return TR(L"A tray item");
+    case CE_HAPPINESS_SET: return TR(L"Happiness (set to)");
+    case CE_HEALTH_SET: return TR(L"Health (set to)");
+    case CE_ENERGY_SET: return TR(L"Energy (set to)");
+    case CE_FED_SET: return TR(L"Fed (set to)");
     }
     return L"?";
 }
@@ -1494,10 +1527,12 @@ static const wchar_t *CeKindName(int code) {
 static int CeKindAmounts(int code) {
     return code == CE_MONEY || code == CE_FOOD ? 2
          : code == CE_FOOD_SET || (code >= CE_HAPPINESS && code <= CE_FED) || code == CE_HOUSE_MESS || code == CE_WEEDS
-           || code == CE_AGE || code == CE_ADOPT || code == CE_CHILD
+           || code == CE_AGE || code == CE_ADOPT || code == CE_CHILD || CeIsStatSet(code)
          ? 1 : 0;
 }
-static bool CeKindWho(int code) { return (code >= CE_HAPPINESS && code <= CE_SICK) || code == CE_CURE || code == CE_PROMOTE; }
+static bool CeKindWho(int code) {
+    return (code >= CE_HAPPINESS && code <= CE_SICK) || code == CE_CURE || code == CE_PROMOTE || CeIsStatSet(code);
+}
 
 static const wchar_t *CeKindHint(int code) {
     switch (code) {
@@ -1512,7 +1547,15 @@ static const wchar_t *CeKindHint(int code) {
                   L"risk\" when you pick it.");
     case CE_HEALTH:
         return TR(L"From -100 to 100, not 0. Warning: lowering health makes the event ask \"at your own risk\" when "
-                  L"you pick it. An event never takes health below 1, so it never kills.");
+                  L"you pick it. This stops at 1: to let someone die, use Health (set to) with 0.");
+    case CE_HEALTH_SET:
+        if (gContentFilters & kCeDeathFilter)
+            return TR(L"From 0 to 100. Your Content Filters keep out deaths (F01 or F03), so an event written here can't "
+                      L"set it to 0.");
+        return TR(L"From 0 to 100. Warning: 0 means they die. Anything under 100 makes the event ask \"at your own risk\" "
+                  L"when you pick it.");
+    case CE_HAPPINESS_SET: case CE_ENERGY_SET: case CE_FED_SET:
+        return TR(L"Sets it to a number from 0 to 100.");
     case CE_HAPPINESS: case CE_ENERGY: case CE_FED:
         return TR(L"From -100 to 100, not 0. The value stays within the game's own range.");
     case CE_SICK:
@@ -1583,6 +1626,11 @@ static void CeEffectText(const CeEffect &x, wchar_t *out, int cap) {
     case CE_HAPPINESS: case CE_HEALTH: case CE_ENERGY: case CE_FED:
         swprintf(out, cap, L"%ls: %+d (%ls)", name, x.a, who);
         return;
+    case CE_HEALTH_SET:
+        if (!x.a) { swprintf(out, cap, TR(L"%ls: 0, a death (%ls)"), name, who); return; }
+    case CE_HAPPINESS_SET: case CE_ENERGY_SET: case CE_FED_SET:
+        swprintf(out, cap, L"%ls: %d (%ls)", name, x.a, who);
+        return;
     case CE_SICK:
         swprintf(out, cap, L"%ls: %ls (%ls)", name, x.a == 6 ? TR(L"allergies") : TR(L"an upset stomach"), who);
         return;
@@ -1608,7 +1656,7 @@ static void CeEffectText(const CeEffect &x, wchar_t *out, int cap) {
 }
 
 static bool CeEffectRisky(const CeEffect &x) {   // the patcher's Effect.risky
-    return (x.code == CE_HEALTH && x.a < 0) || (x.code == CE_FOOD_SET && x.a == 0);
+    return (x.code == CE_HEALTH && x.a < 0) || (x.code == CE_HEALTH_SET && x.a < 100) || (x.code == CE_FOOD_SET && x.a == 0);
 }
 
 // Whether effect x may be in an event written here (vf1_custom_events._effect's ranges and refusals, the same fields
@@ -1634,10 +1682,24 @@ static bool CeEffectValid(const CeEffect &x, unsigned filters, const wchar_t **w
         return false;
     case CE_HAPPINESS: case CE_HEALTH: case CE_ENERGY: case CE_FED:
         if (x.a < -100 || x.a > 100 || x.a == 0) {
-            *why = x.code == CE_HAPPINESS ? TR(L"Happiness is a whole number from -100 to 100, not 0 (0 changes nothing).")
-                 : x.code == CE_HEALTH ? TR(L"Health is a whole number from -100 to 100, not 0 (0 changes nothing).")
-                 : x.code == CE_ENERGY ? TR(L"Energy is a whole number from -100 to 100, not 0 (0 changes nothing).")
-                 : TR(L"Fed is a whole number from -100 to 100, not 0 (0 changes nothing).");
+            *why = x.code == CE_HAPPINESS ? TR(L"Happiness is a whole number from -100 to 100, not 0 (0 changes nothing). To make it 0, use Happiness (set to).")
+                 : x.code == CE_HEALTH ? TR(L"Health is a whole number from -100 to 100, not 0 (0 changes nothing). To make it 0, use Health (set to).")
+                 : x.code == CE_ENERGY ? TR(L"Energy is a whole number from -100 to 100, not 0 (0 changes nothing). To make it 0, use Energy (set to).")
+                 : TR(L"Fed is a whole number from -100 to 100, not 0 (0 changes nothing). To make it 0, use Fed (set to).");
+            return false;
+        }
+        break;
+    case CE_HAPPINESS_SET: case CE_HEALTH_SET: case CE_ENERGY_SET: case CE_FED_SET:
+        if (CeKills(x) && (filters & kCeDeathFilter)) {
+            *why = TR(L"Your Content Filters keep out deaths (F01 or F03), so an event written here can't set health to 0. "
+                      L"Untick F01 and F03 in the patcher's Content Filters to use it.");
+            return false;
+        }
+        if (x.a < 0 || x.a > 100) {
+            *why = x.code == CE_HAPPINESS_SET ? TR(L"Happiness (set to) is a whole number from 0 to 100.")
+                 : x.code == CE_HEALTH_SET ? TR(L"Health (set to) is a whole number from 0 to 100.")
+                 : x.code == CE_ENERGY_SET ? TR(L"Energy (set to) is a whole number from 0 to 100.")
+                 : TR(L"Fed (set to) is a whole number from 0 to 100.");
             return false;
         }
         break;
@@ -1830,6 +1892,14 @@ static bool CeEventChangesFamily(const CeEvent &e) {   // the patcher's changes_
     return false;
 }
 static bool CeEventSickens(const CeEvent &e) { return CeEventHas(e, CE_SICK); }
+static bool CeEventKills(const CeEvent &e) {
+    for (int p = 0; p < e.pageCount; ++p)
+        for (int c = 0; c < e.pages[p].choiceCount; ++c)
+            for (int o = 0; o < e.pages[p].choices[c].outcomeCount; ++o)
+                for (int k = 0; k < e.pages[p].choices[c].outcomes[o].effectCount; ++k)
+                    if (CeKills(e.pages[p].choices[c].outcomes[o].effects[k])) return true;
+    return false;
+}
 
 // The event being written: its answers, title and text (the boxes hold the title and text while the window is open).
 // The answers are the Virtual Families 2 patcher's chain (Answer -> Outcome -> Effect, the area 1 spec, 2026-12-11):
@@ -2302,11 +2372,15 @@ static INT_PTR CALLBACK CeOutcomeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) 
         SetDlgItemTextW(dlg, ID_WO_WEIGHT_NOTE, TR(L"How likely it is, against the answer's other outcomes."));
         SendDlgItemMessageW(dlg, ID_WO_RESULT, EM_SETLIMITTEXT, 0, 0);   // never cut: a long result is refused on OK
         SetDlgItemTextW(dlg, ID_WO_RESULT, o->result ? o->result : L"");
-        for (int code = CE_MONEY; code <= CE_CLEAN_YARD; ++code) CeComboAdd(dlg, ID_WO_KIND, CeKindName(code), code);
+        for (int code = CE_MONEY; code <= CE_CLEAN_YARD; ++code) {
+            CeComboAdd(dlg, ID_WO_KIND, CeKindName(code), code);
+            for (int set = CE_HAPPINESS_SET; code == CE_FED && set <= CE_FED_SET; ++set)   // beside the four they set
+                CeComboAdd(dlg, ID_WO_KIND, CeKindName(set), set);
+        }
         CeComboAdd(dlg, ID_WO_KIND, CeKindName(CE_PRESENTATION), CE_PRESENTATION);
         CeComboAdd(dlg, ID_WO_KIND, CeKindName(CE_SEX_CHANGE), CE_SEX_CHANGE);
         for (int code = CE_LIKE; code <= CE_GIVE_TRAY_ITEM; ++code)
-            if (CeIsNewEffect(code)) CeComboAdd(dlg, ID_WO_KIND, CeKindName(code), code);
+            if (CeIsNewEffect(code) && !CeIsStatSet(code)) CeComboAdd(dlg, ID_WO_KIND, CeKindName(code), code);
         SendDlgItemMessageW(dlg, ID_WO_KIND, CB_SETCURSEL, 0, 0);
         CeComboAdd(dlg, ID_WO_WHO, TR(L"The event's person"), CE_TARGET_PERSON);
         CeComboAdd(dlg, ID_WO_WHO, TR(L"Everyone"), CE_TARGET_EVERYONE);
@@ -2560,12 +2634,12 @@ static wchar_t *CeNotHereText() {
         TR(L"A Virtual Villagers Custom Island Event can do these things that a Virtual Families 1 event cannot:"),
         TR(L"- Tech points: Virtual Families has no tech points. Events here give or take money instead."),
         TR(L"- The Origins menu: Virtual Families has none. Custom Events is on the Upgrades menu."),
-        TR(L"- Killing or making a villager vanish: no event ever kills a family member."),
+        TR(L"- Making a villager vanish: nobody ever just disappears. An event can let someone die: Health (set to) 0."),
         TR(L"- Puzzles, fruit trees and other food sources: Virtual Families 1 has none of them."),
         TR(L"- Skills, masteries and titles: Virtual Families family members have no skills. Their career is their "
            L"one skill, and Promote raises it."),
         TR(L"Everything an event here can do is in the Outcome window's Effect list: money, food, happiness, health, "
-           L"energy, fed, a sickness or a cure, a career promotion, house mess, weeds, cleaning, a gender "
+           L"energy and fed (each can be set to 0), a sickness or a cure, a career promotion, house mess, weeds, cleaning, a gender "
            L"presentation, a sex change, a like or a dislike, an age, a new name, a hairstyle, a child, a collectible and "
            L"a tray item."),
     };
@@ -2614,13 +2688,14 @@ static Template &CeNotHereTemplate() {
 // "kept out by your Content Filters" and never played, as in the Virtual Families 2 patcher. (The patcher already left
 // out the compiled events a filter keeps out.)
 // A gender presentation, a sex change or a hairstyle the same with F27 (vf1_custom_events.EFFECT_FILTERS).
-// The filters that keep written event `ev` out (kCeSickFilter, kCeLastingFilter), 0 when none does: what the
+// The filters that keep written event `ev` out (kCeSickFilter, kCeDeathFilter, kCeLastingFilter), 0 when none does: what the
 // description, the "Not offered:" note, the refusal and the log name (as Codex found in the Virtual Families 2 patcher,
 // #765: an event kept out only by F27 was refused as sickness).
 static unsigned CeKeptOutBy(const CeEvent &ev) {
     if (!ev.written) return 0;
     unsigned kept = 0;
     if ((gContentFilters & kCeSickFilter) && CeEventSickens(ev)) kept |= kCeSickFilter;
+    if ((gContentFilters & kCeDeathFilter) && CeEventKills(ev)) kept |= kCeDeathFilter;
     if ((gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_PRESENTATION)) kept |= kCeLastingFilter;
     if ((gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_SEX_CHANGE)) kept |= kCeLastingFilter;
     if ((gContentFilters & kCeLastingFilter) && CeEventHas(ev, CE_NEW_HAIR)) kept |= kCeLastingFilter;
@@ -2653,6 +2728,10 @@ static void CeDescribe(const CeEvent &ev, CeBuf &b) {
                        L"pick it."));
         CeBufAdd(b, L"\r\n");
     }
+    if (CeEventKills(ev)) {
+        CeBufAdd(b, TR(L"A family member can die in it."));
+        CeBufAdd(b, L"\r\n");
+    }
     if (CeEventChangesFamily(ev)) {
         CeBufAdd(b, TR(L"It can change a family member or the family for good, so it asks \"at your own risk\" when you "
                        L"pick it."));
@@ -2661,6 +2740,10 @@ static void CeDescribe(const CeEvent &ev, CeBuf &b) {
     const unsigned kept = CeKeptOutBy(ev);
     if (kept & kCeSickFilter) {
         CeBufAdd(b, TR(L"It can make someone sick, which your Content Filters keep out (F08), so it is not played."));
+        CeBufAdd(b, L"\r\n");
+    }
+    if (kept & kCeDeathFilter) {
+        CeBufAdd(b, TR(L"Someone can die in it, which your Content Filters keep out (F01 or F03), so it is not played."));
         CeBufAdd(b, L"\r\n");
     }
     if ((kept & kCeLastingFilter) && CeEventHas(ev, CE_SEX_CHANGE)) {
@@ -2734,12 +2817,15 @@ static wchar_t *CeNotOfferedNote() {
     if (any) { CeBufAdd(b, L"\r\n"); CeBufAdd(b, gCeNotOffered); }
     for (int i = 0; i < gCustomEventCount; ++i) {
         const unsigned kept = CeKeptOutBy(gCustomEvents[i]);
-        for (int f = 0; f < 2; ++f) {               // a line for each filter that keeps it out
-            if (!(kept & (f == 0 ? kCeSickFilter : kCeLastingFilter))) continue;
+        for (int f = 0; f < 3; ++f) {               // a line for each filter that keeps it out
+            if (!(kept & (f == 0 ? kCeSickFilter : f == 1 ? kCeDeathFilter : kCeLastingFilter))) continue;
             wchar_t line[300];
             if (f == 0)
                 _snwprintf_s(line, 300, _TRUNCATE, TR(L"%.80ls: it can make someone sick, which your Content Filters "
                                                       L"keep out (F08)."), gCustomEvents[i].title);
+            else if (f == 1)
+                _snwprintf_s(line, 300, _TRUNCATE, TR(L"%.80ls: someone can die in it, which your Content Filters keep "
+                                                      L"out (F01 or F03)."), gCustomEvents[i].title);
             else if (CeEventHas(gCustomEvents[i], CE_SEX_CHANGE))
                 _snwprintf_s(line, 300, _TRUNCATE, TR(L"%.80ls: it can change a sex, which your Content Filters keep "
                                                       L"out (F27)."), gCustomEvents[i].title);
@@ -3097,9 +3183,11 @@ static int CeQueueDraft(HWND dlg) {
     if (why && why[0] && !CeDraftProblem(title, text, d, 0)) {   // only the Content Filters keep it out: a refusal
         const wchar_t *p08 = CeDraftProblem(title, text, d, gContentFilters & kCeSickFilter);
         const wchar_t *p27 = CeDraftProblem(title, text, d, gContentFilters & kCeLastingFilter);
+        const wchar_t *deaths = CeDraftProblem(title, text, d, gContentFilters & kCeDeathFilter);
         const bool f08 = p08 && p08[0], f27 = p27 && p27[0];
         CeLogPurchaseTitled(PURCHASE_REFUSED, title, CustomEventCost(),
-                            f08 && f27 ? LOG_EN(L"Your Content Filters keep serious illness and lasting changes to a "
+                            deaths && deaths[0] ? LOG_EN(L"Your Content Filters keep deaths out (F01 or F03).")
+                            : f08 && f27 ? LOG_EN(L"Your Content Filters keep serious illness and lasting changes to a "
                                                 L"family member out (F08, F27).")
                             : f27 ? LOG_EN(L"Your Content Filters keep lasting changes to a family member out (F27).")
                                   : LOG_EN(L"Your Content Filters keep serious illness out (F08)."));
@@ -3263,9 +3351,12 @@ static Template &CeWriterTemplate() {
 // ---- buying it: the area 1 spec's order (VV's story_custom_island_event, with Virtual Families' money)
 // The risky question: today's sentence, then VV's advice line; OK / Cancel, Cancel the default, topmost.
 // `family`: with an effect that changes a family member or the family for good; `body`: health or the food, as ever.
-static bool CeRiskOk(HWND owner, bool body, bool family) {
-    wchar_t s[900];
-    _snwprintf_s(s, 900, _TRUNCATE, L"%ls%ls%ls\r\n\r\n%ls",
+// `kills`: with a health of 0.
+static bool CeRiskOk(HWND owner, bool body, bool family, bool kills) {
+    wchar_t s[1200];
+    _snwprintf_s(s, 1200, _TRUNCATE, L"%ls%ls%ls%ls%ls\r\n\r\n%ls",
+                 kills ? TR(L"A family member can die in this event.") : L"",
+                 kills ? L"\r\n" : L"",
                  family ? TR(L"This event can change a family member or the family for good.") : L"",
                  family ? L"\r\n" : L"",
                  body ? TR(L"This event can lower health or set the food to 0. Do this at your own risk?")
@@ -3284,6 +3375,12 @@ static bool CeBuy(HWND owner, int index, int who) {
     const CeEvent &ev = gCustomEvents[index];
     int price = CustomEventCost();
     // a written event the Content Filters now keep out (F08 or F27 ticked after it was written): which one says so
+    if (CeKeptOutBy(ev) & kCeDeathFilter) {
+        Message(owner, TR(L"A family member can die in this event, and your Content Filters keep deaths out (F01 or F03). "
+                          L"Edit the event to take the death out, or untick F01 and F03 in the patcher."));
+        CeLogPurchase(PURCHASE_REFUSED, index, price, LOG_EN(L"Your Content Filters keep deaths out (F01 or F03)."));
+        return false;
+    }
     if (const unsigned kept = CeKeptOutBy(ev)) {
         const bool f08 = (kept & kCeSickFilter) != 0, f27 = (kept & kCeLastingFilter) != 0;
         const bool sex = f27 && CeEventHas(ev, CE_SEX_CHANGE), hair = f27 && CeEventHas(ev, CE_NEW_HAIR);
@@ -3330,7 +3427,7 @@ static bool CeBuy(HWND owner, int index, int who) {
     }
     // the Virtual Villagers patcher's rule for risky (never crashing) effects: allowed, at the player's own risk
     const bool body = ev.risky || CeEventRisky(ev), family = CeEventChangesFamily(ev);
-    if ((body || family) && !CeRiskOk(owner, body, family)) {
+    if ((body || family) && !CeRiskOk(owner, body, family, CeEventKills(ev))) {
         CeLogPurchase(PURCHASE_CANCELLED, index, price,
                       LOG_EN(L"The player pressed Cancel on the at-your-own-risk question."));
         return false;

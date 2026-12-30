@@ -118,6 +118,12 @@ extern "C" __declspec(dllexport) void __cdecl T_EffectLines(int person) {
                 CeEffect x = { stats[s], a, a, t };
                 CeEffectLine(x, person, out, 200);
             }
+        for (int c = CE_HAPPINESS_SET; c <= CE_FED_SET && t <= CE_TARGET_EVERYONE; ++c) {
+            CeEffect x = { c, 0, 0, t };
+            CeEffectLine(x, person, out, 200);
+            x.a = 5;
+            CeEffectLine(x, person, out, 200);
+        }
         const int who[3][2] = { { CE_SICK, 2 }, { CE_CURE, 0 }, { CE_PROMOTE, 0 } };
         for (int w = 0; w < 3; ++w) {
             CeEffect x = { who[w][0], who[w][1], who[w][1], t };

@@ -99,6 +99,47 @@ def test_a_hairstyle_carries_f27_and_the_lasting_ones_ask_first():
     assert not any(one(with_effect(line)).risky for line in EFFECTS)              # the compiled flag is the old question's
 
 
+# ===================================================================== a stat set to 0..100 (the owner, 2026-12-30)
+SETS = {"Happiness": 33, "Health": 34, "Energy": 35, "Fed": 36}
+
+
+@pytest.mark.parametrize("stat", SETS)
+@pytest.mark.parametrize("who, target", (("person", 0), ("everyone", 1)))
+@pytest.mark.parametrize("n", (0, 1, 100))
+def test_every_stat_can_be_set_to_0(stat, who, target, n):
+    line = f"{stat}: set {n} {who}"
+    ev = one(with_effect(line))
+    assert ev.ok, ev.problems
+    [x] = ev.pages[0].choices[0].outcomes[0].effects
+    kills = stat == "Health" and n == 0
+    assert (x.kind, x.a, x.b, x.target, x.kills) == (stat.lower() + "_set", n, 0, target, kills)
+    assert ev.risky == (stat == "Health" and n < 100)
+    assert ce.outcome_tags(ev.pages[0].choices[0].outcomes[0]) == ({"F01", "F03"} if kills else set())
+    assert lib.effect_line(x) == line and ("dies" in lib.describe_effect(x)) == kills
+    assert lib.shape(one(lib.write_event(ev).text)) == lib.shape(ev)
+    data = ce.compile_events([ev])[0].decode()
+    assert data.startswith("VF1CE\t3\r\n") and f"\r\nX\t{SETS[stat]}\t{n}\t0\t{target}\r\n" in data
+
+
+@pytest.mark.parametrize("stat", SETS)
+def test_a_set_outside_0_to_100_is_refused_and_older_versions_say_so(stat):
+    why = f"line 4: {stat}: set needs a number from 0 to 100, then everyone or person"
+    for wrong in ("set 101 person", "set -1 person", "set person", "set"):
+        assert one(with_effect(f"{stat}: {wrong}")).problems == [why], wrong
+    assert one(with_effect(f"{stat}: 0 person")).problems == [
+        f"line 4: {stat}: the number must be from -100 to +100 (not 0; write set 0 to make it 0)"]
+    for version in ("", "Version: 2\n"):
+        [said] = one(with_effect(f"{stat}: set 0 person", version)).problems
+        assert "with set needs Version: 3" in said
+
+
+@pytest.mark.parametrize("ticked", ("F01", "F03"))
+def test_a_death_is_kept_out_by_either_filter(ticked):
+    ev = one("Event: X\nVersion: 3\nText: a\nChoice: b\nHealth: set 0 person\n")
+    assert ce.apply_filters(ev, {ticked}).event is None and ce.apply_filters(ev, {"F08", "F27"}).event is not None
+    assert ce.apply_filters(one("Event: X\nVersion: 3\nText: a\nChoice: b\nHealth: set 1 person\n"), {ticked}).event is not None
+
+
 # ===================================================================== the game
 HARNESS = r'''
 static wchar_t gTLog[65536];
@@ -125,6 +166,7 @@ extern "C" __declspec(dllexport) int __cdecl T_AgeTarget(int age, int grown, int
 extern "C" __declspec(dllexport) int __cdecl T_Risk(int index) {
     return (CeEventRisky(gCustomEvents[index]) ? 1 : 0) | (CeEventChangesFamily(gCustomEvents[index]) ? 2 : 0);
 }
+extern "C" __declspec(dllexport) int *__cdecl T_State(int who) { return Stat(who, 0); }
 // the events written out again, as Queue event writes them
 extern "C" __declspec(dllexport) const char *__cdecl T_Again() {
     static char out[65536];
@@ -214,7 +256,8 @@ def test_the_loaded_events_are_written_back_byte_for_byte(dll):
 
 
 @pytest.mark.parametrize("bad", (b"X\t23\t9999\t0\t0", b"X\t25\t36\t0\t0", b"X\t25\t4\t1\t0", b"X\t26\t0\t0\t0\t",
-                                 b"X\t27\t0\t0\t0", b"X\t29\t5\t3\t0", b"X\t31\t0\t0\t1", b"X\t33\t0\t0\t0",
+                                 b"X\t27\t0\t0\t0", b"X\t29\t5\t3\t0", b"X\t31\t0\t0\t1", b"X\t37\t0\t0\t0", b"X\t34\t101\t0\t0",
+                                 b"X\t34\t-1\t0\t0", b"X\t34\t0\t1\t0", b"X\t34\t0\t0\t2", b"X\t34\t0\t0\t0\tMaya",
                                  b"X\t25\t5\t0\t0\tMaya", b"X\t26\t0\t0\t0\t" + b"m" * 19, b"X\t21\t0\t0\t0"))
 def test_a_damaged_line_is_never_used(dll, bad):
     e = start(dll, "Age: 5 person")
@@ -344,3 +387,33 @@ def test_the_hairstyle_the_collectible_and_the_tray_item_are_more_events_own(dll
     e.seam(0x4968E0, lambda e: (3, 4))                                          # an item's uses
     e.seam(0x4973E0, lambda e: (made.append((0x14 <= e.arg(0) < 0x1A, e.arg(1))) or 1, 8))   # into the tray
     assert play(e, 2) == "An item is put in the tray." and made == ["collectible", (True, 3)]
+
+
+HEALTH, CAUSE, HAPPINESS, ENERGY, HUNGER = 0xC, 0x10, 0x38, 0x34, 0x40
+
+
+def test_the_stats_are_set_and_a_health_of_0_is_the_games_own_death(dll):
+    """The game's own SetHealth(0, -1) runs (its code, in the emulator): last, so the other effects still reach them; the
+    event goes on, and nothing after it brings them back."""
+    e = start(dll, "Happiness: set 0 person", "Energy: set 0 everyone", "Fed: set 0 person", "Health: set 40 person",
+              "Health: set 0 person\nHappiness: +5 person\nHealth: +20 person", "Health: set 0 everyone")
+    state = _state(e)
+    for slot in (0, 1):
+        for at, n in ((HAPPINESS, 50), (ENERGY, 60), (HUNGER, 30), (HEALTH, 80)):
+            e.w32(state(slot) + at, n)
+    def stat(slot, at):
+        return e.r32(state(slot) + at)
+    assert play(e, 0) == "Maria's happiness is now 0." and [stat(s, HAPPINESS) for s in (0, 1)] == [0, 50]
+    assert play(e, 1) == "Everyone's energy is now 0." and [stat(s, ENERGY) for s in (0, 1)] == [0, 0]
+    assert play(e, 2) == "Maria's Fed is now 0." and [stat(s, HUNGER) for s in (0, 1)] == [100, 30]
+    assert play(e, 3) == "Maria's health is now 40." and [stat(s, HEALTH) for s in (0, 1)] == [40, 80]
+    assert play(e, 4) == "Maria dies.\nMaria gains 5 happiness.\nMaria gains 20 health."
+    assert [stat(s, HEALTH) for s in (0, 1)] == [0, 80] and stat(0, CAUSE) == 0xFFFFFFFF and stat(0, HAPPINESS) == 5
+    e.w32(state(0) + HEALTH, 80)
+    assert play(e, 5) == "Everyone dies." and [stat(s, HEALTH) for s in (0, 1)] == [0, 0]
+    assert [e.dll_call("T_Risk", k) for k in range(6)] == [0, 0, 0, 1, 1, 1]
+
+
+def _state(e):
+    """slot -> the address of a villager's state (Stat's base): the harness asks the DLL."""
+    return lambda slot: e.dll_call("T_State", slot)

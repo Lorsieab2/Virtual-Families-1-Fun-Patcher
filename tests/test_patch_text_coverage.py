@@ -116,11 +116,12 @@ def test_a_table_handed_to_printf_as_its_format_is_registered():
                     if m:
                         used.add(m.group(1))
     assert "gCeStatLines" in used                          # CeEffectLine's happiness / health / energy / Fed lines
+    assert "gCeSetLines" in used                           # .. set to a number
     assert used <= pt.FORMAT_TABLES, used - pt.FORMAT_TABLES
     rows = {r["english"]: r for r in json.loads(pt.OUTPUT.read_text(encoding="utf-8"))["strings"]}
     h = pt.FORMATS_H.read_text(encoding="utf-8")
     lines = [lit for lit in pt.literals("vf1fun") if lit.table in pt.FORMAT_TABLES]
-    assert len(lines) == 24
+    assert len(lines) == 24 + 8
     for lit in lines:
         assert lit.is_format and rows[lit.text]["format"], lit.text
         assert f"0x{tfmt.key_hash(lit.text)}u" in h, lit.text
@@ -268,7 +269,7 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
     more, engine = source("more_events.inc"), source("custom_events.inc")
     assert "title = Tr(title);" in engine and "if (text && text[0]) text = Tr(text);" in engine
     assert "if (before && before[0]) before = Tr(before);" in engine
-    assert "CeWithName(Tr(page->choices[k].label), person)" in engine
+    assert "CeWithName(gCeMore ? Tr(label) : label, person)" in engine
     assert "Tr(female ? w->female : w->male)" in more and "gMeWords" in more and "Tr(MeTitle(k))" in more
     # Story / Cheat Upgrades' reasons and risks are translated where they are made (TR, not a TR_N table)
     story = source("story_page.inc")

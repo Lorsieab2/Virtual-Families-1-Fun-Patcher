@@ -720,7 +720,7 @@ def test_help_scrolls_and_says_what_is_left_out(window):
     help_window = window.library.show_help()
     text = window.library.help_box.get("1.0", "end")
     assert help_window.winfo_exists() and window.library.help_box.cget("yscrollcommand")
-    for words in ("kill someone", "puzzle", "skills, titles or faith", "Roles tab", "Lists tab",
+    for words in ("send someone away", "puzzle", "skills, titles or faith", "Roles tab", "Lists tab",
                   f"at most {ce.MAX_EVENTS} events", "Library Backups", "Nothing is written until you click Save"):
         assert words in text, words
     assert window.library.show_help() is help_window                       # one at a time
@@ -805,8 +805,8 @@ def test_a_button_in_custom_events_settings_and_a_tools_link_each_with_its_guide
 # pin of tests/test_custom_event_library.py in the Virtual Families 2 patcher, which has this same test). A change to
 # the library there changes that pin: port the change here, then update both values. When the Virtual Families 2
 # patcher gets its window-text lookup and the same converted library, the two hashes are one again.
-TWIN_SHA256 = "936f476927efc1af03773251fd950ccffe258e7875a54a9da1c06f81fd8e8011"
-VF2_LAST_SYNCED_SHA256 = "a03dd6a5e6dff4f70268e4ed54521ea80a333114dc75f78db7b894b0cdf11beb"
+TWIN_SHA256 = "546c72c78a46247660899b38b2dd98fc7a3a9f0d7dafd08dce44bc39c13136b4"
+VF2_LAST_SYNCED_SHA256 = "e071e2f0551002e9ee453aaa86f57185bbd94f5b13c5e90388053b74ef5659a9"
 
 
 def twin_text(text: str) -> str:
