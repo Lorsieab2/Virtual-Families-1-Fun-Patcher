@@ -6715,6 +6715,7 @@ class VF1PatcherGUI:
                 follows = {pid for pid in changed if not tree.by_id[pid].root} if families_var.get() == "family" else set()
                 state["pinned"].update(set(changed) - follows)
                 state["given"] -= follows
+                state["held"] -= set(changed)               # left alone by an earlier Random last names, not by this one
                 state["held"].update(pid for pid in state["vars"] if pid not in state["pinned"]
                                      and pid not in state["typed"] and pid not in follows)
                 for pid in targets:

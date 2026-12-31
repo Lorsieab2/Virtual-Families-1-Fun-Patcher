@@ -442,3 +442,18 @@ def test_a_children_file_of_another_save_or_generation_names_nobody(folder):
     assert any(alias in group for group in ln.same_person(data, str, side()))
     for stale in (side(saved=data + b"x"), side(generations=count - 1), None):
         assert not any(alias in group for group in ln.same_person(data, str, stale))
+
+
+def test_random_for_everyone_frees_the_rows_an_earlier_random_left_alone(window):
+    sub = window._vf1_random()
+    sub._vf1_who.set("missing")
+    sub._vf1_use()
+    kit = pid(window, "Kit Lyons")
+    assert kit in window._vf1_rows["held"], "she has a last name, so only-those-with-none leaves her alone"
+    sub = window._vf1_random()
+    sub._vf1_who.set("everyone")
+    sub._vf1_families.set("family")
+    sub._vf1_use()
+    assert kit not in window._vf1_rows["held"]
+    var(window, "Bob").set("Quinn")
+    assert boxes(window)["Kit Lyons"] == boxes(window)["Cid"] == "Quinn", "she follows her grandfather's new name"
