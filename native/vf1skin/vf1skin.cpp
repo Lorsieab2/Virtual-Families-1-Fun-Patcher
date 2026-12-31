@@ -75,6 +75,7 @@
 #include "skin_tables.h"
 #include "vf1skin_sites.h"
 #include "../common/save_route.h"
+#include "../shared/baby_alike.h"
 
 enum { TONE_NONE = 0, TONE_DEFAULT = 15 };
 
@@ -2528,6 +2529,7 @@ static Entry *FatherOf(int motherSlot, int head, int body) {
     return Person(slot);
 }
 
+static const unsigned kVillagerLikes = 0x13620;      // InitTwin's copy 0x4853A1..0x4853F2
 static void BabiesMade(const unsigned char *mother, int head, int body) {
     const unsigned char *gs = GameState();
     if (!gs || Suspended) return;
@@ -2546,15 +2548,24 @@ static void BabiesMade(const unsigned char *mother, int head, int body) {
     // Twins and triplets: one outcome for the whole birth (a single baby rolls nothing more than it did before)
     const int outcome = n > 1 ? TwinsOutcome() : TWINS_NONE;
     if (outcome) ++VF1Skin_Status.multiples;
-    int first = 0;
+    int tones[3] = { 0, 0, 0 };
     for (int i = 0; i < n; ++i) {
+        // Same tone is for identical babies. With Fraternal Twins/Triplets a baby like none before it has a tone of its
+        // own, as a baby born alone; one like nobody in the birth is kept as Each inherits, which its record then says.
+        int like = -1, others = 0;
+        for (int j = 0; j < n; ++j) {
+            if (j == i || !BabiesAlike(Villager(babies[i]), Villager(babies[j]), SKIN_VILLAGER_GENDER, SKIN_VILLAGER_HEAD,
+                                       SKIN_VILLAGER_BODY, kVillagerLikes)) continue;
+            ++others;
+            if (j < i && like < 0) like = j;
+        }
         int tone;
         if (outcome == TWINS_RANDOM) tone = ToneAt((int)Random(SKIN_SCALE) + 1);       // each any of the eleven
-        else if (i == 0 || outcome == TWINS_INHERIT) tone = Newborn(f, m);             // each its own roll
-        else tone = first;                                                              // Same tone: the first's
-        if (!i) first = tone;
+        else if (like < 0 || outcome == TWINS_INHERIT) tone = Newborn(f, m);           // each its own roll
+        else tone = tones[like];                                                        // Same tone: its twin's
+        tones[i] = tone;
         Bind(babies[i], tone, tone, 0);
-        BabyTwins[babies[i]] = (unsigned char)outcome;
+        BabyTwins[babies[i]] = (unsigned char)(outcome == TWINS_SAME && !others ? TWINS_INHERIT : outcome);
         ++VF1Skin_Status.babies;
     }
 }

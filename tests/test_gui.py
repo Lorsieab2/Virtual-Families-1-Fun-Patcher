@@ -134,7 +134,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
     assert not any(v.get() for v in app.setting_vars.values())
     app.select_category_settings("main")
     assert app.selected_settings() == {"FixVanillaGameBugs", "OlderVillagerMortalityCurve", "PrivateRomanticTime", "AllChildrenCollectTogether",
-                                      "AllThreePets", "PetFixes", "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "NumberNamesAutomatically", "CustomNames", "CustomLikes", "SkinTones", "ChangeSexAndGender", "DetailsUpgrades", "OriginalLooks", "BigGameWindow", "SharpPicture", "RenderUnicodeInGameFonts", "Translations",
+                                      "AllThreePets", "PetFixes", "FraternalTwins", "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "NumberNamesAutomatically", "CustomNames", "CustomLikes", "SkinTones", "ChangeSexAndGender", "DetailsUpgrades", "OriginalLooks", "BigGameWindow", "SharpPicture", "RenderUnicodeInGameFonts", "Translations",
                                       "KeepGameLog", "FullNamesOnDetailsScreen", "AllowOlderPregnancies",
                                       "ClampMoneyAndFood", "SpecialUpgrades"}
     app.select_default_settings()
@@ -150,7 +150,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
 # that costs or adds content stays on; Up to 28 Children stays off (Experimental).
 DEFAULTS = {
     "FixVanillaGameBugs": True, "OlderVillagerMortalityCurve": True, "PrivateRomanticTime": True, "AllChildrenCollectTogether": False,
-    "AllThreePets": False, "PetFixes": True, "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": False, "LastNames": True, "NumberNamesAutomatically": False, "CustomNames": True, "CustomLikes": True, "SkinTones": False, "ChangeSexAndGender": False, "DetailsUpgrades": True, "OriginalLooks": True, "BigGameWindow": True, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
+    "AllThreePets": False, "PetFixes": True, "FraternalTwins": False, "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": False, "LastNames": True, "NumberNamesAutomatically": False, "CustomNames": True, "CustomLikes": True, "SkinTones": False, "ChangeSexAndGender": False, "DetailsUpgrades": True, "OriginalLooks": True, "BigGameWindow": True, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
     "KeepGameLog": True, "FullNamesOnDetailsScreen": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
@@ -168,7 +168,7 @@ SLIDER_ROWS = {k for k in DEFAULTS if k.endswith("Multiplier")} | {"BankInterest
 # (Render Unicode with In-Game Fonts wins), Skin Tones, Change Sex and Gender Presentation, Content Notes, Content
 # Filters or the Difficulty Sliders, except 0.1-10x Sickness Speed and 0.1-10x Food Eaten (VV's 0.1-10x Sickness and
 # Hungrier Villagers). Learning Skills Never Fails and Revive are ticked.
-SELECT_ALL = set(DEFAULTS) - {"UpTo28Children", "UseUnicodeFont", "SkinTones", "ChangeSexAndGender", "ContentNotes",
+SELECT_ALL = set(DEFAULTS) - {"UpTo28Children", "UseUnicodeFont", "FraternalTwins", "SkinTones", "ChangeSexAndGender", "ContentNotes",
                               "ContentFilters"} - (SLIDER_ROWS - {"SicknessMultiplier", "FoodEatenMultiplier"})
 
 
@@ -190,14 +190,14 @@ def test_each_preset_ticks_exactly_its_set(app):
     assert gui.OWNERS_DEFAULT_PREFERRED_IDS == frozenset({"RenderUnicodeInGameFonts"})
     app.select_all_settings()                                            # Select All Patches: no Experimental
     assert app.selected_settings() == SELECT_ALL
-    for setting_id in ("SkinTones", "ChangeSexAndGender", "ContentNotes", "ContentFilters"):
+    for setting_id in ("FraternalTwins", "SkinTones", "ChangeSexAndGender", "ContentNotes", "ContentFilters"):
         assert setting_id not in app.selected_settings(), setting_id       # on in Owner's Defaults only, or nowhere
     for setting_id in ("LearningSkillsNeverFails", "Revive", "SicknessMultiplier", "FoodEatenMultiplier"):
         assert setting_id in app.selected_settings(), setting_id
     app.setting_vars["UpTo28Children"].set(True)
     app.select_default_settings()                                        # Default Patches: the manifest's
     assert app.selected_settings() == {k for k, on in DEFAULTS.items() if on}
-    assert not {"Revive", "SkinTones", "ChangeSexAndGender", "ContentNotes", "ContentFilters",
+    assert not {"Revive", "FraternalTwins", "SkinTones", "ChangeSexAndGender", "ContentNotes", "ContentFilters",
                 "LearningSkillsNeverFails"} & app.selected_settings()
     assert not {"CheatUpgrades", "FreeAndGuaranteedCheats", "FleaMarket", "UpTo28Children"} & app.selected_settings()
     app.select_owners_defaults()

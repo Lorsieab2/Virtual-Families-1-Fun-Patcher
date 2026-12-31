@@ -133,6 +133,13 @@
       ]
     },
     {
+      "id": "FraternalTwins",
+      "label": "Fraternal Twins/Triplets",
+      "description": "Twins and triplets can be fraternal. In the original game every twin and triplet is an identical copy of the first baby. With this patch, half of the twin and triplet births are identical and half are not. Twins: 50% identical, 50% fraternal. Triplets: 50% all identical, 25% two identical and one fraternal, 25% all fraternal. A fraternal baby is a baby of its own from the same two parents: its own sex (boy or girl, 50% each), head, body, likes and dislikes. With Skin Tones on, a fraternal baby also gets its own skin tone from the parents, unless its Twins and triplets sliders pick random tones. How often twins and triplets come is not changed, and babies already on the way or born stay as they are. Cheat Upgrades' next babies (boys or girls) still holds for every baby. With the Family History log on, each Birth record of such a birth says who is identical to whom. The save stays the original game's.",
+      "default": false,
+      "category": "main"
+    },
+    {
       "id": "UpTo28Children",
       "label": "Up to 28 Children",
       "description": "Lets one generation have up to 28 children instead of 6. Only the first 6 children appear in the Family Tree, exactly as before; every child, including the 7th to the 28th, can be chosen to inherit the house in Next Generation. Twins and triplets never take a family past 28: with 27 children a twin or triplet pregnancy has one baby, with 26 a triplet pregnancy has two, and at 28 no more babies come (the normal twin and triplet chances are unchanged while there is room). Children 7 to 28 are remembered in a small file beside each save (the Patcher\\Save N folder in the save folder); the save file itself is not changed. Virtual Families 1 natively keeps up to 6 children per generation in its Family Tree, and a household holds at most 30 villagers (2 parents and 28 children). This patch keeps children 7 to 28 in a separate file beside the save, so they never overwrite Family Tree entries; storing more than 6 children in the Family Tree itself would overwrite its entries and glitch the game. Experimental: not yet tested in a running game. Back up your saves before using it. Installs its own small DLL, vf1kids.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",

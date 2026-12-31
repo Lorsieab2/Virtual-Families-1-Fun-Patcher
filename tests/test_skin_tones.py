@@ -250,6 +250,30 @@ def test_a_baby_inherits_the_parents_average_and_twins_copy_the_first(built):
     del far
 
 
+@pytest.mark.parametrize("heads,alike", [([5, 5], "ABB"), ([None, 5], "AAB"), ([5, None], "ABA"), ([5, 6], "ABC")])
+def test_a_fraternal_baby_has_a_tone_of_its_own_and_identical_ones_share(built, heads, alike):
+    """Fraternal Twins/Triplets: Same tone is for the babies that are identical; one like nobody in the birth has its
+    own roll from the parents, and its Birth record says so (outcome 2, Each inherits from the parents)."""
+    w = family(built)
+    w.load()
+    w.set_tone(0, 5)
+    w.set_tone(1, 6)
+    seen = set()
+    for _trial in range(25):
+        fresh_pregnancy(w)
+        w.twin_heads = [40 if h is None else h for h in heads]        # the first one's (revive_scenarios.FRESH_HEAD)
+        assert w.conceive(rolls=[0, 0], names=["Kit", "Kat", "Kim"]) == 1
+        babies = [w.e.r32(w.state + 0x1B120 + 4 * k) for k in range(3)]
+        assert INVALID not in babies and not w.twin_heads
+        tones = [w.tone(b)[0] for b in babies]
+        seen.add(len(set(tones)))
+        for i in range(3):
+            twin = alike.count(alike[i]) > 1
+            assert w.twins_outcome(babies[i]) == (1 if twin else 2), (alike, i)
+            assert all(tones[i] == tones[j] for j in range(3) if alike[j] == alike[i])
+    assert max(seen) == len(set(alike)), seen                  # every baby with a roll of its own got another tone
+
+
 def test_a_default_base_game_parent_is_rank_one(built):
     """Default/Base Game is a tone like the others (the owner, 2026-12-04), first on the scale: Dark (rank 10) and
     Default/Base Game (rank 1) average rank 5, so their babies are Light golden, Light olive or Copper (5% any)."""

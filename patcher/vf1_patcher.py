@@ -523,9 +523,10 @@ EXPERIMENTAL_WARNING = "Experimental: not yet tested in a running game. Back up 
 
 # Select All Patches (and --enable-all) tick what the Virtual Villagers Fun Patcher's Select All ticks (the owner,
 # 2026-12-08: "use the same defaults as vv"; its SELECT_ALL_OFF_FUN_PATCH_IDS). These rows are on in Owner's Defaults
-# only there (Skin Tones, Change Sex and Gender Presentation, Content Notes) or off everywhere (Content Filters), so
-# Select All leaves them off.
-SELECT_ALL_OFF_SETTING_IDS = frozenset({"SkinTones", "ChangeSexAndGender", "ContentNotes", "ContentFilters"})
+# only there (Fraternal Twins/Triplets, Skin Tones, Change Sex and Gender Presentation, Content Notes) or off
+# everywhere (Content Filters), so Select All leaves them off.
+SELECT_ALL_OFF_SETTING_IDS = frozenset({"FraternalTwins", "SkinTones", "ChangeSexAndGender",
+                                        "ContentNotes", "ContentFilters"})
 # Of the Difficulty Sliders, Select All ticks the two the Virtual Villagers Fun Patcher's Select All ticks: its
 # 0.1-10x Sickness and Hungrier Villagers (0.1-10x Meals). Their numbers stay as they are (1x unless moved).
 SELECT_ALL_SLIDER_IDS = frozenset({"SicknessMultiplier", "FoodEatenMultiplier"})
