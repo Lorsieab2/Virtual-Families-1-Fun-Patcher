@@ -6712,10 +6712,13 @@ class VF1PatcherGUI:
                 fill(changed)
                 # one name a family shares: a child's is their parents' by the rules, not one the player gave them, so
                 # it still follows when a parent's name or a rule changes
-                follows = {pid for pid in changed if not tree.by_id[pid].root} if families_var.get() == "family" else set()
+                # (theirs too when it is the name they had, or one typed or drawn before)
+                follows = ({pid for pid in found.lasts if not tree.by_id[pid].root}
+                           if families_var.get() == "family" else set())
                 state["pinned"].update(set(changed) - follows)
-                state["given"] -= follows
-                state["held"] -= set(changed)               # left alone by an earlier Random last names, not by this one
+                for kind in ("pinned", "given", "typed"):
+                    state[kind] -= follows
+                state["held"] -= set(changed) | follows        # left alone by an earlier one, not by this
                 state["held"].update(pid for pid in state["vars"] if pid not in state["pinned"]
                                      and pid not in state["typed"] and pid not in follows)
                 for pid in targets:

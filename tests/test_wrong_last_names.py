@@ -457,3 +457,42 @@ def test_random_for_everyone_frees_the_rows_an_earlier_random_left_alone(window)
     assert kit not in window._vf1_rows["held"]
     var(window, "Bob").set("Quinn")
     assert boxes(window)["Kit Lyons"] == boxes(window)["Cid"] == "Quinn", "she follows her grandfather's new name"
+
+
+def test_one_name_per_family_after_fully_random_connects_the_children_again(window):
+    sub = window._vf1_random()
+    sub._vf1_who.set("everyone")
+    sub._vf1_families.set("each")
+    sub._vf1_use()
+    sub = window._vf1_random()
+    sub._vf1_who.set("everyone")
+    sub._vf1_families.set("family")
+    before = {name: set(window._vf1_rows[name]) for name in ("pinned", "held")}
+    sub._vf1_use()
+    assert {name: set(window._vf1_rows[name]) for name in before} == before
+    var(window, "Bob").set("Quinn")
+    b = boxes(window)
+    assert b["Cid"] == b["Dee"] == b["Gus"] == b["Kit Lyons"] == "Quinn"
+
+
+def test_cancel_after_one_name_per_family_puts_the_fully_random_names_back(window):
+    sub = window._vf1_random()
+    sub._vf1_who.set("everyone")
+    sub._vf1_families.set("each")
+    sub._vf1_use()
+    before, names = {n: set(window._vf1_rows[n]) for n in ("pinned", "held", "given")}, boxes(window)
+    sub = window._vf1_random()
+    sub._vf1_families.set("family")
+    sub._vf1_cancel()
+    assert {n: set(window._vf1_rows[n]) for n in before} == before and boxes(window) == names
+
+
+def test_one_name_per_family_for_everyone_frees_every_child_a_typed_one_too(window):
+    var(window, "Cid").set("Beck")
+    sub = window._vf1_random()
+    sub._vf1_who.set("everyone")
+    sub._vf1_families.set("family")
+    sub._vf1_use()
+    rows = window._vf1_rows
+    children = {p.pid for p, *_ in rows["rows"] if not p.root and p.pid not in rows["unfit"]}
+    assert children and not children & (set(rows["pinned"]) | set(rows["held"]) | set(rows["typed"]) | set(rows["given"]))
