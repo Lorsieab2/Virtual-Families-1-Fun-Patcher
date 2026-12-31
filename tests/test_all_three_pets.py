@@ -43,7 +43,7 @@ DROP_ASKS, DROP_EMPTIES, PRESS, UPDATE_CALL, DRAW_CALL = 0x443DBA, 0x443DDE, 0x4
 OFFER_CHECK = {61: 0x449573, 62: 0x449597, 63: 0x4495BC}        # Pet Cat, Pet Dog, Pet Turtle
 OFFERED, NEXT_ITEM = 0x4495DF, 0x4495E6
 GS_PETS = 0xE1F0                                                  # theGameState's 30 x 0x30 pet records
-DLL_PATH = "C:\\Game\\Virtual Families 1 Patcher Files\\vf1pets.dll"
+FILES_PATH = "C:\\Game\\Virtual Families 1 Patcher Files\\"
 INVALID = 0xFFFFFFFF
 
 
@@ -77,7 +77,7 @@ def _calls():
 def test_every_pin_is_the_vanilla_executables():
     pe = pefile.PE(str(vanilla_exe()))
     pins = _pins()
-    assert len(pins) == 22
+    assert len(pins) == 9
     for va, want in pins:
         assert pe.get_data(va - 0x400000, len(want)) == want, hex(va)
 
@@ -85,31 +85,10 @@ def test_every_pin_is_the_vanilla_executables():
 def test_every_hooked_call_is_the_vanilla_executables():
     pe = pefile.PE(str(vanilla_exe()))
     calls = _calls()
-    assert sorted(calls) == sorted([(DROP_ASKS, 0x434720), (DROP_EMPTIES, 0x434260), (PRESS, AGITATE),
-                                    (UPDATE_CALL, PET_UPDATE), (DRAW_CALL, DRAW_PETS)])
+    assert sorted(calls) == sorted([(DROP_ASKS, 0x434720), (DROP_EMPTIES, 0x434260)])
     for site, target in calls:
         call = pe.get_data(site - 0x400000, 5)
         assert call[0] == 0xE8 and site + 5 + struct.unpack("<i", call[1:])[0] == target, hex(site)
-
-
-def test_the_game_functions_it_calls_take_what_it_passes():
-    """The conventions the DLL's typedefs rely on, read from the vanilla code (a wrong count unbalances the stack)."""
-    pe = pefile.PE(str(vanilla_exe()))
-
-    def at(va, n):
-        return pe.get_data(va - 0x400000, n)
-    assert at(0x4316B3, 3) == bytes.fromhex("c20800")            # SetFeetPos(x, y): ret 8
-    assert at(0x434918, 3) == bytes.fromhex("c20400")            # ForgetPlans' tail (0x434840): ret 4, the pet
-    assert at(0x431810, 13) == bytes.fromhex("568bcec686e41b000001e8f10f")[:13]   # Init: push esi; mov ecx, esi
-    assert at(0x4318C8, 8) == bytes.fromhex("508bcee8e0310000")  # Init: PlanToWait(rand(5) + 1, 2)
-    assert at(0x4083D1, 3) == bytes.fromhex("c20400")            # GetCursorPos(window, out): ret 4
-    assert "PetOfFn ForgetPlans" in CPP and "ForgetPlans(gHeld, gHeld)" in CPP
-
-
-def test_the_owner_words_and_the_vf2_numbers_are_in_the_source():
-    assert '"allow us to pick them up and move them with the mouse"' in CPP
-    assert "kPickupMove = 15, kHangBelow = 0x14" in CPP
-    assert "rand" not in re.sub(r"//.*", "", CPP)                 # never the game's random numbers
 
 
 # ===================================================================== the patcher's side
@@ -158,15 +137,17 @@ def built(tmp_path_factory):
     r = subprocess.run(["cmd.exe", "/c", str(ROOT / "native" / "build_pets.bat")], capture_output=True, text=True,
                        env=dict(_env(), VF1_BUILD_DIR=str(out)))
     assert r.returncode == 0, r.stdout + r.stderr          # /W4 /WX
-    return {"exe": exe, "dll": out / "vf1pets.dll"}
+    return {"exe": exe, "vf1pets.dll": out / "vf1pets.dll"}
 
 
 class PetsWorld:
-    """The vanilla executable and vf1pets.dll in one emulated process."""
+    """The vanilla executable and vf1pets.dll in one emulated process (test_pet_fixes.py runs vf1petfix.dll in it)."""
+    DLL, SETTING, NAME = "vf1pets.dll", "AllThreePets", "VF1Pets"
+    STATUS = ("magic", "version", "requested", "installed", "removed", "replaced")
 
     def __init__(self, built, setting=1, before_startup=None, fail_write=None):
         from kids_emu import Emu
-        self.e = e = Emu(built["exe"], built["dll"], 0)
+        self.e = e = Emu(built["exe"], built[self.DLL], 0)
         self.setting = setting
         self.cursor = (300, 200)
         self.button = 0
@@ -186,17 +167,17 @@ class PetsWorld:
         self._seams()
         if before_startup:
             before_startup(self)
-        self.installed = s32(e.call(e.dll_export("VF1Pets_Startup")))
+        self.installed = s32(e.call(e.dll_export(self.NAME + "_Startup")))
 
     def _win32(self):
         e = self.e
 
         def module_name(emu):
-            emu.write(emu.arg(1), (DLL_PATH + "\0").encode("utf-16-le"))
-            return len(DLL_PATH), 12
+            emu.write(emu.arg(1), (FILES_PATH + self.DLL + "\0").encode("utf-16-le"))
+            return len(FILES_PATH + self.DLL), 12
 
         def profile_int(emu):
-            assert emu.wstr(emu.arg(0)) == "Patches" and emu.wstr(emu.arg(1)) == "AllThreePets"
+            assert emu.wstr(emu.arg(0)) == "Patches" and emu.wstr(emu.arg(1)) == self.SETTING
             assert emu.wstr(emu.arg(3)).endswith("Virtual Families 1 Patcher Files\\settings.ini")
             return self.setting, 16
 
@@ -283,10 +264,8 @@ class PetsWorld:
 
     # ------------------------------------------------------------------ the game
     def status(self):
-        st = self.e.dll_export("VF1Pets_Status")
-        names = ("magic", "version", "requested", "installed", "held", "pending", "pickups", "drops", "startles",
-                 "removed", "replaced")
-        return {n: self.e.r32(st + 4 * i) for i, n in enumerate(names)}
+        st = self.e.dll_export(self.NAME + "_Status")
+        return {n: self.e.r32(st + 4 * i) for i, n in enumerate(self.STATUS)}
 
     def hook(self, site):
         return site + 5 + s32(self.e.r32(site + 1))
@@ -483,75 +462,6 @@ def test_dropping_an_animal_the_family_has_asks_and_replaces_only_it(built):
 
 
 # ------------------------------------------------------------------ pick up and move, VF2's way
-def test_a_click_without_moving_startles_the_pet_when_let_go(built):
-    w = world(built)
-    w.give(0, CAT)
-    w.button = 1
-    w.cursor = (300, 200)
-    w.press(0, 300, 200)
-    assert w.took("agitate") == [] and w.status()["pending"] == 1
-    w.cursor = (310, 210)                                               # 10 pixels: still a click
-    w.frame()
-    assert w.status()["held"] == 0 and w.took("agitate") == []
-    w.button = 0
-    w.frame()
-    assert w.took("agitate") == [("agitate", 0)] and w.status()["startles"] == 1
-    assert w.status()["pending"] == 0 and w.took("forget") == [] and w.took("feet") == []
-    assert w.draws == 2                                                 # the game drew its pets each frame
-
-
-def test_moving_fifteen_pixels_picks_it_up_and_it_hangs_from_the_mouse(built):
-    w = world(built)
-    w.give(0, CAT)
-    w.give(1, DOG)
-    w.button = 1
-    w.press(1, 300, 200)
-    w.cursor = (300, 215)
-    w.frame()
-    st = w.status()
-    assert st["held"] == 2 and st["pickups"] == 1 and st["pending"] == 0
-    assert w.took("forget") == [("forget", 1)]
-    assert w.took("feet") == [("feet", 1, 300 + 100, 215 + 40 + 0x14)]  # world = screen + view; 20 px below
-    w.cursor = (420, 330)
-    w.frame()
-    assert w.took("feet")[-1] == ("feet", 1, 520, 390)
-    w.update_all()                                                      # the held pet stays still
-    assert [s for what, s in w.took("update")] == [0]
-    assert w.took("agitate") == []
-
-
-def test_letting_go_puts_it_on_the_nearest_walkable_spot(built):
-    w = world(built)
-    w.give(2, TURTLE)
-    w.button = 1
-    w.press(2, 300, 200)
-    w.cursor = (330, 200)
-    w.frame()
-    w.button = 0
-    w.frame()
-    st = w.status()
-    assert st["held"] == 0 and st["drops"] == 1
-    assert w.took("nearest") == [("nearest", 430, 260)]
-    assert w.took("feet")[-1] == ("feet", 2, 430, 600)                 # snapped to the floor
-    assert w.took("wait") == [("wait", 2, 3, 2)]
-    w.update_all()
-    assert [s for what, s in w.took("update")] == [2]                  # and it goes about its business
-
-
-def test_a_pet_removed_while_held_is_let_go(built):
-    w = world(built)
-    w.give(0, DOG)
-    w.button = 1
-    w.press(0, 300, 200)
-    w.cursor = (300, 260)
-    w.frame()
-    assert w.status()["held"] == 1
-    assert w.export("VF1Pets_Remove", 0) == 1
-    assert w.status()["held"] == 0
-    w.frame()
-    assert w.took("nearest") == [] and w.status()["drops"] == 0
-
-
 # ------------------------------------------------------------------ the cheat: remove one or all
 def test_list_names_each_pet_by_slot_and_kind(built):
     w = world(built)

@@ -2222,6 +2222,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallCollectTogether();
     if (SettingOn(L"AllThreePets", false))   // after the pet turtle fix: it replaces the store checks that fix touches
         LoadPetsCompanion();
+    if (SettingOn(L"PetFixes", true))        // picking pets up, the view moving along, their click sounds
+        LoadFixCompanion(L"vf1petfix.dll", "VF1PetFix_Startup");
     // Fix Vanilla Game Bugs: a new pet never empties a save's pets without asking. Not with vf1pets.dll installed (it
     // owns the same two calls and replaces one kind only).
     if (SettingOn(L"FixVanillaGameBugs", true) && !PetsList)
