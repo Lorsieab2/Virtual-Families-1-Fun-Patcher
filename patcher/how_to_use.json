@@ -47,6 +47,17 @@
       ]
     },
     {
+      "ids": ["FraternalTwins"],
+      "guide": [
+        "Nothing to click: tick it, patch, and play. It works from the next pregnancy on; babies already on the way stay as they are.",
+        "Twins: half of them are identical, half fraternal. Triplets: half all identical, a quarter two identical and one fraternal, a quarter all fraternal.",
+        "A fraternal baby gets its own sex, head, body, likes and dislikes from the same two parents. Twins and triplets are as rare as before.",
+        "With Skin Tones on, a fraternal baby gets its own tone from the parents too.",
+        "The Family History log says who is identical to whom.",
+        "Off by default; Owner's Defaults ticks it."
+      ]
+    },
+    {
       "ids": ["OlderVillagerMortalityCurve"],
       "guide": [
         "Changes only the yearly roll for dying of old age, using the curve from Virtual Families 2.",

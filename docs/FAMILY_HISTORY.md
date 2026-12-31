@@ -315,6 +315,10 @@ this log is never changed by it.
         the same sex, head, body, voice and parents' looks; when the name changed is not known, so the age is unknown)
 ```
 
+With Fraternal Twins/Triplets, a birth whose babies are not all alike adds one line under "Born as":
+`Birth type: Identical to Ann; fraternal to Bob`. Identical babies have the same sex, head, body, likes and dislikes.
+When all are alike, as the original game makes them, the record is as it always was.
+
 A Birth, Arrived or Marriage record is backfilled only for someone the family's part of the log has no such record of
 (nor a Generation or Family Tree record), under any name a Renamed record links to them. Someone the save does not say it
 of (a child of an earlier generation, one whose own record is gone, a spouse the game moved into the place of the one they

@@ -138,6 +138,7 @@ PATCH_SETTINGS = {
     "AllChildrenCollectTogether": ("All Children Collect Together", False),
     "AllThreePets": ("All Three Pets at Once", False),
     "PetFixes": ("Pet Fixes", True),
+    "FraternalTwins": ("Fraternal Twins/Triplets", False),
     "UpTo28Children": ("Up to 28 Children", False),
     "SkinTones": ("Skin Tones", False),
     "AllowOlderPregnancies": ("Allow Older Pregnancies", True),
@@ -1333,6 +1334,14 @@ def _babies() -> list[Fact]:
         Fact(g, T("mechanics.babies.with_only_1_free",
                   "With only 1 free child place a try that works is always one baby; with 2, triplets turn into "
                   "twins."), C, sub=True),
+        Fact(g, T("mechanics.babies.twins_are_copies",
+                  "Twins and triplets are identical: each one after the first copies its sex, head, body, likes and "
+                  "dislikes, and gets a first name of its own."), C, sub=True),
+        Fact(g, with_patcher("FraternalTwins", T("mechanics.babies.fraternal_twins",
+                                                 "half of the twins are fraternal. Triplets: half all identical, a "
+                                                 "quarter two identical and one fraternal, a quarter all fraternal. A "
+                                                 "fraternal baby gets its own sex (50% each), head, body, likes and "
+                                                 "dislikes from the same parents.")), E, sub=True),
         Fact(g, with_patcher("UpTo28Children", T("mechanics.babies.experimental_28_child_places",
                                                  "experimental: 28 child places per generation instead of 6, as "
                                                  "long as the house has a free place among its 30.")), E, sub=True),
@@ -1357,7 +1366,7 @@ def _babies() -> list[Fact]:
                                             "(the game's own skin) then Porcelain to Ebony. A baby's tone is "
                                             "rolled once, at the conception, like a head: 95 in 100 the parents' "
                                             "average place on that scale, give or take one; 5 in 100 any of the "
-                                            "eleven; twins and triplets share it. With Random inheritance, that "
+                                            "eleven; identical twins and triplets share it. With Random inheritance, that "
                                             "share of babies (1 to 100 in 100; Owner's Defaults: 100) get any of "
                                             "the eleven instead. Founders, spouses, adopted children and visitors "
                                             "get a random tone, or the Preferred skin tone 4 times in 5. Changing "

@@ -30,6 +30,7 @@
 #include "vf1logs_sites.h"
 #include "../common/long_path.h"   // every file call on a save's path, past MAX_PATH too (a deep save folder)
 #include "../common/save_route.h"  // where a file of the slot is: its longer place or its short name
+#include "../shared/baby_alike.h"
 #include "../vf1stats/family_stats_live.h"   // what this DLL hands the statistics companion, vf1stats.dll, at a save
 #include "../vf1text/text_rule.inc"   // the per-sequence read rule: a name is written to the log as UTF-8
 #pragma warning(disable: 4505)        // text_rule.inc: only Utf8At, SingleCp and Utf8Put are used here
@@ -1978,6 +1979,8 @@ static void SkinLine(Text &t, const char *indent, int who) {
     if (tone) Field(t, indent, "Skin tone", SkinToneName(tone));
 }
 
+static const unsigned kVillagerLikes = 0x13620;      // InitTwin's copy 0x4853A1..0x4853F2
+
 // A multiple birth's Twins and triplets outcome (vf1skin.dll's TWINS_*), for the Birth record; 0 when not known.
 typedef int (__cdecl *SkinTwinsFn)(int slot);
 static const char *TwinsOutcomeName(int slot) {
@@ -1985,6 +1988,34 @@ static const char *TwinsOutcomeName(int slot) {
     SkinTwinsFn twins = skin ? (SkinTwinsFn)GetProcAddress(skin, "VF1Skin_TwinsOutcome") : 0;
     const int outcome = twins ? twins(slot) : 0;
     return outcome == 1 ? "Same tone" : outcome == 2 ? "Each inherits from the parents" : outcome == 3 ? "Each random" : 0;
+}
+
+// "Identical to Ann; fraternal to Bob": a baby of a birth with Fraternal Twins/Triplets, for its Birth record; nothing
+// when every baby of the birth is alike, as the game's own twins are (the record is then as it always was).
+static void AlikeLine(Text &t, const int *born, int n, int i) {
+    bool alike[3] = { false, false, false }, mixed = false;
+    for (int j = 0; j < n; ++j) {
+        alike[j] = BabiesAlike(Villager(born[i]), Villager(born[j]), LOGS_VILLAGER_GENDER, LOGS_VILLAGER_HEAD,
+                               LOGS_VILLAGER_BODY, kVillagerLikes);
+        if (!BabiesAlike(Villager(born[0]), Villager(born[j]), LOGS_VILLAGER_GENDER, LOGS_VILLAGER_HEAD,
+                         LOGS_VILLAGER_BODY, kVillagerLikes)) mixed = true;
+    }
+    if (!mixed) return;
+    t.S("  Birth type: ");
+    bool any = false;
+    for (int pass = 0; pass < 2; ++pass) {
+        bool begun = false;
+        for (int j = 0; j < n; ++j) {
+            if (j == i || alike[j] != (pass == 0)) continue;
+            Person o;
+            Capture(Villager(born[j]), o);
+            if (begun) t.S(" and ");
+            else t.S(pass == 0 ? "Identical to " : any ? "; fraternal to " : "Fraternal to ");
+            t.Name(o.name, 25);
+            begun = any = true;
+        }
+    }
+    t.NL();
 }
 
 static void OnBirths(int mother) {
@@ -2022,6 +2053,7 @@ static void OnBirths(int mother) {
         if (known) t.S("  Father: ").Name(fa.name, 25).NL().S("    Head: ").I(fa.head).NL().S("    Body: ").I(fa.body).NL();
         else Field(t, "  ", "Father", "(unknown)");
         Field(t, "  ", "Born as", n == 1 ? "Single birth" : n == 2 ? "Twin" : "Triplet");
+        if (n > 1) AlikeLine(t, born, n, i);
         if (const char *twins = n > 1 ? TwinsOutcomeName(born[i]) : 0) Field(t, "  ", "Twins and triplets skin tone", twins);
         Generation(t, Generations());
         if (bySex) {

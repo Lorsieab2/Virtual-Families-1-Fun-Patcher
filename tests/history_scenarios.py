@@ -584,10 +584,17 @@ class HistoryWorld:
                         self.set_villager(slot, name, slot % 2, years=years, career=INVALID)
                         if pop == 0x30:
                             e.w32(v + L.VILLAGER_AGE, 40)
+                        if pop == 4:                            # InitTwin: a copy of the first one
+                            first = emu.arg(0)
+                            for off, size in ((L.VILLAGER_GENDER, 4), (L.VILLAGER_HEAD, 4), (L.VILLAGER_BODY, 4), (0x13620, 24)):
+                                e.write(v + off, e.read(first + off, size))
+                            if self.twin_heads:                 # Fraternal Twins/Triplets: a baby of its own
+                                e.w32(v + L.VILLAGER_HEAD, self.twin_heads.pop(0))
                         self.spawned.append(slot)
                         return slot, pop
                 return INVALID, pop
             return fn
+        self.twin_heads = []                                # the heads of the next second and third babies
         self.baby_names = []
         self.visitor_names = []
         e.seam_live(SPAWN_FULL, spawn(0x30))

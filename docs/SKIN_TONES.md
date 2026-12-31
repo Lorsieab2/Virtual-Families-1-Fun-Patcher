@@ -113,6 +113,9 @@ the same in both Virtual Families patchers:
     says which ("Twins and triplets skin tone: ..."), even when the babies were conceived in an earlier session: until
     the birth, the tones file keeps the outcome in the top bits of each unborn baby's birth byte
     (`test_the_outcome_outlives_a_save_and_load_until_the_birth`).
+    Fraternal Twins/Triplets: "Same tone" is for babies identical to each other. A fraternal one gets its own tone by the
+    baby rule, and one identical to nobody in the birth is recorded as "Each inherits". The other two outcomes are
+    unchanged.
 13. **Defaults:** Default Patches: No preference, Random inheritance off, twins and triplets 100 / 0 / 0 (as before:
     twins copy the first). Owner's Defaults: No preference, twins and triplets 100 / 100 / 100 (each a third), Random
     inheritance on at 50 (the owner, 2026-12-04, first at 100: "my entire village to roughly be equal across all skin tones including default"; then: "maybe for owners defaults there should be a 50:50 random:head inheritance chance.").

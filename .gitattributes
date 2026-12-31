@@ -40,6 +40,9 @@ native/shared/custom_names_harness.c -text
 # Custom Stuff: Your Own Likes and Dislikes: the same
 native/shared/custom_likes.h -text
 native/shared/custom_likes_harness.cpp -text
+# Fraternal Twins/Triplets: the same
+native/shared/fraternal_twins.h -text
+native/shared/baby_alike.h -text
 # HD art packs (hd_art_pack.py) and their decoder: one source for both Virtual Families patchers, byte for byte;
 # libwebp 1.6.0 (third_party/libwebp) as Google published it
 src/hd_art_pack.py -text

@@ -318,6 +318,14 @@ meows, with Virtual Families 2's sounds, and reacts as before; the turtle
 uses that game's lizard sound, because its turtle has none. The save is not
 changed.
 
+Fraternal Twins/Triplets (off by default; Owner's Defaults ticks it): in the
+original game every twin and triplet is a copy of the first baby. With this
+on, half of the twins are fraternal. Triplets: half are all identical, a
+quarter are two identical and one fraternal, and a quarter are all fraternal.
+A fraternal baby gets its own sex, head, body, likes and dislikes from the
+same two parents, and its own skin tone with Skin Tones on. Twins and triplets
+are as rare as before. The save stays the original game's.
+
 Render Unicode with In-Game Fonts (on by default): the game takes and shows
 any letter: accents (French, German, Spanish, Turkish, Polish, Vietnamese...),
 Greek, Cyrillic, Japanese, Chinese, Korean, Cuneiform, emoji and more. Type

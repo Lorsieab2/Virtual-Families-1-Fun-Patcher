@@ -15423,9 +15423,17 @@
    ]
   },
   {
-   "name": "mechanics.babies.every_family_member_has",
-   "english": "every family member has one of eleven skin tones, Default/Base Game (the game's own skin) then Porcelain to Ebony. A baby's tone is rolled once, at the conception, like a head: 95 in 100 the parents' average place on that scale, give or take one; 5 in 100 any of the eleven; twins and triplets share it. With Random inheritance, that share of babies (1 to 100 in 100; Owner's Defaults: 100) get any of the eleven instead. Founders, spouses, adopted children and visitors get a random tone, or the Preferred skin tone 4 times in 5. Changing a tone (Change Appearance, Reset to birth tone) is free.",
+   "name": "mechanics.babies.every_family_member_has.1",
+   "english": "every family member has one of eleven skin tones, Default/Base Game (the game's own skin) then Porcelain to Ebony. A baby's tone is rolled once, at the conception, like a head: 95 in 100 the parents' average place on that scale, give or take one; 5 in 100 any of the eleven; identical twins and triplets share it. With Random inheritance, that share of babies (1 to 100 in 100; Owner's Defaults: 100) get any of the eleven instead. Founders, spouses, adopted children and visitors get a random tone, or the Preferred skin tone 4 times in 5.",
    "room": 1000,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.babies.every_family_member_has.2",
+   "english": "Changing a tone (Change Appearance, Reset to birth tone) is free.",
+   "room": 195,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -15474,6 +15482,14 @@
    "name": "mechanics.babies.fertility_is_15_to_89",
    "english": "Fertility is 15 to 89 when a family member is made, so B is at most 8 without Baby Boost; Baby Boost (see Store: medicines) raises it to 100.",
    "room": 423,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.babies.fraternal_twins",
+   "english": "half of the twins are fraternal. Triplets: half all identical, a quarter two identical and one fraternal, a quarter all fraternal. A fraternal baby gets its own sex (50% each), head, body, likes and dislikes from the same parents.",
+   "room": 690,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -15626,6 +15642,14 @@
    "name": "mechanics.babies.twins_and_triplets_single",
    "english": "Twins and triplets: single 92.99%, twins 5.25%, triplets 1.75%; each parent's fertility over 85 adds its excess to both chances. Needs free child places (6 children per generation).",
    "room": 543,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
+   "name": "mechanics.babies.twins_are_copies",
+   "english": "Twins and triplets are identical: each one after the first copies its sex, head, body, likes and dislikes, and gets a first name of its own.",
+   "room": 420,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -30743,6 +30767,30 @@
    "name": "setting.FoodGainMultiplier.label",
    "english": "0.1-10x Food Gained per Food Source",
    "room": 105,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FraternalTwins.description.1",
+   "english": "Twins and triplets can be fraternal. In the original game every twin and triplet is an identical copy of the first baby. With this patch, half of the twin and triplet births are identical and half are not. Twins: 50% identical, 50% fraternal. Triplets: 50% all identical, 25% two identical and one fraternal, 25% all fraternal. A fraternal baby is a baby of its own from the same two parents: its own sex (boy or girl, 50% each), head, body, likes and dislikes.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FraternalTwins.description.2",
+   "english": "With Skin Tones on, a fraternal baby also gets its own skin tone from the parents, unless its Twins and triplets sliders pick random tones. How often twins and triplets come is not changed, and babies already on the way or born stay as they are. Cheat Upgrades' next babies (boys or girls) still holds for every baby. With the Family History log on, each Birth record of such a birth says who is identical to whom. The save stays the original game's.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.FraternalTwins.label",
+   "english": "Fraternal Twins/Triplets",
+   "room": 80,
    "where": [
     "patcher/manifest.json"
    ]

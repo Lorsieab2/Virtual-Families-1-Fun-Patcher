@@ -318,17 +318,19 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 
 **Presets** (as in the Virtual Villagers Fun Patcher, each with a "?" guide):
 **Select All Patches** ticks what the Virtual Villagers Fun Patcher's Select All
-ticks (as `--enable-all`): every setting except the Experimental ones, Skin Tones,
+ticks (as `--enable-all`): every setting except the Experimental ones,
+Fraternal Twins/Triplets, Skin Tones,
 Change Sex and Gender Presentation, Content Notes, Content Filters and the
 Difficulty Sliders other than 0.1-10x Sickness Speed and 0.1-10x Food Eaten
 (their numbers are left as they are); Learning Skills Never Fails is ticked.
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
-Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones,
+Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails,
+Fraternal Twins/Triplets, Skin Tones,
 Change Sex and Gender Presentation, Revive a Family Member, All Children Collect
 Together, All Three Pets at Once, Sharp Full Screen Picture (AI 4K Filter), Use Unicode
 Font, Up to 28 Children, Every Random Event Can Happen, Random Events Scale With Money,
-More Events, Content Filters, Content Notes and the eleven Difficulty Sliders: of the 56
-settings, 28 are on and 28 off) and sets
+More Events, Content Filters, Content Notes and the eleven Difficulty Sliders: of the 57
+settings, 28 are on and 29 off) and sets
 every Difficulty Slider back to 1x (the bank to the game's 10%); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
 with In-Game Fonts is ticked instead), Content Filters, Learning Skills Never
@@ -406,6 +408,16 @@ Six settings change the base game on their own (plus the optional ones below):
   game's own scrolling for a family member. A click makes the pet bark or meow (VF2's 9 dog and 5 cat sounds, one at
   random) and react as before; the turtle has VF2's lizard sound, because VF2's own turtle is silent. The save is not
   changed. Its own DLL, `vf1petfix.dll`, and the `Pet Sounds` folder.
+- **Fraternal Twins/Triplets** (off by default; Owner's Defaults ticks it). The
+  original game's twins and triplets are copies of the first baby
+  (`CVillager::InitTwin` 0x485310). With this on, twins are 50% identical and
+  50% fraternal; triplets 50% all identical, 25% two identical and one
+  fraternal, 25% all fraternal. A fraternal baby is made by the first baby's own
+  call again (0x48B2E0) with a random sex, so it has its own sex, head, body,
+  likes and dislikes from the same parents, and Skin Tones rolls its tone from
+  the parents. The odds of twins and triplets do not change
+  (`native/shared/fraternal_twins.h`, the same file as the Virtual Families 2
+  patcher's).
 - **Clamp Max Money and Food:** coins stay at or under 4,000,000,000 and food at or under
   2,147,483,647 (the VF2 maximums); the original game has no limit and food wraps negative.
   With or without it, an amount too wide for its box in the house or the store is shown without its cents

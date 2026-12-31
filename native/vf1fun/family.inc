@@ -214,13 +214,18 @@ static int __cdecl SecondBabyRoll(int n) {
     if (gVillage.armed & ARM_TRIPLETS) return 0;
     return GetRandom(n);
 }
-// 0x486627: Impregnate's spawn of the first baby; twins copy its gender.
+// 0x486627: Impregnate's spawn of the first baby; twins copy its gender (but for Fraternal Twins/Triplets, below).
 static int __fastcall BabySpawnWrapper(void *m, void *, int voice, int gender, int age, const char *p1, const char *p2,
                                        int fb, int fh, int mb, int mh, int x, int y, int unused) {
     if (gVillage.armed & ARM_MALE) gender = 0;
     if (gVillage.armed & ARM_FEMALE) gender = 1;
     return SpawnPeepFull(m, voice, gender, age, p1, p2, fb, fh, mb, mh, x, y, unused);
 }
+
+// ---------------------------------------------------------------- Fraternal Twins/Triplets (setting FraternalTwins)
+// 0x4866EA and 0x486757: Impregnate's copies of the first baby (0x48B350, InitTwin 0x485310) for the second and the third.
+// A fraternal one is BabySpawnWrapper again, so Next pregnancy's boys or girls holds for it too.
+#include "../shared/fraternal_twins.h"
 
 // ---------------------------------------------------------------- marriage
 // 0x43845F: CDatingScene::GeneratePeepCandidate spawns the candidate with the
@@ -569,13 +574,25 @@ static void InstallNextGenerationGate() {
     RetargetCall(0x439390, 0x481780, (void *)&NextGenerationGate);
 }
 
+// Fraternal Twins/Triplets, with or without Cheat Upgrades (`cheats`: the babies' spawn that gives Next babies
+// Male / Female their sex; the game's own without them).
+static void InstallFraternalTwins(bool cheats) {
+    const FtGame game = { 0x14640, 0x145FC, 0x2A44, 0x2AFC, GetRandom,
+                          cheats ? (FtSpawnFn)(void *)&BabySpawnWrapper : (FtSpawnFn)0x48B2E0, (FtCopyFn)0x48B350 };
+    Ft = game;
+    RetargetCall(0x486627, 0x48B2E0, (void *)&FtFirstBaby);
+    RetargetCall(0x4866EA, 0x48B350, (void *)&FtNextBaby);
+    RetargetCall(0x486757, 0x48B350, (void *)&FtNextBaby);
+}
+
 static void InstallFamilyHooks() {
     RetargetCall(0x4368C5, 0x481E00, (void *)&AdoptStartFamilyTree);
     RetargetCall(0x4368D6, 0x422640, (void *)&AdoptMoneySet);
     RetargetCall(0x48EBB2, 0x4864D0, (void *)&ImpregnateWrapper);
     RetargetCall(0x486570, 0x403650, (void *)&FirstBabyRoll);
     RetargetCall(0x486586, 0x403650, (void *)&SecondBabyRoll);
-    RetargetCall(0x486627, 0x48B2E0, (void *)&BabySpawnWrapper);
+    if (!SettingOn(L"FraternalTwins", false))          // else InstallFraternalTwins, which calls it for each baby
+        RetargetCall(0x486627, 0x48B2E0, (void *)&BabySpawnWrapper);
     RetargetCall(0x43845F, 0x48BC60, (void *)&CandidateSpawnWrapper);
     HookVtableSlot(DatingVtable + 3, (void *)&DatingHandleMessage, (unsigned *)&OriginalDatingHandleMessage);
 }

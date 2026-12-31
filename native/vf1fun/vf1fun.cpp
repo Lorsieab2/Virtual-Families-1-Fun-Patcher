@@ -2185,6 +2185,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallVF2Songs();
     if (SettingOn(L"CheatUpgrades", true))
         InstallFamilyHooks();
+    if (SettingOn(L"FraternalTwins", false))
+        InstallFraternalTwins(SettingOn(L"CheatUpgrades", true));
     gPrivateRomantic = SettingOn(L"PrivateRomanticTime", true);
     bool behaviorLabels = SettingOn(L"BehaviorLabelVariants", true);
     InstallBehaviorLabelVariants(behaviorLabels, gPrivateRomantic);
