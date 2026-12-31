@@ -404,10 +404,10 @@ Six settings change the base game on their own (plus the optional ones below):
   pet places. With the patch off, such a save still loads; buying a new pet then replaces all of them (the game's own
   one-pet rule; Fix Vanilla Game Bugs asks first). Its own DLL, `vf1pets.dll`.
 - **Pet Fixes** (on by default), with one pet or three. Hold the mouse button on a pet and move to pick it up (VF2's
-  way); it lands on the nearest walkable spot. Held at an edge of the picture, it scrolls the house that way, with the
-  game's own scrolling for a family member. A click makes the pet bark or meow (VF2's 9 dog and 5 cat sounds, one at
-  random) and react as before; the turtle has VF2's lizard sound, because VF2's own turtle is silent. The save is not
-  changed. Its own DLL, `vf1petfix.dll`, and the `Pet Sounds` folder.
+  way); it lands on the nearest walkable spot. While it is held, the house moves towards the pointer, faster the further it is
+  from the middle, with the game's own scrolling for a family member in the hand. A click makes the pet bark or meow (VF2's 9 dog and 5 cat sounds, one at
+  random) and react as before; the turtle has VF2's lizard sound, because VF2's own turtle is silent. The sounds are raised to
+  the loudness of VF1's own (`tools/louder_pet_sounds.py`). The save is not changed. Its own DLL, `vf1petfix.dll`, and the `Pet Sounds` folder.
 - **Fraternal Twins/Triplets** (off by default; Owner's Defaults ticks it). The
   original game's twins and triplets are copies of the first baby
   (`CVillager::InitTwin` 0x485310). With this on, twins are 50% identical and
@@ -1297,7 +1297,7 @@ leaked its object files:
   game where it matters.
 
 This repository contains no game files, except 20 sound files from Virtual Families 2 that the owner chose to
-include: its five songs (`patcher/payload/VF2Songs`) and 15 pet sounds (`patcher/payload/PetSounds`). Tools take
+include: its five songs (`patcher/payload/VF2Songs`) and 15 pet sounds (`patcher/payload/PetSounds`, made louder). Tools take
 the paths of your own copies as arguments.
 
 ## Building
