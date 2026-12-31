@@ -3153,9 +3153,9 @@ def _pets() -> list[Fact]:
                                                "Cheat Upgrades can remove one pet or all of them.")), E, sub=True),
         Fact(g, with_patcher("PetFixes", T("mechanics.pets.picked_up_moved_sounds",
                                           "a pet can be picked up with the mouse (hold the button on it and move) "
-                                          "and lands on the nearest spot it can walk; held at an edge of the "
-                                          "picture it scrolls the house that way; a click without moving makes it "
-                                          "react and make a sound.")), E, sub=True),
+                                          "and lands on the nearest spot it can walk; while it is held the house "
+                                          "moves towards the pointer, as with a family member; a click without "
+                                          "moving makes it react and make a sound.")), E, sub=True),
         Fact(g, T("mechanics.pets.what_a_pet_does",
                   "What a pet does for the family: nothing to any need, skill or stat; its own code walks it, "
                   "plays its animations and has it follow a family member, and nothing in a family member's code "

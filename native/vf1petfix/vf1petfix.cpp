@@ -3,24 +3,28 @@
 // The owner (2026-12-30), word for word: "dragging the pets in Virtual Fmilies 1 should also move the main scene/house
 // with it, like Virtual Families 2. and they should make sounds when clicked (use the Virtual families 2 sounds for
 // dogs, cats and turtles)" and "include the pet fixes in a single patch "Pet Fixes", default on in defaults and owners
-// defaults". Before that (2026-12-07): "allow us to pick them up and move them with the mouse".
+// defaults". Before that (2026-12-07): "allow us to pick them up and move them with the mouse". Then (2026-12-31): "for
+// vf1's pet moving with the cursor, can you make it so that it works like how villagers scroll the screen when picked
+// up?" and "make the pet sounds louder".
 //
 // WHAT THIS COMPANION DOES, for one pet (the original game) or three (All Three Pets at Once, vf1pets.dll)
 //   * Pick up and move, as Virtual Families 2: press on a pet and move the mouse 15 pixels to pick it up; it hangs
 //     from the mouse (its feet 20 pixels below the pointer, the pet still, its plans forgotten) until the button is
 //     let go; it is then put down at the nearest spot the pets can walk on (the game's own search, 0x492E40, which
 //     SpawnPet's drop uses too) and waits a moment before going about its business.
-//   * The house moves along: with the pointer at an edge of the picture, the view scrolls that way, faster the longer
-//     it stays there. It is the game's own routine for a family member in the hand (CWorldView's 0x496590, the call at
-//     0x445601; Virtual Families 2's is 0x4A97C0, called the same way), so the edges, the speed and the ends of the
-//     house are the game's.
+//   * The house moves along exactly as with a family member in the hand (theMainScene's mouse move, 0x445F67): the
+//     pointer steers the view, which moves towards it all the time, a pixel a frame for every 20 the pointer is from
+//     the middle of the picture (400, 280), so faster the further out it is and still in the middle; the pointer counts
+//     as at least 20 pixels inside the picture (60 at the bottom), and the ends of the house are the game's. (Only a
+//     family member who is selected, not in the hand, has the scrolling at the edges, CWorldView's 0x496590.)
 //   * A click without moving startles the pet (CPet::Agitate), as before, and it now makes a sound: Virtual Families
 //     2's CPet::Agitate (0x4BC610) plays one of 9 dog sounds for a dog and one of 5 cat sounds for a cat. Its turtle
 //     is silent there; here the turtle has Virtual Families 2's lizard sound, its only reptile's.
 //
 // THE SOUNDS are the files in "Pet Sounds" beside this DLL, loaded by the game's own ldwSoundFx at a pet's first click
-// and played at the game's own sound volume. A file that is missing or does not load is not played; nothing else
-// changes. Nothing is saved, so a save is the same with this patch on or off.
+// and played at the game's own sound volume. They are Virtual Families 2's made as loud as this game's own sounds
+// (tools/louder_pet_sounds.py): as they were, a meow was 12 dB quieter. A file that is missing or does not load is not
+// played; nothing else changes. Nothing is saved, so a save is the same with this patch on or off.
 //
 // Loaded by vf1fun.dll (VF1Fun_Startup) only while the PetFixes setting is on; the patcher installs this file only
 // then. Installing is: setting -> every pin -> all the writes, or none.
@@ -42,7 +46,9 @@ static const unsigned kGameWindow = 0x500668;           // ldwGameWindow::Get() 
 static const unsigned kCursorPos = 0x4083B0;            // ldwGameWindow::GetCursorPos(ldwPoint *) (the game's pixels)
 static const unsigned kView = 0x895784;                 // CWorldView: +0 / +4 the house's scroll (world = screen + view)
 static const unsigned kEdgeScroll = 0x496590;           // CWorldView: scroll while this world point is at an edge
+static const unsigned kSteer = 0x4965F0;                // CWorldView: move this much every frame
 static const unsigned kStopScroll = 0x496630;           // CWorldView: stand still
+static const unsigned kHouseRect = 0x4FE180;            // the house's part of the picture: 0, 0, 800, 561
 static const unsigned kSoundCtor = 0x40C880;            // ldwSoundFx::ldwSoundFx(const char *file)
 static const unsigned kSoundPlay = 0x40C8F0;            // ldwSoundFx::Play(bool loop)
 static const unsigned kSoundVolume = 0x40C980;          // ldwSoundFx::SetVolume(float)
@@ -51,6 +57,9 @@ static const unsigned kSoundCount = 0x5008AC;           // how many ldwSoundFx t
 
 // VF2's numbers (theMainScene): a move of 15 pixels picks the pet up; its feet hang 0x14 pixels below the pointer.
 static const int kPickupMove = 15, kHangBelow = 0x14;
+// This game's numbers for a family member in the hand (theMainScene's mouse move, 0x445F72..0x446018).
+static const int kInside = 0x14, kInsideBottom = 0x3C;  // the pointer counts as at least this far inside the picture
+static const int kMiddleX = 0x190, kMiddleY = 0x118, kPixelsPerStep = 20;
 static const int kWaitAfterDrop = 3;                    // PlanToWait's first argument: CPet::Init waits 1..5 (rand(5)+1)
 static const int kWaitPose = 2;                         // ... and its second: CPet::Init's pose
 
@@ -73,7 +82,7 @@ static const PetPointFn SetFeetPos = (PetPointFn)kSetFeet;
 static const PetWaitFn PlanToWait = (PetWaitFn)kPlanToWait;
 static const NearestFn NearestWalkable = (NearestFn)kNearestWalkable;
 static const CursorFn CursorPos = (CursorFn)kCursorPos;
-static const ViewPointFn EdgeScroll = (ViewPointFn)kEdgeScroll;
+static const ViewPointFn Steer = (ViewPointFn)kSteer;
 static const ViewFn StopScroll = (ViewFn)kStopScroll;
 static const SoundCtorFn SoundCtor = (SoundCtorFn)kSoundCtor;
 static const SoundPlayFn SoundPlay = (SoundPlayFn)kSoundPlay;
@@ -90,8 +99,8 @@ static int SlotOf(const void *pet) {
 
 // ---------------------------------------------------------------- status (read by the tests)
 // magic 'VF1Q', version, requested, installed, held (slot + 1, 0 none), pending (slot + 1, 0 none), pickups, drops,
-// startles (clicks passed to the game's Agitate), scrolls (updates with a pet in the hand), sounds (played), sound (the
-// last one's number + 1, in kSounds' order)
+// startles (clicks passed to the game's Agitate), scrolls (frames a pet in the hand steered the view), sounds (played),
+// sound (the last one's number + 1, in kSounds' order)
 struct PetFixStatus {
     unsigned magic, version, requested, installed, held, pending, pickups, drops, startles, scrolls, sounds, sound;
 };
@@ -164,7 +173,7 @@ static void PlayPetSound(int kind) {
 }
 
 // ---------------------------------------------------------------- holding a pet
-static void *gHeld;                 // the pet in the hand (its CPet), or 0; read by UpdateEntry
+static void *gHeld;                 // the pet in the hand (its CPet), or 0; read by UpdateEntry and ScrollEntry
 static int gHeldSlot = -1, gPending = -1;
 static ldwPoint gPress, gFeet;
 
@@ -193,11 +202,31 @@ static bool Cursor(ldwPoint &p) {
     return true;
 }
 
+// Where the thing in the hand is: the pointer, kept inside the house's part of the picture as a held person's is.
+static ldwPoint InHand(const ldwPoint &screen) {
+    const int *r = (const int *)kHouseRect;             // left, top, right, bottom
+    ldwPoint p = screen;
+    if (p.x < r[0] + kInside) p.x = r[0] + kInside;
+    else if (p.x > r[2] - kInside) p.x = r[2] - kInside;
+    if (p.y < r[1] + kInside) p.y = r[1] + kInside;
+    else if (p.y > r[3] - kInsideBottom) p.y = r[3] - kInsideBottom;
+    return p;
+}
+
+// The view moves towards the pointer, as with a held person; not while the game itself is taking the view somewhere.
+static void SteerTheView(const ldwPoint &screen) {
+    if (((const unsigned char *)kView)[8]) return;
+    ldwPoint p = InHand(screen);
+    Steer((void *)kView, (p.x - kMiddleX) / kPixelsPerStep, (p.y - kMiddleY) / kPixelsPerStep);
+    ++VF1PetFix_Status.scrolls;
+}
+
 static int Distance(int a, int b) { return a > b ? a - b : b - a; }
 
 static void HangFromTheMouse(const ldwPoint &screen) {
-    gFeet.x = screen.x + ((const int *)kView)[0];
-    gFeet.y = screen.y + ((const int *)kView)[1] + kHangBelow;
+    ldwPoint p = InHand(screen);
+    gFeet.x = p.x + ((const int *)kView)[0];
+    gFeet.y = p.y + ((const int *)kView)[1] + kHangBelow;
     SetFeetPos(gHeld, gFeet.x, gFeet.y);
 }
 
@@ -207,6 +236,7 @@ static void PickUp(int slot, const ldwPoint &screen) {
     gHeld = Pet(slot);
     ForgetPlans(gHeld, gHeld);                           // what it was doing ends here (the game's own ForgetPlans)
     HangFromTheMouse(screen);
+    SteerTheView(screen);
     ++VF1PetFix_Status.pickups;
     Publish();
 }
@@ -236,7 +266,7 @@ static void __cdecl Tick() {
     ldwPoint p = { 0, 0 };
     bool where = Cursor(p);
     if (gHeldSlot >= 0) {
-        if (down && where) HangFromTheMouse(p);
+        if (down && where) { HangFromTheMouse(p); SteerTheView(p); }
         else PutDown();                                  // where it was last drawn: the pointer's last place
         return;
     }
@@ -251,14 +281,6 @@ static void __cdecl Tick() {
     }
     if (where && (Distance(p.x, gPress.x) >= kPickupMove || Distance(p.y, gPress.y) >= kPickupMove))
         PickUp(gPending, p);
-}
-
-// The held pet's turn in the house's update: the pointer's place in the house, as the game passes a held person's.
-static void __cdecl HeldUpdate() {
-    ldwPoint p = { 0, 0 };
-    if (!Cursor(p)) return;
-    EdgeScroll((void *)kView, p.x + ((const int *)kView)[0], p.y + ((const int *)kView)[1]);
-    ++VF1PetFix_Status.scrolls;
 }
 
 // The house's press on a pet (0x447125, CPet::Agitate): remembered, decided as the mouse moves (Tick).
@@ -288,16 +310,11 @@ static __declspec(naked) void PressEntry() {             // replaces CPet::Agita
             pop ecx
             ret }
 }
-static __declspec(naked) void UpdateEntry() {            // CPet::Update: the pet in the hand stays still, the view moves
+static __declspec(naked) void UpdateEntry() {            // CPet::Update: the pet in the hand stays still
     __asm { cmp ecx, gHeld
             je held
             jmp dword ptr [NextUpdate]
-    held:   push ecx
-            push edx
-            call HeldUpdate
-            pop edx
-            pop ecx
-            ret }
+    held:   ret }
 }
 static __declspec(naked) void DrawEntry() {              // CPetManager::DrawPets: thiscall, ret
     __asm { push ecx
@@ -307,7 +324,7 @@ static __declspec(naked) void DrawEntry() {              // CPetManager::DrawPet
             pop ecx
             jmp dword ptr [NextDraw] }
 }
-static __declspec(naked) void ScrollEntry() {            // the picked person's EdgeScroll(x, y): thiscall, ret 8
+static __declspec(naked) void ScrollEntry() {            // the selected person's edge scroll (x, y): thiscall, ret 8
     __asm { cmp gHeld, 0
             jne pet
             jmp dword ptr [NextScroll]
@@ -331,6 +348,7 @@ static const Pin kPins[] = {
     { 0x4343F9, 2, "8bce" },
     { 0x445967, 5, "b9c03c5100" },
     { kEdgeScroll, 42, "80790800754e8b4424042b0183caff83f8287d0501510ceb143de40200007e0683410c01eb07c7410c00" },
+    { kSteer, 21, "8b4424048b54240889410c895110c6410800c20800" },
     { kStopScroll, 14, "33d233c089410c895110885108c3" },
     { kSoundCtor, 16, "6aff687be84a0064a100000000505156" },
     { kSoundPlay, 7, "8b09e939ffffff" },
@@ -346,7 +364,7 @@ static const CallHook kCalls[] = {
     { 0x447125, kAgitate },                             // the house's press on a pet
     { 0x4343FB, kPetUpdate },                           // each present pet's update
     { 0x44596C, kDrawPets },                            // the house draws its pets
-    { 0x445601, kEdgeScroll },                          // the view follows the picked person
+    { 0x445601, kEdgeScroll },                          // the view follows the selected person
 };
 
 static unsigned CallTarget(unsigned at) { return at + 5 + *(const int *)(at + 1); }

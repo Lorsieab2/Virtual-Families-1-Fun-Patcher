@@ -20176,8 +20176,8 @@
   },
   {
    "name": "mechanics.pets.picked_up_moved_sounds",
-   "english": "a pet can be picked up with the mouse (hold the button on it and move) and lands on the nearest spot it can walk; held at an edge of the picture it scrolls the house that way; a click without moving makes it react and make a sound.",
-   "room": 693,
+   "english": "a pet can be picked up with the mouse (hold the button on it and move) and lands on the nearest spot it can walk; while it is held the house moves towards the pointer, as with a family member; a click without moving makes it react and make a sound.",
+   "room": 744,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -31094,7 +31094,7 @@
   },
   {
    "name": "setting.PetFixes.description.1",
-   "english": "Fixes the family's pets, with one pet or, with All Three Pets at Once, with three. Pets can be picked up and moved with the mouse, as in Virtual Families 2: hold the mouse button on a pet and move it, and the pet hangs from the mouse until you let go, then lands on the nearest spot it can walk. The house moves along: hold the pet at an edge of the picture and the view scrolls that way, as it does with a family member.",
+   "english": "Fixes the family's pets, with one pet or, with All Three Pets at Once, with three. Pets can be picked up and moved with the mouse, as in Virtual Families 2: hold the mouse button on a pet and move it, and the pet hangs from the mouse until you let go, then lands on the nearest spot it can walk. The house moves along as it does with a family member in your hand: the view moves towards the pointer, faster the further it is from the middle of the picture.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -31102,7 +31102,7 @@
   },
   {
    "name": "setting.PetFixes.description.2",
-   "english": "Clicking a pet makes a sound, with Virtual Families 2's sounds: a bark (one of 9), a meow (one of 5), and for the turtle the lizard's sound, because Virtual Families 2's own turtle is silent. The pet still reacts to a click as before, and the sounds follow the game's sound volume. Saves are not changed. On by default. Installs its own small DLL, vf1petfix.dll, and the Pet Sounds folder in the Virtual Families 1 Patcher Files folder; unticking the setting removes them.",
+   "english": "Clicking a pet makes a sound, with Virtual Families 2's sounds: a bark (one of 9), a meow (one of 5), and for the turtle the lizard's sound, because Virtual Families 2's own turtle is silent. The sounds are made as loud as this game's own. The pet still reacts to a click as before, and the sounds follow the game's sound volume. Saves are not changed. On by default. Installs its own small DLL, vf1petfix.dll, and the Pet Sounds folder in the Virtual Families 1 Patcher Files folder; unticking the setting removes them.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"

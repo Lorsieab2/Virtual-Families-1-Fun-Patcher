@@ -312,9 +312,9 @@ game.
 
 Pet Fixes (on by default), with one pet or three: to move a pet, hold the
 mouse button on it and move the mouse. It hangs from the pointer until you
-let go, then lands on the nearest spot it can walk. Hold it at an edge of
-the picture and the house scrolls that way. Click a pet and it barks or
-meows, with Virtual Families 2's sounds, and reacts as before; the turtle
+let go, then lands on the nearest spot it can walk. While you hold it, the
+house moves towards the pointer, faster the further you are from the middle
+of the picture, as with a family member. Click a pet and it barks or meows, with Virtual Families 2's sounds, and reacts as before; the turtle
 uses that game's lizard sound, because its turtle has none. The save is not
 changed.
 

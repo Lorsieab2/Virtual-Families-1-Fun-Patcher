@@ -41,7 +41,7 @@
       "ids": ["PetFixes"],
       "guide": [
         "Pick a pet up: hold the mouse button on it and move the mouse. Let go and it lands on the nearest spot it can walk.",
-        "Hold the pet at an edge of the picture and the house scrolls that way.",
+        "The house moves towards the pointer while you hold the pet, as with a family member: faster the further you are from the middle.",
         "Click a pet and it barks or meows and reacts. The turtle uses Virtual Families 2's lizard sound, because its turtle has none.",
         "Works with one pet, or with three when All Three Pets at Once is on. On by default."
       ]

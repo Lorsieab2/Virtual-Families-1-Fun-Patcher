@@ -2,10 +2,12 @@
 
 The owner (2026-12-30), word for word: "dragging the pets in Virtual Fmilies 1 should also move the main scene/house
 with it, like Virtual Families 2. and they should make sounds when clicked (use the Virtual families 2 sounds for dogs,
-cats and turtles)" and "include the pet fixes in a single patch "Pet Fixes", default on in defaults and owners defaults".
+cats and turtles)" and "include the pet fixes in a single patch "Pet Fixes", default on in defaults and owners defaults". Then
+(2026-12-31): "for vf1's pet moving with the cursor, can you make it so that it works like how villagers scroll the
+screen when picked up?" and "make the pet sounds louder".
 
 Every pin of the DLL is proved on the vanilla executable, and the DLL's hooks are driven through the call sites the game
-uses, in test_all_three_pets.py's emulated game. The view's own scrolling (0x496590, 0x496630, 0x4966F0) is the game's
+uses, in test_all_three_pets.py's emulated game. The view's own scrolling (0x496590, 0x4965F0, 0x496630, 0x4966F0) is the game's
 real code; the sound object's constructor, volume and play are stand-ins that record their calls."""
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ CPP = (ROOT / "native" / "vf1petfix" / "vf1petfix.cpp").read_text(encoding="utf-
 FUN = (ROOT / "native" / "vf1fun" / "vf1fun.cpp").read_text(encoding="utf-8")
 MANIFEST = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
 SCROLL_CALL, EDGE_SCROLL, STOP_SCROLL, MOVE_VIEW = 0x445601, 0x496590, 0x496630, 0x4966F0
+STEER, HOUSE_RECT = 0x4965F0, 0x4FE180
 SOUND_CTOR, SOUND_PLAY, SOUND_VOLUME, MASTER, SOUND_COUNT = 0x40C880, 0x40C8F0, 0x40C980, 0x569C18 + 0xF20, 0x5008AC
 CATS = [f"sfx_catmeow{n}.ogg" for n in ("", "_2", "_3", "_4", "_5")]
 DOGS = [f"sfx_dog{n}.ogg" for n in ("", "_2", "_3", "_4", "_5", "_6", "_7", "_8", "_9")]
@@ -43,7 +46,7 @@ def _names():
 def test_every_pin_and_hooked_call_is_the_vanilla_executables():
     pe, names = pefile.PE(str(vanilla_exe())), _names()
     pins = re.findall(r"\{ (k\w+|0x[0-9A-Fa-f]+), (\d+), \"([0-9a-f]+)\" \}", CPP)
-    assert len(pins) == 23
+    assert len(pins) == 24
     for va, n, hexs in pins:
         va = names[va] if va in names else int(va, 16)
         assert len(hexs) == 2 * int(n) and pe.get_data(va - 0x400000, int(n)).hex() == hexs, hex(va)
@@ -64,6 +67,7 @@ def test_the_game_functions_it_calls_take_what_it_passes():
     assert at(0x434918, 3) == bytes.fromhex("c20400")            # ForgetPlans' tail (0x434840): ret 4, the pet
     assert at(0x431810, 13) == bytes.fromhex("568bcec686e41b000001e8f10f")[:13]   # Init: push esi; mov ecx, esi
     assert at(0x4318C8, 8) == bytes.fromhex("508bcee8e0310000")  # Init: PlanToWait(rand(5) + 1, 2)
+    assert at(0x496602, 3) == bytes.fromhex("c20800")            # the steering (x, y): ret 8
     assert at(0x4965E4, 3) == bytes.fromhex("c20800")            # EdgeScroll(x, y): ret 8
     assert at(0x40C8E2, 3) == bytes.fromhex("c20400")            # ldwSoundFx(file): ret 4
     assert at(0x40C87C, 3) == bytes.fromhex("c20400")            # Play(loop): ret 4
@@ -171,7 +175,7 @@ class FixWorld(PetsWorld):
         self.frame()
 
     def tick(self, picked_person=None):
-        """One update of the house, in the game's order: the pets, the picked person's scroll, the view itself."""
+        """One update of the house, in the game's order: the pets, the selected person's scroll, the view itself."""
         self.update_all()
         if picked_person:
             self.e.call(self.hook(SCROLL_CALL), picked_person, ecx=VIEW_X)
@@ -280,55 +284,103 @@ def test_a_pet_removed_while_held_is_let_go(built):
 
 
 # ------------------------------------------------------------------ the house moves along
-@pytest.mark.parametrize("at, way", [((790, 200), (1, 0)), ((5, 200), (-1, 0)), ((400, 500), (0, 1)),
-                                     ((400, 5), (0, -1)), ((790, 5), (1, -1))])
-def test_a_held_pet_at_an_edge_scrolls_the_house_that_way(built, at, way):
+def by_the_game(at):
+    """The speed the game gives the view for a person in the hand at this pointer (0x445F72..0x446018)."""
+    x, y = max(20, min(780, at[0])), max(20, min(561 - 60, at[1]))
+    return int((x - 400) / 20), int((y - 280) / 20)
+
+
+def test_the_steering_is_the_games_own_for_a_person_in_the_hand():
+    """The numbers, read from the vanilla mouse-move code of theMainScene."""
+    pe = pefile.PE(str(vanilla_exe()))
+
+    def at(va, hexs):
+        assert pe.get_data(va - 0x400000, len(hexs) // 2).hex() == hexs, hex(va)
+    at(0x445F72, "83c0143bc8")                                          # left + 20
+    at(0x445F7E, "83c0ec")                                              # right - 20
+    at(0x445F8A, "83c014")                                              # top + 20
+    at(0x445F94, "83c0c4")                                              # bottom - 60
+    at(0x445FE0, "803d8c57890000753a")                                  # not while the game takes the view somewhere
+    at(0x445FE9, "8d8b70feffffb867666666f7e9c1fa03")                    # (x - 400) / 20
+    at(0x446000, "8d97e8feffffb867666666f7eac1fa03")                    # (y - 280) / 20
+    call = pe.get_data(0x44601E - 0x400000, 5)
+    assert call[0] == 0xE8 and 0x446023 + struct.unpack("<i", call[1:])[0] == STEER
+    assert struct.unpack("<4i", pe.get_data(HOUSE_RECT - 0x400000, 16)) == (0, 0, 800, 561)
+    assert "kInside = 0x14, kInsideBottom = 0x3C" in CPP
+    assert "kMiddleX = 0x190, kMiddleY = 0x118, kPixelsPerStep = 20" in CPP
+
+
+@pytest.mark.parametrize("at", [(790, 200), (5, 200), (400, 550), (400, 5), (790, 5), (500, 280), (300, 340), (0, 599)])
+def test_a_held_pet_steers_the_house_as_a_held_person_does(built, at):
     w = fixes(built)
     w.e.w32(VIEW_X, 600)
     w.e.w32(VIEW_Y, 700)
     w.give(0, DOG)
     w.pick_up(0, at)
-    steps = []
-    for _ in range(6):
-        x, y = w.view()
+    dx, dy = by_the_game(at)
+    for n in range(1, 6):
         w.tick()
-        steps.append((w.view()[0] - x, w.view()[1] - y))
-    assert steps == [(way[0] * n, way[1] * n) for n in range(1, 7)]     # the game's own: faster while it stays there
-    assert w.took("feet")[-1] == ("feet", 0, at[0] + w.view()[0], at[1] + w.view()[1] + 0x14)   # still in the hand
+        assert w.view() == (600 + dx * n, 700 + dy * n)
+    x, y = max(20, min(780, at[0])), max(20, min(501, at[1]))           # kept inside the picture, as a held person is
+    assert w.took("feet")[-1] == ("feet", 0, x + w.view()[0], y + w.view()[1] + 0x14)   # still in the hand
     w.button = 0
     w.frame()                                                           # let go: the house stands still
-    x, y = w.view()
+    view = w.view()
     w.tick()
-    assert w.view() == (x, y)
+    assert w.view() == view
 
 
-def test_the_view_stands_still_inside_the_edges_and_stops_at_the_ends_of_the_house(built):
+def test_the_view_stands_still_in_the_middle_and_stops_at_the_ends_of_the_house(built):
     w = fixes(built)
     w.give(0, CAT)
-    w.pick_up(0, (400, 300))
+    w.pick_up(0, (405, 290))
     for _ in range(5):
         w.tick()
     assert w.view() == (100, 40)
     w.cursor = (799, 599)
-    for _ in range(120):
+    for _ in range(200):
         w.tick()
     assert w.view() == (0x4E0, 0x5CF)
     w.cursor = (0, 0)
-    for _ in range(120):
+    for _ in range(200):
         w.tick()
     assert w.view() == (0, 0)
 
 
-def test_the_picked_person_moves_the_view_only_with_no_pet_in_the_hand(built):
+def test_the_view_moves_while_the_game_is_paused_too(built):
+    """Paused, the game updates no pets but still draws the house and moves the view, as with a held person."""
+    w = fixes(built)
+    w.give(0, CAT)
+    w.pick_up(0, (780, 280))
+    x = w.view()[0]
+    for _ in range(4):
+        w.e.call(MOVE_VIEW, ecx=VIEW_X)
+        w.frame()
+    assert w.view() == (x + 4 * 19, 40)
+
+
+def test_the_game_taking_the_view_somewhere_is_left_alone(built):
+    w = fixes(built)
+    w.give(0, CAT)
+    w.pick_up(0, (400, 280))
+    w.e.w32(VIEW_X + 0xC, 700)                                          # CWorldView's own move to a place (0x496610)
+    w.e.w32(VIEW_X + 0x10, 40)
+    w.e.write(VIEW_X + 8, b"\1")
+    w.cursor = (20, 280)
+    w.tick()
+    assert w.view()[0] > 100 and w.e.r32(VIEW_X + 0xC) == 700
+
+
+def test_the_selected_person_moves_the_view_only_with_no_pet_in_the_hand(built):
     w = fixes(built)
     w.give(0, CAT)
     w.tick(picked_person=(100 + 790, 40 + 200))                         # the game's own scroll, untouched
     assert w.view() == (101, 40)
-    w.pick_up(0, (790, 200))
-    x = w.view()[0]
-    w.tick(picked_person=(x + 400, 240))                                # the person is mid-picture: the pet decides
-    w.tick(picked_person=(x + 400, 240))
-    assert w.view()[0] > x + 1
+    w.pick_up(0, (400, 330))
+    x, y = w.view()
+    w.tick(picked_person=(x + 790, 240))                                # the person is at the edge: the pet decides
+    w.tick(picked_person=(x + 790, 240))
+    assert w.view() == (x, y + 4)
 
 
 def test_nothing_scrolls_without_a_pet_in_the_hand(built):
@@ -373,3 +425,16 @@ def test_a_sound_that_does_not_load_is_silent_and_the_pet_still_reacts(built, ho
     w.click(0)
     assert w.took("play") == [] and w.status()["startles"] == 2 and w.status()["sounds"] == 0
     assert len(w.took("load")) == (1 if how == "broken" else 0)
+
+
+def test_the_sounds_are_as_loud_as_the_games_own():
+    """tools/louder_pet_sounds.py made them; as Virtual Families 2 has them, a meow is 12 dB quieter than these."""
+    sf = pytest.importorskip("soundfile")
+    import sys
+    sys.path.insert(0, str(ROOT / "tools"))
+    import louder_pet_sounds as loud
+    assert loud.NAMES == CATS + DOGS + ["sfx_lizard.ogg"]
+    for name in loud.NAMES:
+        x, rate = sf.read(ROOT / "patcher" / "payload" / "PetSounds" / name, always_2d=True)
+        assert rate == 44100 and x.shape[1] == 2 and abs(x).max() < 1.0, name          # nothing clips
+        assert loud.loudest(x, rate) > (-16 if name == "sfx_lizard.ogg" else -9.5), name   # the lizard: a short tick
