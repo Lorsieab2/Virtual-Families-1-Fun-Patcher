@@ -20151,9 +20151,17 @@
    ]
   },
   {
+   "name": "mechanics.pets.picked_up_moved_sounds",
+   "english": "a pet can be picked up with the mouse (hold the button on it and move) and lands on the nearest spot it can walk; held at an edge of the picture it scrolls the house that way; a click without moving makes it react and make a sound.",
+   "room": 693,
+   "where": [
+    "patcher/vf1_game_mechanics.py"
+   ]
+  },
+  {
    "name": "mechanics.pets.the_family_can_have",
-   "english": "the family can have a cat, a dog and a turtle at once; the store offers each pet the family does not have, and dropping one it has asks before replacing only that one. A pet can be picked up with the mouse (hold the button on it and move) and lands on the nearest spot it can walk; a click without moving makes it react. Cheat Upgrades can remove one pet or all of them.",
-   "room": 1000,
+   "english": "the family can have a cat, a dog and a turtle at once; the store offers each pet the family does not have, and dropping one it has asks before replacing only that one. Cheat Upgrades can remove one pet or all of them.",
+   "room": 651,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -29980,7 +29988,7 @@
   },
   {
    "name": "setting.AllThreePets.description.1",
-   "english": "The family can have a cat, a dog and a turtle at the same time, as in Virtual Families 2 (the original game keeps one pet: a new one replaces it). The store offers each pet the family does not have yet. Dropping a pet the family already has asks the game's own \"Replace your current pet?\" and replaces only that one. Pets can be picked up and moved with the mouse like in Virtual Families 2: hold the mouse button on a pet and move it, and the pet hangs from the mouse until you let go, then lands on the nearest spot it can walk; a click without moving makes it react, as before.",
+   "english": "The family can have a cat, a dog and a turtle at the same time, as in Virtual Families 2 (the original game keeps one pet: a new one replaces it). The store offers each pet the family does not have yet. Dropping a pet the family already has asks the game's own \"Replace your current pet?\" and replaces only that one. Picking pets up and moving them with the mouse is part of Pet Fixes. With Cheat Upgrades, its Cheat Upgrades window can remove one pet (you pick which) or all of them, asking first; each removal is written to the Family History log.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29988,7 +29996,7 @@
   },
   {
    "name": "setting.AllThreePets.description.2",
-   "english": "With Cheat Upgrades, its Cheat Upgrades window can remove one pet (you pick which) or all of them, asking first; each removal is written to the Family History log. The save stays the original game's: the game already keeps room for 30 pets in every save, so nothing new is stored and no file is added. A save with two or three pets still loads with this patch off, but the original game then keeps one pet at a time: buying a new pet replaces all of them, after asking first (with Fix Vanilla Game Bugs on). Off by default; Select All Patches and Owner's Defaults tick it.",
+   "english": "The save stays the original game's: the game already keeps room for 30 pets in every save, so nothing new is stored and no file is added. A save with two or three pets still loads with this patch off, but the original game then keeps one pet at a time: buying a new pet replaces all of them, after asking first (with Fix Vanilla Game Bugs on). Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29996,8 +30004,8 @@
   },
   {
    "name": "setting.AllThreePets.description.3",
-   "english": "Not yet tested in a running game. Installs its own small DLL, vf1pets.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Removing pets needs Cheat Upgrades; the Family History Log writes the removals.**",
-   "room": 720,
+   "english": "Installs its own small DLL, vf1pets.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Removing pets needs Cheat Upgrades; the Family History Log writes the removals.**",
+   "room": 618,
    "where": [
     "patcher/manifest.json"
    ]
@@ -31031,6 +31039,30 @@
   {
    "name": "setting.OriginalLooks.label",
    "english": "Original Looks",
+   "room": 80,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.PetFixes.description.1",
+   "english": "Fixes the family's pets, with one pet or, with All Three Pets at Once, with three. Pets can be picked up and moved with the mouse, as in Virtual Families 2: hold the mouse button on a pet and move it, and the pet hangs from the mouse until you let go, then lands on the nearest spot it can walk. The house moves along: hold the pet at an edge of the picture and the view scrolls that way, as it does with a family member.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.PetFixes.description.2",
+   "english": "Clicking a pet makes a sound, with Virtual Families 2's sounds: a bark (one of 9), a meow (one of 5), and for the turtle the lizard's sound, because Virtual Families 2's own turtle is silent. The pet still reacts to a click as before, and the sounds follow the game's sound volume. Saves are not changed. On by default. Installs its own small DLL, vf1petfix.dll, and the Pet Sounds folder in the Virtual Families 1 Patcher Files folder; unticking the setting removes them.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.PetFixes.label",
+   "english": "Pet Fixes",
    "room": 80,
    "where": [
     "patcher/manifest.json"

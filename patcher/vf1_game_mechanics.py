@@ -137,6 +137,7 @@ PATCH_SETTINGS = {
     "PrivateRomanticTime": ("Private Adult Romantic Time", True),
     "AllChildrenCollectTogether": ("All Children Collect Together", False),
     "AllThreePets": ("All Three Pets at Once", False),
+    "PetFixes": ("Pet Fixes", True),
     "UpTo28Children": ("Up to 28 Children", False),
     "SkinTones": ("Skin Tones", False),
     "AllowOlderPregnancies": ("Allow Older Pregnancies", True),
@@ -3139,10 +3140,13 @@ def _pets() -> list[Fact]:
         Fact(g, with_patcher("AllThreePets", T("mechanics.pets.the_family_can_have",
                                                "the family can have a cat, a dog and a turtle at once; the store "
                                                "offers each pet the family does not have, and dropping one it has "
-                                               "asks before replacing only that one. A pet can be picked up with "
-                                               "the mouse (hold the button on it and move) and lands on the "
-                                               "nearest spot it can walk; a click without moving makes it react. "
+                                               "asks before replacing only that one. "
                                                "Cheat Upgrades can remove one pet or all of them.")), E, sub=True),
+        Fact(g, with_patcher("PetFixes", T("mechanics.pets.picked_up_moved_sounds",
+                                          "a pet can be picked up with the mouse (hold the button on it and move) "
+                                          "and lands on the nearest spot it can walk; held at an edge of the "
+                                          "picture it scrolls the house that way; a click without moving makes it "
+                                          "react and make a sound.")), E, sub=True),
         Fact(g, T("mechanics.pets.what_a_pet_does",
                   "What a pet does for the family: nothing to any need, skill or stat; its own code walks it, "
                   "plays its animations and has it follow a family member, and nothing in a family member's code "

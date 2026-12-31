@@ -49,13 +49,86 @@
     {
       "id": "AllThreePets",
       "label": "All Three Pets at Once",
-      "description": "The family can have a cat, a dog and a turtle at the same time, as in Virtual Families 2 (the original game keeps one pet: a new one replaces it). The store offers each pet the family does not have yet. Dropping a pet the family already has asks the game's own \"Replace your current pet?\" and replaces only that one. Pets can be picked up and moved with the mouse like in Virtual Families 2: hold the mouse button on a pet and move it, and the pet hangs from the mouse until you let go, then lands on the nearest spot it can walk; a click without moving makes it react, as before. With Cheat Upgrades, its Cheat Upgrades window can remove one pet (you pick which) or all of them, asking first; each removal is written to the Family History log. The save stays the original game's: the game already keeps room for 30 pets in every save, so nothing new is stored and no file is added. A save with two or three pets still loads with this patch off, but the original game then keeps one pet at a time: buying a new pet replaces all of them, after asking first (with Fix Vanilla Game Bugs on). Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game. Installs its own small DLL, vf1pets.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Removing pets needs Cheat Upgrades; the Family History Log writes the removals.**",
+      "description": "The family can have a cat, a dog and a turtle at the same time, as in Virtual Families 2 (the original game keeps one pet: a new one replaces it). The store offers each pet the family does not have yet. Dropping a pet the family already has asks the game's own \"Replace your current pet?\" and replaces only that one. Picking pets up and moving them with the mouse is part of Pet Fixes. With Cheat Upgrades, its Cheat Upgrades window can remove one pet (you pick which) or all of them, asking first; each removal is written to the Family History log. The save stays the original game's: the game already keeps room for 30 pets in every save, so nothing new is stored and no file is added. A save with two or three pets still loads with this patch off, but the original game then keeps one pet at a time: buying a new pet replaces all of them, after asking first (with Fix Vanilla Game Bugs on). Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game. Installs its own small DLL, vf1pets.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Removing pets needs Cheat Upgrades; the Family History Log writes the removals.**",
       "default": false,
       "category": "main",
       "files": [
         {
           "source": "vf1pets.dll",
           "target": "Virtual Families 1 Patcher Files/vf1pets.dll"
+        }
+      ]
+    },
+    {
+      "id": "PetFixes",
+      "label": "Pet Fixes",
+      "description": "Fixes the family's pets, with one pet or, with All Three Pets at Once, with three. Pets can be picked up and moved with the mouse, as in Virtual Families 2: hold the mouse button on a pet and move it, and the pet hangs from the mouse until you let go, then lands on the nearest spot it can walk. The house moves along: hold the pet at an edge of the picture and the view scrolls that way, as it does with a family member. Clicking a pet makes a sound, with Virtual Families 2's sounds: a bark (one of 9), a meow (one of 5), and for the turtle the lizard's sound, because Virtual Families 2's own turtle is silent. The pet still reacts to a click as before, and the sounds follow the game's sound volume. Saves are not changed. On by default. Installs its own small DLL, vf1petfix.dll, and the Pet Sounds folder in the Virtual Families 1 Patcher Files folder; unticking the setting removes them.",
+      "default": true,
+      "category": "main",
+      "files": [
+        {
+          "source": "vf1petfix.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1petfix.dll"
+        },
+        {
+          "source": "PetSounds/sfx_catmeow.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_catmeow.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_catmeow_2.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_catmeow_2.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_catmeow_3.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_catmeow_3.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_catmeow_4.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_catmeow_4.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_catmeow_5.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_catmeow_5.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_dog.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_dog.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_dog_2.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_dog_2.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_dog_3.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_dog_3.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_dog_4.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_dog_4.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_dog_5.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_dog_5.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_dog_6.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_dog_6.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_dog_7.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_dog_7.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_dog_8.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_dog_8.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_dog_9.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_dog_9.ogg"
+        },
+        {
+          "source": "PetSounds/sfx_lizard.ogg",
+          "target": "Virtual Families 1 Patcher Files/Pet Sounds/sfx_lizard.ogg"
         }
       ]
     },
