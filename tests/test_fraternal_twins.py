@@ -30,7 +30,6 @@ from history_scenarios import HistoryWorld, s32  # noqa: E402
 from test_family_history import built as logs_built  # noqa: E402,F401
 from test_marriage_candidates import SOURCE, VCVARS, _env, _vanilla_exe  # noqa: E402
 
-FAMILY = (ROOT / "native" / "vf1fun" / "family.inc").read_text(encoding="utf-8")
 SHARED = ROOT / "native" / "shared"
 # the same files in both Virtual Families patchers (tests/test_b200_fraternal_twins.py there)
 SHARED_SHA256 = {"fraternal_twins.h": "a45fdbe73fbe9744c7d3633a10a896e7128d4d1fa34031154187caa3cb9fc063", "baby_alike.h": "a82826926cbb09f63ff627cbf92a4d3d9667301eaeccce91695f3244f99eaf3e"}
@@ -42,7 +41,10 @@ ARM_MALE, ARM_FEMALE, ARM_TWINS, ARM_TRIPLETS = "ARM_MALE", "ARM_FEMALE", "ARM_T
 
 HARNESS = r'''
 #include "@SOURCE@"
-extern "C" __declspec(dllexport) void __cdecl T_Install() { InstallFamilyHooks(); }
+extern "C" __declspec(dllexport) void __cdecl T_Install(int cheats) {      // as VF1Fun_Startup
+    if (cheats) InstallFamilyHooks();
+    if (SettingOn(L"FraternalTwins", false)) InstallFraternalTwins(cheats != 0);
+}
 extern "C" __declspec(dllexport) void __cdecl T_Arm(int male, int female, int twins, int triplets) {
     gVillage.armed = (male ? ARM_MALE : 0) | (female ? ARM_FEMALE : 0) | (twins ? ARM_TWINS : 0) |
                      (triplets ? ARM_TRIPLETS : 0);
@@ -74,7 +76,10 @@ def test_the_setting_is_off_by_default_and_ticked_by_owners_defaults_only():
     assert not row.get("files") and "FraternalTwins" not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
     assert "FraternalTwins" in vp.SELECT_ALL_OFF_SETTING_IDS
     assert "FraternalTwins" not in vp.select_all_selection(vp.manifest_settings(manifest))
-    assert 'if (SettingOn(L"FraternalTwins", false)) {' in FAMILY
+    startup = SOURCE.read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert """    if (SettingOn(L"FraternalTwins", false))
+        InstallFraternalTwins(SettingOn(L"CheatUpgrades", true));
+""" in startup                                              # its own step, not part of Cheat Upgrades'
 
 
 # ===================================================================== the real code
@@ -100,10 +105,10 @@ class TwinsWorld(HistoryWorld):
     """The vanilla game with the harness DLL's family hooks. Every roll is random but the ones the patch makes itself
     (called from the DLL), which come from `ft` when it holds any."""
 
-    def __init__(self, exe, dll, on=1, seed=1):
+    def __init__(self, exe, dll, on=1, seed=1, cheats=1):
         self.on, self.rng, self.ft, self.asked = on, random.Random(seed), [], []
         super().__init__(exe, dll, install=False)
-        self.e.call(self.e.dll_export("T_Install"), ())
+        self.e.call(self.e.dll_export("T_Install"), (cheats,))
         self.start_family(0, "Ann", FEMALE, 26)
         self.set_villager(1, "Bob", MALE, years=27, head=7, body=8)
         assert self.marry(0, 1) == 1
@@ -176,6 +181,20 @@ def test_off_the_copies_are_the_games_own(world):
     assert w.called(SECOND) == w.called(THIRD) == SPAWN_TWIN
     babies = w.conceive(triplets=True)
     assert len(babies) == 3 and groups([w.person(b) for b in babies]) == "AAA" and w.asked == []
+
+
+def test_it_works_without_cheat_upgrades(world):
+    """No armed twins or triplets then: the game's own rolls, tried until twins and triplets have come."""
+    got = collections.Counter()
+    for seed in range(12):
+        w = world(seed=seed, cheats=0)
+        for s in (0, 1):
+            w.e.w32(w.villager(s) + FERTILITY, 85 + 60)                       # the game's own: fertile parents have more
+        babies = w.conceive(triplets=True)
+        if len(babies) > 1:
+            assert w.asked[0] == 2
+        got[groups([w.person(b) for b in babies])] += 1
+    assert got["AAA"] and got["ABC"], got
 
 
 @pytest.mark.parametrize("ft,want", [((1,), "AA"), ((0,), "AB")])

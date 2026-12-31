@@ -574,22 +574,25 @@ static void InstallNextGenerationGate() {
     RetargetCall(0x439390, 0x481780, (void *)&NextGenerationGate);
 }
 
+// Fraternal Twins/Triplets, with or without Cheat Upgrades (`cheats`: the babies' spawn that gives Next babies
+// Male / Female their sex; the game's own without them).
+static void InstallFraternalTwins(bool cheats) {
+    const FtGame game = { 0x14640, 0x145FC, 0x2A44, 0x2AFC, GetRandom,
+                          cheats ? (FtSpawnFn)(void *)&BabySpawnWrapper : (FtSpawnFn)0x48B2E0, (FtCopyFn)0x48B350 };
+    Ft = game;
+    RetargetCall(0x486627, 0x48B2E0, (void *)&FtFirstBaby);
+    RetargetCall(0x4866EA, 0x48B350, (void *)&FtNextBaby);
+    RetargetCall(0x486757, 0x48B350, (void *)&FtNextBaby);
+}
+
 static void InstallFamilyHooks() {
     RetargetCall(0x4368C5, 0x481E00, (void *)&AdoptStartFamilyTree);
     RetargetCall(0x4368D6, 0x422640, (void *)&AdoptMoneySet);
     RetargetCall(0x48EBB2, 0x4864D0, (void *)&ImpregnateWrapper);
     RetargetCall(0x486570, 0x403650, (void *)&FirstBabyRoll);
     RetargetCall(0x486586, 0x403650, (void *)&SecondBabyRoll);
-    if (SettingOn(L"FraternalTwins", false)) {
-        const FtGame game = { 0x14640, 0x145FC, 0x2A44, 0x2AFC, GetRandom, (FtSpawnFn)(void *)&BabySpawnWrapper,
-                              (FtCopyFn)0x48B350 };
-        Ft = game;
-        RetargetCall(0x486627, 0x48B2E0, (void *)&FtFirstBaby);
-        RetargetCall(0x4866EA, 0x48B350, (void *)&FtNextBaby);
-        RetargetCall(0x486757, 0x48B350, (void *)&FtNextBaby);
-    } else {
+    if (!SettingOn(L"FraternalTwins", false))          // else InstallFraternalTwins, which calls it for each baby
         RetargetCall(0x486627, 0x48B2E0, (void *)&BabySpawnWrapper);
-    }
     RetargetCall(0x43845F, 0x48BC60, (void *)&CandidateSpawnWrapper);
     HookVtableSlot(DatingVtable + 3, (void *)&DatingHandleMessage, (unsigned *)&OriginalDatingHandleMessage);
 }
