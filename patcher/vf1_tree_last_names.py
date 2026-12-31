@@ -209,7 +209,8 @@ def load(folder: Path, slot: int) -> Tree:
     for p in sorted(known, key=lambda q: (q.generation, q.order_key())):
         key = None
         if p.head is not None and p.body is not None and SEX.get(p.sex or "") is not None and not p.logged_look:
-            key = (p.name, p.head, p.body, SEX[p.sex])
+            # someone at home by the look they have now, as the Last Names file and vf1last.dll know them
+            key = (p.name, *(p.house_look if p.alive and p.house_look else (p.head, p.body)), SEX[p.sex])
         people.append(TreePerson(
             p.id, p.name, key, p.how, p.father if p.father in ids else None, p.mother if p.mother in ids else None,
             p.adopted, p.alive, p.gone, p.years, tuple(sorted(partners[p.id])), 1, tuple(p.former)))
@@ -396,19 +397,75 @@ def expected(tree: Tree, p: TreePerson, boxes: dict[int, str]) -> Expected | Non
     return Expected(names, own)
 
 
+def with_siblings(tree: Tree, boxes: dict[int, str], fixed) -> dict[int, str]:
+    """pid -> last name for the brothers and sisters (the same two parents) of the people ``fixed``, whose last name the
+    player gave, except those in ``fixed`` themselves: a couple's children share the name the player gives one of them
+    (the Virtual Villagers patcher's with_siblings; the first one's, where the player gave two)."""
+    fixed = set(fixed)
+    named: dict[tuple, str] = {}
+    for p in tree.people:
+        if p.pid in fixed and not p.root and boxes.get(p.pid):
+            named.setdefault((p.father, p.mother), boxes[p.pid])
+    return {p.pid: named[p.father, p.mother] for p in tree.people
+            if p.pid not in fixed and not p.root and (p.father, p.mother) in named and not tree.problem(p)
+            and tree.fits(p, named[p.father, p.mother])}
+
+
+def every_generation(tree: Tree, boxes: dict[int, str], mine=(), given=(), sources=(), held=()) -> Assigned:
+    """The rules for the whole family tree, living and dead, oldest generation first (the Virtual Villagers patcher's
+    by_rule: a box set, or a rule changed, and everyone the player did not name follows). A child's last name comes from
+    their parents' NEW ones, so every generation is connected to the one before; one the rules already allow stays, and
+    one is removed when the rules give none. ``mine``: the boxes set in this visit, never changed. ``given``: names the
+    player gave earlier, kept, except the descendants of ``sources`` (the boxes just set), who follow. ``held``: rows
+    left as they are, though the player did not name them."""
+    now = {p.pid: boxes.get(p.pid, tree.last_now(p)) for p in tree.people}
+    follow = {pid for source in sources for pid in tree.descendants(source)}
+    kept = set(mine) | (set(given) - follow)
+    earlier = with_siblings(tree, now, kept)
+    kin = with_siblings(tree, now, mine)
+    kin.update(with_siblings(tree, now, sources))           # the box just set comes before the others
+    kept |= set(held)
+    out = Assigned()
+    for p in tree.people:
+        if p.pid in kept:
+            continue
+        have = now[p.pid]
+        want = expected(tree, p, now)
+        last = have
+        if want is not None and p.pid in kin:
+            last = kin[p.pid]
+        elif want is not None:
+            if have and (have in want.names or have == earlier.get(p.pid)):
+                continue
+            names = [n for n in (earlier.get(p.pid),) if n] or [n for n in want.names if n] or [""]
+            last = names[0] if len(names) == 1 else _rng(tree.family, p.key, "coin").choice(names)
+        if not last and p.pid in follow:
+            found = assign(tree, [p.pid], boxes=now)            # says who cannot be given the name the rules give
+            out.unfit.update(found.unfit)
+            if want is None:
+                last = found.lasts.get(p.pid, "")
+        if last != have:
+            now[p.pid] = out.lasts[p.pid] = last
+    return out
+
+
 def wrong_last_names(tree: Tree, boxes: dict[int, str], mine=(), given=()) -> dict[int, tuple[str, Expected]]:
     """pid -> (the last name the rules give, what they allow) for everyone whose last name in ``boxes`` is another,
     oldest generation first: a child is measured against its parents' names once those are put right, so putting every
     one of these right leaves none. ``mine`` and ``given``: people whose last name the player gave, never wrong."""
     right = dict(boxes)
+    kin = with_siblings(tree, right, set(mine) | set(given))
     out: dict[int, tuple[str, Expected]] = {}
     for p in tree.people:
         if p.pid in mine or p.pid in given:
             continue
         want = expected(tree, p, right)
+        also = kin.get(p.pid)                       # a brother's or sister's the player gave is right as well
         have = right.get(p.pid, tree.last_now(p))
-        if want is None or have in want.names:
+        if want is None or have in want.names or (also and have == also):
             continue
+        if also:
+            want = Expected((also,))
         pick = want.names[0] if len(want.names) == 1 else _rng(tree.family, p.key, "coin").choice(want.names)
         out[p.pid] = (pick, want)
         right[p.pid] = pick
@@ -419,12 +476,15 @@ def by_the_rules(tree: Tree, boxes: dict[int, str], mine=()) -> Assigned:
     """Suggest by the rules: everyone with no last name gets the one the rules give, and every wrong one is put right
     (a child's from its parents' new names, so generation after generation). ``mine``: boxes the player set, kept."""
     now = dict(boxes)
+    kin = with_siblings(tree, now, mine)
     out = Assigned()
     for p in tree.people:
         if p.pid in mine:
             continue
         have = now.get(p.pid, tree.last_now(p))
         want = expected(tree, p, now)
+        if want is not None and p.pid in kin:
+            want = Expected((kin[p.pid],))
         if want is not None and (have in want.names if have else want.names == ("",)):
             continue
         if want is not None:

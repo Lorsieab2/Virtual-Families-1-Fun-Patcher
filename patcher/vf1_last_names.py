@@ -1256,8 +1256,67 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
     seen: dict[str, set] = {}
     for m in members.values():
         seen.setdefault(m.name, set()).add((m.head, m.body))
+    _with_every_record(folder, slot, book, renames, out)
     _plan_files(folder, slot, out, renames, book, seen)
     return out
+
+
+def same_person(data: bytes, whole, side=None) -> list[set[tuple]]:
+    """The keys (whole name, head, body, sex) of each person whose records differ: an heir's entry among the children of
+    the generation before, their parent-1 entry of the generation they head, and the record at home of anyone still in
+    the house, the children too (a grown-up's clothes, or a last name only one of them was given). They are one person,
+    so they are renamed together; else the generations fall apart (vf2_tree_last_names.heir_records). ``side``: the
+    Up to 28 Children file (vf1_genealogy.ChildrenSidecar); one of another save or generation is not used, as in
+    build_family."""
+    try:
+        save = save_format.parse_save(data)
+    except (save_format.SaveFormatError, ValueError, IndexError, struct.error):
+        return []
+    out = []
+    records = save.family_records
+    kids = [save_format.PeepRecord(c.name, True, c.sex, c.head, c.body, c.slot, 0, -1, "", "")
+            for c in (side.children if side is not None and side.save_size == len(data)
+                      and side.save_hash == gen.fnv1a64(data) and side.generations == len(records) else ())
+            if c.state == "alive"]
+    for n, rec in enumerate(records):
+        current = n == len(records) - 1
+        for peep in (rec.parent1, rec.parent2, *rec.children, *(kids if current else ())):
+            if not peep.used:
+                continue
+            first = peep.name.split()[:1]
+            alike = [peep]
+            index = peep.parent_child_index
+            if peep is rec.parent1 and n and 0 <= index < len(records[n - 1].children):
+                alike.append(records[n - 1].children[index])
+            if 0 <= peep.slot < save_format.VILLAGER_SLOTS:
+                v = save.villagers[peep.slot]
+                if v.present and v.health > 0 and (current or v.name == peep.name):
+                    alike.append(v)
+            group = {(whole(q.name), q.head, q.body, q.sex) for q in alike
+                     if getattr(q, "used", True) and q.sex == peep.sex and q.head == peep.head
+                     and first and q.name.split()[:1] == first}
+            if len(group) > 1:
+                out.append(group)
+    return out
+
+
+def _with_every_record(folder: Path, slot: int, book, renames: dict[tuple, str], out: "Plan") -> None:
+    """Each person of ``renames`` by every record of theirs (same_person), so all of them get the one new name."""
+    try:
+        data = lp.long_path(rename.save_path(folder, slot)).read_bytes()
+    except OSError:
+        return
+    try:
+        side = gen.read_children_sidecar(lp.long_path(gen.children_sidecar_path(folder, slot)).read_bytes())
+    except OSError:
+        side = None
+    for group in same_person(data, lambda stored: book.full(slot, stored), side):
+        chosen = [key for key in renames if key in group]
+        if len({out.renamed[key] for key in chosen}) != 1:
+            continue
+        for key in group - set(chosen):
+            if key[0] != out.renamed[chosen[0]]:
+                renames[key], out.renamed[key] = renames[chosen[0]], out.renamed[chosen[0]]
 
 
 def _tree_keys(folder: Path, slot: int) -> set[tuple]:
@@ -1427,6 +1486,7 @@ def plan_everyone(folder: Path, slot: int, renamed: dict[tuple, str]) -> Plan:
     seen: dict[str, set] = {}
     for name, head, body, _sex in renamed:
         seen.setdefault(name, set()).add((head, body))
+    _with_every_record(folder, slot, book, renames, out)
     _plan_files(folder, slot, out, renames, book, seen, everyone=True)
     return out
 

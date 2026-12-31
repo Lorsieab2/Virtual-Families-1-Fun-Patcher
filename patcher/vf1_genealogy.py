@@ -115,6 +115,8 @@ class Person:
     # Their skin tone as the Skin Tones patch keeps it (vf1_skin_tones): 1..10, 15 Default/Base Game, 0 none kept.
     # Read from the save's Skin Tones file as vf1skin.dll finds them (read_skin_tones); never guessed.
     skin_tone: int = 0
+    # The (head, body) their villager record has now: a grown-up's clothes differ from the Family Tree's entry.
+    house_look: tuple[int, int] | None = None
     # The head and body are the Family History log's (the save no longer holds them): for their portrait only. A record
     # of theirs may show another look, so the tools that rename people by their look leave them alone.
     logged_look: bool = False
@@ -468,6 +470,19 @@ def _peep_person(pid: int, peep: vf1_save.PeepRecord) -> Person:
     return p
 
 
+def _same_at_home(save: vf1_save.VF1Save, peep: vf1_save.PeepRecord) -> vf1_save.Villager | None:
+    """The villager a parent or child of the CURRENT record is, though their last name differs in the two places: the slot, sex
+    and head the game's own FindPeepRecord (0x4817B0) matches, at home and alive, with the same first name.  Without
+    this the head of the house was read as someone who left and someone else with no family, so the generations before
+    and after them were not connected."""
+    if not peep.used or not 0 <= peep.slot < vf1_save.VILLAGER_SLOTS:
+        return None
+    v = save.villagers[peep.slot]
+    first = peep.name.split()[:1]
+    return v if (v.present and v.health > 0 and v.sex == peep.sex and v.head == peep.head
+                 and first and v.name.split()[:1] == first) else None
+
+
 def _matching_villager(save: vf1_save.VF1Save, peep: vf1_save.PeepRecord) -> vf1_save.Villager | None:
     """The villager record a Family Tree entry is, if its slot still holds them: the slot, sex and head as the
     game's own FindPeepRecord matches them, and the name.  Older records' slots are stale (reused)."""
@@ -494,6 +509,7 @@ def cause_words(cause: int) -> str:
 
 def _apply_villager(p: Person, v: vf1_save.Villager, unborn: set[int]) -> None:
     p.slot = v.slot
+    p.house_look = (v.head, v.body)
     p.age = v.age_units
     if v.career >= 0:
         p.career, p.career_level = v.career, v.career_level
@@ -626,7 +642,16 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
         by_seat[seat] = pid
         return p
 
-    def settle(p: Person, peep: vf1_save.PeepRecord) -> None:
+    def at_home(p: Person, peep: vf1_save.PeepRecord, current: bool) -> vf1_save.Villager | None:
+        v = _matching_villager(save, peep)
+        if v is None and current:
+            v = _same_at_home(save, peep)
+            if v is not None and v.name != p.name:          # the name the game shows them by
+                p.former.append(p.name)
+                p.name = v.name
+        return v
+
+    def settle(p: Person, peep: vf1_save.PeepRecord, current: bool) -> None:
         """Alive, dead or gone, from the tree's slot and the villager record (a later record of the same person,
         the heir's, is newer than their entry among the children)."""
         p.unknowns = [u for u in p.unknowns if not u.startswith("Not in the house now")]
@@ -640,7 +665,7 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
                 p.age = dead.age_units
                 p.cause = p.cause or cause_words(dead.death_cause)
             return
-        v = _matching_villager(save, peep)
+        v = at_home(p, peep, current)
         if v is not None:
             _apply_villager(p, v, unborn)
             return
@@ -706,12 +731,12 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
             fresh = _peep_person(-1, rec.parent1)
             p1.likes, p1.dislikes = fresh.likes or p1.likes, fresh.dislikes or p1.dislikes
             p1.runner = is_runner(p1.likes)
-            settle(p1, rec.parent1)
+            settle(p1, rec.parent1, g == len(records))
         p2 = None
         if rec.parent2.used:
             p2 = new(rec.parent2, f"g{g}.p2")
             p2.arrived, p2.how, p2.event = True, "Married in", "Married in"
-            settle(p2, rec.parent2)
+            settle(p2, rec.parent2, g == len(records))
         couple = [p.id for p in (p1, p2) if p is not None]
         couple_of[g] = couple
         for k, peep in enumerate(rec.children):
@@ -719,7 +744,7 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
                 continue
             c = new(peep, f"g{g}.c{k}")
             c.father, c.mother = _parents_by_sex(people, couple)
-            settle(c, peep)
+            settle(c, peep, g == len(records))
             if g == len(records):
                 bio_event(c, peep)
     generations = len(records)
@@ -739,7 +764,7 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
                 c.father, c.mother = _parents_by_sex(people, couple)
                 c.sources.append("Children 7 to 28: the Up to 28 Children file.")
                 if extra.state == "alive":
-                    v = _matching_villager(save, peep)
+                    v = at_home(c, peep, True)
                     if v is not None:
                         _apply_villager(c, v, unborn)
                         bio_event(c, peep)

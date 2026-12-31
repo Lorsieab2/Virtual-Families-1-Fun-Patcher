@@ -335,8 +335,8 @@ def test_setting_one_name_autofills_the_descendants_and_keeps_typed_boxes(window
     var(window, "Bob").set("Quinn")
     b = boxes(window)
     assert b["Cid"] == b["Dee"] == "Quinn", "his children, by the family's rule (from the father)"
-    assert b["Hal"] == b["Kit Lyons"] == "Quinn", "and his grandchildren through Cid; the adopted child too"
     assert b["Gus"] == "Wilde", "a box typed by hand is never overwritten"
+    assert b["Hal"] == b["Kit Lyons"] == "Wilde", "Gus's brother and sister share his (Virtual Villagers' with_siblings)"
     assert b["Fay"] == "" and b["Ann"] == "", "a spouse is not derived from the one set"
     assert is_red_bold(window, "Cid") and is_red_bold(window, "Bob") and not is_red_bold(window, "Fay")
 
@@ -369,12 +369,12 @@ def test_random_last_names_preview_reroll_and_save_with_one_record(window):
     sub._vf1_seed.set("77")
     sub._vf1_use()
     var(window, "Dee").set("Wilde")                     # still editable before Save
-    assert boxes(window)["Dee"] == "Wilde"
+    assert boxes(window)["Dee"] == boxes(window)["Cid"] == "Wilde", "her brother shares hers"
     window._vf1_start()
     data = vs.read_save(save / "Virtual Families1.ldw")
     g1 = data.family_records[0]
     assert g1.parent1.name == f"Ann {first['Ann']}" and g1.parent2.name == f"Bob {first['Bob']}", "the dead renamed"
-    assert data.villagers[4].name == "Dee Wilde" and data.villagers[0].name == f"Cid {first['Bob']}"
+    assert data.villagers[4].name == "Dee Wilde" and data.villagers[0].name == "Cid Wilde"
     log = (save / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Family History" / "Family History 1.txt")
     text = log.read_bytes().decode("utf-8")
     assert text.count("] Last names given") == 1 and "  How: Random last names (Last Names window)" in text
@@ -394,13 +394,21 @@ def test_by_generation_sets_a_generation_and_the_next_ones_follow(window):
     window._vf1_set_generation()
     b = boxes(window)
     assert b["Cid"] == b["Dee"] == b["Fay"] == "Sterling"
-    assert b["Gus"] == b["Hal"] == "Sterling", "generation 3 follows by the rules"
+    assert b["Gus"] == b["Hal"] == "Beck", "Kit's brothers share hers"
     assert b["Kit Lyons"] == "Beck", "a box typed by hand is kept"
     assert b["Ann"] == b["Bob"] == "", "earlier generations are not touched"
     assert is_red_bold(window, "Gus")
     window._vf1_random_generation()
     b2 = boxes(window)
-    assert b2["Cid"] == b2["Dee"] == b2["Fay"] in ln.POOL and b2["Gus"] == b2["Cid"]
+    assert b2["Cid"] == b2["Dee"] == b2["Fay"] in ln.POOL and b2["Gus"] == "Beck"
+
+
+def test_by_generation_the_generations_after_it_follow(window):
+    window._vf1_generation_var.set("2")
+    window._vf1_whole_var.set("Sterling")
+    window._vf1_set_generation()
+    b = boxes(window)
+    assert b["Gus"] == b["Hal"] == b["Kit Lyons"] == "Sterling", "generation 3 follows by the rules"
 
 
 def test_by_generation_each_sibling_their_own_name_and_their_children_follow(app, save, monkeypatch):

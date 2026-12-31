@@ -765,8 +765,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     why while the rest of the backup is still shown. The window only reads: no save, backup or setting is changed.
   - **Last Names...:** Family Members Have Last Names' rules (the family's, and each living person's own for their
     children) and the last name of everyone the family tree knows, living and dead, picked from the list or typed.
-    Setting one person's last name fills in their descendants' boxes by the rules (a box typed by hand is never
-    changed); **Random last names...** gives random names from the list (only those with none, or everyone; each
+    Setting one person's last name, or picking another rule, fills in every generation's boxes by the rules, living
+    and dead, and brothers and sisters share a name you give one of them (a box typed by hand is never changed); **Random last names...** gives random names from the list (only those with none, or everyone; each
     their own, or one per family with the children following their parents by the rules; a Seed and Reroll);
     **By generation** sets a whole generation (1-30) or each person in it, and the later generations follow. A
     last name the rules do not give is marked with the one they do (never one you gave yourself), and **Fix wrong last

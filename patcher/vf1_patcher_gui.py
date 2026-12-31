@@ -6264,24 +6264,28 @@ class VF1PatcherGUI:
 
         def autofill(sources) -> None:
             """The boxes the rules derive from the ones just set: their children's, grandchildren's... by their parents'
-            own rules or the family's (the owner, 2026-12-07: "if i set one last name. everyone else's autofills").
+            own rules or the family's (the owner, 2026-12-07: "if i set one last name. everyone else's autofills"),
+            their brothers and sisters, and everyone else in every generation, living or dead, whose last name the
+            rules do not give (vf1_tree_last_names.every_generation, as the Virtual Villagers patcher's window).
             A box the player typed, or set with Random or By generation, is never changed."""
             tree = state["tree"]
             if tree is None:
                 return
-            sources = set(sources)
-            targets: set = set()
-            for pid in sources:
-                targets.update(tree.descendants(pid))
-            targets -= sources | state["typed"] | state["pinned"] | state["held"]
-            if not targets:
-                return
-            found = tree_names.assign(tree_now(), targets, boxes=boxes(), mode="rule")
-            for pid in targets:
+            found = tree_names.every_generation(
+                tree_now(), boxes(), mine=state["typed"] | state["pinned"] | set(sources),
+                given=state["given"], sources=sources, held=state["held"])
+            for pid in found.lasts:
                 state["unfit"].pop(pid, None)
             state["unfit"].update(found.unfit)
             state["given"] -= {pid for pid, last in found.lasts.items() if last != box_of(pid)}
             fill(found.lasts)
+
+        def rules_changed(*_args) -> None:
+            """The family's rule, or someone's own, picked: every generation follows it at once."""
+            if state["tree"] is not None:
+                state["held"].clear()
+                autofill(())
+            refresh_check()
 
         def mine() -> set:
             """The people whose last name the player gave: typed, picked, random or set for a generation, here or in an
@@ -6309,7 +6313,9 @@ class VF1PatcherGUI:
                 return
             found = tree_names.by_the_rules(tree_now(), boxes(), state["typed"] | state["pinned"])
             state["held"] -= set(found.lasts)
+            # a child named by the rules is not one the player named: they follow the next change too
             state["given"] -= {pid for pid, last in found.lasts.items() if last != box_of(pid)}
+            state["given"] -= {p.pid for p in state["tree"].people if not p.root}
             state["unfit"] = dict(found.unfit)
             fill(found.lasts)
             refresh_check()
@@ -6480,7 +6486,7 @@ class VF1PatcherGUI:
                     own_var = tk.StringVar(value=own_shown.get(rec.own_rule(person.key) or "", own_labels[0]))
                     own_box = ttk.Combobox(people, textvariable=own_var, values=own_labels, state="readonly", width=30)
                     own_box.grid(row=row, column=2, sticky="w", pady=1)
-                    own_var.trace_add("write", refresh_check)
+                    own_var.trace_add("write", rules_changed)
                 mark = tk.StringVar()
                 said = ttk.Frame(people)                  # why, and the tick below it
                 said.grid(row=row, column=3, sticky="w", padx=(8, 0))
@@ -6704,9 +6710,17 @@ class VF1PatcherGUI:
                                           families=families_var.get() == "family", seed=seed)
                 changed = {pid: last for pid, last in found.lasts.items() if last != snapshot.get(pid, "")}
                 fill(changed)
-                state["pinned"].update(changed)
+                # one name a family shares: a child's is their parents' by the rules, not one the player gave them, so
+                # it still follows when a parent's name or a rule changes
+                # (theirs too when it is the name they had, or one typed or drawn before)
+                follows = ({pid for pid in found.lasts if not tree.by_id[pid].root}
+                           if families_var.get() == "family" else set())
+                state["pinned"].update(set(changed) - follows)
+                for kind in ("pinned", "given", "typed"):
+                    state[kind] -= follows
+                state["held"] -= set(changed) | follows        # left alone by an earlier one, not by this
                 state["held"].update(pid for pid in state["vars"] if pid not in state["pinned"]
-                                     and pid not in state["typed"])
+                                     and pid not in state["typed"] and pid not in follows)
                 for pid in targets:
                     state["unfit"].pop(pid, None)
                 state["unfit"].update(found.unfit)
@@ -6858,7 +6872,7 @@ class VF1PatcherGUI:
         fix_button.configure(command=fix_wrong)
         none_button.configure(command=none_for_all)
         sort_var.trace_add("write", resort)
-        rule_var.trace_add("write", refresh_check)
+        rule_var.trace_add("write", rules_changed)
         folder_box.bind("<<ComboboxSelected>>", load_slots)
         slot_list.bind("<<ListboxSelect>>", lambda _e: load_people())
         frame.columnconfigure(1, weight=1)
