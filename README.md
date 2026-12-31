@@ -1284,8 +1284,9 @@ leaked its object files:
   [data/vf1_verified.json](data/vf1_verified.json), and was checked in a live
   game where it matters.
 
-This repository never contains game files. Tools take the paths of your own
-copies as arguments.
+This repository contains no game files, except 20 sound files from Virtual Families 2 that the owner chose to
+include: its five songs (`patcher/payload/VF2Songs`) and 15 pet sounds (`patcher/payload/PetSounds`). Tools take
+the paths of your own copies as arguments.
 
 ## Building
 
