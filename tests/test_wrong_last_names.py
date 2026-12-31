@@ -425,3 +425,20 @@ def test_a_child_whose_clothes_changed_is_one_person_and_is_renamed_in_the_tree_
     assert after.family_records[-1].children[k].name == after.villagers[child.slot].name == f"{first} Quinn"
     again = [p for p in tln.load(folder, 1).people if p.name.split()[0] == first]
     assert len(again) == 1 and not again[0].root, "still one person, with their parents"
+
+
+def test_a_children_file_of_another_save_or_generation_names_nobody(folder):
+    import vf1_genealogy as gen
+    import vf1_save as vs
+    data = (folder / "Virtual Families1.ldw").read_bytes()
+    save = vs.parse_save(data)
+    count = len(save.family_records)
+    v = save.villager_for(next(c for c in save.family_records[-1].children if save.villager_for(c) is not None))
+    kid = gen.ExtraChild(v.slot, v.sex, "alive", v.head, v.body + 9, 5, v.name.split()[0] + " Beck")
+
+    def side(saved=data, generations=count):
+        return gen.ChildrenSidecar(gen.fnv1a64(saved), len(saved), generations, 0, 0, [kid])
+    alias = (kid.name, kid.head, kid.body, kid.sex)
+    assert any(alias in group for group in ln.same_person(data, str, side()))
+    for stale in (side(saved=data + b"x"), side(generations=count - 1), None):
+        assert not any(alias in group for group in ln.same_person(data, str, stale))

@@ -1261,19 +1261,22 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
     return out
 
 
-def same_person(data: bytes, whole, extra=()) -> list[set[tuple]]:
+def same_person(data: bytes, whole, side=None) -> list[set[tuple]]:
     """The keys (whole name, head, body, sex) of each person whose records differ: an heir's entry among the children of
     the generation before, their parent-1 entry of the generation they head, and the record at home of anyone still in
     the house, the children too (a grown-up's clothes, or a last name only one of them was given). They are one person,
-    so they are renamed together; else the generations fall apart (vf2_tree_last_names.heir_records). ``extra``: the
-    Up to 28 Children file's living entries (vf1_genealogy.ExtraChild)."""
+    so they are renamed together; else the generations fall apart (vf2_tree_last_names.heir_records). ``side``: the
+    Up to 28 Children file (vf1_genealogy.ChildrenSidecar); one of another save or generation is not used, as in
+    build_family."""
     try:
         save = save_format.parse_save(data)
     except (save_format.SaveFormatError, ValueError, IndexError, struct.error):
         return []
     out = []
     records = save.family_records
-    kids = [save_format.PeepRecord(c.name, True, c.sex, c.head, c.body, c.slot, 0, -1, "", "") for c in extra
+    kids = [save_format.PeepRecord(c.name, True, c.sex, c.head, c.body, c.slot, 0, -1, "", "")
+            for c in (side.children if side is not None and side.save_size == len(data)
+                      and side.save_hash == gen.fnv1a64(data) and side.generations == len(records) else ())
             if c.state == "alive"]
     for n, rec in enumerate(records):
         current = n == len(records) - 1
@@ -1307,7 +1310,7 @@ def _with_every_record(folder: Path, slot: int, book, renames: dict[tuple, str],
         side = gen.read_children_sidecar(lp.long_path(gen.children_sidecar_path(folder, slot)).read_bytes())
     except OSError:
         side = None
-    for group in same_person(data, lambda stored: book.full(slot, stored), side.children if side else ()):
+    for group in same_person(data, lambda stored: book.full(slot, stored), side):
         chosen = [key for key in renames if key in group]
         if len({out.renamed[key] for key in chosen}) != 1:
             continue
