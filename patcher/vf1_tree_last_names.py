@@ -415,8 +415,9 @@ def every_generation(tree: Tree, boxes: dict[int, str], mine=(), given=(), sourc
     """The rules for the whole family tree, living and dead, oldest generation first (the Virtual Villagers patcher's
     by_rule: a box set, or a rule changed, and everyone the player did not name follows). A child's last name comes from
     their parents' NEW ones, so every generation is connected to the one before; one the rules already allow stays, and
-    nobody's is emptied. ``mine``: the boxes set in this visit, never changed. ``given``: names the player gave earlier,
-    kept, except the descendants of ``sources`` (the boxes just set), who follow. ``held``: rows left as they are, though the player did not name them."""
+    one is removed when the rules give none. ``mine``: the boxes set in this visit, never changed. ``given``: names the
+    player gave earlier, kept, except the descendants of ``sources`` (the boxes just set), who follow. ``held``: rows
+    left as they are, though the player did not name them."""
     now = {p.pid: boxes.get(p.pid, tree.last_now(p)) for p in tree.people}
     follow = {pid for source in sources for pid in tree.descendants(source)}
     kept = set(mine) | (set(given) - follow)
@@ -430,19 +431,20 @@ def every_generation(tree: Tree, boxes: dict[int, str], mine=(), given=(), sourc
             continue
         have = now[p.pid]
         want = expected(tree, p, now)
-        last = ""
+        last = have
         if want is not None and p.pid in kin:
             last = kin[p.pid]
         elif want is not None:
             if have and (have in want.names or have == earlier.get(p.pid)):
                 continue
-            names = [n for n in (earlier.get(p.pid),) if n] or [n for n in want.names if n]
-            last = names[0] if len(names) == 1 else _rng(tree.family, p.key, "coin").choice(names) if names else ""
-        if not last and p.pid in follow and (want is not None or not have):
-            found = assign(tree, [p.pid], boxes=now)
-            last = found.lasts.get(p.pid, "")
+            names = [n for n in (earlier.get(p.pid),) if n] or [n for n in want.names if n] or [""]
+            last = names[0] if len(names) == 1 else _rng(tree.family, p.key, "coin").choice(names)
+        if not last and p.pid in follow:
+            found = assign(tree, [p.pid], boxes=now)            # says who cannot be given the name the rules give
             out.unfit.update(found.unfit)
-        if last and last != have:
+            if want is None:
+                last = found.lasts.get(p.pid, "")
+        if last != have:
             now[p.pid] = out.lasts[p.pid] = last
     return out
 

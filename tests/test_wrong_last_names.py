@@ -395,3 +395,10 @@ def test_an_heir_whose_records_differ_is_one_person_and_is_renamed_everywhere(fo
     index = after.family_records[-1].parent1.parent_child_index
     assert after.family_records[-1].parent1.name == after.villagers[heir.slot].name == f"{heir.name} Quinn"
     assert after.family_records[-2].children[index].name == f"{heir.name} Quinn"
+
+
+@pytest.mark.parametrize("sources", [(), (2,)])
+def test_a_rule_that_gives_no_last_name_removes_the_old_one(sources):
+    tree = family(mum="Ann", rec=ln.Record(rule="mother"))
+    got = {**now(tree), **tln.every_generation(tree, now(tree), sources=sources).lasts}
+    assert got[3] == "" and got[5] == "Qin" and tln.wrong_last_names(tree, got) == {}
