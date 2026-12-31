@@ -312,3 +312,86 @@ def test_a_rename_on_disk_finds_the_line_of_an_older_look(folder):
     ln.write(folder, 1, ln.Record("father", given={(name, head, body + 1, sex)}))
     ln.give_last_names(folder, 1, {who.key: f"{name} Wan"}, processes=Processes(), now=NOW)
     assert ln.read(folder, 1).given == {(f"{name} Wan", head, body, sex)}
+
+
+# ---- the owner, 2026-12-30: "there's a bug when setting last names retroactively to dead/past generations. the
+# generations aren't considered "connected" so everyone not in the current gen disobeys the set rules".
+def dead_line(rec=None, kid="Cid", grandkid="Gus") -> tln.Tree:
+    """Bob Hopkins + Ann Ali; Cid and Dee; Cid + Eve Qin; Gus; Gus + Kim Wan; Jon, the only one alive."""
+    def p(pid, name, sex, how, father=None, mother=None, partners=(), alive=False):
+        return P(pid, name, (name, pid, pid, sex), how, father, mother, False, alive, "" if alive else "died", 30,
+                 partners)
+    return built([p(1, "Ann Ali", 1, "Married in", partners=(2,)), p(2, "Bob Hopkins", 0, "Founder", partners=(1,)),
+                  p(3, kid, 0, "Born", 2, 1, (4,)), p(6, "Dee", 1, "Born", 2, 1),
+                  p(4, "Eve Qin", 1, "Married in", partners=(3,)), p(5, grandkid, 0, "Born", 3, 4, (7,)),
+                  p(7, "Kim Wan", 1, "Married in", partners=(5,)), p(8, "Jon Hopkins", 0, "Born", 5, 7, alive=True)],
+                 rec=rec)
+
+
+def every(tree, boxes=None, **kw) -> dict[str, str]:
+    start = boxes or now(tree)
+    last = {**start, **tln.every_generation(tree, start, **kw).lasts}
+    return {tree.by_id[pid].name.split()[0]: name for pid, name in last.items()}
+
+
+@pytest.mark.parametrize("rule, cid, gus, jon", [("father", "Hopkins", "Hopkins", "Hopkins"),
+                                                 ("mother", "Ali", "Qin", "Wan")])
+def test_a_rule_reaches_every_generation_the_dead_too(rule, cid, gus, jon):
+    got = every(dead_line(ln.Record(rule=rule), kid="Cid Beck", grandkid="Gus Lyons"))
+    assert (got["Cid"], got["Dee"], got["Gus"], got["Jon"]) == (cid, cid, gus, jon)
+    assert (got["Ann"], got["Bob"], got["Eve"], got["Kim"]) == ("Ali", "Hopkins", "Qin", "Wan"), "they bring their own"
+
+
+def test_a_name_set_on_the_founder_reaches_the_living_through_the_dead():
+    tree = dead_line()
+    boxes_now = {**now(tree), 2: "Sterling"}
+    got = every(tree, boxes_now, mine={2}, sources=(2,))
+    assert got["Cid"] == got["Dee"] == got["Gus"] == got["Jon"] == "Sterling"
+
+
+def test_brothers_and_sisters_share_the_name_one_of_them_is_given():
+    tree = dead_line()
+    got = every(tree, {**now(tree), 3: "Beck"}, mine={3}, sources=(3,))
+    assert got["Dee"] == got["Gus"] == got["Jon"] == "Beck" and got["Bob"] == "Hopkins"
+    # one given in an earlier visit: a sister's by the rules is right as well as his
+    kept = dead_line(kid="Cid Beck")
+    assert wrong(kept, given={3})["Dee"] == "Beck"
+    assert tln.wrong_last_names(kept, {**now(kept), 6: "Hopkins", 5: "Beck", 8: "Beck"}, given={3}) == {}
+
+
+def test_held_rows_stay_and_give_their_name_to_nobody():
+    tree = dead_line(kid="Cid Beck")
+    got = every(tree, held={3})
+    assert got["Cid"] == "Beck" and got["Dee"] == "Hopkins" and got["Gus"] == "Beck"
+
+
+def test_picking_another_rule_renames_every_generation_in_the_window(window):
+    window._vf1_suggest()
+    window._vf1_rule_var.set(str(ln.FAMILY_RULES["mother"]))
+    b = boxes(window)
+    assert b["Cid"] == b["Dee"] == b["Ann"] and b["Ann"] != b["Bob"], "dead Ann's children have hers now"
+    assert b["Gus"] == b["Fay"] and window._vf1_wrong_var.get() == ""
+
+
+def test_an_heir_whose_records_differ_is_one_person_and_is_renamed_everywhere(folder):
+    import vf1_save as vs
+    from test_last_names import put_villager
+    path = folder / "Virtual Families1.ldw"
+    buf = bytearray(path.read_bytes())
+    save = vs.parse_save(bytes(buf))
+    heir = save.family_records[-1].parent1
+    v = save.villagers[heir.slot]
+    assert v.name == heir.name and v.head == heir.head
+    put_villager(buf, heir.slot, f"{heir.name} Beck", heir.sex, heir.head, heir.body + 9, 30)
+    path.write_bytes(bytes(buf))
+    before = tln.load(folder, 1)
+    mine = [p for p in before.people if p.name.split()[0] == heir.name.split()[0]]
+    assert len(mine) == 1 and mine[0].alive and not mine[0].root, "one person, with their parents"
+    assert mine[0].key == (f"{heir.name} Beck", heir.head, heir.body + 9, heir.sex)
+    assert [p for p in before.people if p.father == mine[0].pid or p.mother == mine[0].pid], "and their children"
+    ln.give_last_names(folder, 1, {mine[0].key: f"{heir.name} Quinn"}, "father", {}, processes=Processes(), now=NOW,
+                       everyone=True)
+    after = vs.parse_save(path.read_bytes())
+    index = after.family_records[-1].parent1.parent_child_index
+    assert after.family_records[-1].parent1.name == after.villagers[heir.slot].name == f"{heir.name} Quinn"
+    assert after.family_records[-2].children[index].name == f"{heir.name} Quinn"

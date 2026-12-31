@@ -109,10 +109,19 @@ individual in that generation". As the Virtual Villagers patcher's last-names wi
   rules: the parents' own rules, else the family's (from the father by default), a fair coin when the parents' own
   rules disagree; an adopted child takes the family's last name (`adopted_last_name`). A spouse is never derived from
   the one set. A box the player typed by hand is never changed by autofill, nor one set by Random or By generation.
+* **Every generation is connected** (the owner, 2026-12-30: "the generations aren't considered "connected" so everyone
+  not in the current gen disobeys the set rules"; the Virtual Villagers patcher's `by_rule` and `with_siblings`).
+  Setting a box, or picking another rule, goes over the whole family tree, living and dead, oldest generation first:
+  each child's last name comes from their parents' new ones, and one the rules already allow stays. Brothers and
+  sisters (the same two parents) share the name the player gives one of them, unless they have one of their own.
+  The head of the house and their spouse are one person in the family tree and at home though their clothes or last
+  name differ there (`vf1_genealogy._head_at_home`), and a rename changes every record of theirs
+  (`vf1_last_names.same_person`).
 * **Random last names...** Who: only those who have no last name, or everyone (replacing the last names they have,
   after a warning). Families: fully random per person, or each family shares one random name (founders, and anyone
   with no recorded parents, and married-in spouses draw from the list, a name no one else has preferred; children
-  follow their parents' NEW names by `decide` + `child_last_name`; adopted children by `adopted_last_name`). The same
+  follow their parents' NEW names by `decide` + `child_last_name`; adopted children by `adopted_last_name`). Under
+  one name per family, a child's name is the rules', not the player's own, so it follows the next change. The same
   Seed always gives the same names; Reroll picks another seed. The names show at once; any box can still be edited.
   If an earlier record (a former name, or a dead record of their first name and looks) gives a living person with no
   last name one, the player is asked (Yes: the random name; No: left as they are); it is never overridden silently.
@@ -134,7 +143,7 @@ individual in that generation". As the Virtual Villagers patcher's last-names wi
   lists the same people in a note, once the family has a Last Names file (`vf1_tree_last_names.wrong_last_names`,
   `check_wrong`).
 * **Suggest by the rules** gives everyone with no last name the one the rules give and puts the wrong ones right; a box
-  set in this visit is kept. **None for all** empties every box. A row with no last name is highlighted.
+  set in this visit is kept, and a child's name from an earlier visit follows the rules again. **None for all** empties every box. A row with no last name is highlighted.
 * **Sort by**: as in the family tree, alphabetical (first name, then last name; II before IX), arrived at top, or age
   (oldest to youngest). Only the rows move; the choice is remembered until the patcher closes.
 * **"'Ann' is a last name"**: a tick beside a name whose second word is no known last name and nobody else's.

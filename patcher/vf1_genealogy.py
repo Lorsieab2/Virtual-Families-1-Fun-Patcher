@@ -89,6 +89,7 @@ class Person:
     former: list[str] = field(default_factory=list)     # names they had before (a rename the tree file saw)
     statuses: list[str] = field(default_factory=list)   # (the renderer's automatic marks: none in Virtual Families)
     # Virtual Families 1
+    seat_now: int = 0                   # the generation they head (parent 1 or 2 of its record); 0: none
     seat: str = ""                      # where the save's Family Tree holds them: "g2.p1", "g2.p2", "g2.c3", "house.7"
     event: str = ""                     # "Event names": the event that brought them in ("Married in", "Spawn Child"...)
     left_home: bool = False             # alive and left home (the save's left-home flag, VERIFIED)
@@ -115,6 +116,8 @@ class Person:
     # Their skin tone as the Skin Tones patch keeps it (vf1_skin_tones): 1..10, 15 Default/Base Game, 0 none kept.
     # Read from the save's Skin Tones file as vf1skin.dll finds them (read_skin_tones); never guessed.
     skin_tone: int = 0
+    # The (head, body) their villager record has now: a grown-up's clothes differ from the Family Tree's entry.
+    house_look: tuple[int, int] | None = None
     # The head and body are the Family History log's (the save no longer holds them): for their portrait only. A record
     # of theirs may show another look, so the tools that rename people by their look leave them alone.
     logged_look: bool = False
@@ -468,6 +471,19 @@ def _peep_person(pid: int, peep: vf1_save.PeepRecord) -> Person:
     return p
 
 
+def _head_at_home(save: vf1_save.VF1Save, peep: vf1_save.PeepRecord) -> vf1_save.Villager | None:
+    """The villager a parent of the CURRENT record is, though their last name differs in the two places: the slot, sex
+    and head the game's own FindPeepRecord (0x4817B0) matches, at home and alive, with the same first name.  Without
+    this the head of the house was read as someone who left and someone else with no family, so the generations before
+    and after them were not connected."""
+    if not peep.used or not 0 <= peep.slot < vf1_save.VILLAGER_SLOTS:
+        return None
+    v = save.villagers[peep.slot]
+    first = peep.name.split()[:1]
+    return v if (v.present and v.health > 0 and v.sex == peep.sex and v.head == peep.head
+                 and first and v.name.split()[:1] == first) else None
+
+
 def _matching_villager(save: vf1_save.VF1Save, peep: vf1_save.PeepRecord) -> vf1_save.Villager | None:
     """The villager record a Family Tree entry is, if its slot still holds them: the slot, sex and head as the
     game's own FindPeepRecord matches them, and the name.  Older records' slots are stale (reused)."""
@@ -494,6 +510,7 @@ def cause_words(cause: int) -> str:
 
 def _apply_villager(p: Person, v: vf1_save.Villager, unborn: set[int]) -> None:
     p.slot = v.slot
+    p.house_look = (v.head, v.body)
     p.age = v.age_units
     if v.career >= 0:
         p.career, p.career_level = v.career, v.career_level
@@ -641,6 +658,11 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
                 p.cause = p.cause or cause_words(dead.death_cause)
             return
         v = _matching_villager(save, peep)
+        if v is None and p.seat_now == len(save.family_records):
+            v = _head_at_home(save, peep)
+            if v is not None and v.name != p.name:          # the name the game shows them by
+                p.former.append(p.name)
+                p.name = v.name
         if v is not None:
             _apply_villager(p, v, unborn)
             return
@@ -706,11 +728,13 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
             fresh = _peep_person(-1, rec.parent1)
             p1.likes, p1.dislikes = fresh.likes or p1.likes, fresh.dislikes or p1.dislikes
             p1.runner = is_runner(p1.likes)
+            p1.seat_now = g
             settle(p1, rec.parent1)
         p2 = None
         if rec.parent2.used:
             p2 = new(rec.parent2, f"g{g}.p2")
             p2.arrived, p2.how, p2.event = True, "Married in", "Married in"
+            p2.seat_now = g
             settle(p2, rec.parent2)
         couple = [p.id for p in (p1, p2) if p is not None]
         couple_of[g] = couple
