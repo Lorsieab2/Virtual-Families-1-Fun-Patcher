@@ -89,7 +89,6 @@ class Person:
     former: list[str] = field(default_factory=list)     # names they had before (a rename the tree file saw)
     statuses: list[str] = field(default_factory=list)   # (the renderer's automatic marks: none in Virtual Families)
     # Virtual Families 1
-    seat_now: int = 0                   # the generation they head (parent 1 or 2 of its record); 0: none
     seat: str = ""                      # where the save's Family Tree holds them: "g2.p1", "g2.p2", "g2.c3", "house.7"
     event: str = ""                     # "Event names": the event that brought them in ("Married in", "Spawn Child"...)
     left_home: bool = False             # alive and left home (the save's left-home flag, VERIFIED)
@@ -471,8 +470,8 @@ def _peep_person(pid: int, peep: vf1_save.PeepRecord) -> Person:
     return p
 
 
-def _head_at_home(save: vf1_save.VF1Save, peep: vf1_save.PeepRecord) -> vf1_save.Villager | None:
-    """The villager a parent of the CURRENT record is, though their last name differs in the two places: the slot, sex
+def _same_at_home(save: vf1_save.VF1Save, peep: vf1_save.PeepRecord) -> vf1_save.Villager | None:
+    """The villager a parent or child of the CURRENT record is, though their last name differs in the two places: the slot, sex
     and head the game's own FindPeepRecord (0x4817B0) matches, at home and alive, with the same first name.  Without
     this the head of the house was read as someone who left and someone else with no family, so the generations before
     and after them were not connected."""
@@ -643,7 +642,16 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
         by_seat[seat] = pid
         return p
 
-    def settle(p: Person, peep: vf1_save.PeepRecord) -> None:
+    def at_home(p: Person, peep: vf1_save.PeepRecord, current: bool) -> vf1_save.Villager | None:
+        v = _matching_villager(save, peep)
+        if v is None and current:
+            v = _same_at_home(save, peep)
+            if v is not None and v.name != p.name:          # the name the game shows them by
+                p.former.append(p.name)
+                p.name = v.name
+        return v
+
+    def settle(p: Person, peep: vf1_save.PeepRecord, current: bool) -> None:
         """Alive, dead or gone, from the tree's slot and the villager record (a later record of the same person,
         the heir's, is newer than their entry among the children)."""
         p.unknowns = [u for u in p.unknowns if not u.startswith("Not in the house now")]
@@ -657,12 +665,7 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
                 p.age = dead.age_units
                 p.cause = p.cause or cause_words(dead.death_cause)
             return
-        v = _matching_villager(save, peep)
-        if v is None and p.seat_now == len(save.family_records):
-            v = _head_at_home(save, peep)
-            if v is not None and v.name != p.name:          # the name the game shows them by
-                p.former.append(p.name)
-                p.name = v.name
+        v = at_home(p, peep, current)
         if v is not None:
             _apply_villager(p, v, unborn)
             return
@@ -728,14 +731,12 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
             fresh = _peep_person(-1, rec.parent1)
             p1.likes, p1.dislikes = fresh.likes or p1.likes, fresh.dislikes or p1.dislikes
             p1.runner = is_runner(p1.likes)
-            p1.seat_now = g
-            settle(p1, rec.parent1)
+            settle(p1, rec.parent1, g == len(records))
         p2 = None
         if rec.parent2.used:
             p2 = new(rec.parent2, f"g{g}.p2")
             p2.arrived, p2.how, p2.event = True, "Married in", "Married in"
-            p2.seat_now = g
-            settle(p2, rec.parent2)
+            settle(p2, rec.parent2, g == len(records))
         couple = [p.id for p in (p1, p2) if p is not None]
         couple_of[g] = couple
         for k, peep in enumerate(rec.children):
@@ -743,7 +744,7 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
                 continue
             c = new(peep, f"g{g}.c{k}")
             c.father, c.mother = _parents_by_sex(people, couple)
-            settle(c, peep)
+            settle(c, peep, g == len(records))
             if g == len(records):
                 bio_event(c, peep)
     generations = len(records)
@@ -763,7 +764,7 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
                 c.father, c.mother = _parents_by_sex(people, couple)
                 c.sources.append("Children 7 to 28: the Up to 28 Children file.")
                 if extra.state == "alive":
-                    v = _matching_villager(save, peep)
+                    v = at_home(c, peep, True)
                     if v is not None:
                         _apply_villager(c, v, unborn)
                         bio_event(c, peep)

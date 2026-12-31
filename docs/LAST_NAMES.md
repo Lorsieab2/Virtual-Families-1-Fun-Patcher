@@ -114,8 +114,8 @@ individual in that generation". As the Virtual Villagers patcher's last-names wi
   Setting a box, or picking another rule, goes over the whole family tree, living and dead, oldest generation first:
   each child's last name comes from their parents' new ones, and one the rules already allow stays. Brothers and
   sisters (the same two parents) share the name the player gives one of them, unless they have one of their own.
-  The head of the house and their spouse are one person in the family tree and at home though their clothes or last
-  name differ there (`vf1_genealogy._head_at_home`), and a rename changes every record of theirs
+  The head of the house, their spouse and their children are one person each in the family tree and at home though
+  their clothes or last name differ there (`vf1_genealogy._same_at_home`), and a rename changes every record of theirs
   (`vf1_last_names.same_person`).
 * **Random last names...** Who: only those who have no last name, or everyone (replacing the last names they have,
   after a warning). Families: fully random per person, or each family shares one random name (founders, and anyone

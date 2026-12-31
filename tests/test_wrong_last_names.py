@@ -402,3 +402,26 @@ def test_a_rule_that_gives_no_last_name_removes_the_old_one(sources):
     tree = family(mum="Ann", rec=ln.Record(rule="mother"))
     got = {**now(tree), **tln.every_generation(tree, now(tree), sources=sources).lasts}
     assert got[3] == "" and got[5] == "Qin" and tln.wrong_last_names(tree, got) == {}
+
+
+@pytest.mark.parametrize("last", ["", " Beck"])
+def test_a_child_whose_clothes_changed_is_one_person_and_is_renamed_in_the_tree_too(folder, last):
+    import vf1_save as vs
+    from test_last_names import put_villager
+    path = folder / "Virtual Families1.ldw"
+    buf = bytearray(path.read_bytes())
+    save = vs.parse_save(bytes(buf))
+    k, child = next((k, c) for k, c in enumerate(save.family_records[-1].children)
+                    if c.used and save.villager_for(c) is not None)
+    first = child.name.split()[0]
+    put_villager(buf, child.slot, first + (last or child.name[len(first):]), child.sex, child.head, child.body + 9, 8)
+    path.write_bytes(bytes(buf))
+    before = tln.load(folder, 1)
+    found = [p for p in before.people if p.name.split()[0] == first]
+    assert len(found) == 1 and found[0].alive and not found[0].root
+    ln.give_last_names(folder, 1, {found[0].key: f"{first} Quinn"}, "father", {}, processes=Processes(), now=NOW,
+                       everyone=True)
+    after = vs.parse_save(path.read_bytes())
+    assert after.family_records[-1].children[k].name == after.villagers[child.slot].name == f"{first} Quinn"
+    again = [p for p in tln.load(folder, 1).people if p.name.split()[0] == first]
+    assert len(again) == 1 and not again[0].root, "still one person, with their parents"

@@ -1261,19 +1261,23 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
     return out
 
 
-def same_person(data: bytes, whole) -> list[set[tuple]]:
-    """The keys (whole name, head, body, sex) of each head of a generation, and of the living spouse beside them, whose
-    records differ: an heir's entry among the children of the generation before, their parent-1 entry of the generation
-    they head, and their own record at home (a grown-up's clothes, or a last name only one of them was given). They are
-    one person, so they are renamed together; else the generations fall apart (vf2_tree_last_names.heir_records)."""
+def same_person(data: bytes, whole, extra=()) -> list[set[tuple]]:
+    """The keys (whole name, head, body, sex) of each person whose records differ: an heir's entry among the children of
+    the generation before, their parent-1 entry of the generation they head, and the record at home of anyone still in
+    the house, the children too (a grown-up's clothes, or a last name only one of them was given). They are one person,
+    so they are renamed together; else the generations fall apart (vf2_tree_last_names.heir_records). ``extra``: the
+    Up to 28 Children file's living entries (vf1_genealogy.ExtraChild)."""
     try:
         save = save_format.parse_save(data)
     except (save_format.SaveFormatError, ValueError, IndexError, struct.error):
         return []
     out = []
     records = save.family_records
+    kids = [save_format.PeepRecord(c.name, True, c.sex, c.head, c.body, c.slot, 0, -1, "", "") for c in extra
+            if c.state == "alive"]
     for n, rec in enumerate(records):
-        for peep in (rec.parent1, rec.parent2):
+        current = n == len(records) - 1
+        for peep in (rec.parent1, rec.parent2, *rec.children, *(kids if current else ())):
             if not peep.used:
                 continue
             first = peep.name.split()[:1]
@@ -1281,9 +1285,9 @@ def same_person(data: bytes, whole) -> list[set[tuple]]:
             index = peep.parent_child_index
             if peep is rec.parent1 and n and 0 <= index < len(records[n - 1].children):
                 alike.append(records[n - 1].children[index])
-            if n == len(records) - 1 and 0 <= peep.slot < save_format.VILLAGER_SLOTS:
+            if 0 <= peep.slot < save_format.VILLAGER_SLOTS:
                 v = save.villagers[peep.slot]
-                if v.present and v.health > 0:
+                if v.present and v.health > 0 and (current or v.name == peep.name):
                     alike.append(v)
             group = {(whole(q.name), q.head, q.body, q.sex) for q in alike
                      if getattr(q, "used", True) and q.sex == peep.sex and q.head == peep.head
@@ -1299,7 +1303,11 @@ def _with_every_record(folder: Path, slot: int, book, renames: dict[tuple, str],
         data = lp.long_path(rename.save_path(folder, slot)).read_bytes()
     except OSError:
         return
-    for group in same_person(data, lambda stored: book.full(slot, stored)):
+    try:
+        side = gen.read_children_sidecar(lp.long_path(gen.children_sidecar_path(folder, slot)).read_bytes())
+    except OSError:
+        side = None
+    for group in same_person(data, lambda stored: book.full(slot, stored), side.children if side else ()):
         chosen = [key for key in renames if key in group]
         if len({out.renamed[key] for key in chosen}) != 1:
             continue
